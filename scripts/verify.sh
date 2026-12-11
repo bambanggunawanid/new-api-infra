@@ -4,12 +4,13 @@
 #
 #   make verify         all checks (needs TEST_VIRTUAL_KEY, TEST_MODEL, RESERVED_PUBLIC_IP,
 #                       PUBLIC_HOSTNAME in .env and a working tunnel)
-#   make verify-local   checks 1, 2, 7, 9 only: enough to prove the containers are wired
-#                       correctly before the tunnel, token and tailnet exist
+#   make verify-local   checks 1, 2, 7, 9, 12 only: enough to prove the containers are
+#                       wired correctly before the tunnel, token and tailnet exist
 #
 # Environment:
 #   VERIFY_SCOPE=full|local   which set of checks to run (default: full)
 #   VERIFY_BASE_URL=...       override https://$PUBLIC_HOSTNAME for checks 3-5 (staging/tests)
+#   VERIFY_WEB_BASE_URL=...   override https://$WEB_HOSTNAME for check 13 (staging/tests)
 set -uo pipefail
 
 # shellcheck source=scripts/lib.sh
@@ -41,6 +42,7 @@ PUBLIC_HOSTNAME="$(env_get PUBLIC_HOSTNAME)"
 BASE_URL="${VERIFY_BASE_URL:-https://${PUBLIC_HOSTNAME}}"
 TEST_KEY="$(env_get TEST_VIRTUAL_KEY)"
 TEST_MODEL="$(env_get TEST_MODEL)"
+WEB_HOSTNAME="$(env_get WEB_HOSTNAME)"
 
 now_ms() { local t="${EPOCHREALTIME/[.,]/}"; printf '%s' "${t:0:${#t}-3}"; }
 
@@ -340,6 +342,47 @@ check_11_pins() {
   fi
 }
 
+# ------------------------------------------------------------------ check 12
+# The web door (edge-proxy :8080): the site is served, customer endpoints answer, and
+# admin endpoints are NOT reachable through it.
+check_12_web_door_internal() {
+  local id="12 web door (internal)       " image path code want problems=()
+  image="$(docker inspect -f '{{.Image}}' "${CT_EDGE}" 2>/dev/null)"
+  if [[ -z "${image}" ]]; then
+    fail "${id}" "container ${CT_EDGE} does not exist"
+    return
+  fi
+  for want in "200 /" "200 /console/" "200 /config.js" "200 /api/status" \
+              "404 /api/option/" "404 /api/channel/" "404 /api/user/" "404 /api/redemption/" "404 /api/setup" "404 /v1/models"; do
+    path="${want#* }"
+    code="$(edge_probe "${image}" "http://edge-proxy:8080${path}")"
+    [[ "${code}" == "${want%% *}" ]] || problems+=("${path} -> ${code:-none} (expected ${want%% *})")
+  done
+  if (( ${#problems[@]} == 0 )); then
+    pass "${id}" "site and customer endpoints answer; settings, channels, user admin, redemption admin and setup are closed (404)"
+  else
+    fail "${id}" "$(IFS=';'; printf '%s' "${problems[*]}")"
+  fi
+}
+
+# ------------------------------------------------------------------ check 13
+check_13_public_website() {
+  local id="13 public website            " base home_code status_code admin_code
+  if [[ -z "${WEB_HOSTNAME}" && -z "${VERIFY_WEB_BASE_URL:-}" ]]; then
+    advise "${id}" "WEB_HOSTNAME is empty in ${ENV_FILE}: the landing page and console are not checked from outside"
+    return
+  fi
+  base="${VERIFY_WEB_BASE_URL:-https://${WEB_HOSTNAME}}"
+  home_code="$(curl -sS -m 30 -o "${TMP}/home.html" -w '%{http_code}' "${base}/" 2>"${TMP}/c13.err")"
+  status_code="$(curl -sS -m 30 -o /dev/null -w '%{http_code}' "${base}/api/status" 2>/dev/null)"
+  admin_code="$(curl -sS -m 30 -o /dev/null -w '%{http_code}' "${base}/api/option/" 2>/dev/null)"
+  if [[ "${home_code}" == "200" && "${status_code}" == "200" && "${admin_code}" == "404" ]] && grep -q '/console/' "${TMP}/home.html"; then
+    pass "${id}" "${base}/ -> 200, /api/status -> 200, /api/option/ -> 404 (admin API not exposed)"
+  else
+    fail "${id}" "${base}: / -> ${home_code:-none}, /api/status -> ${status_code:-none}, /api/option/ -> ${admin_code:-none} (expected 200, 200, 404) $(head -c 160 "${TMP}/c13.err" | tr '\n' ' ')"
+  fi
+}
+
 # ------------------------------------------------------------------ advisories
 advisories() {
   local id="-- host advisory             " used unit
@@ -373,6 +416,10 @@ if [[ "${SCOPE}" == "full" ]]; then
   check_10_reserved_ip
 fi
 check_11_pins
+check_12_web_door_internal
+if [[ "${SCOPE}" == "full" ]]; then
+  check_13_public_website
+fi
 advisories
 
 printf '\n%d passed, %d failed, %d warnings (scope: %s)\n' "${n_pass}" "${n_fail}" "${n_warn}" "${SCOPE}"

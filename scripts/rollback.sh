@@ -23,8 +23,8 @@ LAST_GOOD_FILE="${DEPLOY_DIR}/LAST_GOOD_TAG"
 HISTORY_FILE="${DEPLOY_DIR}/PIN_HISTORY"
 
 apply() {
-  log "applying: docker compose pull + up -d"
-  compose pull --quiet
+  log "applying: docker compose pull (missing images only) + up -d"
+  compose pull --quiet --policy missing
   compose up -d --remove-orphans --wait --wait-timeout 240
   reload_edge
 }

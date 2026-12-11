@@ -224,7 +224,7 @@ deploy_tree() {
   if [[ "$(readlink -f "${KIT_DIR}")" != "$(readlink -f "${DEPLOY_DIR}")" ]]; then
     "${SELF_DIR}/deploy-sync.sh" "${KIT_DIR}" "${DEPLOY_DIR}"
     chgrp -R "${SERVICE_GROUP}" "${DEPLOY_DIR}/compose" "${DEPLOY_DIR}/scripts" "${DEPLOY_DIR}/systemd" \
-      "${DEPLOY_DIR}/host" "${DEPLOY_DIR}/docs" "${DEPLOY_DIR}/Makefile" "${DEPLOY_DIR}/.env.example" 2>/dev/null || true
+      "${DEPLOY_DIR}/host" "${DEPLOY_DIR}/docs" "${DEPLOY_DIR}/web" "${DEPLOY_DIR}/Makefile" "${DEPLOY_DIR}/.env.example" 2>/dev/null || true
     [[ -d "${DEPLOY_DIR}/.rollback" ]] && chgrp -R "${SERVICE_GROUP}" "${DEPLOY_DIR}/.rollback"
   else
     log "bootstrap is running from ${DEPLOY_DIR} itself; kit files left as they are"
@@ -278,10 +278,8 @@ EOF
     fi
   fi
 
-  if [[ "$(env_get PUBLIC_HOSTNAME "${env}")" == "api.example-tld-change-me" ]] && interactive; then
-    read -r -p "  Public API hostname (e.g. api.yourdomain.com), Enter to skip: " value || value=""
-    value="${value//[[:space:]]/}"
-    [[ -z "${value}" ]] || env_set PUBLIC_HOSTNAME "${value}" "${env}"
+  if interactive; then
+    log "public hostnames: API = $(env_get PUBLIC_HOSTNAME "${env}"), website = $(env_get WEB_HOSTNAME "${env}") (edit ${env} to change)"
   fi
 
   chown root:"${SERVICE_GROUP}" "${env}"
@@ -419,9 +417,15 @@ install_tailscale() {
   dns="${dns%.}"
   if [[ "${dns}" == *.ts.net ]]; then
     # Secure cookies + strict origin checks, valid only for the tailnet dashboard URL.
+    # The customer console on the public website signs in against the same new-api,
+    # so its origin is trusted as well.
+    local origins="https://${dns}" web_host
+    web_host="$(env_get WEB_HOSTNAME "${DEPLOY_DIR}/.env")"
+    [[ -z "${web_host}" ]] || origins+=",https://${web_host}"
     env_set SESSION_COOKIE_SECURE "true" "${DEPLOY_DIR}/.env"
-    env_set SESSION_COOKIE_TRUSTED_URL "https://${dns}" "${DEPLOY_DIR}/.env"
+    env_set SESSION_COOKIE_TRUSTED_URL "${origins}" "${DEPLOY_DIR}/.env"
     ok "dashboard URL (tailnet only): https://${dns}"
+    [[ -z "${web_host}" ]] || ok "customer console (public): https://${web_host}/console/"
   else
     warn "could not read this node's MagicDNS name; SESSION_COOKIE_SECURE left as it is"
   fi
@@ -431,7 +435,6 @@ summary() {
   step "Bootstrap finished"
   local env="${DEPLOY_DIR}/.env" missing=()
   [[ -n "$(env_get TUNNEL_TOKEN "${env}")" ]] || missing+=("TUNNEL_TOKEN")
-  [[ "$(env_get PUBLIC_HOSTNAME "${env}")" != "api.example-tld-change-me" ]] || missing+=("PUBLIC_HOSTNAME")
   cat >&2 <<EOF
 
   Deploy dir : ${DEPLOY_DIR}

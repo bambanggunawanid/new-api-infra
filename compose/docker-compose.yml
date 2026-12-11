@@ -77,6 +77,9 @@ services:
       # Directory mount on purpose. A single-file bind mount keeps the old inode after
       # rsync replaces the file, so `nginx -s reload` would never see a new config.
       - ./edge-proxy:/etc/nginx/conf.d:ro
+      # Landing page + customer console, served by the web door (:8080). Plain files,
+      # no build step: a deploy sync updates them in place.
+      - ../web:/usr/share/nginx/site:ro
       - ${DEPLOY_DIR:-/opt/newapi}/logs/edge-proxy:/var/log/edge
     environment:
       TZ: ${TZ:-Asia/Jakarta}

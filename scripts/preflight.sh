@@ -49,7 +49,7 @@ case "${secure,,}" in
     ;;
 esac
 
-for dir in data logs/edge-proxy logs/new-api backup; do
+for dir in data logs/edge-proxy logs/new-api backup web; do
   [[ -d "${DEPLOY_DIR}/${dir}" ]] || bad "${DEPLOY_DIR}/${dir} is missing - re-run: sudo bash ${DEPLOY_DIR}/scripts/bootstrap.sh"
 done
 
@@ -59,7 +59,7 @@ fi
 
 (( problems == 0 )) || die "preflight found ${problems} problem(s); nothing was changed"
 
-if [[ "$(env_get PUBLIC_HOSTNAME)" == "api.example-tld-change-me" ]]; then
-  warn "PUBLIC_HOSTNAME is still the placeholder; set your real hostname in ${ENV_FILE} before 'make verify'"
+if [[ -d "${DEPLOY_DIR}/web" && -z "$(env_get WEB_HOSTNAME)" ]]; then
+  warn "WEB_HOSTNAME is empty in ${ENV_FILE}: the landing page and customer console have no public hostname"
 fi
 ok "preflight OK (${DEPLOY_DIR})"

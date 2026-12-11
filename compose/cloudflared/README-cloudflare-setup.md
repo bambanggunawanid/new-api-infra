@@ -51,9 +51,25 @@ In the tunnel → **Public Hostname** tab → **Add a public hostname**:
 Save. Cloudflare creates the proxied (orange-cloud) DNS record
 `api.your-domain.tld  CNAME  <tunnel-id>.cfargotunnel.com` for you.
 
-Do not add any other public hostname to this tunnel. In particular, never route a
-hostname to `new-api:3000`: that would publish the dashboard. The dashboard is reachable
-over Tailscale only.
+### 3b. Route the website (landing page + customer console)
+
+Add a second public hostname on the same tunnel:
+
+| Field | Value |
+| --- | --- |
+| Subdomain | *(empty, for the apex `your-domain.tld`)* |
+| Domain | `your-domain.tld` |
+| Path | *(leave empty)* |
+| Service type | `HTTP` |
+| URL | `edge-proxy:8080` |
+
+Mind the port: `:80` is the API door, `:8080` is the website. For `www`, add a Cloudflare
+**Redirect Rule** (`www.your-domain.tld/*` → `https://your-domain.tld/$1`, 301) rather
+than a third hostname, so sign-in cookies live on one origin only. The hostname must
+equal `WEB_HOSTNAME` in `/opt/newapi/.env`.
+
+Never route any hostname to `new-api:3000`: that would publish the admin dashboard. The
+admin dashboard is reachable over Tailscale only.
 
 ### What happens to everything else
 
@@ -78,7 +94,7 @@ Apply these to the zone that holds `api.your-domain.tld`.
 | SSL/TLS → Edge Certificates | Always Use HTTPS | **On** | Plain-HTTP API calls would leak bearer tokens. |
 | Speed → Optimization | **Rocket Loader** | **Off** | Only rewrites HTML; pointless on an API zone. |
 | Scrape Shield | **Email Address Obfuscation** | **Off** | Same reason; it must never touch API responses. |
-| Caching → Cache Rules | New rule "Bypass cache for API" | *If* `URI Path` `starts with` `/v1/` *then* **Bypass cache** | API responses must never be cached. |
+| Caching → Cache Rules | New rule "Bypass cache for API" | *If* `URI Path` `starts with` `/v1/` *or* `starts with` `/api/` *or* `starts with` `/pg/` *then* **Bypass cache** | API and console responses must never be cached. |
 | Speed → Optimization → Protocol | **HTTP/2 to Origin** | **On** (default) | Keep the default. It governs direct origin connections; the tunnel uses its own transport. |
 | Security → Bots | **Bot Fight Mode** | **Off** | API clients are not browsers. Bot Fight Mode challenges them and cannot be bypassed per path. |
 | Security → Settings | Security Level | not "I'm Under Attack" | The interstitial breaks every API client. |
@@ -94,6 +110,9 @@ Notes:
   every plan.
 - Optional: a Cloudflare **WAF rate limiting rule** on `/v1/` as a first layer. The
   per-IP limits in `edge-proxy` (20 req/s, burst 40, 64 concurrent) apply either way.
+
+- The website's static files are sent with `Cache-Control: no-cache`, so a deploy is
+  visible at once and nothing has to be purged.
 
 ## 5. Never put Cloudflare Access in front of `/v1/*`
 

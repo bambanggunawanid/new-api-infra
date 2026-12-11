@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   lint:
-    name: yamllint, compose config, shellcheck, nginx -t
+    name: yamllint, compose config, shellcheck, web, nginx -t
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -68,6 +68,16 @@ jobs:
           set -euo pipefail
           bash -n scripts/*.sh
           shellcheck -x scripts/*.sh
+
+      - name: Website scripts parse (web/)
+        run: |
+          set -euo pipefail
+          find web -name '*.js' -print0 | xargs -0 -n 1 node --check
+          # The site has a strict Content-Security-Policy: no inline scripts or styles.
+          if grep -rnE '<script(>| [^>]*[^c]>)[^<]|<style|[[:space:]]style="|[[:space:]]on[a-z]+="' web --include='*.html'; then
+            echo "::error::inline script, inline style or inline event handler found in web/*.html (blocked by the CSP)"
+            exit 1
+          fi
 
       - name: nginx -t (edge-proxy config)
         run: |

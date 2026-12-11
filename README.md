@@ -1,11 +1,14 @@
 # new-api-infra
 
-Deployment kit for self-hosting [new-api](https://github.com/QuantumNous/new-api) on one
-Oracle Cloud Always-Free Ampere A1 VM (Ubuntu arm64), with no inbound public port.
+Infrastructure and website for **BlanceAI**: a self-hosted
+[new-api](https://github.com/QuantumNous/new-api) gateway on one Oracle Cloud Always-Free
+Ampere A1 VM (Ubuntu arm64) with no inbound public port, plus the public landing page
+and the customer console.
 
 ```
-public   client -> Cloudflare edge -> Cloudflare Tunnel -> edge-proxy (nginx, /v1/ only) -> new-api -> SQLite
-admin    owner device -> Tailscale -> tailscale serve -> 127.0.0.1:3000 (dashboard)
+api      client  -> Cloudflare -> Tunnel -> edge-proxy :80   (nginx, /v1/ only)        -> new-api -> SQLite
+website  browser -> Cloudflare -> Tunnel -> edge-proxy :8080 (web/ + customer endpoints) -> new-api
+admin    owner device -> Tailscale -> tailscale serve -> 127.0.0.1:3000 (admin dashboard)
 ```
 
 | Start here | |
@@ -13,6 +16,7 @@ admin    owner device -> Tailscale -> tailscale serve -> 127.0.0.1:3000 (dashboa
 | `docs/RUNBOOK.md` | day-0 go-live, operations, rotations, restore, incident template |
 | `compose/cloudflared/README-cloudflare-setup.md` | Cloudflare console walkthrough |
 | `.env.example` | every server-side variable, commented |
+| `web/config.js` | brand, colours, links and currency of the website and console |
 | `make help` | all operator commands |
 
 ## Layout
@@ -22,7 +26,7 @@ admin    owner device -> Tailscale -> tailscale serve -> 127.0.0.1:3000 (dashboa
 ├── .env.example                  template for /opt/newapi/.env (the real file is never committed)
 ├── compose/
 │   ├── docker-compose.yml        new-api (127.0.0.1:3000), edge-proxy, cloudflared; no public ports
-│   ├── edge-proxy/default.conf   nginx: /v1/ allow-list, rate limits, SSE-safe proxying, JSON log
+│   ├── edge-proxy/default.conf   nginx: API door (/v1/ only), web door (site + allowlist), rate limits, JSON log
 │   └── cloudflared/README-cloudflare-setup.md
 ├── scripts/
 │   ├── bootstrap.sh              idempotent host setup (the only script that needs sudo interactively)
@@ -33,6 +37,11 @@ admin    owner device -> Tailscale -> tailscale serve -> 127.0.0.1:3000 (dashboa
 │   ├── verify.sh                 PASS/FAIL verification matrix
 │   ├── close-public-ssh.sh       closes tcp/22 once Tailscale SSH is proven (and --reopen)
 │   └── lib.sh                    shared helpers
+├── web/                          public website, plain files, no build step
+│   ├── config.js                 the one file to edit to rebrand or re-point the site
+│   ├── index.html                landing page (terms.html, privacy.html, 404.html)
+│   ├── console/                  customer console: keys, usage, billing, models, playground
+│   └── assets/                   design tokens, styles, shared scripts
 ├── systemd/                      newapi-backup.service + .timer (02:30 Asia/Jakarta)
 ├── host/                         logrotate rule, Tailscale ACL snippet
 ├── .github/workflows/
@@ -57,6 +66,9 @@ section 1.
 ## Rules this repository enforces
 
 - No container port is published beyond `127.0.0.1` (checked in CI and by `make verify`).
+- The public website can call only the customer endpoints allowlisted in
+  `compose/edge-proxy/default.conf`; the admin API stays on the tailnet (`make verify`
+  checks 12 and 13).
 - No Traefik, no `tailscale funnel`, no floating image tag after day 0.
 - Secrets exist only in `/opt/newapi/.env` on the server; CI fails if `.env` is tracked.
 - Pull-request code never runs on the production VM.

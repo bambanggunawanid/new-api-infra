@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BlanceAI: one API key for the AI models you build with</title>
+  <meta name="description" content="BlanceAI is an OpenAI- and Anthropic-compatible AI API gateway with a hard spend cap on every key, per-request usage logs and streaming that works. Prepaid, no subscription.">
+  <meta property="og:title" content="BlanceAI: one API key for the AI models you build with">
+  <meta property="og:description" content="OpenAI- and Anthropic-compatible API with a hard spend cap on every key, per-request usage logs and reliable streaming.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#0b7d55">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/landing.css">
+  <script src="/config.js"></script>
+  <script src="/assets/js/theme-init.js"></script>
+  <script type="module" src="/assets/js/landing.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav">
+    <div class="wrap nav-row">
+      <a class="brand" href="/" data-brand>BlanceAI</a>
+      <nav class="nav-links" aria-label="Main">
+        <a href="#features">Features</a>
+        <a href="#pricing">Models &amp; pricing</a>
+        <a href="#quickstart">Quickstart</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="btn btn-ghost btn-icon theme-toggle" type="button" data-theme-toggle aria-label="Switch colour theme"></button>
+        <a class="btn btn-ghost nav-signin" href="/console/#/login">Sign in</a>
+        <a class="btn btn-primary" href="/console/#/register" data-signup>Get an API key</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ------------------------------------------------------------ hero -->
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="dot"></span> OpenAI- and Anthropic-compatible API</p>
+          <h1 data-cfg="heroTitle">One API key for the models you build with.</h1>
+          <p class="lede" data-cfg="heroSubtitle">Point your existing SDK at <span data-brand-name>BlanceAI</span>, set a hard spend cap on every key, and see what each request cost. Prepaid credit, no subscription, no surprise invoice.</p>
+          <div class="hero-cta">
+            <a class="btn btn-primary btn-lg" href="/console/#/register" data-signup>Get an API key</a>
+            <a class="btn btn-lg" href="#quickstart">Read the quickstart</a>
+          </div>
+          <ul class="hero-points">
+            <li>Change one line: the base URL</li>
+            <li>Streaming responses, not buffered</li>
+            <li>Every key stops at the cap you set</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual">
+          <div id="hero-code">
+            <div class="code"><pre>curl <span data-api-base>https://api.blanceai.com</span>/v1/chat/completions \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "MODEL_NAME", "stream": true,
+       "messages": [{"role": "user", "content": "Hello!"}]}'</pre></div>
+          </div>
+          <div class="keycard card" aria-label="Example of an API key with a spend cap">
+            <div class="keycard-top">
+              <span class="keycard-name">production-backend</span>
+              <span class="pill pill-good"><span class="dot"></span> Active</span>
+            </div>
+            <div class="keycard-key mono">sk-9f2c••••••••••••••••a41d</div>
+            <div class="meter" role="img" aria-label="Example: 3.20 of 10.00 dollars used"><span class="meter-fill"></span></div>
+            <div class="keycard-foot"><span class="num">$3.20 used</span><span class="num muted">cap $10.00</span></div>
+            <p class="keycard-note">Example key. When the cap is reached the key stops; nothing else is charged.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------------ compatibility -->
+    <section class="compat" aria-label="Compatibility">
+      <div class="wrap compat-row">
+        <span class="compat-label">Works with the tools you already use</span>
+        <ul class="chips">
+          <li>OpenAI SDK</li>
+          <li>Anthropic SDK</li>
+          <li>curl / any HTTP client</li>
+          <li>LangChain</li>
+          <li>LlamaIndex</li>
+          <li>Vercel AI SDK</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------------ features -->
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Built for teams that watch their spend</h2>
+          <p class="muted">An AI bill should never be a surprise. Every part of <span data-brand-name>BlanceAI</span> is designed so you know the limit before you ship.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="feature card">
+            <span class="feature-icon" data-icon="shield"></span>
+            <h3>A hard cap on every key</h3>
+            <p>Give each key its own budget in dollars. When it is spent, the key stops answering. A leaked key or a runaway loop cannot cost more than the cap.</p>
+          </article>
+          <article class="feature card">
+            <span class="feature-icon" data-icon="list"></span>
+            <h3>Cost per request, not per month</h3>
+            <p>The usage log lists every call with its model, input and output tokens, latency and exact cost. Filter by key, model or date.</p>
+          </article>
+          <article class="feature card">
+            <span class="feature-icon" data-icon="bolt"></span>
+            <h3>Streaming that works</h3>
+            <p>Server-sent events are passed through unbuffered, with long timeouts for long generations. Tokens arrive as the model writes them.</p>
+          </article>
+          <article class="feature card">
+            <span class="feature-icon" data-icon="layers"></span>
+            <h3>One key, many models</h3>
+            <p>Call every available model through one endpoint, in OpenAI format or Anthropic format. One balance, one usage log, one place to rotate keys.</p>
+          </article>
+          <article class="feature card">
+            <span class="feature-icon" data-icon="key"></span>
+            <h3>Keys with limits built in</h3>
+            <p>Restrict a key to certain models, to your server's IP addresses, or to an expiry date. Create one key per app and revoke it without touching the others.</p>
+          </article>
+          <article class="feature card">
+            <span class="feature-icon" data-icon="card"></span>
+            <h3>Prepaid, pay as you go</h3>
+            <p>Top up credit and use it when you need it. No subscription and no minimum. Your balance is always visible in the console.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------------ pricing -->
+    <section class="section section-alt" id="pricing">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Models &amp; pricing</h2>
+          <p class="muted">Live prices from the gateway, per million tokens. You pay for the tokens you use and nothing else.</p>
+        </div>
+        <div class="pricing card">
+          <div class="pricing-bar">
+            <label class="sr-only" for="price-search">Search models</label>
+            <input class="input" id="price-search" type="search" placeholder="Search models" autocomplete="off">
+            <span class="faint num" id="price-count"></span>
+          </div>
+          <div class="table-wrap">
+            <table class="table" id="price-table">
+              <thead><tr><th scope="col">Model</th><th scope="col" class="r">Input / 1M tokens</th><th scope="col" class="r">Output / 1M tokens</th></tr></thead>
+              <tbody><tr><td colspan="3" class="table-empty">Loading current prices…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------------ quickstart -->
+    <section class="section" id="quickstart">
+      <div class="wrap split">
+        <div>
+          <div class="section-head left">
+            <h2>Live in three steps</h2>
+          </div>
+          <ol class="steps">
+            <li><h3>Create an account</h3><p>Sign up and open the console. It takes a minute.</p></li>
+            <li><h3>Top up and create a key</h3><p>Add credit, create a key and give it a spend cap. Copy the key once; it is shown only then.</p></li>
+            <li><h3>Change the base URL</h3><p>Keep your code and your SDK. Set the base URL to <code data-api-base>https://api.blanceai.com</code> and use your new key.</p></li>
+          </ol>
+          <a class="btn btn-primary" href="/console/#/register" data-signup>Create an account</a>
+        </div>
+        <div id="quickstart-code"></div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------------ faq -->
+    <section class="section section-alt" id="faq">
+      <div class="wrap narrow">
+        <div class="section-head">
+          <h2>Questions, answered</h2>
+        </div>
+        <div class="faq" id="faq-list">
+          <details><summary>Do I have to change my code?</summary><p>Only the base URL and the API key. The API follows the OpenAI format (<code>/v1/chat/completions</code>, <code>/v1/embeddings</code>, …) and the Anthropic format (<code>/v1/messages</code>), so official SDKs and most frameworks work unchanged.</p></details>
+          <details><summary>How does billing work?</summary><p>Credit is prepaid. Each request deducts its exact cost from your balance, based on the tokens used and the model's price. There is no subscription and no minimum spend.</p></details>
+          <details><summary>What happens when a key reaches its cap?</summary><p>The key stops answering and returns an error. Other keys keep working. Raise the cap or create a new key in the console whenever you want.</p></details>
+          <details><summary>Does streaming work?</summary><p>Yes. Set <code>"stream": true</code> and tokens arrive as server-sent events while the model generates them.</p></details>
+          <details><summary>Can I restrict a key?</summary><p>Yes. A key can be limited to chosen models, to a list of IP addresses and to an expiry date, in addition to its spend cap.</p></details>
+          <details><summary>Where can I see what I spent?</summary><p>The console shows your balance, a daily spend chart and a log of every request with tokens, latency and cost.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------------ cta -->
+    <section class="cta">
+      <div class="wrap cta-box">
+        <div>
+          <h2>Ship with a limit you chose.</h2>
+          <p>Create a key, set its cap, change one line of code.</p>
+        </div>
+        <div class="cta-actions">
+          <a class="btn btn-lg cta-primary" href="/console/#/register" data-signup>Get an API key</a>
+          <a class="btn btn-lg cta-secondary" href="#" data-contact>Talk to us</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-row">
+      <div>
+        <a class="brand" href="/" data-brand>BlanceAI</a>
+        <p class="faint footer-note">© <span data-year>2026</span> <span data-brand-name>BlanceAI</span>. All rights reserved.</p>
+      </div>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="/console/">Console</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#quickstart">Quickstart</a>
+        <a href="/terms.html" data-link="terms">Terms</a>
+        <a href="/privacy.html" data-link="privacy">Privacy</a>
+        <a href="#" data-link="status" hidden>Status</a>
+        <a href="#" data-contact>Contact</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

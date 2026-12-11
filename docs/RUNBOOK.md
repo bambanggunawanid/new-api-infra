@@ -19,19 +19,29 @@ otherwise. `make help` lists every target.
 ADMIN PLANE (tailnet only)
   owner device -> Tailscale -> tailscale serve (host, HTTPS) -> 127.0.0.1:3000 -> new-api dashboard
 
-PUBLIC DATA PLANE (no inbound port anywhere)
-  client -> https://api.[your-domain.tld] -> Cloudflare edge (Layer-1 WAF)
+PUBLIC API (no inbound port anywhere)
+  client -> https://api.blanceai.com -> Cloudflare edge (Layer-1 WAF)
          -> Cloudflare Tunnel (cloudflared dials out)
-         -> edge-proxy (nginx, Layer-2 WAF, /v1/ only)
+         -> edge-proxy :80 (nginx, Layer-2 WAF, /v1/ only)
          -> new-api (172.30.0.10:3000) -> SQLite /opt/newapi/data/one-api.db
+
+PUBLIC WEBSITE (same tunnel)
+  browser -> https://blanceai.com -> Cloudflare edge -> Cloudflare Tunnel
+          -> edge-proxy :8080 -> static files from web/ (landing page, customer console)
+                              -> allowlisted customer endpoints of new-api
 ```
 
-Two doors, nothing else:
+Three doors, nothing else:
 
 | Door | Reaches | Protected by |
 | --- | --- | --- |
-| 1. Public `https://api.[your-domain.tld]/v1/*` | relay API only | new-api virtual tokens with quota; Cloudflare; edge-proxy rate limits |
-| 2. Tailnet `https://newapi-admin.<tailnet>.ts.net` | full dashboard | Tailscale identity + ACL; new-api admin login |
+| 1. Public API `https://api.blanceai.com/v1/*` | relay API only | new-api virtual tokens with quota; Cloudflare; edge-proxy rate limits |
+| 2. Tailnet `https://newapi-admin.<tailnet>.ts.net` | full admin dashboard | Tailscale identity + ACL; new-api admin login |
+| 3. Public website `https://blanceai.com` | landing page, customer console, and only the customer self-service endpoints listed in `compose/edge-proxy/default.conf` (`$web_api_allowed`) | customer login; endpoint allowlist; stricter sign-in rate limit; CSP |
+
+Door 3 was added for the customer console. Settings, channels, user administration,
+redemption-code administration and the setup endpoint are not on its allowlist: they
+answer 404 there and stay on door 2.
 
 | Path on the VM | What |
 | --- | --- |
@@ -160,6 +170,20 @@ make verify      # all checks
 Before commercial traffic: confirm that your agreement with each upstream provider
 permits serving their API to your customers in this way. This kit assumes first-party,
 paid accounts used within the provider's terms.
+
+### 1.6b Public website and customer console
+
+1. Cloudflare: route the website hostname to `http://edge-proxy:8080`
+   (`compose/cloudflared/README-cloudflare-setup.md` section 3b).
+2. `WEB_HOSTNAME` in `.env` is the website hostname (default `blanceai.com`). Re-run
+   bootstrap once so `SESSION_COOKIE_TRUSTED_URL` contains `https://<WEB_HOSTNAME>`, then
+   `make restart SERVICE=new-api`.
+3. Edit `web/config.js` in the repository (brand, API base URL, support address, currency)
+   and push to `main`.
+4. In the admin dashboard decide how customers get accounts and credit (section 11.2).
+
+✅ Expected: `https://blanceai.com` shows the landing page, `https://blanceai.com/console/`
+shows the sign-in page, and `make verify` passes checks 12 and 13.
 
 ### 1.7 Close public SSH (last step) and break-glass
 
@@ -483,7 +507,7 @@ Notes:
 ## 9. Verification matrix (`make verify`)
 
 `scripts/verify.sh` prints PASS / FAIL / WARN per check and exits non-zero on any FAIL.
-`make verify-local` runs checks 1, 2, 7, 9 (and 11 as a warning).
+`make verify-local` runs checks 1, 2, 7, 9, 12 (and 11 as a warning).
 
 | # | Check | PASS means |
 | --- | --- | --- |
@@ -499,6 +523,9 @@ Notes:
 | 10 | reserved IP | current egress IP equals `RESERVED_PUBLIC_IP` |
 | 11 | image pins | all three images are digest-pinned |
 
+| 12 | web door from inside the compose network | landing page, console and `/api/status` answer 200; `/api/option/`, `/api/channel/`, `/api/user/`, `/api/redemption/`, `/api/setup` and `/v1/models` answer 404 |
+| 13 | `https://<WEB_HOSTNAME>/` | landing page 200, `/api/status` 200, `/api/option/` 404 from the internet |
+
 Check 6 proves the configuration. Whether an owner device can actually open the
 dashboard is confirmed by opening it (it also depends on the tailnet ACL).
 
@@ -508,9 +535,10 @@ dashboard is confirmed by opening it (it also depends on the tailnet ACL).
 
 Cloudflare remains the Layer-1 WAF. `edge-proxy` is the second layer, next to the origin:
 
-- **Path allow-list at the origin.** Only `/v1/` is forwarded. The dashboard API
-  (`/api/*`), the setup endpoint and the web UI are unreachable from the public door
-  even if a Cloudflare rule is misconfigured or a second hostname is routed by mistake.
+- **Path allow-list at the origin.** The API door forwards only `/v1/`; the web door
+  forwards only the customer endpoints on its allowlist. The admin API, the setup
+  endpoint and new-api's own web UI are unreachable from the internet even if a
+  Cloudflare rule is misconfigured.
 - **Survives origin-targeted scanning.** Probes that do get through the edge (`/.env`,
   `/wp-login.php`, ...) are closed without a response and never reach the Go process.
 - **Rate shaping close to the origin**, keyed on the real client IP, independent of the
@@ -568,7 +596,73 @@ a Go binary, SQLite and nginx, neither is needed.
 
 ### What CI does on a push to `main`
 
-`sync kit → preflight → backup → pull pinned images → nginx -t → compose up --wait →
-nginx reload → verify`, on the VM, under concurrency group `production`. A config-only
+`sync kit (including web/) → preflight → backup → pull missing images → nginx -t →
+compose up --wait → nginx reload → verify`, on the VM, under concurrency group `production`. A config-only
 change reloads nginx gracefully and does not restart new-api. Pull requests run
 `lint.yml` on GitHub-hosted runners and never touch the VM.
+
+## 11. Public website and customer console
+
+### 11.1 What it is and how to change it
+
+Everything in `web/` is plain HTML, CSS and JavaScript with no build step. A push to
+`main` syncs it to `/opt/newapi/web/`, and nginx serves the new files at once (no
+restart, no reload).
+
+| To change | Edit |
+| --- | --- |
+| Brand name, logo, accent colour, light/dark default | `web/config.js` → `brand`, `theme` |
+| API base URL shown in code samples | `web/config.js` → `links.apiBaseUrl` |
+| Support e-mail, sales / "buy credit" link, status page, legal links | `web/config.js` → `links` |
+| Displayed currency (for example rupiah) | `web/config.js` → `currency` |
+| Hide sign-up links, playground, "forgot password" | `web/config.js` → `features` |
+| Billing note and top-up pack buttons | `web/config.js` → `billing` |
+| Hero title, subtitle, FAQ | `web/config.js` → `landing`, or the text in `web/index.html` |
+| Any other landing copy or section | `web/index.html` |
+| Colours, spacing, fonts | tokens at the top of `web/assets/css/base.css` |
+| Terms and Privacy | `web/terms.html`, `web/privacy.html` (drafts: have them reviewed) |
+
+Pages: `/` landing, `/console/` customer console (overview, API keys, usage, billing,
+models & pricing, playground, quickstart, settings), `/terms.html`, `/privacy.html`.
+
+### 11.2 Gateway settings that the console depends on
+
+Set these in the admin dashboard (door 2). Labels can differ slightly between versions.
+
+| Goal | Setting |
+| --- | --- |
+| Let customers sign up themselves | Settings → System: password registration on. Off = you create accounts under Users, and the console shows "Sign-up is closed" |
+| Stop bots on a public sign-up form | Settings → System: enable Cloudflare Turnstile (site key + secret). The console shows the widget automatically |
+| Require a verified e-mail, enable "forgot password" | Settings → System: SMTP + e-mail verification; then `features.passwordReset: true` in `web/config.js` and set the server address to `https://<WEB_HOSTNAME>` so reset links open the console |
+| Credit a new account receives | Settings → Operation: quota for new users (0 = must top up first) |
+| Sell credit with top-up codes | Confirm the payment compliance terms (Settings → payment), then Redemption codes → create codes; customers redeem them under Billing |
+| Prices shown on the landing page and in the console | Settings → Group & Model Pricing (a model without a price cannot be called) |
+
+Quota arithmetic: 500,000 units = 1 USD. A 10 USD top-up code is `5000000`.
+
+### 11.3 What the public door exposes
+
+- The allowlist is the `map ... $web_api_allowed` block in
+  `compose/edge-proxy/default.conf`: one line per `METHOD path`. Adding a line publishes
+  an endpoint to the internet; review such a change like code.
+- An administrator can sign in at the public console (it is the same user database),
+  but every admin endpoint answers 404 there. Still: give the admin account a long
+  unique password and a username that is not `root` or `admin`.
+- new-api itself limits sign-in, sign-up and top-up attempts to 20 per 20 minutes per
+  IP address; nginx adds 20 per minute per IP on the sign-in routes. A customer who hits
+  the limit sees "Too many requests" and can retry later.
+- The console keeps the short-lived access token in memory only. The refresh cookie is
+  HttpOnly, Secure and limited to `/api/user/auth`. Nothing secret is stored in
+  `localStorage`.
+- Online payment (Stripe and similar) is not wired up: its callback endpoints are not
+  on the allowlist. Credit is added with top-up codes or by an administrator.
+
+### 11.4 Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Console shows the sign-in page again after every reload | `https://<WEB_HOSTNAME>` missing from `SESSION_COOKIE_TRUSTED_URL` | re-run bootstrap, `make restart SERVICE=new-api` |
+| Landing page 403 | website files not world-readable (copied by hand) | let CI or `scripts/deploy-sync.sh` copy them |
+| Pricing table says "shown in the console after you sign in" | the gateway requires sign-in for pricing, or no model has a price | admin dashboard → pricing settings |
+| "Top-up codes are not switched on yet" | payment compliance not confirmed in the admin dashboard | section 11.2 |
+| A console action answers "Not found." | the endpoint is not on the allowlist | add it to `$web_api_allowed` deliberately, or do it in the admin dashboard |

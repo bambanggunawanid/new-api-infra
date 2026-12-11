@@ -65,7 +65,15 @@ run_rsync() {
   # (operator, CI runner) deploy into the same group-owned tree.
   rsync --recursive --links --perms --checksum --delete --omit-dir-times \
     --no-owner --no-group --chmod=D2770,Fg-w,Fo-rwx \
-    "${args[@]}" "${from}/" "${to}/"
+    "${args[@]}" --exclude=/web/ "${from}/" "${to}/"
+  # web/ is the public website. nginx serves it as an unprivileged user inside the
+  # edge-proxy container, so these files (and only these) are world-readable.
+  if [[ -d "${from}/web" ]]; then
+    mkdir -p "${to}/web"
+    rsync --recursive --links --perms --checksum --delete --omit-dir-times \
+      --no-owner --no-group --chmod=D2775,F644 \
+      "${from}/web/" "${to}/web/"
+  fi
 }
 
 have rsync || die "rsync is not installed - run: sudo bash scripts/bootstrap.sh"

@@ -37,8 +37,8 @@ help: ## Show this help
 
 init: ## Check prerequisites and .env, validate the compose file, pull images
 	@$(SCRIPTS)/preflight.sh
-	@$(COMPOSE) pull --quiet
-	@echo "[newapi] images pulled. Next: make deploy"
+	@$(COMPOSE) pull --quiet --policy missing
+	@echo "[newapi] images present. Next: make deploy"
 
 up: ## Start (or converge) the stack and wait until every container is healthy
 	@$(SCRIPTS)/preflight.sh
@@ -91,7 +91,9 @@ backup-before-deploy: ## Pre-deploy backup; skipped when a snapshot from the las
 
 deploy: backup-before-deploy ## Pull pinned images, validate the edge config, converge, reload nginx
 	@$(SCRIPTS)/preflight.sh
-	@$(COMPOSE) pull --quiet
+	@# Only images that are not on disk yet are pulled: a digest-pinned image never needs
+	@# the registry again, so a Docker Hub outage or rate limit cannot block a deploy.
+	@$(COMPOSE) pull --quiet --policy missing
 	@echo "[newapi] validating compose/edge-proxy/default.conf"
 	@EDGE_IMAGE="$$($(COMPOSE) config --images | grep -E '^nginx[:@]' | head -n 1)"; \
 	  docker run --rm --network none --tmpfs /var/log/edge -e NGINX_ENTRYPOINT_QUIET_LOGS=1 \
@@ -121,6 +123,7 @@ pins: ## Show current pins, LAST_GOOD_TAG and running images
 upgrade: ## Upgrade one image: make upgrade SERVICE=new-api [TAG=v1.2.3]
 	@test -n "$(SERVICE)" || { echo "usage: make upgrade SERVICE=new-api|edge-proxy|cloudflared [TAG=<tag>]" >&2; exit 2; }
 	@$(SCRIPTS)/pin-tag.sh float $(SERVICE) $(TAG)
+	@$(COMPOSE) pull --quiet $(SERVICE)
 	@$(MAKE) --no-print-directory deploy
 	@$(SCRIPTS)/pin-tag.sh pin
 	@$(MAKE) --no-print-directory verify || { echo "[newapi] verify FAILED after the upgrade. To go back: make rollback" >&2; exit 1; }
