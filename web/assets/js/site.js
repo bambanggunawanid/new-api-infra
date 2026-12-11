@@ -151,10 +151,12 @@ export async function copyText(text) {
 export function money(usd, { precise = false } = {}) {
   const { symbol, rate, decimals } = config.currency;
   const value = (Number(usd) || 0) * (Number(rate) || 1);
-  let digits = Number.isInteger(decimals) ? decimals : 2;
-  // Per-request costs are tiny: show enough digits to be non-zero.
-  if (precise && value !== 0 && Math.abs(value) < 1) digits = Math.max(digits, Math.abs(value) < 0.01 ? 6 : 4);
-  const text = Math.abs(value).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const digits = Number.isInteger(decimals) ? decimals : 2;
+  // Per-request costs are tiny: allow extra digits so they are not shown as zero, but
+  // never pad with zeros ($0.50 stays $0.50, $0.476 keeps its third digit).
+  let maxDigits = digits;
+  if (precise && value !== 0 && Math.abs(value) < 1) maxDigits = Math.max(digits, Math.abs(value) < 0.01 ? 6 : 4);
+  const text = Math.abs(value).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: maxDigits });
   return `${value < 0 ? "-" : ""}${symbol}${text}`;
 }
 
