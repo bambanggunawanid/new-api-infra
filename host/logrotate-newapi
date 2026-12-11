@@ -1,0 +1,28 @@
+# Installed to /etc/logrotate.d/newapi by scripts/bootstrap.sh (re-run bootstrap after editing).
+
+# edge-proxy JSON access log: 14 days. nginx reopens its log files on USR1.
+/opt/newapi/logs/edge-proxy/*.log {
+    daily
+    rotate 14
+    dateext
+    missingok
+    notifempty
+    compress
+    delaycompress
+    nocreate
+    sharedscripts
+    postrotate
+        /usr/bin/docker kill --signal=USR1 newapi-edge-proxy >/dev/null 2>&1 || true
+    endscript
+}
+
+# Backup run log (appended to by scripts/backup.sh).
+/opt/newapi/logs/backup.log {
+    su root newapi
+    monthly
+    rotate 12
+    missingok
+    notifempty
+    compress
+    copytruncate
+}

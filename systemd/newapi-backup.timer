@@ -1,0 +1,13 @@
+# Installed to /etc/systemd/system by scripts/bootstrap.sh (re-run bootstrap after editing).
+[Unit]
+Description=Daily new-api backup at 02:30 Asia/Jakarta
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 Asia/Jakarta
+# Run a missed backup right after boot if the VM was down at 02:30.
+Persistent=true
+AccuracySec=1min
+Unit=newapi-backup.service
+
+[Install]
+WantedBy=timers.target

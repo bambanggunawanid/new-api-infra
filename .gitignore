@@ -1,0 +1,21 @@
+# Secrets and server-side state never belong in git.
+.env
+.env.*
+!.env.example
+
+# Runtime directories that exist only on the server (/opt/newapi).
+/data/
+/backup/
+/logs/
+/rclone/
+/.rollback/
+/LAST_GOOD_TAG
+/PIN_HISTORY
+/.newapi-deploy-root
+
+# rclone configs and database files, wherever they turn up.
+rclone.conf
+*.db
+*.db-wal
+*.db-shm
+*.db.gz

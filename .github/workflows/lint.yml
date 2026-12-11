@@ -1,0 +1,76 @@
+---
+# Static checks for pull requests. Runs on GitHub-hosted runners ON PURPOSE:
+# pull-request code must never execute on the production VM's self-hosted runner.
+
+name: lint
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: yamllint, compose config, shellcheck, nginx -t
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: .env must be ignored and must not be tracked
+        run: |
+          set -euo pipefail
+          git check-ignore -q .env \
+            || { echo "::error::.env is not covered by .gitignore"; exit 1; }
+          tracked="$(git ls-files -- '.env' '.env.*' 'rclone.conf' '*.db' '*.db.gz' | grep -vx '.env.example' || true)"
+          if [ -n "${tracked}" ]; then
+            echo "::error::secret or state files are tracked by git:"
+            echo "${tracked}"
+            exit 1
+          fi
+
+      - name: yamllint
+        run: |
+          set -euo pipefail
+          command -v yamllint >/dev/null || pipx install yamllint
+          yamllint --strict .
+
+      - name: docker compose config
+        run: |
+          set -euo pipefail
+          SESSION_SECRET=lint TUNNEL_TOKEN=lint \
+            docker compose --env-file .env.example -f compose/docker-compose.yml config -q
+
+      - name: No container port may be published beyond 127.0.0.1
+        run: |
+          set -euo pipefail
+          published="$(SESSION_SECRET=lint TUNNEL_TOKEN=lint \
+            docker compose --env-file .env.example -f compose/docker-compose.yml config --format json \
+            | jq -r '.services | to_entries[] | .key as $svc | (.value.ports // [])[]
+                     | select((.host_ip // "") != "127.0.0.1") | "\($svc): \(.host_ip // "0.0.0.0"):\(.published)"')"
+          if [ -n "${published}" ]; then
+            echo "::error::ports published on a non-loopback address:"
+            echo "${published}"
+            exit 1
+          fi
+
+      - name: shellcheck
+        run: |
+          set -euo pipefail
+          bash -n scripts/*.sh
+          shellcheck -x scripts/*.sh
+
+      - name: nginx -t (edge-proxy config)
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --tmpfs /var/log/edge \
+            -v "${PWD}/compose/edge-proxy:/etc/nginx/conf.d:ro" nginx:stable-alpine nginx -t
