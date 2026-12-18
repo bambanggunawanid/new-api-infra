@@ -16,7 +16,7 @@ admin    owner device -> Tailscale -> tailscale serve -> 127.0.0.1:3000 (admin d
 | `docs/RUNBOOK.md` | day-0 go-live, operations, rotations, restore, incident template |
 | `compose/cloudflared/README-cloudflare-setup.md` | Cloudflare console walkthrough |
 | `.env.example` | every server-side variable, commented |
-| `web/config.js` | brand, colours, links and currency of the website and console |
+| `web/config.js` | brand, links, rupiah rate and spend-cap defaults of the website and console |
 | `make help` | all operator commands |
 
 ## Layout
@@ -41,7 +41,7 @@ admin    owner device -> Tailscale -> tailscale serve -> 127.0.0.1:3000 (admin d
 │   ├── config.js                 the one file to edit to rebrand or re-point the site
 │   ├── index.html                landing page (terms.html, privacy.html, 404.html)
 │   ├── console/                  customer console: keys, usage, billing, models, playground
-│   └── assets/                   design tokens, styles, shared scripts
+│   └── assets/                   design tokens, styles, shared scripts, self-hosted fonts
 ├── systemd/                      newapi-backup.service + .timer (02:30 Asia/Jakarta)
 ├── host/                         logrotate rule, Tailscale ACL snippet
 ├── .github/workflows/

@@ -1,186 +1,801 @@
-/* BlanceAI design tokens and shared components (landing page + console).
-   Rebrand: set theme.accent / theme.accentDark in /config.js, or edit the tokens here. */
+/* ==========================================================================
+   BlanceAI design system: fonts, tokens, reset and every shared component.
+   Loaded by every page, before landing.css or console.css.
+   Contract for the other stylesheets: see the section list below. Do not
+   restate these rules elsewhere; add page layout in landing.css / console.css.
 
-:root {
-  color-scheme: light;
-  --bg: #f6f4ef;
-  --surface: #ffffff;
-  --surface-2: #efece5;
-  --border: #e0dcd2;
-  --border-strong: #c9c4b7;
-  --text: #16181d;
-  --text-2: #565a64;
-  --text-3: #868a93;
-  --accent: #0b7d55;
-  --accent-ink: #ffffff;
-  --danger: #c2352d;
-  --warning: #a86a12;
-  --good: #0b7d55;
-  --series-1: #257de0;
-  --grid: #e9e5dc;
-  --code-bg: #14161b;
-  --code-text: #e9e7e2;
-  --code-dim: #8d919b;
-  --shadow: 0 1px 2px rgba(22, 24, 29, 0.05), 0 10px 30px rgba(22, 24, 29, 0.07);
-  --radius: 14px;
-  --radius-sm: 9px;
-  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+   Sections
+     1 fonts            8 segmented, tabs      15 pager
+     2 tokens           9 chips, filters       16 dialog, sheet, menu, tooltip
+     3 reset           10 budget meter         17 message, banner, confirmation
+     4 text helpers    11 state marks          18 empty, loading, error
+     5 brand mark      12 key rows             19 code surface
+     6 buttons         13 figures, band        20 motion
+     7 forms           14 tables, receipt      21 touch sizes, forced colours
+
+   Rules of the house: no inline styles anywhere (CSP), no CSS nesting, no
+   light-dark(), no pills (border-radius is 0, 2, 4, 6 or 10 px), one shadow.
+   ========================================================================== */
+
+/* ---------- 1. fonts ---------- */
+@font-face{font-family:"Schibsted Grotesk";font-style:normal;font-weight:400 900;font-display:swap;
+  src:url("/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2") format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+/* The rupiah fix. Schibsted's tabular-figures feature also widens "." "," ":" to a full
+   figure ("Rp 48 . 200"). "BA Punct" holds only those three glyphs, cut from the same font
+   with the feature removed. It is first in --font-num, so digits stay tabular and the
+   separators stay tight. It is applied through .num only. */
+@font-face{font-family:"BA Punct";font-style:normal;font-weight:400 900;font-display:swap;
+  src:url("/assets/fonts/schibsted-grotesk-punct-wght-normal.woff2") format("woff2");
+  unicode-range:U+2C,U+2E,U+3A}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:400;font-display:swap;
+  src:url("/assets/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:swap;
+  src:url("/assets/fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2")}
+/* metric-matched fallback: the swap does not move text */
+@font-face{font-family:"BA Fallback";src:local("Roboto"),local("Arial"),local("Helvetica Neue");
+  size-adjust:104.6%;ascent-override:93.5%;descent-override:24.7%;line-gap-override:0%}
+
+/* ---------- 2. tokens ---------- */
+:root{
+  --font:"Schibsted Grotesk","BA Fallback",system-ui,sans-serif;
+  --font-num:"BA Punct","Schibsted Grotesk","BA Fallback",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"Courier New",monospace;
+
+  /* space: 4 px unit */
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s6:24px;--s8:32px;--s12:48px;--s16:64px;--s24:96px;--s32:128px;
+  /* radius: hard edges; meters, bands and tables have none */
+  --r-control:4px;--r-plate:6px;--r-dialog:10px;
+  /* containers */
+  --wrap:1200px;--gutter:24px;
+  /* motion */
+  --t-press:100ms;--t-move:160ms;--t-layer:240ms;--t-count:400ms;--t-fill:520ms;
+  --ease:cubic-bezier(.2,.7,.2,1);--ease-exit:ease-in;
+
+  color-scheme:light;
+  /* grounds */
+  --paper:#FBFBFC;        /* page, console content */
+  --sunk:#F3F5F8;         /* console sidebar, dialog foot, row hover */
+  --band:#EEF1F5;         /* the band; selected row; open receipt */
+  --surface:#FFFFFF;      /* inputs, menus, dialogs */
+  --track:#E3E7ED;        /* meter track, skeleton (decorative) */
+  /* lines */
+  --rule:#DCE0E7;         /* hairline between rows (decorative) */
+  --rule-2:#BCC3CE;       /* group separators, minor ticks (decorative) */
+  --edge:#737E8D;         /* control borders, major ticks, hatch, chart baseline (3:1) */
+  /* text */
+  --ink:#0E1930;
+  --ink-2:#404B5E;
+  --ink-3:#5B6677;
+  /* action = brand (the only hue config.js may replace) */
+  --action:#1747C2;
+  --action-hover:#113597;
+  --action-tint:#E5ECFB;
+  --on-action:#FFFFFF;
+  /* the cap you chose */
+  --mark:#FFE94F;
+  --on-mark:#0E1930;
+  --on-mark-2:#404B5E;    /* the small "Rp" on the highlighter */
+  /* budget states */
+  --within:var(--ink);
+  --near:#B76A00;         /* fill, mark */
+  --near-text:#874E00;
+  --stop:#C62D21;         /* fill, stamp border */
+  --stop-text:#B02318;
+  --on-stop:#FFFFFF;
+  --paused:var(--ink-3);
+  /* the cap tick and the limit line */
+  --limit:var(--ink);
+  /* danger = stop */
+  --danger:var(--stop);
+  --danger-hover:#B6291E;
+  --danger-text:var(--stop-text);
+  --on-danger:var(--on-stop);
+  /* charts */
+  --series:#66728C;
+  --series-today:var(--ink);
+  /* focus */
+  --focus:var(--action);
+  /* code surface: dark in both themes */
+  --code-bg:#0D1320;
+  --code-rule:#232C3D;
+  --code-text:#DDE3EE;
+  --code-dim:#8E9BB0;
+  --code-add:#9CBBFF;
+  --code-add-bg:#172338;
+  --code-focus:#9CBBFF;
+  /* floating layers */
+  --shadow-float:0 0 0 1px var(--rule-2),0 14px 36px rgba(14,25,48,.18);
+  --backdrop:rgba(14,25,48,.45);
+  /* the ground a meter stands on; surfaces below reset it (band, dialog, menu) */
+  --ground:var(--paper);
+}
+/* DARK. The same block twice: once for "System" (no data-theme attribute), once for an
+   explicit choice. Keep the two copies identical. */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark;
+  --paper:#141A24;  --sunk:#0F141C;  --band:#1D2532;  --surface:#222B3A;  --track:#2B3545;
+  --rule:#2A3443;   --rule-2:#3D495A; --edge:#77839A;
+  --ink:#E8ECF2;    --ink-2:#B3BCC9;  --ink-3:#929DAD;
+  --action:#8DB4FF; --action-hover:#AFCBFF; --action-tint:#1E2D4D; --on-action:#0F141C;
+  --mark:#F4E04D;   --on-mark:#141A24; --on-mark-2:#3A4352;
+  --near:#E2A336;   --near-text:#F0B95F;
+  --stop:#F0645C;   --stop-text:#FF938A; --on-stop:#141A24; --danger-hover:#F2756E;
+  --series:#8793A8;
+  --code-bg:#0C1119;
+  --shadow-float:0 0 0 1px var(--rule-2),0 14px 36px rgba(0,0,0,.55);
+  --backdrop:rgba(0,0,0,.6);
+}}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --paper:#141A24;  --sunk:#0F141C;  --band:#1D2532;  --surface:#222B3A;  --track:#2B3545;
+  --rule:#2A3443;   --rule-2:#3D495A; --edge:#77839A;
+  --ink:#E8ECF2;    --ink-2:#B3BCC9;  --ink-3:#929DAD;
+  --action:#8DB4FF; --action-hover:#AFCBFF; --action-tint:#1E2D4D; --on-action:#0F141C;
+  --mark:#F4E04D;   --on-mark:#141A24; --on-mark-2:#3A4352;
+  --near:#E2A336;   --near-text:#F0B95F;
+  --stop:#F0645C;   --stop-text:#FF938A; --on-stop:#141A24; --danger-hover:#F2756E;
+  --series:#8793A8;
+  --code-bg:#0C1119;
+  --shadow-float:0 0 0 1px var(--rule-2),0 14px 36px rgba(0,0,0,.55);
+  --backdrop:rgba(0,0,0,.6);
+}
+@media (max-width:640px){:root{--gutter:16px}}
+
+/* ---------- 3. reset ---------- */
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.55;
+  font-weight:400;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-variant-ligatures:none}
+h1,h2,h3,h4,p,ul,ol,dl,dd,figure,blockquote{margin:0}
+h1,h2{text-wrap:balance}
+ul,ol{padding:0;list-style:none}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed}
+img,svg{display:block}
+img{max-width:100%}
+table{border-collapse:separate;border-spacing:0;width:100%}
+th{font-weight:inherit;text-align:left}
+hr{border:0;border-top:1px solid var(--rule);margin:0}
+[hidden]{display:none!important}
+/* Focus. Declared early on purpose: components keep their own radius. Never remove the
+   outline without a replacement. */
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:2px}
+::selection{background:var(--action-tint);color:var(--ink)}
+
+/* ---------- 4. text helpers ---------- */
+/* .num goes on EVERY element whose text is a number (money, counts, %, dates in tables). */
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.mono,code,pre,kbd{font-family:var(--mono);font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+code{font-size:.92em}
+.muted{color:var(--ink-2)}
+.quiet{color:var(--ink-3)}
+.small{font-size:14px;line-height:1.5}
+.label{font-size:13px;line-height:1.4;font-weight:500;color:var(--ink-3)}
+.note{font-size:12.5px;line-height:1.4;color:var(--ink-3)}
+.nowrap{white-space:nowrap}
+.wrap-any{overflow-wrap:anywhere}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+.skip{position:absolute;left:8px;top:-64px;z-index:100;background:var(--ink);color:var(--paper);padding:8px 12px;border-radius:var(--r-control);font-size:14px;font-weight:550}
+.skip:focus{top:8px}
+
+/* ---------- 5. brand mark ---------- */
+.brand{display:inline-flex;align-items:center;gap:10px;font-weight:650;font-size:18px;line-height:1;letter-spacing:-.02em;color:var(--ink);white-space:nowrap}
+.mark{width:28px;height:28px;flex:none}
+img.mark{object-fit:contain}
+/* light: an ink tick standing on a highlighter stroke */
+.mark-bar{fill:var(--ink)}
+.mark-hl{fill:var(--mark)}
+.mark-tick{fill:var(--ink)}
+/* dark: the tick itself is the highlighter */
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .mark-hl{fill:none}
+  :root:not([data-theme="light"]) .mark-tick{fill:var(--mark)}
+}
+:root[data-theme="dark"] .mark-hl{fill:none}
+:root[data-theme="dark"] .mark-tick{fill:var(--mark)}
+/* one-colour version (print, embossing) */
+.mark-mono .mark-bar,.mark-mono .mark-tick{fill:currentColor}
+.mark-mono .mark-hl{fill:none}
+
+/* ---------- 6. buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;
+  border:1px solid var(--edge);border-radius:var(--r-control);background:transparent;color:var(--ink);
+  font-weight:550;font-size:14px;line-height:1;white-space:nowrap;text-decoration:none;cursor:pointer}
+.btn:hover{border-color:var(--ink)}
+.btn-primary{background:var(--action);border-color:var(--action);color:var(--on-action)}
+.btn-primary:hover{background:var(--action-hover);border-color:var(--action-hover)}
+.btn-quiet{border-color:transparent;color:var(--ink-2)}
+.btn-quiet:hover{border-color:var(--edge);color:var(--ink)}
+.btn-danger{background:var(--danger);border-color:var(--danger);color:var(--on-danger)}
+.btn-danger:hover{background:var(--danger-hover);border-color:var(--danger-hover)}
+.btn-sm{height:32px;padding:0 12px;font-size:13px}
+.btn-lg{height:48px;padding:0 20px;font-size:16px}
+.btn-block{display:flex;width:100%}
+.btn:disabled,.btn[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+.btn[aria-busy="true"]{cursor:progress}
+/* on the code surface (landing quickstart band) */
+.btn-on-code{background:var(--code-text);border-color:var(--code-text);color:var(--code-bg)}
+.btn-on-code:hover{background:#FFFFFF;border-color:#FFFFFF}
+.btn-on-code:focus-visible{outline-color:var(--code-focus)}
+
+.icon-btn{display:inline-grid;place-items:center;flex:none;width:40px;height:40px;padding:0;border:1px solid transparent;
+  border-radius:var(--r-control);background:none;color:var(--ink-2);cursor:pointer}
+.icon-btn:hover,.icon-btn[aria-expanded="true"]{border-color:var(--edge);color:var(--ink)}
+.icon-btn-sm{width:32px;height:32px}
+.icon{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:square;stroke-linejoin:miter}
+.icon .f{fill:currentColor;stroke:none}
+
+.link,.link-btn{color:var(--action);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;cursor:pointer}
+.link:hover,.link-btn:hover{color:var(--action-hover)}
+.link-btn{position:relative;display:inline;padding:0;border:0;background:none;white-space:nowrap}
+/* the target is at least 24 x 24 px without moving the text (44 px on touch, section 21) */
+.link-btn::after{content:"";position:absolute;left:-4px;right:-4px;top:50%;height:24px;transform:translateY(-50%)}
+.link-btn:disabled{opacity:.45;cursor:not-allowed}
+/* a control inside machine text is still set in the sans */
+.mono .link-btn,.mono .btn,.mono .chip,.code-line .link-btn,pre .link-btn{font-family:var(--font)}
+
+/* ---------- 7. forms ---------- */
+.field{display:block;margin-bottom:var(--s6)}
+.field:last-child{margin-bottom:0}
+.field > label,.field-label{display:block;font-size:13px;line-height:1.4;font-weight:600;margin-bottom:6px}
+/* a label with a link at the right end of its line ("Forgot password"). The link follows
+   the control in the document, so Tab goes from field to field; the grid sets it beside
+   the label. */
+.field-split{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--s3);align-items:baseline}
+.field-split:not(:has(.input-full)){max-width:420px}
+.field-split > *{grid-column:1/-1}
+.field-split > label{grid-column:1;grid-row:1}
+.field-split > .label-end{grid-column:2;grid-row:1;font-size:13px;line-height:1.4}
+.input,.select{display:block;width:100%;max-width:420px;height:40px;padding:0 12px;border:1px solid var(--edge);
+  border-radius:var(--r-control);background:var(--surface);color:var(--ink);font-size:14px;line-height:1.4}
+.input:hover,.select:hover{border-color:var(--ink)}
+.input::placeholder{color:var(--ink-3);opacity:1}
+.input[readonly],.input:disabled,.select:disabled{background:var(--sunk);color:var(--ink-2)}
+.input:disabled,.select:disabled{border-color:var(--rule-2);cursor:not-allowed}
+textarea.input{height:auto;min-height:80px;padding:8px 12px;line-height:1.5;resize:vertical}
+.input.mono{font-size:13px}
+.input-full{max-width:none}
+.help{font-size:13px;line-height:1.45;color:var(--ink-2);margin-top:6px}
+.error{font-size:13px;line-height:1.45;color:var(--stop-text);margin-top:6px}
+.field.is-invalid .input,.field.is-invalid .select,.input[aria-invalid="true"],.select[aria-invalid="true"]{
+  border-color:var(--stop);box-shadow:inset 0 0 0 1px var(--stop)}
+/* a text button inside the field ("Show" / "Hide") */
+.input-wrap{position:relative;display:block;max-width:420px}
+.input-wrap .input{padding-right:64px}
+.input-end{position:absolute;right:12px;top:0;height:40px;display:inline-flex;align-items:center;font-size:13px;font-weight:500}
+/* an input with a button beside it ("Send code", "Redeem") */
+.input-row{display:flex;gap:var(--s2);max-width:420px}
+.input-row .input{flex:1 1 auto;min-width:0}
+.input-row .btn{flex:none}
+
+/* select: a native select in the input's box with an inline chevron over its right end */
+.select-wrap{position:relative;display:block;width:100%;max-width:420px}
+.select{appearance:none;-webkit-appearance:none;padding-right:32px;cursor:pointer;text-overflow:ellipsis}
+.select-chev{position:absolute;right:12px;top:50%;margin-top:-5px;width:10px;height:10px;pointer-events:none;fill:none;stroke:currentColor;stroke-width:1.5}
+
+/* checkbox and radio: native inputs, the whole label is the target */
+.check{display:flex;align-items:center;gap:10px;min-height:40px;font-size:14px;cursor:pointer}
+.check input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--action)}
+.check > span{min-width:0;overflow-wrap:anywhere}
+.checklist{max-height:220px;overflow:auto;border:1px solid var(--edge);border-radius:var(--r-control);padding:var(--s1) var(--s3);max-width:420px;background:var(--surface)}
+.checklist-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s3);max-width:420px;margin-bottom:6px;font-size:13px}
+/* in a dialog the list takes the width of the body */
+.dialog .checklist,.dialog .checklist-head{max-width:none}
+
+/* the cap input: the largest control in its dialog */
+.cap-field{display:block}
+.cap-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s3);font-size:13px;line-height:1.4}
+.cap-head label{font-weight:600}
+/* 10 px above: the focus ring (2 px, 4 px off) must not touch the label */
+.cap-input{display:flex;align-items:baseline;gap:10px;margin:10px 0 var(--s3);padding-bottom:2px;border-bottom:2px solid var(--edge)}
+.cap-input:focus-within{outline:2px solid var(--focus);outline-offset:4px;border-radius:2px;border-bottom-color:var(--action)}
+.cap-rp{flex:none;font-size:22px;line-height:1;font-weight:500;color:var(--ink-3)}
+.cap-input input{flex:1 1 auto;min-width:0;width:100%;border:0;border-radius:0;background:none;padding:0;color:var(--ink);
+  font-family:var(--font-num);font-variant-numeric:tabular-nums;font-size:44px;line-height:1.1;font-weight:500;letter-spacing:-.035em;outline:none}
+.cap-field.is-invalid .cap-input{border-bottom-color:var(--stop)}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:var(--s4)}
+@media (max-width:640px){
+  .presets{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s2)}
+  .presets .chip{justify-content:center;padding:0 var(--s2)}
+}
+@media (min-width:360px) and (max-width:640px){
+  .presets:has(> :nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.cap-preview{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px var(--s3);font-size:13px;line-height:1.5}
+.cap-zero{color:var(--ink-3)}
+.cap-flag{margin-left:auto;margin-right:calc(12% + 8px);font-weight:600;white-space:nowrap}
+.cap-preview .k-meter{flex:0 0 100%}
+
+/* ---------- 8. segmented control, tabs ---------- */
+.seg{display:inline-flex;max-width:100%;border:1px solid var(--edge);border-radius:var(--r-control);overflow:hidden;vertical-align:middle}
+.seg > button,.seg > a{display:inline-flex;align-items:center;justify-content:center;height:30px;padding:0 12px;border:0;background:none;
+  font-size:13px;line-height:1;font-weight:500;color:var(--ink-2);white-space:nowrap;cursor:pointer}
+.seg > button + button,.seg > a + a{border-left:1px solid var(--edge)}
+.seg > button:hover,.seg > a:hover{color:var(--ink)}
+.seg > [aria-pressed="true"],.seg > [aria-current="true"],.seg > [aria-checked="true"]{background:var(--action-tint);color:var(--ink);box-shadow:inset 0 -2px 0 var(--action)}
+.seg > :focus-visible{outline-offset:-2px}
+.seg-block{display:flex;width:100%}
+.seg-block > *{flex:1 1 0;min-width:0}
+@media (max-width:640px){
+  /* a segmented control alone in its row stretches */
+  .seg-stretch{display:flex;width:100%}
+  .seg-stretch > *{flex:1 1 0;min-width:0;padding:0 6px}
 }
 
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0d0f12;
-  --surface: #15181d;
-  --surface-2: #1c2026;
-  --border: #272c34;
-  --border-strong: #3a414c;
-  --text: #eceae5;
-  --text-2: #a4a8b1;
-  --text-3: #747983;
-  --accent: #3ddc97;
-  --accent-ink: #06281b;
-  --danger: #f0736b;
-  --warning: #e0a94a;
-  --good: #3ddc97;
-  --series-1: #338ced;
-  --grid: #242930;
-  --code-bg: #0a0c0f;
-  --code-text: #e9e7e2;
-  --code-dim: #7d828c;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.35);
+/* tabs on paper (the code surface has its own, section 19). role="tablist" > role="tab" */
+.tabs{display:flex;border-bottom:1px solid var(--rule);overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{position:relative;flex:none;height:40px;padding:0 var(--s4);border:0;background:none;font-size:14px;font-weight:500;color:var(--ink-2);white-space:nowrap;cursor:pointer}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{color:var(--ink);font-weight:600}
+.tab[aria-selected="true"]::after{content:"";position:absolute;left:var(--s4);right:var(--s4);bottom:0;height:2px;background:var(--action)}
+.tab:focus-visible{outline-offset:-2px}
+
+/* ---------- 9. chips, filters ---------- */
+.chip{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--edge);
+  border-radius:var(--r-control);background:transparent;color:var(--ink);font-size:13px;line-height:1;font-weight:500;white-space:nowrap;cursor:pointer}
+.chip:hover{border-color:var(--ink)}
+.chip[aria-pressed="true"],.chip.is-set{background:var(--action-tint);border-color:var(--action);color:var(--ink)}
+/* a chip that wraps a native select; drawn pressed when its value is not the first option */
+.chip-select{padding-right:0}
+.chip-select select{appearance:none;-webkit-appearance:none;align-self:stretch;max-width:220px;border:0;background:none;padding:0 30px 0 0;
+  font:inherit;color:inherit;cursor:pointer;text-overflow:ellipsis;outline:none}
+.chip-select select option{color:initial}
+.chip-select::after{content:"";position:absolute;right:12px;top:50%;width:6px;height:6px;margin-top:-5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);pointer-events:none}
+.chip-select:focus-within{outline:2px solid var(--focus);outline-offset:2px}
+.chip-select:has(option:checked:not(:first-child)){background:var(--action-tint);border-color:var(--action)}
+.filters{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.filters-end{margin-left:auto;display:flex;align-items:center;gap:var(--s3);font-size:13px}
+.filters > .link-btn{font-size:13px;font-weight:500;margin-left:var(--s1)}
+@media (max-width:640px){
+  /* one control per row, all the same width */
+  .filters > .seg{display:flex;width:100%}
+  .filters > .seg > *{flex:1 1 0;min-width:0;padding:0 6px}
+  .filters > .chip{width:100%}
+  .filters > .chip-select select{flex:1 1 auto;min-width:0;max-width:none}
+  .filters > .link-btn{margin-left:0}
 }
 
-*, *::before, *::after { box-sizing: border-box; }
+/* ---------- 10. the budget meter ---------- */
+/* A square-ended bar from zero toward a cap tick, with a hatched stub past the cap.
+   The drawing is an inline SVG whose x and width are percentages (attributes, never
+   styles). Colours come from the state class on the element with role="meter". */
+.k-meter{position:relative;display:flex;align-items:center;min-width:0}
+.meter{display:block;width:100%;overflow:visible}
+.meter rect{shape-rendering:crispEdges}
+.m-track{fill:var(--track)}
+.m-fill{fill:var(--within)}
+.is-near .m-fill{fill:var(--near)}
+.is-reached .m-fill{fill:var(--stop)}
+.is-paused .m-fill,.is-expired .m-fill{fill:var(--paused)}
+.m-cap{fill:var(--limit)}
+.m-gap{fill:var(--ground)}          /* the tick stands in a gap of the local ground */
+.hatch-line{stroke:var(--edge);stroke-width:1}
+.m-tick{fill:var(--rule-2)}
+.m-tick-major{fill:var(--edge)}
+.m-label{font:500 12px var(--font-num);fill:var(--ink-3);font-variant-numeric:tabular-nums}
+.m-label-cap{fill:var(--ink);font-weight:650}
+.m-dim{stroke:var(--ink-2);stroke-width:1;fill:none}
+.m-dim-label{font:600 13px var(--font-num);fill:var(--ink);font-variant-numeric:tabular-nums;
+  paint-order:stroke;stroke:var(--ground);stroke-width:10px;stroke-linejoin:round}
+.m-dim-stop{fill:var(--stop-text)}
+.m-dim-narrow{display:none}
+@media (max-width:640px){
+  .g-odd{display:none}              /* every second scale label */
+  .m-dim-wide{display:none}
+  .m-dim-narrow{display:inline}
+}
+/* the limit line: for an element with the meter's own box (see .keys below, or a
+   padding-free table cell). Draws the 1 px line through the cap tick, top to bottom. */
+.limit-line{position:relative}
+.limit-line::after{content:"";position:absolute;left:88%;top:-1px;bottom:-1px;width:1px;margin-left:-.5px;background:var(--limit);pointer-events:none}
+.ledger > * > tr > .limit-line{padding-left:0;padding-right:0}
 
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+/* ---------- 11. state marks: shape first, word second, colour third ---------- */
+.state{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px;line-height:1.4;white-space:nowrap;color:var(--ink)}
+.state i{flex:none;width:8px;height:8px;background:var(--ink)}
+.state-within i{border-radius:50%}
+.state-near{color:var(--near-text)}
+.state-near i{background:var(--near-text);transform:rotate(45deg)}
+/* the stamp: once per stopped key in a view */
+.state-reached{color:var(--stop-text);border:1.5px solid var(--stop);border-radius:var(--r-control);padding:2px 8px 2px 7px;font-weight:650}
+.state-reached i{background:var(--stop-text)}
+.state-paused,.state-expired{color:var(--ink-3)}
+.state-paused i{background:none;border:1.5px solid var(--ink-3);border-radius:50%}
+.state-expired i{background:none;border:1.5px solid var(--ink-3)}
+.state-nocap i{background:none;border:1.5px solid var(--ink);transform:rotate(45deg)}
 
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font);
-  font-size: 16px;
-  line-height: 1.55;
-  -webkit-font-smoothing: antialiased;
+/* ---------- 12. key rows: each key is a budget instrument ---------- */
+/* .keys is the landing variant (4 columns); add .keys-console for the console (6). */
+.keys{border-top:2px solid var(--ink)}
+.keys-scale,.key{display:grid;grid-template-columns:minmax(170px,1.15fr) 148px minmax(220px,2.5fr) minmax(190px,1.5fr);column-gap:20px;align-items:center}
+/* console, 1280 px and up: the first column holds the masked key and "Reveal" on one line (190 px) */
+.keys-console .keys-scale,.keys-console .key{grid-template-columns:minmax(196px,1.2fr) 128px minmax(172px,2fr) minmax(170px,1.35fr) 84px 140px}
+/* the console meter column is narrow, so the "Cap" label hangs past it: State starts 16 px further in */
+.keys-console .keys-scale > :nth-child(4),.keys-console .k-state{padding-left:var(--s4)}
+.keys-scale{padding:10px 0 8px;border-bottom:1px solid var(--rule);font-size:12.5px;line-height:1.4;font-weight:500;color:var(--ink-3)}
+.scale-head{position:relative;height:16px}
+.scale-head span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.scale-head .s0{left:0;transform:none}
+.scale-head .s80{left:70.4%}
+.scale-head .s100{left:88%;transform:translateX(8px);color:var(--ink);font-weight:650}
+.key{--row-pad:14px;min-height:76px;padding:var(--row-pad) 0;border-bottom:1px solid var(--rule)}
+.key > *{min-width:0}
+.keys .k-meter{align-self:stretch}
+/* every meter is scaled to its own cap, so the caps fall on one line down the list */
+.keys .k-meter::after,.keys .scale-head::after{content:"";position:absolute;left:88%;width:1px;margin-left:-.5px;background:var(--limit);
+  top:calc(-1px - var(--row-pad));bottom:calc(-1px - var(--row-pad));pointer-events:none}
+.keys .scale-head::after{top:-2px;bottom:-9px}
+.key-name{font-weight:600;font-size:15px;line-height:1.35;letter-spacing:-.005em;overflow-wrap:anywhere}
+.key-id{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;margin-top:2px;font-size:12.5px;line-height:1.5;color:var(--ink-3)}
+.key-id .mono{font-size:12.5px;white-space:nowrap}
+.key-id .link-btn{font-size:12.5px;font-weight:500}
+.key-meta{margin-top:1px;font-size:12.5px;line-height:1.45;color:var(--ink-3)}
+.key-used-inline,.only-stack{display:none}
+.key-left{display:block;font-weight:600;font-size:15px;line-height:1.35;white-space:nowrap}
+.key-of{display:block;margin-top:2px;font-size:13px;line-height:1.4;color:var(--ink-3);white-space:nowrap}
+.key-note{margin-top:4px;font-size:13px;line-height:1.4;color:var(--ink-2)}
+.k-used{font-size:13px;line-height:1.5;color:var(--ink-2)}
+.k-used .mono{display:block;color:var(--ink)}
+.k-act{display:flex;align-items:center;justify-content:flex-end;gap:var(--s1)}
+.k-act .btn-sm{min-width:86px}
+.key.is-paused .key-name,.key.is-paused .key-left,.key.is-expired .key-name,.key.is-expired .key-left{color:var(--ink-2)}
+/* a row that was just created or changed holds the band ground for 1.6 s (JS removes the class) */
+.key.is-changed{background:var(--band);--ground:var(--band);box-shadow:-12px 0 0 var(--band),12px 0 0 var(--band)}
+.keys-foot{padding-top:var(--s3);font-size:13px;line-height:1.5;color:var(--ink-3)}
+
+@media (min-width:1101px) and (max-width:1279px){
+  .keys-console .keys-scale,.keys-console .key{grid-template-columns:minmax(150px,1.3fr) 124px minmax(150px,1.4fr) minmax(166px,1.1fr) 140px}
+  .keys-console .k-used{display:none}
+  .keys-console .key-used-inline{display:block}
+}
+/* stacked rows: landing from 1000 px down, console from 1100 px down.
+   line 1 name and state mark; then masked key, meta; the meter full width;
+   "Rp 4.350 left of Rp 50.000" and the action; the state sentence when not within cap.
+   The joining line is dropped; every meter is full width, so the ticks stay aligned. */
+@media (max-width:1000px){
+  .keys .keys-scale{display:none}
+  .keys .k-meter::after{display:none}
+  .keys .key{grid-template-columns:minmax(0,1fr) auto;column-gap:var(--s3);row-gap:10px;align-items:start;min-height:0;padding:var(--s4) 0}
+  .keys .k-name{grid-column:1;grid-row:1}
+  .keys .k-state{display:contents}
+  .keys .k-state .state{grid-column:2;grid-row:1;justify-self:end}
+  .keys .k-meter{grid-column:1/-1;grid-row:2}
+  .keys .k-amt{grid-column:1;grid-row:3;align-self:center;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px}
+  .keys .key-of{margin-top:0}
+  .keys .k-act{grid-column:2;grid-row:3}
+  .keys .k-act .btn-sm{min-width:0}
+  .keys .key-note{grid-column:1/-1;grid-row:4;margin-top:0}
+  .keys .key.is-within .key-note{display:none}
+  .keys .k-used{display:none}
+  .keys .key-used-inline{display:block}
+  .keys .only-stack{display:inline}
+  .keys .only-stack{font-size:13px;color:var(--ink-3)}
+}
+@media (min-width:1001px) and (max-width:1100px){
+  .keys-console .keys-scale{display:none}
+  .keys-console .k-meter::after{display:none}
+  .keys-console .key{grid-template-columns:minmax(0,1fr) auto;column-gap:var(--s3);row-gap:10px;align-items:start;min-height:0;padding:var(--s4) 0}
+  .keys-console .k-name{grid-column:1;grid-row:1}
+  .keys-console .k-state{display:contents}
+  .keys-console .k-state .state{grid-column:2;grid-row:1;justify-self:end}
+  .keys-console .k-meter{grid-column:1/-1;grid-row:2}
+  .keys-console .k-amt{grid-column:1;grid-row:3;align-self:center;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px}
+  .keys-console .key-of{margin-top:0}
+  .keys-console .k-act{grid-column:2;grid-row:3}
+  .keys-console .k-act .btn-sm{min-width:0}
+  .keys-console .key-note{grid-column:1/-1;grid-row:4;margin-top:0}
+  .keys-console .key.is-within .key-note{display:none}
+  .keys-console .k-used{display:none}
+  .keys-console .key-used-inline{display:block}
+  .keys-console .only-stack{display:inline}
+  .keys-console .only-stack{font-size:13px;color:var(--ink-3)}
+}
+/* the narrowest phones: the state mark drops under the key name, so the masked key and
+   "Last used" keep the full width */
+@media (max-width:360px){
+  .keys-console .k-name{grid-column:1/-1}
+  .keys-console .k-state .state{grid-column:1/-1;grid-row:2;justify-self:start}
+  .keys-console .k-meter{grid-row:3}
+  .keys-console .k-amt,.keys-console .k-act{grid-row:4}
+  .keys-console .key-note{grid-row:5}
 }
 
-h1, h2, h3, h4, p { margin: 0; }
-h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.15; }
-a { color: inherit; }
-img, svg { display: block; max-width: 100%; }
-button, input, select, textarea { font: inherit; color: inherit; }
-code, pre, kbd { font-family: var(--mono); }
-[hidden] { display: none !important; }
+/* ---------- 13. figures, the highlighter, the band ---------- */
+/* Display figure: an amount at 20 px or more, small muted currency mark, large digits.
+   Built only by figure() in site.js. Size classes multiply by --fig-scale, which the
+   helper lowers for long amounts through data-len. */
+.fig{--fig-scale:1;display:inline-block;white-space:nowrap}
+.fig[data-len="l"]{--fig-scale:.8}
+.fig[data-len="xl"]{--fig-scale:.66}
+.fig-rp{font-size:max(.42em,12px);font-weight:500;letter-spacing:0;color:var(--ink-3);margin-right:.06em}
+.fig-box{container-type:inline-size}   /* the cell that sizes a .fig-xl */
+.fig-xl{font-size:calc(clamp(32px,13cqi,60px)*var(--fig-scale,1));line-height:1.02;font-weight:500;letter-spacing:-.04em}
+.fig-l{font-size:calc(28px*var(--fig-scale,1));line-height:1.15;font-weight:500;letter-spacing:-.025em}
+.fig-s{font-size:20px;line-height:1.2;font-weight:600;letter-spacing:-.015em}
+.fig-m{font-size:calc(28px*var(--fig-scale,1));line-height:1.2;font-weight:560;letter-spacing:-.02em}
+.fig-cap{font-size:calc(clamp(32px,4.4vw,56px)*var(--fig-scale,1));line-height:1.08;font-weight:500;letter-spacing:-.035em}
+@media (max-width:920px){.fig-l{font-size:calc(22px*var(--fig-scale,1))}}
+@media (max-width:640px){.fig-m{font-size:calc(22px*var(--fig-scale,1))}}
 
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+/* stat block: label, figure, optional note. No box, no icon. */
+.stat{display:flex;flex-direction:column;min-width:0}
+.stat-label{font-size:13px;line-height:1.4;font-weight:500;color:var(--ink-3)}
+.stat-note{font-size:12.5px;line-height:1.4;color:var(--ink-3)}
 
-.sr-only {
-  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+/* the highlighter: only behind a cap amount the customer set or is setting; once per view */
+mark.hl{display:inline-block;background:var(--mark);color:var(--on-mark);padding:0 .12em;border-radius:2px;white-space:nowrap}
+mark.hl .fig-rp{color:var(--on-mark-2)}
+
+/* the band: the one tinted surface of a view. Square, no border. */
+.band{background:var(--band);padding:var(--s6);--ground:var(--band)}
+@media (max-width:640px){.band{padding:var(--s4)}}
+
+/* ---------- 14. tables, ledger rows, receipt, statement, definition rows ---------- */
+.ledger{border-top:2px solid var(--ink)}
+/* child selectors on purpose: a table nested in a row (the receipt) takes none of this */
+.ledger > * > tr > th{font-size:12.5px;line-height:1.4;font-weight:500;color:var(--ink-3);text-align:left;vertical-align:bottom;padding:10px 16px 8px 0;border-bottom:1px solid var(--rule);white-space:nowrap}
+.ledger > * > tr > td{height:40px;padding:8px 16px 8px 0;border-bottom:1px solid var(--rule);font-size:14px;line-height:1.5;vertical-align:middle}
+.ledger > * > tr > th:last-child,.ledger > * > tr > td:last-child{padding-right:0}
+.ledger > * > tr > .r{text-align:right}
+.ledger > * > tr > td.r,.ledger > * > tr > td.num{white-space:nowrap}
+.ledger > * > tr > td.mono,.ledger > * > tr > td .mono{font-size:13px}
+.ledger > * > tr > td.m,.ledger > * > tr > td.k,.ledger > * > tr > td.wrap{overflow-wrap:anywhere}
+.ledger > * > tr > td.cost,.ledger > * > tr > td.amt,.ledger > * > tr > td.strong{font-weight:600}
+/* an open, selected or just-changed row keeps the band under the pointer */
+.ledger > tbody > tr:not(.group):not(.total):not(.detail):not(.is-open):not(.is-changed):not([aria-selected="true"]):hover > td{background:var(--sunk)}
+.ledger > tbody > tr.is-open > td,.ledger > tbody > tr[aria-selected="true"] > td,.ledger > tbody > tr.is-changed > td{background:var(--band);--ground:var(--band)}
+.ledger > tbody > tr.is-open > td:first-child,.ledger > tbody > tr[aria-selected="true"] > td:first-child{box-shadow:inset 2px 0 0 var(--ink);padding-left:12px}
+.ledger > tbody > tr.is-open > td:last-child,.ledger > tbody > tr[aria-selected="true"] > td:last-child{padding-right:12px}
+.ledger > tbody > tr.is-open > td{border-bottom-color:transparent}
+/* the row that holds an opened receipt: one cell spanning all columns */
+.ledger > tbody > tr.detail > td{height:auto;padding:0;background:var(--band);box-shadow:inset 2px 0 0 var(--ink)}
+/* group row (day, provider) */
+.ledger > tbody > tr.group > th{padding:20px 0 8px;font-size:13px;font-weight:650;color:var(--ink);border-bottom:1px solid var(--rule-2);white-space:normal}
+.ledger > tbody > tr.group .group-total{float:right;font-weight:500;color:var(--ink-3)}
+/* total row of a ranked list: 650 under a 1 px edge rule */
+.ledger > * > tr.total > *{font-weight:650;color:var(--ink);font-size:14px;border-bottom:0;
+  background-image:linear-gradient(var(--edge),var(--edge));background-size:100% 1px;background-repeat:no-repeat}
+.ledger > * > tr:has(+ tr.total) > *{border-bottom-color:transparent}
+.ledger > tbody:has(+ tfoot > tr.total) > tr:last-child > *{border-bottom-color:transparent}
+/* the control that opens or links a row; keyboard and screen readers use it */
+.row-btn{position:relative;display:inline;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
+.row-btn:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+tr.is-clickable{cursor:pointer}
+.sign{color:var(--ink-2)}
+
+/* the double rule: only above the total of a receipt or a statement */
+tr.total-rule > *{border-top:1px solid var(--ink);padding-top:14px;font-weight:650;
+  background-image:linear-gradient(var(--ink),var(--ink));background-size:100% 3px;background-position:0 2px;background-repeat:no-repeat}
+
+/* receipt: how one request's cost was worked out. Sits on the band. */
+/* In an opened row the amounts end under the Cost column: the receipt and the open row share
+   a 12 px inset, and the lines are set against the right edge. The meta list stays left. */
+.receipt{padding:var(--s4) var(--s6) 20px;font-size:13px;line-height:1.5}
+.ledger > tbody > tr.detail .receipt{padding-left:12px;padding-right:12px}
+.receipt-meta{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s8);margin-bottom:var(--s3)}
+.receipt-meta dt{font-size:12.5px;color:var(--ink-3)}
+.receipt-meta dd{margin:0;overflow-wrap:anywhere}
+.receipt-meta .link-btn{margin-left:6px}
+.receipt-lines{width:100%;max-width:560px;margin-left:auto}
+.receipt-lines th,.receipt-lines td{padding:5px 16px 5px 0;font-size:13px;line-height:1.5;vertical-align:baseline;border:0}
+.receipt-lines th{font-weight:500;white-space:nowrap}
+.receipt-lines td{color:var(--ink-2)}
+.receipt-lines td.r{text-align:right;padding-right:0;color:var(--ink);white-space:nowrap}
+.receipt-lines tr.total-rule > *{border-top:1px solid var(--ink);padding-top:12px;font-size:14px;font-weight:650;color:var(--ink)}
+.receipt .note{margin-top:var(--s2)}
+.ledger > tbody > tr.detail .receipt .note{text-align:right}
+@media (max-width:640px){
+  .receipt{padding:var(--s3) var(--s4) var(--s4)}
+  .receipt-lines th,.receipt-lines td{padding-right:10px}
 }
 
-/* ---------------------------------------------------------------- brand mark */
-.brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -0.02em; text-decoration: none; color: var(--text); font-size: 18px; }
-.brand-mark { width: 28px; height: 28px; flex: none; border-radius: 8px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
-.brand-mark svg { width: 18px; height: 18px; }
-.brand-mark img { width: 28px; height: 28px; border-radius: 8px; }
+/* statement: a period's money in four lines */
+.statement{border-top:2px solid var(--ink)}
+.statement th,.statement td{height:44px;padding:8px 16px 8px 0;font-size:14px;line-height:1.5;font-weight:400;text-align:left;vertical-align:middle;border-bottom:1px solid var(--rule)}
+.statement td.r{text-align:right;padding-right:0;white-space:nowrap}
+.statement th .quiet{margin-left:6px;font-size:13px}
+.statement tr.total-rule > *{border-bottom:0;height:52px;font-size:15px;font-weight:650}
+.statement tr:has(+ tr.total-rule) > *{border-bottom-color:transparent}
 
-/* ---------------------------------------------------------------- buttons */
-.btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid transparent;
-  font-weight: 600; font-size: 14.5px; text-decoration: none; cursor: pointer;
-  background: var(--surface); color: var(--text); border-color: var(--border-strong);
-  transition: background 0.15s, border-color 0.15s, transform 0.05s;
-  white-space: nowrap;
-}
-.btn:hover { border-color: var(--text-3); }
-.btn:active { transform: translateY(1px); }
-.btn[disabled] { opacity: 0.55; cursor: not-allowed; }
-.btn-primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
-.btn-primary:hover { filter: brightness(1.07); border-color: transparent; }
-.btn-ghost { background: transparent; border-color: transparent; color: var(--text-2); }
-.btn-ghost:hover { background: var(--surface-2); color: var(--text); border-color: transparent; }
-.btn-danger { color: var(--danger); }
-.btn-danger:hover { border-color: var(--danger); }
-.btn-lg { height: 48px; padding: 0 22px; font-size: 16px; border-radius: 12px; }
-.btn-sm { height: 32px; padding: 0 11px; font-size: 13.5px; border-radius: 8px; }
-.btn-icon { width: 36px; padding: 0; }
-.btn svg { width: 16px; height: 16px; flex: none; }
+/* ruled definition rows: term left, description right, a hairline under each */
+dl.spec{border-top:1px solid var(--rule)}
+dl.spec > div{display:grid;grid-template-columns:4fr 8fr;column-gap:var(--s6);padding:var(--s4) 0;border-bottom:1px solid var(--rule)}
+dl.spec dt{font-weight:600}
+dl.spec dd{color:var(--ink-2);max-width:40em}
+@media (max-width:1000px){dl.spec > div{grid-template-columns:1fr;row-gap:var(--s1)}}
 
-/* ---------------------------------------------------------------- forms */
-.field { display: grid; gap: 6px; }
-.field > label, .label { font-size: 13.5px; font-weight: 600; color: var(--text); }
-.field .hint { font-size: 12.5px; color: var(--text-3); }
-.input, .select, .textarea {
-  width: 100%; height: 40px; padding: 0 12px; border-radius: 10px;
-  background: var(--surface); border: 1px solid var(--border-strong); color: var(--text);
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-.textarea { height: auto; min-height: 84px; padding: 10px 12px; resize: vertical; line-height: 1.5; }
-.input:focus, .select:focus, .textarea:focus {
-  outline: none; border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
-}
-.input::placeholder, .textarea::placeholder { color: var(--text-3); }
-.input-mono { font-family: var(--mono); font-size: 14px; }
-.check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
-.check input { width: 16px; height: 16px; accent-color: var(--accent); }
+/* ---------- 15. pager ---------- */
+.pager{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s4);font-size:13px;line-height:1.4;color:var(--ink-3)}
+.pager > :first-child{margin-right:auto}
 
-/* ---------------------------------------------------------------- surfaces */
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
-.card-pad { padding: 20px; }
-.pill {
-  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px;
-  border-radius: 999px; font-size: 12.5px; font-weight: 600;
-  background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border);
+/* ---------- 16. dialog, sheet, menu, tooltip ---------- */
+.dialog{width:520px;max-width:calc(100vw - 32px);max-height:calc(100dvh - 64px);padding:0;border:0;border-radius:var(--r-dialog);
+  background:var(--surface);color:var(--ink);box-shadow:var(--shadow-float);overflow:hidden;--ground:var(--surface)}
+.dialog[open]{display:flex;flex-direction:column}
+.dialog-wide{width:640px}
+.dialog::backdrop{background:var(--backdrop)}
+.dialog-form{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;margin:0}
+.dialog-head{flex:none;display:flex;align-items:center;gap:var(--s3);min-height:56px;padding:0 var(--s6);border-bottom:1px solid var(--rule)}
+.dialog-head h2{font-size:17px;line-height:1.3;font-weight:650;letter-spacing:-.005em;overflow-wrap:anywhere;padding:var(--s3) 0}
+.dialog-head .icon-btn{margin-left:auto;margin-right:-10px}
+.dialog-body{flex:1 1 auto;min-height:0;overflow:auto;padding:var(--s6);overscroll-behavior:contain}
+.dialog-foot{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:var(--s2);padding:var(--s4) var(--s6);border-top:1px solid var(--rule);background:var(--sunk)}
+.dialog-foot .confirm{margin-right:auto}
+@media (max-width:640px){
+  /* sheet: the same element, full height */
+  .dialog{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border-radius:0}
+  .dialog-head,.dialog-body{padding-left:var(--s4);padding-right:var(--s4)}
+  .dialog-body{padding-top:var(--s4);padding-bottom:var(--s6)}
+  .dialog-foot{padding:var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom))}
+  .dialog-foot .btn{flex:1 1 0;min-width:0;height:44px}
+  .dialog-foot .confirm{flex:0 0 100%;margin:0}
+  .dialog-foot{flex-wrap:wrap}
 }
-.pill-good { color: var(--good); border-color: color-mix(in srgb, var(--good) 35%, transparent); background: color-mix(in srgb, var(--good) 10%, transparent); }
-.pill-warn { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 35%, transparent); background: color-mix(in srgb, var(--warning) 10%, transparent); }
-.pill-bad { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, transparent); background: color-mix(in srgb, var(--danger) 10%, transparent); }
-.dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 
-.muted { color: var(--text-2); }
-.faint { color: var(--text-3); }
-.mono { font-family: var(--mono); }
-.num { font-variant-numeric: tabular-nums; }
+/* menu: a popover opened by popovertarget; JS sets top and left. All items are ink. */
+.menu{position:fixed;inset:auto;margin:0;min-width:200px;max-width:calc(100vw - 16px);padding:var(--s1);border:0;border-radius:var(--r-dialog);
+  background:var(--surface);color:var(--ink);box-shadow:var(--shadow-float);--ground:var(--surface)}
+.menu [role="menuitem"]{display:flex;align-items:center;width:100%;min-height:40px;padding:0 var(--s3);border:0;border-radius:var(--r-control);background:none;
+  font-size:14px;line-height:1.3;font-weight:400;color:var(--ink);text-align:left;text-decoration:none;white-space:nowrap;cursor:pointer}
+.menu [role="menuitem"]:hover,.menu [role="menuitem"]:focus-visible{background:var(--sunk)}
+.menu [role="menuitem"]:focus-visible{outline-offset:-2px}
+.menu hr{margin:var(--s1) 0}
 
-/* ---------------------------------------------------------------- code blocks */
-.code {
-  background: var(--code-bg); color: var(--code-text); border-radius: var(--radius);
-  border: 1px solid color-mix(in srgb, var(--code-text) 12%, transparent);
-  overflow: hidden;
-}
-.code-head {
-  display: flex; align-items: center; gap: 4px; padding: 8px 10px;
-  border-bottom: 1px solid color-mix(in srgb, var(--code-text) 10%, transparent);
-}
-.code-tab {
-  height: 28px; padding: 0 10px; border-radius: 7px; border: 0; background: transparent;
-  color: var(--code-dim); font-size: 13px; font-weight: 600; cursor: pointer;
-}
-.code-tab[aria-selected="true"] { background: color-mix(in srgb, var(--code-text) 12%, transparent); color: var(--code-text); }
-.code-copy {
-  margin-left: auto; height: 28px; padding: 0 10px; border-radius: 7px; cursor: pointer;
-  border: 1px solid color-mix(in srgb, var(--code-text) 18%, transparent);
-  background: transparent; color: var(--code-dim); font-size: 12.5px; font-weight: 600;
-}
-.code-copy:hover { color: var(--code-text); }
-.code pre {
-  margin: 0; padding: 16px 18px; overflow-x: auto; font-size: 13.5px; line-height: 1.65;
-  tab-size: 2; white-space: pre;
-}
-.tok-c { color: var(--code-dim); }
-.tok-s { color: #9fe3bd; }
-.tok-k { color: #8fb8ff; }
+/* tooltip (chart): positioned by JS; never the only way to read a value */
+.tip{position:absolute;z-index:20;padding:var(--s2) var(--s3);border-radius:var(--r-dialog);background:var(--surface);color:var(--ink);box-shadow:var(--shadow-float);
+  font-size:13px;line-height:1.45;white-space:nowrap;pointer-events:none}
+.tip b{display:block;font-weight:600}
 
-/* ---------------------------------------------------------------- theme toggle */
-.theme-toggle .icon-sun { display: none; }
-:root[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
-:root[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+/* ---------- 17. message area, banner, inline confirmation ---------- */
+.msg{background:var(--band);padding:var(--s3) var(--s4);font-size:14px;line-height:1.5;--ground:var(--band)}
+.msg .link-btn,.msg .link{margin-left:var(--s2)}
+.msg-error{box-shadow:inset 3px 0 0 var(--stop)}
+.msg-error strong,.msg-error b{color:var(--stop-text);font-weight:600}
+.msg:focus-visible{outline-offset:0}
 
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+.banner{display:flex;align-items:center;gap:var(--s3) var(--s4);background:var(--band);padding:var(--s3) var(--s4);font-size:14px;line-height:1.5;color:var(--ink);--ground:var(--band)}
+.banner > p{flex:1 1 auto;min-width:0}
+.banner strong{font-weight:650}
+.banner .btn{flex:none}
+.banner-near{box-shadow:inset 3px 0 0 var(--near)}
+.banner-stop{box-shadow:inset 3px 0 0 var(--stop)}
+@media (max-width:640px){.banner{flex-direction:column;align-items:flex-start}}
+
+.confirm{font-size:13px;line-height:1.4;color:var(--ink-2)}
+
+/* ---------- 18. empty, loading, error ---------- */
+.empty{padding:var(--s6) 0 var(--s8);border-bottom:1px solid var(--rule)}
+.empty h2,.empty h3,.empty-title{font-size:15px;line-height:1.3;font-weight:650;letter-spacing:-.005em}
+.empty p{margin-top:var(--s1);font-size:14px;line-height:1.5;color:var(--ink-2)}
+.empty .btn{margin-top:var(--s4)}
+.empty .link-btn,.empty .link{display:inline-block;margin-top:var(--s2)}
+
+/* skeleton: blocks in the shape of the content. No shimmer. */
+.skel{display:block;height:12px;background:var(--track)}
+.skel + .skel{margin-top:var(--s3)}
+.skel-fig{height:44px;width:min(240px,70%)}
+.skel-row{height:40px;background:none;border-bottom:1px solid var(--rule);display:flex;align-items:center}
+.skel-row + .skel-row{margin-top:0}
+.skel-row::before{content:"";display:block;height:12px;width:62%;background:var(--track)}
+.skel-row:nth-child(even)::before{width:44%}
+.skel-w30{width:30%}.skel-w50{width:50%}.skel-w70{width:70%}
+/* refetch: keep the old content, dimmed */
+.is-refetching{opacity:.5;pointer-events:none}
+
+.errbox{padding:var(--s4) 0;font-size:14px;line-height:1.5}
+.errbox p{color:var(--ink)}
+.errbox .note{margin-top:var(--s1)}
+.errbox .btn{margin-top:var(--s3)}
+
+/* ---------- 19. the code surface: dark in both themes ---------- */
+.code{min-width:0;background:var(--code-bg);color:var(--code-text);border:1px solid var(--code-rule);border-radius:var(--r-plate);overflow:hidden}
+.code :focus-visible{outline-color:var(--code-focus)}
+.code-tabs{display:flex;border-bottom:1px solid var(--code-rule);overflow-x:auto;scrollbar-width:none}
+.code-tabs::-webkit-scrollbar{display:none}
+.code-tab{position:relative;flex:none;height:40px;padding:0 var(--s4);border:0;background:none;color:var(--code-dim);font-size:13px;line-height:1;font-weight:500;white-space:nowrap;cursor:pointer}
+.code-tab:hover{color:var(--code-text)}
+.code-tab[aria-selected="true"]{color:var(--code-text)}
+.code-tab[aria-selected="true"]::after{content:"";position:absolute;left:var(--s4);right:var(--s4);bottom:0;height:2px;background:var(--code-text)}
+.code-tab:focus-visible{outline-offset:-2px}
+.code-copy{position:sticky;right:0;margin-left:auto;background:var(--code-bg);box-shadow:-12px 0 12px -6px var(--code-bg)}
+/* phones: tighter tabs, and a long label drops its second word (<span class="tab-more"> SDK</span>;
+   the tab keeps the full name in aria-label), so four tabs and Copy fit without a cut */
+@media (max-width:640px){
+  .code-tab{padding:0 var(--s3)}
+  .code-tab[aria-selected="true"]::after{left:var(--s3);right:var(--s3)}
+  .tab-more{display:none}
+}
+@media (max-width:359px){
+  .code-tab{padding:0 var(--s2)}
+  .code-tab[aria-selected="true"]::after{left:var(--s2);right:var(--s2)}
+}
+.code pre{margin:0;padding:var(--s4) 0;font-size:13px;line-height:1.7;overflow-x:auto;tab-size:2}
+.code pre:focus-visible{outline-offset:-2px}
+.code pre code{font-size:inherit}
+.code pre .l{display:block;min-width:max-content;min-height:1.7em;padding:0 20px}
+.code .c{color:var(--code-dim)}
+.code .del{color:var(--code-dim);text-decoration:line-through;text-decoration-color:rgba(142,155,176,.6)}
+.code .add{color:#FFFFFF;background:var(--code-add-bg);box-shadow:inset 2px 0 0 var(--code-add);font-weight:500}
+.code .del .c,.code .add .c{text-decoration:none;display:inline-block}
+/* one machine string on the code surface with its own copy control (a key, an env line) */
+.code-line{display:flex;align-items:baseline;gap:var(--s3);min-width:0;padding:10px var(--s4);background:var(--code-bg);color:var(--code-text);
+  border:1px solid var(--code-rule);border-radius:var(--r-plate);font-family:var(--mono);font-size:13px;line-height:1.6}
+.code-line + .code-line{margin-top:var(--s2)}
+/* break-all: a key breaks where the line ends, not at its hyphen */
+.code-line > code,.code-line > span:first-child{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;word-break:break-all;font-size:13px}
+.code-line strong{font-weight:500}
+.code-line .link-btn{flex:none;color:var(--code-add);font-size:13px;font-weight:500}
+.code-line .link-btn:hover{color:#FFFFFF}
+.code-line :focus-visible{outline-color:var(--code-focus)}
+
+/* ---------- 20. motion ---------- */
+/* Everything that moves is declared here, inside no-preference. With reduced motion
+   every element simply appears in its final state. */
+@media (prefers-reduced-motion:no-preference){
+  .btn,.icon-btn,.chip,.input,.select,.seg > *,.tab,.code-tab,.link,.link-btn,.menu [role="menuitem"]{
+    transition:background-color var(--t-press) linear,border-color var(--t-press) linear,color var(--t-press) linear}
+  /* the signature: a fill wipes from zero to its value once. Put .fill-once on the list
+     (or the meter) for the first paint; fillOnce() in site.js removes it afterwards. */
+  .fill-once .m-fill,.m-fill.fill-once{animation:m-wipe var(--t-fill) var(--ease) both}
+  /* hero state switch: a shorter wipe each time a view is shown */
+  .fill-switch .m-fill{animation:m-wipe var(--t-layer) var(--ease) both}
+  @keyframes m-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+  /* a changed row lets go of the band */
+  .key,.ledger > tbody > tr > td{transition:background-color var(--t-move) linear,box-shadow var(--t-move) linear}
+  /* floating layers: opacity plus 8 px */
+  /* (the dialog's fill is "backwards": once it has arrived no animation holds its opacity,
+     so the exit transition below can start from it) */
+  .menu:popover-open,.tip{animation:layer-in var(--t-layer) var(--ease) both}
+  .dialog[open]{animation:layer-in var(--t-layer) var(--ease) backwards}
+  .dialog[open]::backdrop{animation:fade-in var(--t-layer) var(--ease) backwards}
+  /* a dialog leaves in 100 ms: a transition on the closed state, which the browser holds on
+     screen until it ends. The script removes the element afterwards (ui.js). Where
+     "allow-discrete" is not supported the dialog simply disappears. */
+  .dialog:not([open]){opacity:0;transform:translateY(8px);pointer-events:none;
+    transition:opacity var(--t-press) var(--ease-exit),transform var(--t-press) var(--ease-exit),display var(--t-press) allow-discrete,overlay var(--t-press) allow-discrete}
+  .dialog:not([open])::backdrop{opacity:0;pointer-events:none;
+    transition:opacity var(--t-press) var(--ease-exit),display var(--t-press) allow-discrete,overlay var(--t-press) allow-discrete}
+  @keyframes layer-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @keyframes fade-in{from{opacity:0}to{opacity:1}}
+  /* loading: an opacity pulse, no shimmer */
+  .skel,.skel-row::before{animation:skel-pulse 1.2s ease-in-out infinite alternate}
+  @keyframes skel-pulse{from{opacity:1}to{opacity:.55}}
+  .is-refetching{transition:opacity var(--t-press) linear}
+}
+
+/* ---------- 21. touch sizes (920 px and below), forced colours ---------- */
+@media (max-width:920px){
+  /* every control is at least 44 px; padding makes the target, the text stays small */
+  .btn,.btn-sm,.input,.select,.chip,.tab,.code-tab{height:44px}
+  .btn-lg{height:48px}
+  textarea.input{height:auto}
+  .icon-btn,.icon-btn-sm{width:44px;height:44px}
+  .seg > button,.seg > a{height:42px}
+  .check{min-height:44px}
+  .menu [role="menuitem"]{min-height:44px}
+  .input-end{height:44px}
+  .link-btn::after{left:-6px;right:-6px;height:44px}
+  /* a text link that stands alone (not inside a sentence) gets the same 44 px target */
+  .link-solo,.label-end{position:relative}
+  .link-solo::after,.label-end::after{content:"";position:absolute;left:-6px;right:-6px;top:50%;height:44px;transform:translateY(-50%)}
+  /* the link at the end of a label's line: its target reaches up, not down into the field */
+  .label-end::after{top:auto;bottom:-2px;transform:none}
+  /* 16 px stops iOS zooming into a focused field */
+  input,select,textarea,.input,.select,.input.mono,.chip-select select{font-size:16px}
+  .cap-input input{min-height:44px;font-size:36px}
+  .cap-rp{font-size:20px}
+  .filters-end{margin-left:0;flex:1 1 100%;justify-content:space-between}
+  .pager .btn{min-width:88px}
+}
+@media (forced-colors:active){
+  .m-track{fill:Canvas;stroke:CanvasText;stroke-width:1}
+  .m-fill,.m-cap,.mark-bar,.mark-tick{fill:CanvasText}
+  .m-gap{fill:Canvas}
+  .hatch-line{stroke:CanvasText}
+  .seg > [aria-pressed="true"],.chip[aria-pressed="true"]{outline:2px solid Highlight;outline-offset:-2px}
+  .state i{forced-color-adjust:none}
 }
