@@ -178,8 +178,9 @@ paid accounts used within the provider's terms.
 2. `WEB_HOSTNAME` in `.env` is the website hostname (default `blanceai.com`). Re-run
    bootstrap once so `SESSION_COOKIE_TRUSTED_URL` contains `https://<WEB_HOSTNAME>`, then
    `make restart SERVICE=new-api`.
-3. Edit `web/config.js` in the repository (brand, API base URL, support address, currency)
-   and push to `main`.
+3. Edit `web/config.js` in the repository (brand, API base URL, support address) and push
+   to `main`. Work through the launch list in section 11.1 first: the rupiah rate in that
+   file is a placeholder.
 4. In the admin dashboard decide how customers get accounts and credit (section 11.2).
 
 ✅ Expected: `https://blanceai.com` shows the landing page, `https://blanceai.com/console/`
@@ -614,16 +615,48 @@ restart, no reload).
 | Brand name, logo, accent colour, light/dark default | `web/config.js` → `brand`, `theme` |
 | API base URL shown in code samples | `web/config.js` → `links.apiBaseUrl` |
 | Support e-mail, sales / "buy credit" link, status page, legal links | `web/config.js` → `links` |
-| Displayed currency (for example rupiah) | `web/config.js` → `currency` |
+| Displayed currency and its rate | `web/config.js` → `currency` (see the launch list below) |
+| Default spend cap and the four quick choices when a customer creates a key | `web/config.js` → `console` |
 | Hide sign-up links, playground, "forgot password" | `web/config.js` → `features` |
 | Billing note and top-up pack buttons | `web/config.js` → `billing` |
 | Hero title, subtitle, FAQ | `web/config.js` → `landing`, or the text in `web/index.html` |
 | Any other landing copy or section | `web/index.html` |
-| Colours, spacing, fonts | tokens at the top of `web/assets/css/base.css` |
+| Colours, spacing, type sizes | tokens at the top of `web/assets/css/base.css` |
 | Terms and Privacy | `web/terms.html`, `web/privacy.html` (drafts: have them reviewed) |
 
 Pages: `/` landing, `/console/` customer console (overview, API keys, usage, billing,
-models & pricing, playground, quickstart, settings), `/terms.html`, `/privacy.html`.
+models and pricing, playground, quickstart, settings), `/terms.html`, `/privacy.html`.
+
+The typefaces (Schibsted Grotesk and IBM Plex Mono, both under the SIL Open Font License)
+are served from `web/assets/fonts/`; the site loads nothing from other hosts. nginx lets
+browsers keep font files for a year, so give a replaced font a new file name.
+
+**Launch list for the website.** Do these before the first customer signs up:
+
+1. **Set your rupiah rate.** `currency.rate` in `web/config.js` is how many rupiah the
+   site shows for one US dollar of gateway credit. It ships as `16300`, a placeholder.
+   The gateway keeps every balance, cap and cost in US dollars; the rate only changes
+   what is displayed. Changing it later therefore changes every balance, cap and past
+   cost on the site at once, without changing what a customer can actually spend.
+   Decide who may change it, and tell customers before you do.
+2. **Say how credit is bought.** The site says "Contact us to buy credit" and states no
+   minimum, expiry, refund or delivery terms. Put your contact channel in
+   `links.salesUrl` (empty = an e-mail to `links.supportEmail`) and, once decided, your
+   terms in `billing.note` and in `web/terms.html` section 3.
+3. **Sign-up asks for an e-mail address and the sign-in page links "Forgot password".**
+   Both need outgoing mail and e-mail verification switched on in the gateway (section
+   11.2). Without them the gateway discards the address typed at sign-up and cannot send
+   a reset link. Until SMTP is configured, set `features.passwordReset: false`, otherwise
+   the link leads to a form that cannot send.
+4. **Check the address in the link preview.** `web/index.html` names
+   `https://blanceai.com` in its `og:url` and `og:image` tags. Change both if the site
+   lives on another hostname.
+5. **Have `web/terms.html` and `web/privacy.html` reviewed.** They are drafts.
+
+**Spend caps.** The console does not offer a key without a cap: a customer types the cap
+in rupiah when creating a key, and the console sends it to the gateway as that key's
+quota. A key created in the admin dashboard with "unlimited quota" has no cap; the
+console lists it as "No cap set" and offers "Set cap".
 
 ### 11.2 Gateway settings that the console depends on
 
@@ -633,7 +666,7 @@ Set these in the admin dashboard (door 2). Labels can differ slightly between ve
 | --- | --- |
 | Let customers sign up themselves | Settings → System: password registration on. Off = you create accounts under Users, and the console shows "Sign-up is closed" |
 | Stop bots on a public sign-up form | Settings → System: enable Cloudflare Turnstile (site key + secret). The console shows the widget automatically |
-| Require a verified e-mail, enable "forgot password" | Settings → System: SMTP + e-mail verification; then `features.passwordReset: true` in `web/config.js` and set the server address to `https://<WEB_HOSTNAME>` so reset links open the console |
+| Verify the e-mail address given at sign-up, make "Forgot password" work | Settings → System: SMTP, then switch on e-mail verification, and set the server address to `https://<WEB_HOSTNAME>` so reset links open the console. Without e-mail verification the gateway does not store the address a customer types at sign-up, and a forgotten password can only be reset by you under Users |
 | Credit a new account receives | Settings → Operation: quota for new users (0 = must top up first) |
 | Sell credit with top-up codes | Confirm the payment compliance terms (Settings → payment), then Redemption codes → create codes; customers redeem them under Billing |
 | Prices shown on the landing page and in the console | Settings → Group & Model Pricing (a model without a price cannot be called) |
@@ -663,6 +696,8 @@ Quota arithmetic: 500,000 units = 1 USD. A 10 USD top-up code is `5000000`.
 | --- | --- | --- |
 | Console shows the sign-in page again after every reload | `https://<WEB_HOSTNAME>` missing from `SESSION_COOKIE_TRUSTED_URL` | re-run bootstrap, `make restart SERVICE=new-api` |
 | Landing page 403 | website files not world-readable (copied by hand) | let CI or `scripts/deploy-sync.sh` copy them |
-| Pricing table says "shown in the console after you sign in" | the gateway requires sign-in for pricing, or no model has a price | admin dashboard → pricing settings |
-| "Top-up codes are not switched on yet" | payment compliance not confirmed in the admin dashboard | section 11.2 |
-| A console action answers "Not found." | the endpoint is not on the allowlist | add it to `$web_api_allowed` deliberately, or do it in the admin dashboard |
+| Landing price table says "The price list could not be loaded" or "No models are listed yet" | the gateway requires sign-in for pricing, is down, or no model has a price. The page never carries a copied price list: it reads `GET /api/pricing` each time it opens | admin dashboard → pricing settings; `make status` |
+| Every top-up code is refused ("This code is not valid or was already used") | payment compliance not confirmed in the admin dashboard, so the gateway refuses all codes | section 11.2 |
+| A console action answers "Something went wrong. Try again." every time | the endpoint is not on the allowlist (the browser's network tab shows a 404 for it) | add it to `$web_api_allowed` deliberately, or do it in the admin dashboard |
+| "Forgot password" says a link was sent but nothing arrives | SMTP or e-mail verification is off in the gateway, so no address is stored | launch list item 3 in section 11.1 |
+| Amounts look 16,300 times too large or too small | `currency.rate` in `web/config.js` is wrong or was removed | launch list item 1 in section 11.1 |

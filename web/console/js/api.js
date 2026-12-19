@@ -6,11 +6,24 @@
 // memory only; after a reload it is re-issued from the cookie. Nothing secret is ever
 // written to localStorage.
 
+// message is the gateway's own sentence (kept for debugging); the console never prints it.
+// What the customer reads comes from errorText() in ui.js, which maps status and code.
 export class ApiError extends Error {
-  constructor(message, { status = 0, code = "" } = {}) {
+  constructor(message, { status = 0, code = "", requestId = "" } = {}) {
     super(message);
     this.status = status;
     this.code = code;
+    this.requestId = requestId;
+  }
+}
+
+// fetch() that reports a dropped connection as an ApiError with code "NETWORK".
+async function net(url, init) {
+  try {
+    return await fetch(url, init);
+  } catch (err) {
+    if (err && err.name === "AbortError") throw err;
+    throw new ApiError("No connection.", { code: "NETWORK" });
   }
 }
 
@@ -21,7 +34,6 @@ let onSessionLost = () => {};
 export function setSessionLostHandler(fn) { onSessionLost = fn; }
 export function currentUser() { return state.user; }
 export function siteStatus() { return state.status || {}; }
-export function accessToken() { return state.token; }
 
 function adopt(data) {
   if (!data || !data.access_token) return false;
@@ -47,22 +59,28 @@ function failure(res, body) {
     || (res.status === 429 ? "Too many requests. Wait a moment and try again."
       : res.status >= 500 ? "The service is not responding. Try again in a few seconds."
         : `Request failed (${res.status}).`);
-  return new ApiError(message, { status: res.status, code: body?.code || "" });
+  const code = body?.code || body?.error?.code || body?.error?.type || "";
+  const requestId = res.headers.get("x-oneapi-request-id") || res.headers.get("x-request-id") || "";
+  return new ApiError(message, { status: res.status, code: typeof code === "string" ? code : "", requestId });
 }
 
-// Re-issue the access token from the refresh cookie. Resolves to true when signed in.
+// Re-issue the access token from the refresh cookie.
+//   resolves true    signed in
+//   resolves false   the gateway says there is no session (the state is cleared first)
+//   rejects          the question could not be asked: no connection, 429, or a 5xx while the
+//                    gateway restarts. The session may well be alive, so nothing is cleared
+//                    and the caller shows an ordinary error with "Try again".
 export function refresh() {
   if (!refreshing) {
     refreshing = (async () => {
       try {
-        const res = await fetch("/api/user/auth/refresh", {
+        const res = await net("/api/user/auth/refresh", {
           method: "POST", credentials: "same-origin", headers: { Accept: "application/json" },
         });
         const body = await parse(res);
         if (res.ok && body.success && adopt(body.data)) return true;
+        if (res.status === 429 || res.status >= 500) throw failure(res, body);
         clearSession();
-        return false;
-      } catch {
         return false;
       } finally {
         refreshing = null;
@@ -78,6 +96,19 @@ async function ensureToken() {
   return refresh();
 }
 
+// A 401 is a session question unless it comes from the model relay (the Playground). The
+// relay passes a model provider's own status through with an {error:{...}} body; the
+// gateway's session refusals are {success:false, code:"AUTH_..."}. A provider's 401 must
+// reach the page as an ordinary error, not sign the customer out.
+async function isSessionRefusal(res) {
+  try {
+    const body = await res.clone().json();
+    return !(body && body.error && typeof body.error === "object");
+  } catch {
+    return true;
+  }
+}
+
 // request("GET", "/api/user/self") -> body.data, or throws ApiError.
 export async function request(method, path, { body, query, auth = true, headers = {}, raw = false, signal } = {}) {
   let url = path;
@@ -87,7 +118,7 @@ export async function request(method, path, { body, query, auth = true, headers 
     const qs = params.toString();
     if (qs) url += (url.includes("?") ? "&" : "?") + qs;
   }
-  const send = () => fetch(url, {
+  const send = () => net(url, {
     method, signal, credentials: "same-origin",
     headers: {
       Accept: "application/json",
@@ -98,12 +129,15 @@ export async function request(method, path, { body, query, auth = true, headers 
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
+  // ensureToken() and refresh() reject when the gateway could not be asked; that error goes
+  // to the caller as it is. Only a session the gateway has ended reaches onSessionLost, and
+  // the state is cleared before it is called.
   if (auth && !(await ensureToken())) {
     onSessionLost();
     throw new ApiError("Your session has ended. Sign in again.", { status: 401, code: "AUTH_UNAUTHORIZED" });
   }
   let res = await send();
-  if (auth && res.status === 401) {
+  if (auth && res.status === 401 && await isSessionRefusal(res)) {
     if (await refresh()) res = await send();
     if (res.status === 401) {
       clearSession();
@@ -138,7 +172,7 @@ function withTurnstile(path, turnstile) {
 }
 
 export async function login(username, password, turnstile) {
-  const res = await fetch(withTurnstile("/api/user/login", turnstile), {
+  const res = await net(withTurnstile("/api/user/login", turnstile), {
     method: "POST", credentials: "same-origin",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
     body: JSON.stringify({ username, password }),
@@ -172,12 +206,14 @@ export function completePasswordReset(email, token) {
   return request("POST", "/api/user/reset", { auth: false, body: { email, token } });
 }
 
+// Ends the session at the gateway (it drops the refresh cookie). Throws, and keeps the
+// session, when the gateway did not confirm: the cookie would still sign this browser in.
 export async function logout() {
-  try {
-    await fetch("/api/user/auth/logout", { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" } });
-  } finally {
-    clearSession();
-  }
+  const res = await net("/api/user/auth/logout", { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" } });
+  const body = await parse(res);
+  // 401: the gateway has no session for this browser any more, which is what was asked for
+  if (res.status !== 401 && (!res.ok || body.success === false)) throw failure(res, body);
+  clearSession();
 }
 
 export async function loadSelf() {
@@ -215,6 +251,8 @@ export async function revealKey(id) {
 // ---- usage, models, billing ---------------------------------------------------
 
 export function listLogs(query) { return request("GET", "/api/log/self", { query }); }
+// Usage summary for a period: { quota, rpm, tpm }. quota is the exact spend in gateway units.
+export function logStat(query) { return request("GET", "/api/log/self/stat", { query }); }
 export function usageData(start, end) { return request("GET", "/api/data/self", { query: { start_timestamp: start, end_timestamp: end } }); }
 export function userModels() { return request("GET", "/api/user/models"); }
 export async function pricing() {

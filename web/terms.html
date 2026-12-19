@@ -4,7 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Terms of Service · BlanceAI</title>
+  <meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141A24" media="(prefers-color-scheme: dark)">
+  <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/css/base.css">
   <link rel="stylesheet" href="/assets/css/landing.css">
   <script src="/config.js"></script>
@@ -12,61 +16,91 @@
   <script type="module" src="/assets/js/page.js"></script>
 </head>
 <body>
-  <!-- STARTING DRAFT. Have this text reviewed for your company, your country and your
-       upstream providers' terms before you sell to customers. -->
-  <header class="nav">
-    <div class="wrap nav-row">
-      <a class="brand" href="/" data-brand>BlanceAI</a>
-      <div class="nav-actions">
-        <button class="btn btn-ghost btn-icon theme-toggle" type="button" data-theme-toggle aria-label="Switch colour theme"></button>
-        <a class="btn" href="/console/">Console</a>
+<!-- STARTING DRAFT. Have this text reviewed for your company, your country and your
+     upstream providers' terms before you sell to customers. -->
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap nav-row">
+    <a class="brand" href="/" data-brand><svg class="mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false"><rect class="mark-bar" x="2" y="10" width="13" height="8"/><rect class="mark-hl" x="17" y="3" width="9" height="22"/><rect class="mark-tick" x="20" y="3" width="3" height="22"/></svg><span>BlanceAI</span></a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="/#cap">The cap</a>
+      <a href="/#cost">Cost per request</a>
+      <a href="/#pricing">Models and pricing</a>
+      <a href="/#quickstart">Quickstart</a>
+      <a href="/#faq">Questions</a>
+    </nav>
+    <div class="nav-end">
+      <button class="icon-btn" type="button" data-theme-toggle hidden></button>
+      <a class="btn btn-quiet nav-signin" href="/console/#/login">Sign in</a>
+      <a class="btn btn-primary" href="/console/#/register" data-signup>Get an API key</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <article class="page">
+    <div class="wrap">
+      <div class="legal">
+        <h1>Terms of Service</h1>
+        <p class="updated">Last updated: <span class="num">18 December 2026</span></p>
+
+        <h2>1. The service</h2>
+        <p><span data-brand-name>BlanceAI</span> ("we") provides an API gateway that forwards your requests to AI models operated by third-party providers, and a console to manage API keys, credit and usage. By creating an account or using an API key you accept these terms.</p>
+
+        <h2>2. Your account and keys</h2>
+        <ul>
+          <li>You are responsible for everything done with your account and your API keys. Keep keys secret. Every key has a spend cap, and you set it.</li>
+          <li>Tell us at once if you believe a key or your account has been used without your permission. Pause or delete the key in the console.</li>
+          <li>You must give accurate information, including a working e-mail address, and be legally able to enter into this agreement.</li>
+        </ul>
+
+        <h2>3. Credit and prices</h2>
+        <ul>
+          <li>The service is prepaid. Each request deducts its cost from your balance at the prices shown in the console when the request is made.</li>
+          <li>Balances, prices and costs are shown in <span data-cur-name>rupiah</span>.</li>
+          <li>Prices can change. The current price list is always shown in the console.</li>
+        </ul>
+
+        <h2>4. Acceptable use</h2>
+        <p>You may not use the service to break the law, to harm others, to generate content that the upstream model providers prohibit, to attack or overload the service, or to resell access in a way that hides who the end user is. The usage policies of the model providers apply to your requests. We may suspend keys or accounts that violate this section.</p>
+
+        <h2>5. Your content</h2>
+        <p>You keep all rights to the prompts you send and the outputs you receive. We forward your requests to the model provider you selected in order to deliver the service. How we handle data is described in the <a href="/privacy.html" data-link="privacy">Privacy Policy</a>.</p>
+
+        <h2>6. Availability</h2>
+        <p>We work to keep the service available, but it depends on third-party model providers and networks and is provided "as is", without a guarantee of uninterrupted operation. Model outputs can be wrong; review them before you rely on them.</p>
+
+        <h2>7. Liability</h2>
+        <p>To the extent the law allows, our total liability for any claim is limited to the amount you paid us in the three months before the claim arose, and we are not liable for indirect or consequential losses.</p>
+
+        <h2>8. Ending the agreement</h2>
+        <p>You can stop using the service at any time. We can suspend or close an account that violates these terms or puts the service at risk.</p>
+
+        <h2>9. Changes and contact</h2>
+        <p>We may update these terms; the date above shows the latest version, and continued use means you accept it. <span data-needs-support>Questions: <a href="mailto:support@blanceai.com" data-support-email>support@blanceai.com</a>.</span></p>
       </div>
     </div>
-  </header>
-  <main class="wrap narrow legal">
-    <h1>Terms of Service</h1>
-    <p class="updated">Last updated: 11 December 2026</p>
+  </article>
+</main>
 
-    <h2>1. The service</h2>
-    <p><span data-brand-name>BlanceAI</span> ("we") provides an API gateway that forwards your requests to AI models operated by third-party providers, and a console to manage API keys, credit and usage. By creating an account or using an API key you accept these terms.</p>
-
-    <h2>2. Your account and keys</h2>
-    <ul>
-      <li>You are responsible for everything done with your account and your API keys. Keep keys secret and set a spend cap on each of them.</li>
-      <li>Tell us at once if you believe a key or your account has been used without your permission. Pause or delete the key in the console.</li>
-      <li>You must give accurate information and be legally able to enter into this agreement.</li>
-    </ul>
-
-    <h2>3. Credit, prices and refunds</h2>
-    <ul>
-      <li>The service is prepaid. Each request deducts its cost from your balance at the prices shown in the console when the request is made.</li>
-      <li>Prices can change. The current price list is always shown in the console.</li>
-      <li>Credit that has been used is not refundable. For unused credit, contact us; refunds are handled case by case and as required by law.</li>
-    </ul>
-
-    <h2>4. Acceptable use</h2>
-    <p>You may not use the service to break the law, to harm others, to generate content that the upstream model providers prohibit, to attack or overload the service, or to resell access in a way that hides who the end user is. The usage policies of the model providers apply to your requests. We may suspend keys or accounts that violate this section.</p>
-
-    <h2>5. Your content</h2>
-    <p>You keep all rights to the prompts you send and the outputs you receive. We forward your requests to the model provider you selected in order to deliver the service. How we handle data is described in the <a href="/privacy.html">Privacy Policy</a>.</p>
-
-    <h2>6. Availability</h2>
-    <p>We work to keep the service available, but it depends on third-party model providers and networks and is provided "as is", without a guarantee of uninterrupted operation. Model outputs can be wrong; review them before you rely on them.</p>
-
-    <h2>7. Liability</h2>
-    <p>To the extent the law allows, our total liability for any claim is limited to the amount you paid us in the three months before the claim arose, and we are not liable for indirect or consequential losses.</p>
-
-    <h2>8. Ending the agreement</h2>
-    <p>You can stop using the service at any time. We can suspend or close an account that violates these terms or puts the service at risk.</p>
-
-    <h2>9. Changes and contact</h2>
-    <p>We may update these terms; the date above shows the latest version, and continued use means you accept it. Questions: <a href="#" data-support-email>contact us</a>.</p>
-  </main>
-  <footer class="footer">
-    <div class="wrap footer-row">
-      <p class="faint footer-note">© <span data-year>2026</span> <span data-brand-name>BlanceAI</span></p>
-      <nav class="footer-links" aria-label="Footer"><a href="/">Home</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></nav>
+<footer class="footer">
+  <div class="wrap footer-row">
+    <div class="footer-brand">
+      <a class="brand" href="/" data-brand><svg class="mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false"><rect class="mark-bar" x="2" y="10" width="13" height="8"/><rect class="mark-hl" x="17" y="3" width="9" height="22"/><rect class="mark-tick" x="20" y="3" width="3" height="22"/></svg><span>BlanceAI</span></a>
+      <p class="footer-note">© <span class="num" data-year>2026</span> <span data-brand-name>BlanceAI</span>.</p>
     </div>
-  </footer>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="/console/">Console</a>
+      <a href="/console/#/login">Sign in</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/#quickstart">Quickstart</a>
+      <a href="/#faq">Questions</a>
+      <a href="/terms.html" data-link="terms">Terms</a>
+      <a href="/privacy.html" data-link="privacy">Privacy</a>
+      <a href="mailto:support@blanceai.com" data-contact>Contact</a>
+      <a href="#" data-link="status" hidden>Status</a>
+    </nav>
+  </div>
+</footer>
 </body>
 </html>
