@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#141A24" media="(prefers-color-scheme: dark)">
   <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="These docs as a plain-text list for AI tools (llms.txt)">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/css/base.css">
@@ -112,7 +113,7 @@
 <tr role="row"><td role="cell" class="m" data-l="Name"><code>model</code></td><td role="cell" data-l="Type">string</td><td role="cell" data-l="Required">required</td><td role="cell" data-l="Description">Model ID from the <a href="/docs/models/">price list</a>.</td></tr>
 <tr role="row"><td role="cell" class="m" data-l="Name"><code>messages</code></td><td role="cell" data-l="Type">array</td><td role="cell" data-l="Required">required</td><td role="cell" data-l="Description">The conversation. Each item has a <code>role</code> (<code>system</code>, <code>developer</code>, <code>user</code>, <code>assistant</code> or <code>tool</code>) and <code>content</code>: text, or a list of parts such as text and images.</td></tr>
 <tr role="row"><td role="cell" class="m" data-l="Name"><code>stream</code></td><td role="cell" data-l="Type">boolean</td><td role="cell" data-l="Required">optional</td><td role="cell" data-l="Description">Send the answer in parts as it is written. See <a href="/docs/streaming/">Streaming</a>. Default <code>false</code>.</td></tr>
-<tr role="row"><td role="cell" class="m" data-l="Name"><code>stream_options.include_usage</code></td><td role="cell" data-l="Type">boolean</td><td role="cell" data-l="Required">optional</td><td role="cell" data-l="Description">With <code>stream</code>, the last chunk carries the token counts. Sent unless you set it to <code>false</code>.</td></tr>
+<tr role="row"><td role="cell" class="m" data-l="Name"><code>stream_options.include_usage</code></td><td role="cell" data-l="Type">boolean</td><td role="cell" data-l="Required">optional</td><td role="cell" data-l="Description">With <code>stream</code>, the last chunk carries the token counts. Sent unless you set it to <code>false</code>. Leave it on: with <code>false</code> the <code>finish_reason</code> can be missing (see <a href="/docs/streaming/#chat">Streaming</a>).</td></tr>
 <tr role="row"><td role="cell" class="m" data-l="Name"><code>max_tokens</code></td><td role="cell" data-l="Type">integer</td><td role="cell" data-l="Required">optional</td><td role="cell" data-l="Description">The most tokens the model may write.</td></tr>
 <tr role="row"><td role="cell" class="m" data-l="Name"><code>max_completion_tokens</code></td><td role="cell" data-l="Type">integer</td><td role="cell" data-l="Required">optional</td><td role="cell" data-l="Description">The same limit under its newer name. Reasoning models use this one.</td></tr>
 <tr role="row"><td role="cell" class="m" data-l="Name"><code>temperature</code></td><td role="cell" data-l="Type">number</td><td role="cell" data-l="Required">optional</td><td role="cell" data-l="Description">Randomness of the answer. Not sent to reasoning models.</td></tr>
@@ -190,7 +191,7 @@
 <section class="docs-sec" aria-labelledby="forwarding">
 <h2 id="forwarding">What reaches the model</h2>
 
-<ul><li>Fields the API does not know, and <code>service_tier</code>, are removed before the request reaches the model.</li><li>For OpenAI reasoning models, a <code>system</code> message becomes <code>developer</code>, <code>max_tokens</code> becomes <code>max_completion_tokens</code>, and <code>temperature</code> is removed.</li><li>For Claude models, send <code>max_tokens</code>. Without it a default of <span class="num">8192</span> may be used.</li><li>When you stream, <code>stream_options.include_usage</code> is turned on so the last chunk carries the token counts.</li><li>Your headers are not passed on. See <a href="/docs/sdks/#headers">Headers</a>.</li></ul>
+<ul><li>Fields the API does not know, and <code>service_tier</code>, are removed before the request reaches the model.</li><li>For OpenAI reasoning models, a <code>system</code> message becomes <code>developer</code>, <code>max_tokens</code> becomes <code>max_completion_tokens</code>, and <code>temperature</code> is removed.</li><li>For Claude models, send <code>max_tokens</code>. Without it a default of <span class="num">8192</span> may be used.</li><li>When you stream, <code>stream_options.include_usage</code> is turned on so the last chunk carries the token counts. If you set it to <code>false</code> yourself, that last chunk is left out, and with it the <code>finish_reason</code> when the model sent both together.</li><li>Your headers are not passed on. See <a href="/docs/sdks/#headers">Headers</a>.</li></ul>
 
 </section>
     </div>

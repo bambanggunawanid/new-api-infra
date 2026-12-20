@@ -208,10 +208,12 @@ function securitySection() {
 
 function serviceSetupSection(ctx) {
   const billing = ctx.billing() || {};
-  const suggested = billing.gateway_token?.username || "billing-svc";
-  const username = h("input", { class: "input", type: "text", value: suggested, autocomplete: "off", spellcheck: false, autocapitalize: "none" });
+  // set up already: the billing service's token works and names its account
+  const gw = billing.gateway_token || {};
+  const existing = gw.ok && Number(gw.role || 0) < api.ROLE_ROOT ? (gw.username || "") : "";
+  const username = h("input", { class: "input", type: "text", value: existing ? "" : "billing-svc", autocomplete: "off", spellcheck: false, autocapitalize: "none" });
   const step1 = h("div", { class: "ops-step-body" });
-  const create = h("button", { class: "btn btn-primary", type: "button" }, "Create the account");
+  const create = h("button", { class: existing ? "btn" : "btn btn-primary", type: "button" }, existing ? "Create a different account" : "Create the account");
   const consoleUrl = `${location.origin}/`;
 
   create.addEventListener("click", () => run(create, async () => {
@@ -238,7 +240,12 @@ function serviceSetupSection(ctx) {
       revealBlock(password, "Copy password"));
   }, { fallback: "The account was not created." }));
 
-  step1.append(field("Username", username, "Becomes BILLING_SERVICE_USERNAME in the server's .env."), create);
+  const form = [field("Username", username, "Becomes BILLING_SERVICE_USERNAME in the server's .env."), create];
+  if (existing) {
+    step1.append(
+      h("p", { class: "ops-line" }, statusMark("on", `${existing} exists`), "The billing service adds credit with it now."),
+      h("details", { class: "fold" }, h("summary", null, "Use a different account"), h("div", { class: "fold-body" }, form)));
+  } else step1.append(...form);
 
   return h("section", { class: "block" },
     sectionHead("Billing service account", { note: "Do this once, and again to rotate the token" }),
@@ -247,7 +254,7 @@ function serviceSetupSection(ctx) {
       h("li", null, h("h3", null, "Create the account"), step1),
       h("li", null, h("h3", null, "Sign in as that account in a private window"),
         h("div", { class: "ops-step-body" },
-          h("p", null, "A token can only be made by the account it belongs to, and signing in here as another account would end your root session in this browser. So open a private window, go to the address below and sign in with the username and password from step 1."),
+          h("p", null, "A token can only be made by the account it belongs to, and signing in here as another account would end your root session in this browser. So open a private window, go to the address below and sign in with the username and password from step 1. To rotate the token, first set a new random password for the account in the built-in dashboard: the one from step 1 was not stored."),
           codeLine(consoleUrl, { copyLabel: "Copy address" }))),
       h("li", null, h("h3", null, "Create its token there"),
         h("div", { class: "ops-step-body" },
@@ -256,7 +263,7 @@ function serviceSetupSection(ctx) {
         h("div", { class: "ops-step-body" },
           h("p", null, "Put the two lines into the server's .env, restart the billing service, then sign out of the private window and delete the password from wherever you pasted it."),
           codeLine("make restart SERVICE=billing", { copyLabel: "Copy command" }),
-          h("p", { class: "note ops-after" }, "Then press Check again under Health: Credit account should name the account. Rotate the token every 90 days, or at once if it may have leaked: repeat steps 2 to 4 and delete the old token there.")))));
+          h("p", { class: "note ops-after" }, "Then press Check again under Health: Credit account should name the account. Rotate the token every 90 days, or at once if it may have leaked: in the built-in dashboard set a new random password for the account, then repeat steps 2 to 4 and delete the old token there.")))));
 }
 
 // ---- the service account's own token (signed in as the service account) -----------------------------------

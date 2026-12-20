@@ -1,7 +1,11 @@
 """Orders: creation, the state machine, provider status application and crediting.
 
   created -> pending -> paid -> crediting -> credited
-  side exits: failed, expired, cancelled, needs_review, reversed
+  side exits: failed, expired, cancelled, needs_review, reversed, closed
+
+`cancelled` is the customer's cancel: the checkout may still be paid, and a late payment is
+credited. `closed` is an operator's decision not to credit: final, never polled, and a
+payment reported for it later only raises an alert.
 
 Exactly-once credit (critique 3.2): the order row exists before the provider is called; only
 an authenticated provider read-back can make an order `paid`; one worker moves paid ->
@@ -23,25 +27,32 @@ from .providers import base as pb
 
 CREATED, PENDING, PAID, CREDITING, CREDITED = "created", "pending", "paid", "crediting", "credited"
 FAILED, EXPIRED, CANCELLED, NEEDS_REVIEW, REVERSED = "failed", "expired", "cancelled", "needs_review", "reversed"
+CLOSED = "closed"
 ALL_STATUSES = (CREATED, PENDING, PAID, CREDITING, CREDITED, FAILED, EXPIRED, CANCELLED,
-                NEEDS_REVIEW, REVERSED)
+                NEEDS_REVIEW, REVERSED, CLOSED)
 
 TRANSITIONS = {
     CREATED: {PENDING, FAILED, CANCELLED, PAID, EXPIRED, NEEDS_REVIEW},
-    PENDING: {PAID, EXPIRED, CANCELLED, NEEDS_REVIEW},
-    EXPIRED: {PAID, NEEDS_REVIEW, CANCELLED, CREDITED},
+    PENDING: {PAID, EXPIRED, FAILED, CANCELLED, NEEDS_REVIEW},
+    EXPIRED: {PAID, NEEDS_REVIEW, CLOSED, CREDITED},
     CANCELLED: {PAID, NEEDS_REVIEW},
     FAILED: {PAID, NEEDS_REVIEW},
-    PAID: {CREDITING, NEEDS_REVIEW, CREDITED, CANCELLED},
+    PAID: {CREDITING, NEEDS_REVIEW, CREDITED, CLOSED},
     CREDITING: {CREDITED, PAID, NEEDS_REVIEW},
-    NEEDS_REVIEW: {PAID, CREDITED, CANCELLED},
+    NEEDS_REVIEW: {PAID, CREDITED, CLOSED},
     CREDITED: {REVERSED},
-    REVERSED: set(),
+    REVERSED: set(),          # a further take-back stays `reversed` and adds to reversed_units
+    CLOSED: {PAID, CREDITED},  # only an operator's later decision (resolve) reopens it
 }
 # Orders that a late, verified payment can still turn into `paid` (late payments are honoured).
+# `closed` is not one: an operator closed it, and that decision stands.
 PAYABLE = (CREATED, PENDING, EXPIRED, CANCELLED, FAILED)
 # Orders that count toward the customer's daily maximum.
 COUNTED = (CREATED, PENDING, PAID, CREDITING, CREDITED, NEEDS_REVIEW, REVERSED)
+# Orders that count only while their provider checkout can still be paid (a late payment of
+# these is credited): a customer cancel is local, the checkout stays open at the provider.
+COUNTED_WHILE_LIVE = (CANCELLED, EXPIRED, FAILED)
+LIVE_GRACE = 900  # seconds after expires_at that a checkout still counts as payable
 
 ID_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 ID_RE = re.compile(r"^TU-\d{8}-[" + ID_ALPHABET + r"]{6}$")
@@ -52,7 +63,14 @@ WIB = 7 * 3600  # Asia/Jakarta has no daylight saving time.
 BACKOFF = (30, 60, 120, 300, 600, 1800, 3600)
 CRYPTO_TOLERANCE = to_decimal("0.01")
 UNKNOWN_SETTLE_WAIT = 5.0
+# After an unknown credit outcome the gateway's log is read UNKNOWN_SETTLE_WAIT seconds later,
+# then again after each of these pauses, before the order is handed to the operator. A paused
+# or overloaded gateway can write a queued credit after it has answered the first log read.
+SETTLE_RETRY_AFTER = (15, 45)
 REVIEW_RECHECK_AFTER = (60, 300, 900)
+CLOSED_PAID_ALERT = ("payment reported for an order an operator closed; nothing was credited. "
+                     "Settle it with the customer, then clear the alert")
+REFUND_ALERT_PREFIX = "provider reports"  # the refund alert of apply_status; a reversal clears it
 
 CRYPTO_NOTICE = ("Crypto payments are handled by OxaPay, a company outside Indonesia. Pay the exact "
                  "amount shown, on the network you choose, within the time limit. A payment on the "
@@ -163,6 +181,17 @@ class Orders:
         order.update(fields)
         return True
 
+    def _raise_alert(self, conn, order, note, actor) -> bool:
+        """Set the order's alert, once per cause: a provider that repeats itself (callback retries,
+        a recheck) does not bring back an alert the operator has already handled."""
+        note = note[:300]
+        if order.get("alert") or conn.execute("SELECT 1 FROM order_events WHERE order_id = ? AND note = ? LIMIT 1",
+                                              (order["id"], note)).fetchone():
+            return False
+        conn.execute("UPDATE orders SET alert = ?, updated_at = ? WHERE id = ?", (note, int(time.time()), order["id"]))
+        self._event(conn, order["id"], order["status"], order["status"], actor, note)
+        return True
+
     def _fresh(self, conn, order_id):
         return row_dict(conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone())
 
@@ -179,8 +208,9 @@ class Orders:
         return cc not in self.cfg.crypto_block_countries
 
     def create(self, ident, body, country, admit=None) -> dict:
-        """`admit` is asked once all checks passed, just before anything is written or sent:
-        the per-customer creation limit counts orders that reach a provider, not typing mistakes."""
+        """`admit` is asked once all checks passed (the open-order and daily limits included),
+        just before anything is written or sent: the per-customer creation limit counts orders
+        that reach a provider, not refusals."""
         cfg = self.cfg
         if not isinstance(body, dict):
             raise ApiError(400, "BAD_REQUEST", "The request could not be read.")
@@ -248,8 +278,6 @@ class Orders:
                 if channel in getattr(provider, "phone_channels", ()) and not phone:
                     raise ApiError(400, "PHONE_REQUIRED", "Enter the phone number for this way of paying.")
 
-        if admit is not None and not admit():
-            raise ApiError(429, "RATE_LIMITED", "Too many payments started. Wait a few minutes and try again.")
         now = int(time.time())
         units = units_for(amount, cfg.rate)
         order = None
@@ -260,15 +288,16 @@ class Orders:
             if open_count >= cfg.max_open_orders:
                 raise ApiError(409, "TOO_MANY_OPEN_ORDERS",
                                f"You have {open_count} unpaid payments. Pay or cancel one first.")
-            placeholders = ",".join("?" * len(COUNTED))
-            spent = conn.execute(
-                f"SELECT COALESCE(SUM(amount_idr), 0) FROM orders WHERE user_id = ? AND created_at > ? "
-                f"AND status IN ({placeholders})", (ident.user_id, now - 86400, *COUNTED)).fetchone()[0]
+            spent = _daily_spent(conn, ident.user_id, now)
             if spent + amount > cfg.daily_max_idr:
                 left = max(0, cfg.daily_max_idr - spent)
                 raise ApiError(400, "DAILY_LIMIT",
                                f"This is over the daily limit of {rupiah_text(cfg.daily_max_idr)}. "
                                f"You can add up to {rupiah_text(left)} in the next 24 hours.")
+            # Asked inside the transaction so that no other order of this customer slips in
+            # between; the limiter is in memory and answers at once.
+            if admit is not None and not admit():
+                raise ApiError(429, "RATE_LIMITED", "Too many payments started. Wait a few minutes and try again.")
             if method == "bank" and (body.get("email") not in (None, "") or body.get("phone") not in (None, "")):
                 conn.execute(
                     "INSERT INTO customer_contacts(user_id, email, phone, updated_at) VALUES(?, ?, ?, ?) "
@@ -356,11 +385,7 @@ class Orders:
         return [dict(r) for r in rows], total
 
     def open_summary(self, user_id):
-        now = int(time.time())
-        placeholders = ",".join("?" * len(COUNTED))
-        spent = self.db.one(f"SELECT COALESCE(SUM(amount_idr), 0) FROM orders WHERE user_id = ? "
-                            f"AND created_at > ? AND status IN ({placeholders})",
-                            (user_id, now - 86400, *COUNTED))[0]
+        spent = _daily_spent(self.db.conn(), user_id, int(time.time()))
         return {"daily_left_idr": max(0, self.cfg.daily_max_idr - spent)}
 
     # Provider status --------------------------------------------------------------------------
@@ -431,7 +456,16 @@ class Orders:
             if st.state != pb.PENDING or st.raw_status != (order.get("provider_status") or ""):
                 self._payload(conn, order_id, f"status:{actor}", {"state": st.state, **st.raw})
             status = order["status"]
-            if st.state == pb.PAID:
+            if status == CLOSED and st.state in (pb.PAID, pb.UNDERPAID, pb.MANUAL):
+                # An operator closed this order; the decision stands. Money that arrives anyway
+                # is the operator's to settle, so say so loudly and change nothing else.
+                note = f"{CLOSED_PAID_ALERT} (provider status {st.raw_status or st.state})"
+                if self._raise_alert(conn, order, note, actor):
+                    if received:
+                        conn.execute("UPDATE orders SET received = ? WHERE id = ?", (json.dumps(received), order_id))
+                    logs.error("closed_order_paid", order=order_id, provider=order["provider"])
+                result = "closed_alert"
+            elif st.state == pb.PAID:
                 if status in PAYABLE:
                     result = self._apply_paid(conn, order, st, received, actor)
             elif st.state == pb.UNDERPAID:
@@ -451,16 +485,19 @@ class Orders:
                                "accepted by hand in the provider dashboard: " + _received_note(received),
                                review_reason="manual_accept", received=json.dumps(received))
                     result = "needs_review"
-            elif st.state in (pb.EXPIRED, pb.FAILED):
+            elif st.state == pb.EXPIRED:
                 if status in (CREATED, PENDING):
                     self._move(conn, order, EXPIRED, actor, f"provider reports {st.raw_status or st.state}")
                     result = "expired"
+            elif st.state == pb.FAILED:
+                # The provider says the payment itself did not go through (not that time ran out).
+                if status in (CREATED, PENDING):
+                    self._move(conn, order, FAILED, actor, f"provider reports {st.raw_status or st.state}",
+                               last_error=f"payment failed at the provider ({(st.raw_status or st.state)[:40]})")
+                    result = "failed"
             elif st.state == pb.REFUNDED:
                 note = f"provider reports {st.raw_status or 'refund'}; check the payment and reverse the credit if needed"
-                if not order.get("alert"):
-                    conn.execute("UPDATE orders SET alert = ?, updated_at = ? WHERE id = ?",
-                                 (note[:300], now, order_id))
-                    self._event(conn, order_id, status, status, actor, note)
+                self._raise_alert(conn, order, note, actor)
                 result = "refund_alert"
         if result == "paid":
             self.wake()
@@ -472,16 +509,20 @@ class Orders:
             problems.append("currency is not IDR")
         if st.amount is None or st.amount != order["amount_idr"]:
             problems.append(f"amount {st.amount} does not equal {order['amount_idr']}")
+        # When the only problem is the crypto value ratio, the stored reason says which way
+        # it is off; a currency or rupiah-amount problem stays `amount_mismatch`.
+        reason = "amount_mismatch" if problems else None
         ratio = to_decimal(received.get("value_ratio")) if order["method"] == "crypto" else None
         if ratio is not None and abs(ratio - 1) > CRYPTO_TOLERANCE:
             kind = "overpaid" if ratio > 1 else "underpaid"
             problems.append(f"{kind}: received {ratio} of the invoice value")
+            reason = reason or kind
         fields = {"received": json.dumps(received)} if received else {}
         if order["provider_ref"] is None and st.provider_ref:
             fields["provider_ref"] = st.provider_ref
         if problems:
             note = "paid but not credited: " + "; ".join(problems)
-            self._move(conn, order, NEEDS_REVIEW, actor, note, review_reason="amount_mismatch", **fields)
+            self._move(conn, order, NEEDS_REVIEW, actor, note, review_reason=reason, **fields)
             logs.error("paid_amount_mismatch", order=order["id"], problems=problems)
             return "needs_review"
         try:
@@ -562,7 +603,7 @@ class Orders:
                 if not order or order["status"] != PAID:
                     return "not_paid"
                 self._move(conn, order, CREDITING, "worker", f"crediting {order['units']} units",
-                           credit_started_at=t, credit_attempts=order["credit_attempts"] + 1)
+                           credit_started_at=t, credit_attempts=order["credit_attempts"] + 1, review_checks=0)
             result = self.gateway.adjust_quota(order["user_id"], "add", order["units"])
             if result.outcome == "ok":
                 with self.db.tx() as conn:
@@ -589,8 +630,9 @@ class Orders:
                 self._signal()
                 return "refused"
             with self.db.tx() as conn:
-                conn.execute("UPDATE orders SET last_error = ? WHERE id = ?",
-                             (f"outcome unknown: {result.detail[:400]}", order_id))
+                conn.execute("UPDATE orders SET last_error = ?, next_credit_at = ? WHERE id = ?",
+                             (f"outcome unknown: {result.detail[:400]}",
+                              int(time.time() + UNKNOWN_SETTLE_WAIT), order_id))
                 self._event(conn, order_id, CREDITING, CREDITING, "worker",
                             "no clear answer from the gateway; checking its log")
             logs.error("credit_unknown", order=order_id, detail=result.detail)
@@ -603,6 +645,12 @@ class Orders:
     def settle_unknown(self, order_id, actor) -> str:
         with self.money_lock:
             return self._settle_locked(order_id, actor)
+
+    def next_settle(self):
+        """A `crediting` order whose credit got no clear answer and whose next log read is due."""
+        row = self.db.one("SELECT id FROM orders WHERE status = 'crediting' AND review_checks > 0 "
+                          "AND next_credit_at <= ? ORDER BY next_credit_at, id LIMIT 1", (int(time.time()),))
+        return row[0] if row else None
 
     def _settle_locked(self, order_id, actor) -> str:
         """Decide an unknown credit outcome from the gateway log. Never calls the credit again."""
@@ -617,8 +665,9 @@ class Orders:
         except GatewayDown as exc:
             logs.warning("log_lookup_failed", order=order_id, error=str(exc))
             with self.db.tx() as conn:
-                conn.execute("UPDATE orders SET last_error = ? WHERE id = ?",
-                             (f"outcome unknown; log lookup failed: {str(exc)[:300]}", order_id))
+                conn.execute("UPDATE orders SET last_error = ?, next_credit_at = ? WHERE id = ?",
+                             (f"outcome unknown; log lookup failed: {str(exc)[:300]}",
+                              int(time.time()) + SETTLE_RETRY_AFTER[0], order_id))
             return "lookup_failed"
         with self.db.tx() as conn:
             order = self._fresh(conn, order_id)
@@ -639,10 +688,19 @@ class Orders:
                            credited_at=int(time.time()), credit_log_id=log_id, review_reason=None,
                            last_error=None)
                 result = "credited"
+            elif order["status"] == CREDITING and order["review_checks"] < len(SETTLE_RETRY_AFTER):
+                # Not there yet. A gateway that was paused or overloaded can still write the
+                # credit it queued, so look again later; never send the credit a second time.
+                delay = SETTLE_RETRY_AFTER[order["review_checks"]]
+                conn.execute("UPDATE orders SET review_checks = review_checks + 1, next_credit_at = ?, "
+                             "updated_at = ? WHERE id = ?", (int(time.time()) + delay, int(time.time()), order_id))
+                self._event(conn, order_id, CREDITING, CREDITING, actor,
+                            f"no credit in the gateway's log yet; looking again in {delay} s")
+                result = "waiting"
             elif order["status"] == CREDITING:
                 self._move(conn, order, NEEDS_REVIEW, actor,
                            "the gateway did not answer and no credit was found in its log; check before crediting",
-                           review_reason="credit_unknown")
+                           review_reason="credit_unknown", review_checks=0)
                 result = "needs_review"
             else:
                 conn.execute("UPDATE orders SET review_checks = review_checks + 1, updated_at = ? WHERE id = ?",
@@ -694,10 +752,13 @@ class Orders:
             order = self._fresh(conn, order_id)
             if not order:
                 raise ApiError(404, "NOT_FOUND", "Order not found.")
-            if order["status"] not in (NEEDS_REVIEW, PAID, EXPIRED):
+            if order["status"] not in (NEEDS_REVIEW, PAID, EXPIRED, CLOSED) or (
+                    order["status"] == CLOSED and action == "cancel"):
                 raise ApiError(409, "NOT_RESOLVABLE",
                                "Only orders that need review, are paid or have expired can be resolved.")
             now = int(time.time())
+            # Reopening a closed order is the operator's answer to its alert, if it had one.
+            reopen = {"alert": None} if order["status"] == CLOSED else {}
             if action == "credit":
                 if order["status"] == PAID:
                     conn.execute("UPDATE orders SET next_credit_at = ?, updated_at = ? WHERE id = ?",
@@ -705,12 +766,13 @@ class Orders:
                     self._event(conn, order_id, PAID, PAID, actor, "credit now: " + note)
                 else:
                     self._move(conn, order, PAID, actor, "credit approved: " + note,
-                               paid_at=order["paid_at"] or now, next_credit_at=now, review_reason=None)
+                               paid_at=order["paid_at"] or now, next_credit_at=now, review_reason=None, **reopen)
             elif action == "mark_credited":
                 self._move(conn, order, CREDITED, actor, "credited by hand: " + note,
-                           credited_at=now, review_reason=None)
+                           credited_at=now, review_reason=None, **reopen)
             else:
-                self._move(conn, order, CANCELLED, actor, "closed without credit: " + note, review_reason=None)
+                # Final: `closed` is not payable and not polled, so nothing credits it later.
+                self._move(conn, order, CLOSED, actor, "closed without credit: " + note, review_reason=None)
         if action == "credit":
             self.wake()
             self.wait_settled(order_id, 20)
@@ -731,10 +793,15 @@ class Orders:
             order = self.get(order_id)
             if not order:
                 raise ApiError(404, "NOT_FOUND", "Order not found.")
-            if order["status"] != CREDITED:
+            already = order["reversed_units"] or 0
+            if order["status"] not in (CREDITED, REVERSED):
                 raise ApiError(409, "NOT_REVERSIBLE", "Only credited orders can be reversed.")
-            if units > order["units"]:
-                raise ApiError(400, "UNITS_TOO_HIGH", "That is more than this order added.")
+            if already >= order["units"]:
+                raise ApiError(409, "NOT_REVERSIBLE", "All of this order's credit was already taken back.")
+            if units > order["units"] - already:
+                raise ApiError(400, "UNITS_TOO_HIGH",
+                               "That is more than this order added." if not already else
+                               "That is more than is left of this order's credit.")
             # The gateway does not stop at zero; the caller's fresh balance is the floor.
             amount = min(units, balance)
             if amount <= 0:
@@ -752,16 +819,29 @@ class Orders:
                     outcome = "unknown"
             with self.db.tx() as conn:
                 fresh = self._fresh(conn, order_id)
+                status = fresh["status"]
                 if outcome == "ok":
-                    self._move(conn, fresh, REVERSED, actor, f"took back {amount} units: {note}",
-                               reversed_units=amount, reversed_at=int(time.time()))
+                    total = (fresh["reversed_units"] or 0) + amount
+                    left = fresh["units"] - total
+                    text = f"took back {amount} units" + (f" ({left} of the order's units remain)" if left > 0 else "")
+                    fields = {"reversed_units": total, "reversed_at": int(time.time())}
+                    if (fresh["alert"] or "").startswith(REFUND_ALERT_PREFIX):
+                        fields["alert"] = None  # the refund the provider reported is now handled
+                    if status == CREDITED:
+                        self._move(conn, fresh, REVERSED, actor, f"{text}: {note}", **fields)
+                    else:
+                        # A further take-back of an order already (partly) reversed.
+                        fields["updated_at"] = int(time.time())
+                        cols = ", ".join(f"{k} = ?" for k in fields)
+                        conn.execute(f"UPDATE orders SET {cols} WHERE id = ?", (*fields.values(), order_id))
+                        self._event(conn, order_id, status, status, actor, f"{text}: {note}")
                 elif outcome == "refused":
-                    self._event(conn, order_id, CREDITED, CREDITED, actor,
+                    self._event(conn, order_id, status, status, actor,
                                 f"reversal refused by the gateway: {result.detail[:200]}")
                 else:
                     conn.execute("UPDATE orders SET alert = ? WHERE id = ?",
                                  ("reversal outcome unknown; check the customer's balance and log", order_id))
-                    self._event(conn, order_id, CREDITED, CREDITED, actor,
+                    self._event(conn, order_id, status, status, actor,
                                 f"reversal of {amount} units sent, outcome unknown: {note}")
             logs.info("reversal", order=order_id, units=amount, outcome=outcome)
             if outcome == "refused":
@@ -769,6 +849,22 @@ class Orders:
             if outcome == "unknown":
                 raise ApiError(502, "REVERSAL_UNKNOWN",
                                "No clear answer from the gateway. Check the customer's balance before trying again.")
+        return self.get(order_id)
+
+    def clear_alert(self, order_id, note, operator) -> dict:
+        """The operator has handled what the alert said. Recorded in the trail, status unchanged."""
+        if not isinstance(note, str) or not note.strip():
+            raise ApiError(400, "NOTE_REQUIRED", "Write a note that says why.")
+        note = note.strip()[:500]
+        with self.db.tx() as conn:
+            order = self._fresh(conn, order_id)
+            if not order:
+                raise ApiError(404, "NOT_FOUND", "Order not found.")
+            if not order["alert"]:
+                raise ApiError(409, "NO_ALERT", "This order has no alert.")
+            conn.execute("UPDATE orders SET alert = NULL, updated_at = ? WHERE id = ?", (int(time.time()), order_id))
+            self._event(conn, order_id, order["status"], order["status"], f"operator:{operator}",
+                        f"alert cleared ({order['alert'][:200]}): {note}")
         return self.get(order_id)
 
     # Poller helpers -------------------------------------------------------------------------------
@@ -826,8 +922,11 @@ class Orders:
         return done
 
     def stuck_crediting(self, older_than=60):
+        """`crediting` orders nobody is looking after: left by a crash, or whose first log read
+        failed. Those already waiting for their next log read (review_checks > 0) belong to the
+        credit worker (next_settle)."""
         return [r[0] for r in self.db.query(
-            "SELECT id FROM orders WHERE status = 'crediting' AND credit_started_at < ?",
+            "SELECT id FROM orders WHERE status = 'crediting' AND credit_started_at < ? AND review_checks = 0",
             (int(time.time()) - older_than,))]
 
     def review_rechecks(self):
@@ -839,6 +938,19 @@ class Orders:
             if now - r["updated_at"] >= REVIEW_RECHECK_AFTER[r["review_checks"]]:
                 out.append(r["id"])
         return out
+
+
+def _daily_spent(conn, user_id, now) -> int:
+    """Rupiah of this customer's orders in the last 24 hours that count toward the daily maximum:
+    every order that is or may become credit, and cancelled, expired or failed orders while
+    their provider checkout can still be paid (a late payment of those is credited)."""
+    counted = ",".join("?" * len(COUNTED))
+    live = ",".join("?" * len(COUNTED_WHILE_LIVE))
+    return conn.execute(
+        f"SELECT COALESCE(SUM(amount_idr), 0) FROM orders WHERE user_id = ? AND created_at > ? AND "
+        f"(status IN ({counted}) OR (status IN ({live}) AND provider_ref IS NOT NULL "
+        f"AND COALESCE(expires_at, created_at) > ?))",
+        (user_id, now - 86400, *COUNTED, *COUNTED_WHILE_LIVE, now - LIVE_GRACE)).fetchone()[0]
 
 
 def _received_note(received) -> str:
@@ -855,12 +967,25 @@ def _received_note(received) -> str:
 # Serialisation -------------------------------------------------------------------------------------
 
 CUSTOMER_FIELDS = ("id", "status", "amount_idr", "units", "method", "provider", "channel", "provider_ref",
-                   "created_at", "updated_at", "expires_at", "paid_at", "credited_at")
+                   "created_at", "updated_at", "expires_at", "paid_at", "credited_at", "reversed_units",
+                   "reversed_at")
 
 
 def for_customer(order) -> dict:
     out = {k: order.get(k) for k in CUSTOMER_FIELDS}
     out["checkout_url"] = order.get("checkout_url") if order.get("status") in (CREATED, PENDING) else None
+    # `failed` covers two different things: the payment page could not be made ("start"), or
+    # the provider reported that the payment itself did not go through ("payment").
+    if order.get("status") == FAILED:
+        out["failure"] = "payment" if order.get("provider_ref") else "start"
+    else:
+        out["failure"] = None
+    # A take-back can be part of the order: the rupiah share of the credit taken back.
+    if order.get("reversed_units") and order.get("units"):
+        out["reversed_idr"] = min(order["amount_idr"],
+                                  (order["amount_idr"] * order["reversed_units"] + order["units"] // 2) // order["units"])
+    else:
+        out["reversed_idr"] = None
     return out
 
 

@@ -492,15 +492,28 @@ check_15_forged_webhooks() {
 # is refused by the billing service (400 KEY_CAP_REQUIRED) before any session check, so
 # no account is needed to prove the route.
 check_16_key_guard() {
-  local id="16 key guard (spend caps)    " image
+  local id="16 key guard (spend caps)    " image i problems=() wants bodies
   image="$(edge_image)"
   [[ -n "${image}" ]] || { fail "${id}" "container ${CT_EDGE} does not exist"; return; }
-  split_fetch "$(edge_fetch "${image}" "http://edge-proxy:8080/api/token/" -X POST -H 'Content-Type: application/json' \
-    --data-raw '{"name":"verify-guard","unlimited_quota":true,"remain_quota":0,"expired_time":-1}')"
-  if [[ "${FETCH_CODE}" == "400" ]] && jq -e '.success == false and .code == "KEY_CAP_REQUIRED"' >/dev/null 2>&1 <<<"${FETCH_BODY}"; then
-    pass "${id}" "POST /api/token/ with unlimited_quota on the web door -> 400 KEY_CAP_REQUIRED (billing key guard)"
+  # The gateway reads field names without regard to case and lets the last of two equal names
+  # win, so other spellings and duplicates must be refused too, not only the plain field.
+  wants=(KEY_CAP_REQUIRED BAD_REQUEST BAD_REQUEST BAD_REQUEST)
+  bodies=('{"name":"verify-guard","unlimited_quota":true,"remain_quota":0,"expired_time":-1}'
+          '{"name":"verify-guard","remain_quota":1000,"Unlimited_Quota":true,"expired_time":-1}'
+          '{"name":"verify-guard","remain_quota":1000,"unlimited_quota":false,"unlimited_quota":true}'
+          '{"name":"verify-guard","remain_quota":1000,"Group":"vip"}')
+  for i in "${!bodies[@]}"; do
+    split_fetch "$(edge_fetch "${image}" "http://edge-proxy:8080/api/token/" -X POST -H 'Content-Type: application/json' \
+      --data-raw "${bodies[i]}")"
+    if ! { [[ "${FETCH_CODE}" == "400" ]] \
+           && jq -e --arg c "${wants[i]}" '.success == false and .code == $c' >/dev/null 2>&1 <<<"${FETCH_BODY}"; }; then
+      problems+=("${bodies[i]} -> ${FETCH_CODE} $(head -c 120 <<<"${FETCH_BODY}" | tr '\n' ' ') (expected 400 ${wants[i]})")
+    fi
+  done
+  if (( ${#problems[@]} == 0 )); then
+    pass "${id}" "POST /api/token/ without a cap, with another spelling of a field or a field twice -> 400 (billing key guard)"
   else
-    fail "${id}" "POST /api/token/ with unlimited_quota -> ${FETCH_CODE} $(head -c 160 <<<"${FETCH_BODY}" | tr '\n' ' ') (expected 400 KEY_CAP_REQUIRED: is the request reaching new-api directly?)"
+    fail "${id}" "$(IFS=';'; printf '%s' "${problems[*]}") (is the request reaching new-api directly?)"
   fi
 }
 

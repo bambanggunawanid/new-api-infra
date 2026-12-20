@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#141A24" media="(prefers-color-scheme: dark)">
   <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="These docs as a plain-text list for AI tools (llms.txt)">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/css/base.css">
@@ -110,7 +111,7 @@
   </div>
   <div role="tabpanel" id="str-c2-json-panel" aria-labelledby="str-c2-json-tab"><p class="code-cap">Example stream</p><pre tabindex="0"><code><span class="l">data: {"id":"chatcmpl-8f1c2a","object":"chat.completion.chunk","created":1766224800,"model":"<span data-sample-model="chat">gpt-4o-mini</span>","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}</span><span class="l"></span><span class="l">data: {"id":"chatcmpl-8f1c2a","object":"chat.completion.chunk","created":1766224800,"model":"<span data-sample-model="chat">gpt-4o-mini</span>","choices":[{"index":0,"delta":{"content":"Soft rain on the roof"},"finish_reason":null}]}</span><span class="l"></span><span class="l">data: {"id":"chatcmpl-8f1c2a","object":"chat.completion.chunk","created":1766224800,"model":"<span data-sample-model="chat">gpt-4o-mini</span>","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}</span><span class="l"></span><span class="l">data: {"id":"chatcmpl-8f1c2a","object":"chat.completion.chunk","created":1766224800,"model":"<span data-sample-model="chat">gpt-4o-mini</span>","choices":[],"usage":{"prompt_tokens":14,"completion_tokens":17,"total_tokens":31}}</span><span class="l"></span><span class="l">data: [DONE]</span></code></pre></div>
 </div>
-<ul><li>Each chunk&#39;s <code>choices[0].delta.content</code> holds the next piece of text. Tool calls arrive as <code>delta.tool_calls</code> pieces.</li><li>One chunk carries a <code>finish_reason</code>. That chunk marks a complete answer.</li><li>The token counts arrive in a <code>usage</code> object in the last chunk before <code>[DONE]</code>; that chunk&#39;s <code>choices</code> list can be empty. It is sent unless you set <code>"stream_options": {"include_usage": false}</code>.</li></ul>
+<ul><li>Each chunk&#39;s <code>choices[0].delta.content</code> holds the next piece of text. Tool calls arrive as <code>delta.tool_calls</code> pieces.</li><li>One chunk carries a <code>finish_reason</code>. That chunk marks a complete answer.</li><li>The token counts arrive in a <code>usage</code> object in the last chunk before <code>[DONE]</code>; that chunk&#39;s <code>choices</code> list can be empty. It is sent unless you set <code>"stream_options": {"include_usage": false}</code>.</li><li>Do not set <code>include_usage</code> to <code>false</code>. Many models send the <code>finish_reason</code> in the same chunk as the token counts, and with <code>false</code> that whole chunk is left out. A complete answer then has no <code>finish_reason</code>, and you cannot tell it from one that was <a href="#cut-short">cut short</a>.</li></ul>
 
 </section>
 <section class="docs-sec" aria-labelledby="messages">
@@ -145,8 +146,8 @@
 <section class="docs-sec" aria-labelledby="cut-short">
 <h2 id="cut-short">When a stream ends early</h2>
 
-<p>A complete answer always contains a chunk with a <code>finish_reason</code> (chat completions), a <code>message_stop</code> event (messages) or a <code>response.completed</code> event (responses). If the stream ends without it, the answer was cut short. Treat it as incomplete; do not store it as a full answer.</p>
-<p>A cut-short chat completions stream still ends with a usage chunk and <code>data: [DONE]</code>, and has HTTP status <code>200</code>. A cut-short messages stream simply stops. No error event is sent in either case. This happens when:</p>
+<p>A complete answer always contains a chunk with a <code>finish_reason</code> (chat completions, as long as <code>include_usage</code> is not set to <code>false</code>), a <code>message_stop</code> event (messages) or a <code>response.completed</code> event (responses). If the stream ends without it, the answer was cut short. Treat it as incomplete; do not store it as a full answer.</p>
+<p>A cut-short chat completions stream still ends with a usage chunk (unless <code>include_usage</code> is <code>false</code>) and <code>data: [DONE]</code>, and has HTTP status <code>200</code>. A cut-short messages stream simply stops. No error event is sent in either case. This happens when:</p>
 <ul><li>the model sends nothing for <span class="num">300</span> seconds: the stream is ended;</li><li>the connection to the model breaks.</li></ul>
 <p>The tokens delivered before the end are charged. If you close the connection yourself, the model stops writing and you are charged for the input and for the output sent so far.</p>
 

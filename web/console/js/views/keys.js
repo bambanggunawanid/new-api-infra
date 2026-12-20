@@ -424,7 +424,7 @@ export async function keysView(ctx) {
       sentence = "Requests are answered.";
       action = btn("Pause", (el) => setStatus(key, 2, el));
     } else if (state === "near") {
-      sentence = ["A request that needs more than ", h("span", { class: "num" }, money(budget.left)), " is refused."];
+      sentence = ["A request whose input alone costs more than ", h("span", { class: "num" }, money(budget.left)), " is refused."];
       action = btn("Raise cap", () => openRaise(key));
     } else if (state === "reached") {
       sentence = ["Returns 401 until you raise its cap.",

@@ -3,7 +3,7 @@
 // group ratios (read-only). Writes go through PATCH /api/option/model_pricing with the
 // model's version, so a price changed elsewhere in the meantime is never overwritten; the
 // whole-map write and "reset all ratios" are never used.
-import { h, money, plural } from "/assets/js/site.js";
+import { count, h, money, plural } from "/assets/js/site.js";
 import {
   FieldError, Notice, field, loadRegion, message, pageHead, pager, segmented, skeleton,
 } from "/shared/ui.js";
@@ -23,6 +23,19 @@ function parseDecimal(text) {
   if (!/^\d*\.?\d+$/.test(t)) return NaN;
   return Number(t);
 }
+
+// A rupiah amount the way the console writes it (id-ID): the dot groups thousands, the comma
+// starts the decimals. "1.500" is Rp 1.500, "1,5" is Rp 1,50, "1500" is Rp 1.500. A dot that
+// does not group three digits ("1.5") is refused rather than guessed.
+export function parseRupiah(text) {
+  const t = String(text ?? "").trim().replace(/^Rp\s*/i, "").replace(/\s+/g, "");
+  const m = /^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?$/.exec(t) || /^()(?:,(\d+))$/.exec(t);
+  if (!m) return NaN;
+  const whole = m[1].replace(/\./g, "") || "0";
+  return Number(`${whole}${m[2] ? `.${m[2]}` : ""}`);
+}
+// The same form for the field's starting value: "1.630" or "1.630,5".
+const rupiahFieldFormat = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
 
 // One row per model: what is stored, what applies, and the prices for the default group.
 function buildRows(pricing, served, groupRatio) {
@@ -70,7 +83,7 @@ function editDialog(row, emptyVersion, groupRatio, reload) {
   const cr = h("input", { class: "input num", type: "text", inputmode: "decimal", value: ratio("CompletionRatio" in eff ? eff.CompletionRatio : 1) });
   const cache = h("input", { class: "input num", type: "text", inputmode: "decimal", value: "CacheRatio" in configured ? ratio(configured.CacheRatio) : "" });
   const cacheWrite = h("input", { class: "input num", type: "text", inputmode: "decimal", value: "CreateCacheRatio" in configured ? ratio(configured.CreateCacheRatio) : "" });
-  const callRp = h("input", { class: "input num", type: "text", inputmode: "decimal", value: "ModelPrice" in eff ? ratio(Math.round(eff.ModelPrice * rate * 100) / 100) : "" });
+  const callRp = h("input", { class: "input num", type: "text", inputmode: "decimal", value: "ModelPrice" in eff ? rupiahFieldFormat.format(Math.round(eff.ModelPrice * rate * 100) / 100) : "" });
   const preview = h("p", { class: "ops-preview", role: "status" });
 
   // markup helper
@@ -103,7 +116,7 @@ function editDialog(row, emptyVersion, groupRatio, reload) {
         h("div", { class: "ops-pair" }, field("Provider input price (US$)", costIn), field("Provider output price (US$)", costOut)),
         field("Markup (%)", markup, g !== 1 ? `The default group's ratio of ${ratio(g)} applies on top.` : null),
         applyHelper)));
-  const callPart = h("div", { hidden: true }, field("Price per request (Rp)", callRp, "Charged for every request, whatever its size."));
+  const callPart = h("div", { hidden: true }, field("Price per request (Rp)", callRp, "Charged for every request, whatever its size. Write thousands with a dot and decimals with a comma: 1.500 or 0,5."));
   const seg = segmented([{ value: "token", label: "Per token" }, { value: "call", label: "Per request" }], mode.value, (v) => {
     mode.value = v; tokenPart.hidden = v !== "token"; callPart.hidden = v !== "call"; draw();
   }, { label: "How it is priced", class: "seg-stretch" });
@@ -128,11 +141,11 @@ function editDialog(row, emptyVersion, groupRatio, reload) {
         next[key] = v;
       }
     } else {
-      const rp = parseDecimal(callRp.value);
-      if (!(rp > 0)) { if (strict) throw new FieldError(callRp, "Enter the price per request in rupiah."); return null; }
+      const rp = parseRupiah(callRp.value);
+      if (!(rp > 0)) { if (strict) throw new FieldError(callRp, "Enter the price per request in rupiah, for example 1.500 or 0,5."); return null; }
       if (!(rate > 0)) { if (strict) throw new FieldError(callRp, "The rate is not known. Reload the page."); return null; }
       for (const key of TOKEN_KEYS) delete next[key];
-      next.ModelPrice = Math.round((rp / rate) * 1e6) / 1e6;
+      next.ModelPrice = Math.round((rp / rate) * 1e9) / 1e9;
     }
     return next;
   }
@@ -159,8 +172,14 @@ function editDialog(row, emptyVersion, groupRatio, reload) {
       const cfg = read(true);
       await api.previewPricing(row.name, cfg);
       const before = row.priced ? sentence(row.perCall ? { ModelPrice: row.entry.effective.ModelPrice } : { ModelRatio: row.modelRatio, CompletionRatio: row.completion }) : "nothing (requests are refused)";
+      // a per-request price ten times off the current one is usually a misplaced dot or comma
+      const oldCall = row.perCall ? Number(row.entry.effective.ModelPrice) : 0;
+      const factor = oldCall > 0 && "ModelPrice" in cfg ? cfg.ModelPrice / oldCall : 1;
+      const far = factor >= 10 || factor <= 0.1;
+      const warning = far ? h("p", { class: "dialog-text" }, h("strong", null, `The new price is ${factor >= 10 ? `${count(Math.round(factor))} times higher` : `${count(Math.round(1 / factor))} times lower`} than now.`),
+        " Check the dot and the comma before you save.") : null;
       return {
-        lines: [`Change the price of ${row.name}?`, `Now: ${before}.`, `New: ${sentence(cfg)}.`, "Customers pay the new price from their next request."],
+        lines: [`Change the price of ${row.name}?`, `Now: ${before}.`, `New: ${sentence(cfg)}.`, warning, "Customers pay the new price from their next request."].filter(Boolean),
         confirmLabel: "Save new price", cfg,
       };
     },
@@ -177,12 +196,29 @@ function editDialog(row, emptyVersion, groupRatio, reload) {
   });
 }
 
+// The public price list (/api/pricing) in the shape of the option endpoint's entries, for
+// accounts that may not read the options: quota_type 1 is a price per request.
+function publicEntries(pub) {
+  return {
+    entries: (pub.data || []).map((m) => {
+      const eff = Number(m.quota_type) === 1 ? { ModelPrice: Number(m.model_price) || 0 } : {
+        ModelRatio: Number(m.model_ratio) || 0,
+        CompletionRatio: Number(m.completion_ratio) || 1,
+        ...(Number(m.cache_ratio) > 0 ? { CacheRatio: Number(m.cache_ratio) } : {}),
+      };
+      return { model_name: m.model_name, configured: eff, effective: eff, version: "" };
+    }),
+  };
+}
+
 export async function pricesView(ctx) {
+  const root = api.isRoot();
   const q = ctx.query;
   const state = { show: q.get("show") || "served", q: q.get("q") || "", page: 1 };
   const size = 50;
   const page = h("div", { class: "page" },
-    pageHead("Models and prices", "What customers pay per model. Prices apply from the next request."));
+    pageHead("Models and prices", root ? "What customers pay per model. Prices apply from the next request."
+      : "What customers pay per model, from the public price list. Only root can change prices."));
   const search = h("input", { class: "input", type: "search", placeholder: "Model ID", value: state.q, "aria-label": "Search models" });
   const seg = segmented([{ value: "served", label: "Served" }, { value: "unpriced", label: "No price" }, { value: "all", label: "All" }], state.show, (v) => {
     state.show = v; state.page = 1; ctx.setQuery({ show: v === "served" ? null : v }); draw();
@@ -213,13 +249,13 @@ export async function pricesView(ctx) {
         { label: "Cached per 1M", align: "right", cls: "ops-hide-phone", cell: (r) => (r.perCall || r.tiered || r.cached === null ? "" : priceCell(r.cached)) },
         { label: "Per request", align: "right", cls: "ops-hide-phone", cell: (r) => (r.perCall ? priceCell(r.call) : "") },
         { label: "Ratios", align: "right", cls: "ops-hide-phone", cell: (r) => (r.modelRatio !== null && !r.perCall ? `${ratio(r.modelRatio)} / ${ratio(r.completion)}` : "") },
-        {
+        root ? {
           label: "", head: "sr-only", align: "right", cell: (r) => h("button", {
             class: "btn btn-sm", type: "button", "aria-label": `Change the price of ${r.name}`,
             onclick: (event) => { try { editDialog(r, data.emptyVersion, data.groupRatio, load); } catch (err) { message(err, { kind: "error" }); event.currentTarget.focus(); } },
           }, r.priced ? "Change" : "Set price"),
-        },
-      ], shown, { caption: "Model prices", class: "ops-prices" }),
+        } : null,
+      ].filter(Boolean), shown, { caption: "Model prices", class: "ops-prices" }),
       pager({ page: state.page, pageSize: size, total: rows.length, onPage: (p) => { state.page = p; draw(); tableRegion.scrollIntoView({ block: "start" }); } })];
   }
   function draw() {
@@ -228,6 +264,13 @@ export async function pricesView(ctx) {
 
   async function load() {
     await loadRegion(tableRegion, async () => {
+      if (!root) {
+        // the option endpoints are root's; an administrator reads the public price list
+        const pub = await api.publicPricing();
+        const groupRatio = pub.group_ratio && Object.keys(pub.group_ratio).length ? pub.group_ratio : { default: 1 };
+        const served = new Set((pub.data || []).map((m) => m.model_name));
+        return { rows: buildRows(publicEntries(pub), served, groupRatio), emptyVersion: "", groupRatio, usable: pub.usable_group || {} };
+      }
       const [pricing, pub, opts] = await Promise.all([api.modelPricing(), api.publicPricing(), api.options().catch(() => ({}))]);
       let groupRatio = {};
       try { groupRatio = JSON.parse(opts.GroupRatio || "{}"); } catch { groupRatio = pub.group_ratio || {}; }
@@ -241,9 +284,9 @@ export async function pricesView(ctx) {
       groupsRegion.replaceChildren(table([
         { label: "Group", cell: (r) => r.group },
         { label: "Ratio", align: "right", cell: (r) => ratio(r.ratio) },
-        { label: "Customers can pick it", cell: (r) => (r.usable ? statusMark("on", "Yes") : statusMark("off", "No")) },
+        { label: "Offered by the gateway", cell: (r) => (r.usable ? statusMark("on", "Yes") : statusMark("off", "No")) },
       ], Object.entries(data.groupRatio).map(([group, value]) => ({ group, ratio: value, usable: group in data.usable })), { caption: "Group ratios" }),
-      h("p", { class: "note ops-after" }, "A group's ratio multiplies every price for customers in it. Change group ratios in the built-in dashboard."));
+      h("p", { class: "note ops-after" }, "A group's ratio multiplies every price for customers in it. Keys made on the website always use the default group: the website refuses any other, even one the gateway offers. Change group ratios in the built-in dashboard."));
     }
   }
 

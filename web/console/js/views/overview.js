@@ -113,7 +113,7 @@ function ranking(keys) {
     // From 95% the consequence is written out under the row.
     let note = null;
     if (b.state === "reached") note = ["Returns 401 until you raise its cap. ", raise(key)];
-    else if (b.state === "near" && b.pct >= 0.95) note = ["A request that needs more than ", h("span", { class: "num" }, money(b.left)), " is refused. ", raise(key)];
+    else if (b.state === "near" && b.pct >= 0.95) note = ["A request whose input alone costs more than ", h("span", { class: "num" }, money(b.left)), " is refused. ", raise(key)];
     else if (b.state === "nocap") note = ["Created before caps were required. ", raise(key, "Set cap")];
     if (note) body.push(h("tr", { class: `rank-note${b.state === "near" ? "" : " rank-note-phone"}` }, h("td", { colspan: "4" }, note)));
   }

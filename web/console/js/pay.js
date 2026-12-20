@@ -27,6 +27,7 @@ export const STATUS_WORDS = {
   failed: "Failed",
   needs_review: "Being checked",
   reversed: "Reversed",
+  closed: "Closed",          // an operator's decision not to credit (billing service, final)
 };
 // The states in which the order can still change by itself, so its page keeps asking.
 export const OPEN_STATES = new Set(["created", "pending", "paid", "crediting"]);
@@ -37,6 +38,24 @@ const METHOD_WORDS = {
   crypto: "Crypto (USDT or USDC)",
 };
 export function methodWord(id) { return METHOD_WORDS[id] || ""; }
+
+// The service stores the provider's channel code with an order (Tripay: "BRIVA"). Its names
+// as Tripay lists them, so a payment says which bank or wallet it is paid with. A code not
+// listed here is shown as it is: it still tells the customer more than the method alone.
+const CHANNEL_NAMES = {
+  BRIVA: "BRI Virtual Account", BNIVA: "BNI Virtual Account", MANDIRIVA: "Mandiri Virtual Account",
+  BCAVA: "BCA Virtual Account", PERMATAVA: "Permata Virtual Account", MUAMALATVA: "Muamalat Virtual Account",
+  CIMBVA: "CIMB Niaga Virtual Account", BSIVA: "BSI Virtual Account", OCBCVA: "OCBC NISP Virtual Account",
+  DANAMONVA: "Danamon Virtual Account", OTHERBANKVA: "Other Bank Virtual Account", BCASVA: "BCA Syariah Virtual Account",
+  JATIMVA: "Bank Jatim Virtual Account", ALFAMART: "Alfamart", INDOMARET: "Indomaret", ALFAMIDI: "Alfamidi",
+  OVO: "OVO", DANA: "DANA", SHOPEEPAY: "ShopeePay",
+  QRIS: "QRIS by ShopeePay", QRIS2: "QRIS", QRISC: "QRIS (Customizable)", QRIS_SHOPEEPAY: "QRIS Custom by ShopeePay",
+};
+export function channelWord(code) {
+  const text = typeof code === "string" ? code.trim() : "";
+  if (!text) return "";
+  return CHANNEL_NAMES[text.toUpperCase()] || (/^[A-Za-z0-9_]{2,24}$/.test(text) ? text.toUpperCase() : "");
+}
 
 // The answer of GET /api/pay/config -> what the console needs (site.js readPayConfig).
 export const normalise = readPayConfig;
@@ -91,13 +110,21 @@ export function readOrder(raw) {
     status: String(o.status || ""),
     amount: int(o.amount_idr),
     method: o.method === "crypto" ? "crypto" : "bank",
-    channelName: typeof o.channel_name === "string" ? o.channel_name : "",
+    channel: typeof o.channel === "string" ? o.channel : "",
+    // the service's own name for the channel when it sends one, else ours for its code
+    channelName: typeof o.channel_name === "string" && o.channel_name.trim() ? o.channel_name.trim() : channelWord(o.channel),
     checkoutUrl: typeof o.checkout_url === "string" ? o.checkout_url : "",
     createdAt: toSeconds(o.created_at),
     expiresAt: toSeconds(o.expires_at),
     paidAt: toSeconds(o.paid_at),
     creditedAt: toSeconds(o.credited_at),
     units: Number(o.units) > 0 ? Number(o.units) : 0,
+    // why a failed order failed: "start" (the payment could not be started) or "payment"
+    // (the provider reported the payment as failed); "" when the service does not say
+    failure: o.failure === "payment" || o.failure === "start" ? o.failure : "",
+    // the part of a reversed order taken back, in rupiah and in units
+    reversedIdr: int(o.reversed_idr),
+    reversedUnits: Number(o.reversed_units) > 0 ? Number(o.reversed_units) : 0,
   };
 }
 

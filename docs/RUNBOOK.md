@@ -325,6 +325,21 @@ ls /opt/newapi/backup/$(date +%F)/
 sudo make restore FILE=/opt/newapi/backup/<day>/one-api-<stamp>.db.gz
 ```
 
+Restoring only the gateway's database erases every credit added after `<stamp>`, while
+billing.db still says "Credit added" for those orders and nothing credits them again.
+Right after the restore, list them and add each missing credit by hand:
+
+```bash
+docker exec newapi-billing python -m billing credit-audit --since <stamp>   # e.g. 20261220T031500+0700
+```
+
+Each line marked `MISSING` is an order whose credit is not in the restored gateway: in the
+operator console, Customers → the customer → Add credit, the units shown, with the note
+`re-credit <order id> after restore`. Lines marked `CHECK BY HAND` were recorded as credited
+by an operator; look at the customer's history. Run it again until it reports 0 missing.
+Do not restore billing.db here: it is newer than the gateway snapshot and is the record of
+what customers paid (12.9).
+
 Older digests than `LAST_GOOD_TAG` are in `PIN_HISTORY`; copy the wanted values into
 `.env` with an editor and run `make deploy`.
 
@@ -758,6 +773,7 @@ Set these in the admin dashboard (door 2). Labels can differ slightly between ve
 | Credit a new account receives | Settings → Operation: quota for new users (0 = must top up first) |
 | Sell credit with top-up codes | Confirm the payment compliance terms (Settings → payment), then Redemption codes → create codes; customers redeem them under Billing |
 | Prices shown on the landing page and in the console | Settings → Group & Model Pricing (a model without a price cannot be called) |
+| Bound how far parallel requests can take a balance or a key's cap below zero | Settings → Rate limits: model request rate limit per user (decide the number before launch). The gateway checks the balance and the key's cap only when it admits a request, reserves the input only, and charges the whole request when it ends: every request admitted while anything is left runs to the end. Without a per-user limit, one customer with 20 units left spent 180 in the sandbox with 15 parallel streams; the edge allows 64 requests in flight per address |
 
 Quota arithmetic: 500,000 units = 1 USD. A 10 USD top-up code is `5000000`.
 
@@ -1069,9 +1085,15 @@ docker exec newapi-billing python -m billing credit-check TU-20261220-XXXXXX   #
 
 | Why an order needs review (its trail says) | What to do |
 | --- | --- |
-| The credit call got no clear answer and no matching row was found in the gateway's log | Look at the customer's balance and the trail (`credit-check` lists any matching gateway rows). Credit is there: Decide → Record as credited, with a note. Credit is not there: Decide → Add the credit |
-| Paid amount differs from the order (crypto shortfall over 1 %, overpayment, any amount mismatch) | Credit the order as it is (Decide → Add the credit), or cancel it (Decide → Cancel the order) and settle the difference as credit with a top-up code, with a note either way |
+| The credit call got no clear answer and no matching row was found in the gateway's log, read three times over about a minute | Look at the customer's balance and the trail (`credit-check` lists any matching gateway rows). Credit is there: Decide → Record as credited, with a note. Credit is not there: Decide → Add the credit |
+| Paid amount differs from the order (crypto shortfall over 1 %, overpayment, any amount mismatch) | Credit the order as it is (Decide → Add the credit), or close it (Decide → Cancel the order) and settle the difference as credit with a top-up code, with a note either way |
 | The customer account no longer exists | Decide → Cancel the order, with a note; return the money by hand outside the system |
+
+Decide → Cancel the order makes the order "Closed": final. The service stops asking the
+provider about it, and a payment the provider reports for it later adds no credit; it raises
+an alert on the order instead, for you to settle. This differs from a customer's own cancel,
+which stays payable (a late payment is credited). A closed order can still be decided again
+(Add the credit, or Record as credited) when you change your mind.
 | The provider reports a refund or chargeback after the credit | Reverse the credit (12.9) |
 
 "Paid" that does not move to "Credit added": the gateway refused the service's token
@@ -1089,13 +1111,20 @@ Every operator action needs a note and is written to the order's trail.
 - Policy (terms, section 3): no cash refunds as a rule; mistakes are settled as credit.
 - **Reverse credit:** Payments → the order ("Credit added") → Take back credit. The console reads the
   customer's current balance and subtracts at most that, never more (the gateway would
-  allow a negative balance). The order becomes "Reversed".
+  allow a negative balance). The order becomes "Reversed", also when only part of its credit
+  was taken back; the rest can be taken back later on the same order, up to the order's
+  credit in total. A take-back clears a refund alert on the order. Any other alert is
+  cleared with Clear alert and a note, once it is handled.
 - **A cash refund you decide to make:** reverse the credit first, then transfer the money by
   hand (Tripay and Duitku have no refund function for these methods); write the transfer
   reference in the note.
 - **Restore:** `billing-*.db.gz` and `one-api-*.db.gz` of the same backup run belong together
-  (`sudo make restore FILE=...` for each). After restoring an older snapshot, payments made
-  since then are missing from billing.db: run the weekly reconciliation (12.8) for that
+  (`sudo make restore FILE=...` for each). The backup takes the gateway snapshot first and
+  billing.db right after it, so billing.db may hold a credit or two that the gateway snapshot
+  lacks, never the reverse. After any restore of the gateway's database, with or without
+  billing.db, run `docker exec newapi-billing python -m billing credit-audit --since <stamp>`
+  and add every credit it reports `MISSING` by hand (3.3). After restoring an older billing.db,
+  payments made since then are missing from it: run the weekly reconciliation (12.8) for that
   period and credit what is missing by hand with a note.
 
 ### 12.10 The key guard (every key has a spend cap)
@@ -1103,7 +1132,9 @@ Every operator action needs a note and is written to the order's trail.
 On the website, `POST /api/token/` (create a key) and `PUT /api/token/` (edit a key) go
 through the billing service first. It refuses a key without a cap (`unlimited_quota`, or a
 missing, zero on create, or negative `remain_quota`) with "Every key needs a spend cap.",
-and a group other than the default one; anything else is passed to the gateway unchanged.
+a group other than the default one, a field given twice, and another spelling of a field
+(`Unlimited_Quota`: the gateway reads names without regard to case). What it passes on is the
+checked fields, written out again, never the customer's own bytes.
 Listing, deleting, revealing a key and switching it on or off (`PUT /api/token/?status_only=true`)
 go to the gateway directly. nginx chooses by method and the exact query string
 (`$token_upstream` in `compose/edge-proxy/default.conf`); check 16 proves it on every verify.
@@ -1128,7 +1159,7 @@ without a cap there either.
 | Customer: "Every key needs a spend cap." | the key guard, as designed | the customer sets a cap |
 | Customer cannot create keys, the site says the service is restarting | billing is down | `make status`, `make billing-logs` |
 | Check 15 says a forged callback was ACCEPTED | dangerous: a test switch is on or the service is misconfigured | set `PAY_PROVIDER=none` and `CRYPTO_ENABLED=false`, `make restart SERVICE=billing`, then investigate |
-| "Too many requests" while adding credit | more than 10 orders a minute from one address | wait a minute |
+| "Too many requests" while adding credit | more than 10 order requests a minute from one address (edge), or more than 10 payments started by one customer in 10 minutes (billing) | wait a few minutes |
 
 ## 13. Operator console
 
@@ -1222,7 +1253,8 @@ kept: they are in the order's event trail in the billing service.
 
 Pages: `https://<WEB_HOSTNAME>/docs/` (introduction, quickstart, authentication and keys,
 models and pricing, chat completions, messages, responses, embeddings, streaming, errors,
-limits, SDKs, billing and credit, changelog, support), plus `/docs/llms.txt` for tools.
+limits, SDKs, billing and credit, changelog, support), plus `/llms.txt` (copy of
+`web/docs/llms.txt`, written by `node web/docs/make-search-index.js`) for tools.
 Plain files in `web/docs/<page>/index.html`; a push to `main` publishes them like the rest of
 `web/`. The price table on "Models and pricing" reads `GET /api/pricing` live, in rupiah.
 

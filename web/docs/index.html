@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#141A24" media="(prefers-color-scheme: dark)">
   <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="These docs as a plain-text list for AI tools (llms.txt)">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/css/base.css">
@@ -133,7 +134,7 @@
 <section class="docs-sec" aria-labelledby="paying">
 <h2 id="paying">How you pay</h2>
 
-<p>The API is prepaid. Each request deducts its cost from your balance, at the price listed for its model. Prices, costs and balances are shown in <span data-cur-name>rupiah</span>. Each key also has a spend cap, so one key can never spend more than you allowed it.</p>
+<p>The API is prepaid. Each request deducts its cost from your balance, at the price listed for its model. Prices, costs and balances are shown in <span data-cur-name>rupiah</span>. Each key also has a spend cap that limits what that key can spend. The cap is checked when each request starts, so requests already running can take a key over it; <a href="/docs/authentication/#spend-cap">Spend cap</a> explains how far.</p>
 <p><a href="/docs/billing/">Billing and credit</a> explains how to add credit and how the cost of a request is worked out.</p>
 
 </section>
@@ -141,6 +142,7 @@
 <h2 id="next">Where to go next</h2>
 
 <ul><li><a href="/docs/quickstart/">Quickstart</a>: your first request in curl, Python or Node.js.</li><li><a href="/docs/sdks/">SDKs and compatibility</a>: base URLs, environment variables, retries.</li><li><a href="/docs/streaming/">Streaming</a>: answers as they are written, and how to tell when one was cut short.</li><li><a href="/docs/errors/">Errors</a>: every status and error code, and what to do about each.</li></ul>
+<p>For AI coding tools: <a href="/llms.txt">llms.txt</a> lists these pages as plain text, with a line on each.</p>
 
 </section>
     </div>

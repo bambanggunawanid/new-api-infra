@@ -27,6 +27,11 @@ class CreditWorker(threading.Thread):
             self._guard(self.orders.settle_unknown, order_id, "startup")
         while not self.stop.is_set():
             self.last_run = int(time.time())
+            # An earlier credit with no clear answer is looked up again before any new one.
+            order_id = self._guard(self.orders.next_settle)
+            if order_id:
+                self._guard(self.orders.settle_unknown, order_id, "worker")
+                continue
             order_id = self._guard(self.orders.next_due)
             if order_id:
                 self._guard(self.orders.credit, order_id, self.stop)

@@ -64,7 +64,7 @@ export async function quickstartView() {
         term("Streaming.", "Set ", h("code", { class: "mono" }, "\"stream\": true"), " for long answers. Tokens arrive as they are generated."),
         term("401.", "The key is mistyped, paused, expired or at its cap. The API gives the same answer for all four. ",
           h("a", { class: "link", href: "#/keys" }, "API keys"), " shows which."),
-        term("403.", "The request needs more than the key has left under its cap, or your balance is empty."),
+        term("403.", "The input of the request alone costs more than the key has left under its cap, or your balance is empty."),
         term("Request ID.", "Every response carries a request ID in the ", h("code", { class: "mono" }, "X-Oneapi-Request-Id"), " header. The same ID is in your ",
           h("a", { class: "link", href: "#/usage" }, "Usage"), " log."),
         term("Size.", "A request body can be up to 25 MB."))));

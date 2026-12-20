@@ -59,6 +59,7 @@ class Stack(unittest.TestCase):
 
     def setUp(self):
         orders.UNKNOWN_SETTLE_WAIT = 0.05
+        orders.SETTLE_RETRY_AFTER = (0, 0)
         self.tmp = tempfile.mkdtemp(prefix="billing-test-")
         self.gw = fake_gateway.FakeGateway()
         self.gw_server = fake_gateway.start(self.gw)

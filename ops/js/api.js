@@ -427,9 +427,13 @@ export function billingSummary(days) { return request("GET", "/api/billing/summa
 export function billingOrders(query) { return request("GET", "/api/billing/orders", { query }); }
 export function billingOrder(id) { return request("GET", `/api/billing/orders/${encodeURIComponent(id)}`); }
 export function billingRecheck(id) { return request("POST", `/api/billing/orders/${encodeURIComponent(id)}/recheck`); }
-// action: "credit" | "mark_credited" | "cancel"; note required
+// action: "credit" | "mark_credited" | "cancel" (closes the order for good); note required
 export function billingResolve(id, action, note) {
   return request("POST", `/api/billing/orders/${encodeURIComponent(id)}/resolve`, { body: { action, note } });
+}
+// The operator has handled what the order's alert said; note required. The status is unchanged.
+export function billingClearAlert(id, note) {
+  return request("POST", `/api/billing/orders/${encodeURIComponent(id)}/clear-alert`, { body: { note } });
 }
 export function billingReverse(id, { units, currentBalanceUnits, note }) {
   return request("POST", `/api/billing/orders/${encodeURIComponent(id)}/reverse`, {

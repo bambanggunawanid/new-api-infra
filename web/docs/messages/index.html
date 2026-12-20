@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#141A24" media="(prefers-color-scheme: dark)">
   <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="These docs as a plain-text list for AI tools (llms.txt)">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/css/base.css">
@@ -156,6 +157,7 @@
 <h2 id="errors">Errors in this format</h2>
 
 <p>Once a request has been accepted, errors on this endpoint come in the Anthropic shape: <code>{"error": {"type": "...", "message": "..."}, "type": "error"}</code>. Errors about the key, the model ID or a model the key may not use still come in the OpenAI shape. The Anthropic SDKs read both.</p>
+<p>An empty balance and a request whose input costs more than the key has left under its cap both come in the Anthropic shape, as <span class="num">403</span> with no <code>error.code</code>. So on this endpoint a <span class="num">403</span> can mean three things: the balance is empty, the key&#39;s cap is too low for this request, or the key may not use this model. The response does not say which. Check your balance on <a href="/console/#/billing">Billing</a> and the key on <a href="/console/#/keys">API keys</a> in the console.</p>
 <p>The <code>error.type</code> here is not always one of Anthropic's types; it can even be the text <code>&lt;nil&gt;</code>. Decide what to do from the HTTP status. See <a href="/docs/errors/">Errors</a>.</p>
 
 </section>

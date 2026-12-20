@@ -22,6 +22,15 @@ from ..money import exact_whole, rupiah_text
 from . import base
 
 _STATES = {"00": base.PAID, "01": base.PENDING, "02": base.EXPIRED}
+
+
+def _state(code, order) -> str:
+    """Duitku's "02" means failed, expired or cancelled. Before the order's own deadline it
+    cannot be the deadline, so it is a payment that did not go through."""
+    state = _STATES.get(code, base.UNKNOWN)
+    if state == base.EXPIRED and time.time() < (order.get("expires_at") or 0):
+        return base.FAILED
+    return state
 _VA_NAME = re.compile(r"[^A-Za-z0-9 .]")
 
 
@@ -120,7 +129,7 @@ class Duitku(base.Provider):
         data = self._post("/api/merchant/transactionStatus", body, {}, timeout=15)
         code = str(data.get("statusCode") or "")
         return base.Status(
-            state=_STATES.get(code, base.UNKNOWN),
+            state=_state(code, order),
             order_id=str(data.get("merchantOrderId") or ""),
             amount=exact_whole(data.get("amount")),
             provider_ref=str(data.get("reference") or ""),
@@ -153,7 +162,7 @@ class Duitku(base.Provider):
 
     def callback_from_body(self, cb, order) -> base.Status:
         code = {"00": "00", "01": "02"}.get(cb.status, "")
-        return base.Status(state=_STATES.get(code, base.UNKNOWN), order_id=cb.order_id,
+        return base.Status(state=_state(code, order), order_id=cb.order_id,
                            amount=exact_whole(cb.raw.get("amount")), provider_ref=cb.provider_ref,
                            raw_status=cb.status, raw=dict(cb.raw))
 

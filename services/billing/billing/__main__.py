@@ -5,6 +5,10 @@
   show-config           print the configuration with secrets replaced by (set)/(empty)
   list-orders           recent orders: [--status S[,S]] [--limit N]
   credit-check ORDER    show an order, its events, and the gateway log rows that prove a credit
+  credit-audit --since STAMP
+                        after the gateway database was restored: every order credited since
+                        STAMP (unix seconds, or a backup stamp such as 20261220T031500+0700)
+                        whose credit is not in the gateway's log, i.e. is missing from the balance
 """
 
 import json
@@ -102,6 +106,83 @@ def cmd_credit_check(cfg, args) -> int:
     return 0
 
 
+def _parse_stamp(text):
+    """Unix seconds, or the stamp in a backup file name (YYYYmmddTHHMMSS+zzzz)."""
+    import datetime
+    text = (text or "").strip()
+    if text.isdigit():
+        return int(text)
+    for fmt in ("%Y%m%dT%H%M%S%z", "%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%d %H:%M:%S%z"):
+        try:
+            return int(datetime.datetime.strptime(text, fmt).timestamp())
+        except ValueError:
+            continue
+    return None
+
+
+def cmd_credit_audit(cfg, args) -> int:
+    """Orders credited since a restored gateway snapshot, checked against the gateway's log.
+
+    A restored one-api.db no longer holds the credits added after its snapshot, but billing.db
+    still says "Credit added" for those orders and nothing credits them again. This lists
+    them; add each missing credit by hand (operator console, Customers, Add credit) with the
+    order id in the note. Exit code 1 when any credit is missing or could not be checked.
+    """
+    since = None
+    it = iter(args)
+    for a in it:
+        if a == "--since":
+            since = _parse_stamp(next(it, ""))
+        else:
+            print(f"Unknown option {a}", file=sys.stderr)
+            return 2
+    if since is None:
+        print("Usage: python -m billing credit-audit --since <unix seconds | YYYYmmddTHHMMSS+zzzz>", file=sys.stderr)
+        return 2
+    if not cfg.gateway_token:
+        print("BILLING_GATEWAY_TOKEN is empty; cannot read the gateway log.", file=sys.stderr)
+        return 2
+    from .gateway import Gateway, GatewayDown
+    db = _db(cfg)
+    gw = Gateway(cfg.gateway_url, cfg.gateway_token, cfg.service_username)
+    # A minute of margin: a credit whose call started just before the snapshot may have been
+    # written just after it.
+    rows = db.query("SELECT * FROM orders WHERE status IN ('credited', 'reversed') AND credited_at >= ? "
+                    "ORDER BY credited_at, id", (since - 60,))
+    missing = unknown = 0
+    used = set()
+    for r in rows:
+        order = dict(r)
+        when = time.strftime("%Y-%m-%d %H:%M", time.gmtime(order["credited_at"] + 7 * 3600))
+        head = (f"{order['id']}  credited {when} WIB  {order['units']:>12,} units  "
+                f"Rp {order['amount_idr']:>10,}  {order['username']} (#{order['user_id']})").replace(",", ".")
+        hand = db.one("SELECT 1 FROM order_events WHERE order_id = ? AND to_status = 'credited' "
+                      "AND actor LIKE 'operator:%' LIMIT 1", (order["id"],))
+        if hand:
+            unknown += 1
+            print(f"{head}  CHECK BY HAND: recorded as credited by an operator; look in the customer's history")
+            continue
+        start = int(order["credit_started_at"] or order["paid_at"] or order["credited_at"]) - 5
+        try:
+            found = gw.find_quota_log(order["username"], order["user_id"], order["units"], start)
+        except GatewayDown as exc:
+            unknown += 1
+            print(f"{head}  NOT CHECKED: {exc}")
+            continue
+        # One log row proves one credit: two orders of the same size for the same customer
+        # need two rows.
+        free = sorted({i for i, _ in found} - used)
+        pick = order["credit_log_id"] if order["credit_log_id"] in free else (free[0] if free else None)
+        if pick is not None:
+            used.add(pick)
+            print(f"{head}  ok (gateway log row {pick})")
+        else:
+            missing += 1
+            print(f"{head}  MISSING: add {order['units']} units by hand, note \"re-credit {order['id']} after restore\"")
+    print(f"{len(rows)} credited since the stamp; {missing} missing, {unknown} to check by hand.")
+    return 1 if missing or unknown else 0
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv or argv[0] in ("-h", "--help", "help"):
@@ -119,6 +200,8 @@ def main(argv=None) -> int:
         return cmd_list_orders(cfg, args)
     if command == "credit-check":
         return cmd_credit_check(cfg, args)
+    if command == "credit-audit":
+        return cmd_credit_audit(cfg, args)
     if command == "serve":
         if cfg.errors:
             logs.error("config_invalid", errors=cfg.errors)

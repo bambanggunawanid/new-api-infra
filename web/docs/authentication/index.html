@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#141A24" media="(prefers-color-scheme: dark)">
   <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="These docs as a plain-text list for AI tools (llms.txt)">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/css/base.css">
@@ -109,14 +110,16 @@
 <section class="docs-sec" aria-labelledby="keep-secret">
 <h2 id="keep-secret">Keep keys secret</h2>
 
-<ul><li>Call the API from your server. Never put a key in a web page or a mobile app: the API answers requests from browsers, so the key would be readable by every visitor.</li><li>Read the key from an environment variable or a secret store, not from your source code.</li><li>Do not put a key in a URL. Use the header.</li><li>Use one key per app or environment, each with its own cap. A leaked key can then spend no more than its cap, and you can pause or delete it without stopping the others.</li><li>If a key leaks, pause or delete it in <a href="/console/#/keys">API keys</a> at once.</li></ul>
+<ul><li>Call the API from your server. Never put a key in a web page or a mobile app: the API answers requests from browsers, so the key would be readable by every visitor.</li><li>Read the key from an environment variable or a secret store, not from your source code.</li><li>Do not put a key in a URL. Use the header.</li><li>Use one key per app or environment, each with its own cap. A leaked key then gets no new requests once its cap is spent, and you can pause or delete it without stopping the others. The cap is not an exact ceiling: requests the key already started still finish and are charged (see <a href="#spend-cap">Spend cap</a>).</li><li>If a key leaks, pause or delete it in <a href="/console/#/keys">API keys</a> at once.</li></ul>
 
 </section>
 <section class="docs-sec" aria-labelledby="spend-cap">
 <h2 id="spend-cap">Spend cap</h2>
 
 <p>Every key has a spend cap: the most that key may spend. You set it when you create the key, in <span data-cur-name>rupiah</span>, and you can raise or lower it at any time. There is no key without a cap.</p>
-<p>The cap is checked before every request. A request that is already running can finish slightly over: it is completed and charged in full, so a key can end a little below zero. The next request is refused with <a href="/docs/errors/#invalid-token">401</a>. Raise the cap in the console and the key answers again.</p>
+<p>The cap is checked when a request starts, not while it runs. A request that has started is completed and charged in full, whatever it costs. So a key can end over its cap, with less than zero left, by the cost of every request it had running at that moment: one long answer, or many requests sent at the same time. Once the cap is spent, every new request is refused with <a href="/docs/errors/#invalid-token">401</a>. Raise the cap in the console and the key answers again.</p>
+<p>A cap is therefore not a hard ceiling. A leaked key that sends many requests at once can spend several times its cap before it stops. To keep the overshoot small:</p>
+<ul><li>Set <code>max_tokens</code> (<code>max_output_tokens</code> on Responses) on every request. It limits what one request can cost.</li><li>Limit how many requests your app runs at the same time.</li><li>If a key leaks, pause or delete it at once rather than waiting for its cap.</li></ul>
 <p>When a key has little left, a request whose input alone would cost more than what is left can be refused before it starts, with <a href="/docs/errors/#pre_consume_token_quota_failed">403 <code>pre_consume_token_quota_failed</code></a>. Nothing is charged.</p>
 
 </section>
@@ -143,7 +146,7 @@
 <h2 id="balance">Keys and your balance</h2>
 
 <p>All keys spend from the same balance. A cap limits one key; the balance limits the account. A request needs both.</p>
-<p>When the balance is empty, every key is refused with <a href="/docs/errors/#insufficient_user_quota">403 <code>insufficient_user_quota</code></a> until you add credit. The model list still answers. Like a cap, the balance can end slightly below zero after a request that was already running.</p>
+<p>When the balance is empty, every key is refused with <a href="/docs/errors/#insufficient_user_quota">403 <code>insufficient_user_quota</code></a> until you add credit. The model list still answers. Like a cap, the balance is checked when a request starts: requests already running are completed and charged, so the balance can go below zero by what they cost. The next credit you add covers that first.</p>
 
 </section>
     </div>

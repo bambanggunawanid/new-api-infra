@@ -119,15 +119,20 @@ function payProblem(err, settings) {
   const status = Number(err?.status) || 0;
   if (code === "NETWORK") return { text: "No connection. Nothing was charged. Check your network and try again." };
   if (code === "AUTH_UNAUTHORIZED") return { text: errorText(err) };
-  if (status === 429) return { text: "Too many attempts. Wait a minute and try again." };
+  if (status === 429) return { text: "Too many attempts. Wait a few minutes and try again." };
   if (/RATE_(MISMATCH|CHANGED)/.test(code)) return { text: "Online payment is paused while prices are updated. Nothing was charged. Try again later." };
   if (/OPEN_ORDERS|TOO_MANY_ORDERS|ORDER_LIMIT/.test(code) || (status === 409 && !code)) {
     return { text: "You have too many payments waiting. Pay or cancel one of them under Payments, then try again." };
   }
   if (/DAILY/.test(code)) {
-    return { field: "amount", text: settings.dailyMax
-      ? `This would take today's payments over ${moneyDisplay(settings.dailyMax)}. Choose a smaller amount or try again tomorrow.`
-      : "This would take today's payments over the daily limit. Choose a smaller amount or try again tomorrow." };
+    // The service counts the last 24 hours, payments still waiting included, and cancelled
+    // ones while their payment page can still be paid; dailyLeft is its own figure for this
+    // customer, asked just before the payment was refused.
+    const limit = settings.dailyMax ? `the limit of ${moneyDisplay(settings.dailyMax)} in 24 hours` : "the limit for 24 hours";
+    const waiting = "Payments waiting under Payments count too, and a cancelled payment still counts until its payment page closes (about an hour).";
+    if (settings.dailyLeft === null || settings.dailyLeft === undefined) return { field: "amount", text: `This is over ${limit}. ${waiting}` };
+    if (settings.dailyLeft < settings.min) return { field: "amount", text: `You have reached ${limit}. ${waiting} Or try again later.` };
+    return { field: "amount", text: `This is over ${limit}. You can add up to ${moneyDisplay(settings.dailyLeft)} now. ${waiting}` };
   }
   if (/AMOUNT_TOO_LOW|BELOW_MIN/.test(code)) return { field: "amount", text: "This amount is below the smallest amount for this way to pay." };
   if (/AMOUNT_TOO_HIGH|ABOVE_MAX/.test(code)) return { field: "amount", text: `The largest amount is ${moneyDisplay(settings.max)}.` };
@@ -146,6 +151,12 @@ function payProblem(err, settings) {
 }
 
 // An error that is already our own sentence, tied to a control of the payment form.
+// A reversed order of which only a part was taken back (the service sends reversed_idr).
+function partlyReversed(o) {
+  return o.status === "reversed" && o.reversedIdr > 0 && o.reversedIdr < o.amount;
+}
+const orderWord = (o) => (partlyReversed(o) ? "Partly reversed" : pay.statusWord(o.status));
+
 class PayNotice extends Error {
   constructor(message, fieldName = "") { super(message); this.friendly = true; this.field = fieldName; }
 }
@@ -257,6 +268,10 @@ export async function billingView(ctx) {
 
   // --- panel 1, right: buying credit
   let amountField = null;            // set when the "Add credit" form is drawn
+  // While an unpaid payment is shown above the panels, its "Continue to payment" is the one
+  // primary action: the form folds away behind "Start another payment" (set by addCreditCell).
+  let setFormWaiting = () => {};
+  let openPayForm = null;
   const buyCell = settings.usable ? addCreditCell() : contactCell();
 
   function contactCell() {
@@ -353,10 +368,33 @@ export async function billingView(ctx) {
     const submit = h("button", { class: "btn btn-primary", type: "submit" }, "Continue to payment");
     const after = h("p", { class: "note pay-after" }, "You pay on the payment provider's page, then come back here.");
 
+    // An unpaid payment above: the form waits behind one link, so the only "Continue to
+    // payment" in sight is the one that pays it. The customer can still open the form.
+    let waitingAbove = false;
+    const another = h("div", { class: "pay-another", hidden: true },
+      h("p", { class: "help" }, "Your payment above is still waiting. Continue it there, or cancel it if you will not pay it."),
+      h("button", { class: "link-btn", type: "button", onclick: () => openForm({ focus: true }) }, "Start another payment"));
+    function openForm({ focus = false } = {}) {
+      form.hidden = false;
+      another.hidden = true;
+      if (focus) amountField.input.focus();
+    }
+    openPayForm = openForm;
+    setFormWaiting = (on) => {
+      if (on === waitingAbove) return;
+      waitingAbove = on;
+      submit.className = on ? "btn" : "btn btn-primary";
+      form.hidden = on;
+      another.hidden = !on;
+    };
+
+    // Shown only for an amount this way to pay takes, so it never promises a payment the
+    // form would refuse (setMethod draws it again when the way to pay changes).
     function drawSummary() {
       const amount = readAmount();
-      summary.hidden = !(amount > 0);
-      if (!(amount > 0)) { summary.replaceChildren(); return; }
+      const payable = amount >= smallest() && amount <= settings.max;
+      summary.hidden = !payable;
+      if (!payable) { summary.replaceChildren(); return; }
       fill(summary, "You pay ", h("strong", { class: "num" }, moneyDisplay(amount)), method === "crypto" ? " in USDT or USDC. " : ". ",
         h("strong", { class: "num" }, moneyDisplay(amount)), " of credit is added.");
     }
@@ -477,9 +515,10 @@ export async function billingView(ctx) {
       submit.disabled = true;
       submit.setAttribute("aria-busy", "true");
       const release = () => { creating = false; submit.disabled = false; submit.removeAttribute("aria-busy"); };
+      let now = null;
       try {
         // The settings may have changed since the page was drawn (the rate above all).
-        const now = await pay.loadPayConfig({ fresh: true });
+        now = await pay.loadPayConfig({ fresh: true });
         if (!now.usable) {
           throw new PayNotice(now.enabled && !now.rateOk && now.methods.length
             ? "Online payment is paused while prices are updated. Nothing was charged. Try again later."
@@ -508,7 +547,8 @@ export async function billingView(ctx) {
       } catch (err) {
         release();
         if (err?.code === "AUTH_UNAUTHORIZED") return;          // the router is on its way to Sign in
-        const problem = payProblem(err, settings);
+        // the answer asked for just now knows how much of the 24-hour limit is left
+        const problem = payProblem(err, now && now.reachable ? now : settings);
         if (problem.field && markField(problem.field, problem.text)) return;
         if (!(err && (err.friendly || err.status !== undefined || err.code !== undefined))) console.error(err);
         fill(formMsg, messageBox(problem.text, { kind: "error" }));
@@ -532,6 +572,7 @@ export async function billingView(ctx) {
     return h("section", { class: "ov-cell bill-buy", id: "add-credit" },
       h("h2", null, "Add credit"),
       config.billing.note ? h("p", { class: "bill-note" }, config.billing.note) : null,
+      another,
       form,
       info.enable_redemption === false ? null : codeForm);
   }
@@ -539,6 +580,7 @@ export async function billingView(ctx) {
   // "Add credit" from elsewhere on the page: the amount field takes focus.
   function goToForm() {
     if (!amountField) return;
+    if (openPayForm) openPayForm();
     amountField.el.scrollIntoView({ block: "center" });
     amountField.input.focus({ preventScroll: true });
   }
@@ -564,6 +606,7 @@ export async function billingView(ctx) {
   }
   function clearOrder() {
     stopWatch();
+    setFormWaiting(false);
     shownId = "";
     drawnKey = "";
     drawnStatus = "";
@@ -585,32 +628,40 @@ export async function billingView(ctx) {
       case "paid":
       case "crediting": return ["The payment arrived. The credit is being added to your balance."];
       case "credited": return [h("span", { class: "num" }, moneyDisplay(o.amount)), " was added to your balance."];
-      case "needs_review": return ["The payment needs a check by our team before the credit is added. Do not pay again. We add the credit or write to you."];
+      case "needs_review": return ["The payment needs a check by our team before the credit is added. Do not pay again. We add the credit, or contact you about it. Questions: write to support with the order number."];
       case "expired": return ["No payment arrived in time. Nothing was charged. If you paid after the time ran out, the credit is still added when the payment reaches us."];
       case "cancelled": return ["You cancelled this payment. If you paid it anyway, the credit is still added when the payment reaches us."];
-      case "failed": return ["The payment could not be started. Nothing was charged."];
-      case "reversed": return ["The credit from this payment was taken back from your balance. Contact us if you have a question."];
+      case "failed":
+        if (o.failure === "payment") return ["The payment did not go through at the provider. Nothing was charged. If money did leave your account, the credit is still added when the payment reaches us."];
+        return ["The payment could not be started. Nothing was charged."];
+      case "reversed":
+        if (partlyReversed(o)) return [h("span", { class: "num" }, moneyDisplay(o.reversedIdr)), " of the ", h("span", { class: "num" }, moneyDisplay(o.amount)), " from this payment was taken back from your balance. Contact us if you have a question."];
+        return ["The credit from this payment was taken back from your balance. Contact us if you have a question."];
+      case "closed": return ["Our team checked this payment and closed it. No credit was added from it. Contact us if you have a question."];
       default: return ["We are checking this payment."];
     }
   }
 
   function drawOrder(o, w, { note } = {}) {
     // Redrawn only when something the customer sees changed, so a control keeps its focus.
-    const key = JSON.stringify([o.id, o.status, o.checkoutUrl, o.expiresAt, o.creditedAt, Boolean(w && w.timedOut), note || ""]);
+    const key = JSON.stringify([o.id, o.status, o.checkoutUrl, o.expiresAt, o.creditedAt, o.reversedIdr, o.failure, Boolean(w && w.timedOut), note || ""]);
     if (key === drawnKey && orderSlot.querySelector(".pay-view")) return null;
     drawnKey = key;
     if (`${o.id} ${o.status}` !== drawnStatus) {
       drawnStatus = `${o.id} ${o.status}`;
-      orderLive.textContent = `Payment ${o.id}: ${pay.statusWord(o.status)}.`;
+      orderLive.textContent = `Payment ${o.id}: ${orderWord(o)}.`;
     }
     const titleId = nextId("payv");
     const open = pay.OPEN_STATES.has(o.status);
     const waiting = o.status === "created" || o.status === "pending";
     const href = waiting ? pay.checkoutHref(o.checkoutUrl) : "";
+    // a payment that can be paid from here: the form steps back (one without a page cannot)
+    setFormWaiting(Boolean(href));
     const actions = [];
-    if (href && !(w && w.timedOut)) actions.push(h("a", { class: "btn", href }, "Continue to payment"));
+    // the page's one primary action while this payment waits (the form below steps back)
+    if (href && !(w && w.timedOut)) actions.push(h("a", { class: "btn btn-primary", href }, "Continue to payment"));
     if (w && w.timedOut && open) {
-      actions.push(h("button", { class: "btn", type: "button", onclick: () => { w.timedOut = false; w.started = Date.now(); tick(w); } }, "Check again"));
+      actions.push(h("button", { class: waiting ? "btn btn-primary" : "btn", type: "button", onclick: () => { w.timedOut = false; w.started = Date.now(); tick(w); } }, "Check again"));
       if (href) actions.push(h("a", { class: "btn btn-quiet", href }, "Continue to payment"));
     }
     if (waiting) {
@@ -643,7 +694,7 @@ export async function billingView(ctx) {
         h("h2", { id: titleId, tabindex: "-1" }, "Payment ", h("span", { class: "mono pay-id" }, o.id)),
         h("div", { class: "sec-end" }, h("button", { class: "link-btn", type: "button", onclick: closeOrder }, "Close"))),
       h("div", { class: "pay-state" },
-        h("p", null, h("strong", null, `${pay.statusWord(o.status)}.`), " ", orderSentence(o, w)),
+        h("p", null, h("strong", null, `${orderWord(o)}.`), " ", orderSentence(o, w)),
         note ? h("p", { class: "note" }, note) : null),
       h("dl", { class: "pay-facts" }, facts.map(([dt, dd]) => h("div", null, h("dt", null, dt), h("dd", null, dd)))),
       actions.length ? h("div", { class: "pay-actions" }, actions) : null);
@@ -727,7 +778,7 @@ export async function billingView(ctx) {
           h("td", { role: "cell", class: "d" }, h("span", { class: "num" }, fmtDate(o.createdAt, "day")), " ", h("span", { class: "mono quiet" }, fmtDate(o.createdAt, "time"))),
           h("td", { role: "cell", class: "o" }, h("a", { class: "row-link link-solo mono", href: orderHref(o.id) }, o.id)),
           h("td", { role: "cell", class: "r amt num" }, moneyDisplay(o.amount)),
-          h("td", { role: "cell", class: `s${pay.OPEN_STATES.has(o.status) || o.status === "needs_review" ? " s-open" : ["expired", "cancelled", "failed"].includes(o.status) ? " s-done" : ""}` }, pay.statusWord(o.status)))))),
+          h("td", { role: "cell", class: `s${pay.OPEN_STATES.has(o.status) || o.status === "needs_review" ? " s-open" : ["expired", "cancelled", "failed", "closed"].includes(o.status) ? " s-done" : ""}` }, orderWord(o)))))),
       pager({
         page: paymentsPage, pageSize: PAYMENTS_PAGE, total, label: "Pages of payments",
         onPage: (p) => { paymentsPage = p; loadPayments().then(() => paymentsRegion.focus({ preventScroll: true })); },

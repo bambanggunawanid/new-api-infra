@@ -138,6 +138,26 @@ class TripayFlow(Stack):
         got = self.app.orders.get(order["id"])
         self.assertEqual(got["status"], "credited")
         self.assertIn("refund", got["alert"].lower())
+        # Taking the credit back handles the refund: the alert goes, and the provider repeating
+        # itself does not bring it back.
+        status, body = self.op("POST", f"/api/billing/orders/{order['id']}/reverse",
+                               {"units": 1000, "current_balance_units": got["units"], "note": "refunded by Tripay"})
+        self.assertEqual((status, body["data"]["alert"]), (200, None))
+        self.mock_ctl(f"/_mock/orders/{order['id']}/fire")
+        self.assertEqual(self.op("POST", f"/api/billing/orders/{order['id']}/recheck")[1]["data"]["result"],
+                         "refund_alert")
+        self.assertIsNone(self.app.orders.get(order["id"])["alert"])
+
+    def test_payment_failed_at_the_provider_is_not_called_expired(self):
+        order = self.create()[1]["data"]
+        self.mock_ctl(f"/_mock/orders/{order['id']}/set", {"status": "failed"})
+        got = self.wait_status(order["id"], ("failed",))
+        self.assertEqual(got["status"], "failed")
+        data = self.call("GET", f"/api/pay/orders/{order['id']}")[1]["data"]
+        self.assertEqual((data["status"], data["failure"]), ("failed", "payment"))
+        # Still payable: a late, verified payment is credited.
+        self.mock_ctl(f"/_mock/orders/{order['id']}/set", {"status": "paid"})
+        self.assertEqual(self.wait_status(order["id"], ("credited",))["status"], "credited")
 
     def test_orders_are_private(self):
         order = self.create()[1]["data"]
@@ -234,6 +254,28 @@ class Limits(Stack):
         self.assertEqual((status, body["code"]), (400, "DAILY_LIMIT"))
         self.assertIn("Rp 0", body["message"])
 
+    def test_cancelled_checkouts_count_while_they_can_be_paid(self):
+        # A customer cancel is local: the checkout stays payable at the provider until it
+        # expires, and a late payment is credited. Cancelling must not free the daily room.
+        for _ in range(2):
+            oid = self.create(5000000)[1]["data"]["id"]
+            self.assertEqual(self.call("POST", f"/api/pay/orders/{oid}/cancel")[1]["data"]["status"], "cancelled")
+        status, body = self.create(20000)
+        self.assertEqual((status, body["code"]), (400, "DAILY_LIMIT"))
+        # Once the checkouts can no longer be paid, the room comes back.
+        with self.app.db.tx() as conn:
+            conn.execute("UPDATE orders SET expires_at = ?", (int(time.time()) - orders.LIVE_GRACE - 1,))
+        self.assertEqual(self.create(20000)[0], 200)
+
+    def test_refusals_do_not_use_up_the_creation_limit(self):
+        for _ in range(3):
+            self.assertEqual(self.create(20000)[0], 200)
+        for _ in range(10):
+            self.assertEqual(self.create(20000)[1]["code"], "TOO_MANY_OPEN_ORDERS")
+        oid = self.app.db.one("SELECT id FROM orders ORDER BY created_at LIMIT 1")[0]
+        self.call("POST", f"/api/pay/orders/{oid}/cancel")
+        self.assertEqual(self.create(20000)[0], 200)
+
     def test_disabled_account_cannot_order(self):
         status, body = self.call("POST", "/api/pay/orders", {"amount_idr": 50000, "method": "bank", "channel": "QRIS",
                                                               "email": "a@example.com"}, token="tok-buyer-off")
@@ -302,8 +344,17 @@ class Crypto(Stack):
         over = self.create(100000, method="crypto")[1]["data"]
         self.mock_ctl(f"/_mock/orders/{over['id']}/set", {"status": "paid", "sent_ratio": "1.5"})
         got = self.wait_status(over["id"], ("needs_review",))
-        self.assertEqual((got["status"], got["review_reason"]), ("needs_review", "amount_mismatch"))
+        self.assertEqual((got["status"], got["review_reason"]), ("needs_review", "overpaid"))
         self.assertIn("1.5", got["received"])
+        self.assertEqual(self.gw.manage_calls, 1)
+
+    def test_ten_percent_short_paid_callback_is_underpaid(self):
+        order = self.create(100000, method="crypto")[1]["data"]
+        self.mock_ctl(f"/_mock/orders/{order['id']}/set", {"status": "paid", "sent_ratio": "0.9"})
+        got = self.wait_status(order["id"], ("needs_review",))
+        self.assertEqual((got["status"], got["review_reason"]), ("needs_review", "underpaid"))
+        self.assertIn("0.9", got["received"])
+        self.assertEqual(self.gw.manage_calls, 0)
 
     def test_underpaid_waits_then_review(self):
         order = self.create(100000, method="crypto")[1]["data"]
@@ -314,6 +365,14 @@ class Crypto(Stack):
         self.assertEqual(self.app.orders.refresh(order["id"], "test"), "needs_review")
         self.assertEqual(self.app.orders.get(order["id"])["review_reason"], "underpaid")
         self.assertEqual(self.gw.manage_calls, 0)
+
+    def test_in_flight_payment_finishes_after_crypto_is_switched_off(self):
+        status, body = self.create(60000, method="crypto")
+        order = body["data"]
+        self.app.cfg.crypto_enabled = False
+        self.mock_ctl(f"/_mock/orders/{order['id']}/set", {"status": "paid"})
+        self.assertEqual(self.wait_status(order["id"], ("credited",))["status"], "credited")
+        self.assertEqual(self.gw.manage_calls, 1)
 
     def test_forged_webhook_400(self):
         order = self.create(100000, method="crypto")[1]["data"]
@@ -330,7 +389,9 @@ class CryptoOff(Stack):
         self.assertEqual([m["id"] for m in body["data"]["methods"]], ["bank"])
         status, body = self.create(50000, method="crypto")
         self.assertEqual(body["code"], "METHOD_UNAVAILABLE")
-        self.assertEqual(self.call("POST", "/api/pay/webhook/oxapay", raw=b"{}", token=None)[0], 404)
+        # The adapter stays configured: callbacks are still checked (a forged one is refused),
+        # so payments started before crypto was switched off can finish.
+        self.assertEqual(self.call("POST", "/api/pay/webhook/oxapay", raw=b"{}", token=None)[0], 400)
 
 
 class Disabled(Stack):
@@ -362,7 +423,9 @@ class DuitkuV1(Stack):
         order = self.create(100000)[1]["data"]
         self.assertEqual(self.mock_ctl(f"/_mock/orders/{order['id']}/forge")["callbacks"][0]["status"], 401)
         self.mock_ctl(f"/_mock/orders/{order['id']}/set", {"status": "failed"})
-        self.assertEqual(self.wait_status(order["id"], ("expired",))["status"], "expired")
+        # Duitku's "02" before the order's deadline: the payment failed, time did not run out.
+        self.assertEqual(self.wait_status(order["id"], ("failed",))["status"], "failed")
+        self.assertEqual(self.call("GET", f"/api/pay/orders/{order['id']}")[1]["data"]["failure"], "payment")
 
     def test_callback_amount_lie_is_overruled_by_readback(self):
         # Version 1 signs the amount but not the result code: a "failed" callback for a paid
@@ -410,6 +473,28 @@ class CreditOutcomes(Stack):
         time.sleep(0.5)
         self.assertEqual(self.gw.manage_calls, 1)
         self.assertEqual(self.gw.balance(self.buyer_id), 0)
+        # The log was read three times before the order was handed to the operator.
+        looks = [e for e in self.app.orders.events(order["id"]) if "looking again" in (e["note"] or "")]
+        self.assertEqual(len(looks), 2)
+
+    def test_unknown_outcome_credit_written_late_is_found_without_review(self):
+        # Seen in the sandbox: a paused gateway answers the first log read before it writes the
+        # credit it queued. The order stays `crediting` and the next read finds the credit.
+        orders.SETTLE_RETRY_AFTER = (2, 2)
+        self.gw.manage_mode = "error_before"
+        order = self.paid_order()
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline and not self.app.orders.get(order["id"])["review_checks"]:
+            time.sleep(0.05)
+        got = self.app.orders.get(order["id"])
+        self.assertEqual((got["status"], got["review_checks"]), ("crediting", 1))
+        service = self.gw.users[self.gw.tokens[self.gw.service_token]]
+        self.gw.commit(service, self.buyer_id, "add", got["units"])  # the late credit lands
+        got = self.wait_status(order["id"], ("credited", "needs_review"))
+        self.assertEqual(got["status"], "credited")
+        self.assertNotIn("needs_review", [e["to_status"] for e in self.app.orders.events(order["id"])])
+        self.assertEqual(self.gw.manage_calls, 1)
+        self.assertEqual(self.gw.balance(self.buyer_id), got["units"])
 
     def test_operator_credit_rechecks_log_for_a_late_credit(self):
         # Seen in the sandbox: a paused gateway applied the timed-out credit only after the
@@ -542,8 +627,10 @@ class Operator(Stack):
                                {"units": units, "current_balance_units": 1000, "note": "refund by transfer"})
         self.assertEqual((status, body["data"]["status"], body["data"]["reversed_units"]), (200, "reversed", 1000))
         self.assertEqual(self.gw.balance(self.buyer_id), units - 1000)
-        self.assertEqual(self.op("POST", f"/api/billing/orders/{order['id']}/reverse",
-                                 {"units": 1, "current_balance_units": 10, "note": "x"})[0], 409)
+        # A further take-back adds to the first one (QA-4).
+        status, body = self.op("POST", f"/api/billing/orders/{order['id']}/reverse",
+                               {"units": 1, "current_balance_units": 10, "note": "x"})
+        self.assertEqual((status, body["data"]["status"], body["data"]["reversed_units"]), (200, "reversed", 1001))
         status, body = self.op("GET", f"/api/billing/orders/{order['id']}")
         self.assertGreaterEqual(len(body["data"]["events"]), 7)
         self.assertTrue(any(p["kind"] == "callback" for p in body["data"]["payloads"]))
@@ -553,6 +640,10 @@ class Operator(Stack):
         self.assertEqual(body["data"]["total"], 1)
         status, body = self.op("GET", "/api/billing/summary?days=7")
         self.assertEqual(body["data"]["totals"]["rupiah"], 100000)
+        # Credit customers hold from payments: added less taken back.
+        self.assertEqual(body["data"]["totals"]["credited_units"], units - 1001)
+        self.assertEqual(body["data"]["by_day"][0]["credited_units"], units - 1001)
+        self.assertEqual(body["data"]["totals"]["uncredited_units"], 0)
         self.assertEqual(body["data"]["by_method"][0]["provider"], "tripay")
 
     def test_mark_credited_and_cancel(self):
@@ -570,7 +661,74 @@ class Operator(Stack):
             conn.execute("UPDATE orders SET expires_at = 1 WHERE id = ?", (b["id"],))
         self.app.poller.cycle()
         status, body = self.op("POST", f"/api/billing/orders/{b['id']}/resolve", {"action": "cancel", "note": "dup"})
-        self.assertEqual(body["data"]["status"], "cancelled")
+        self.assertEqual(body["data"]["status"], "closed")
+
+    def test_closed_by_an_operator_is_final(self):
+        # The order needs review; the operator adds the credit by hand and closes the order.
+        # A later read-back that says paid, by the poller or a recheck, must not credit it.
+        order = self.create(50000)[1]["data"]
+        self.mock_ctl(f"/_mock/orders/{order['id']}/set", {"status": "paid", "readback_amount": 49000})
+        self.assertEqual(self.wait_status(order["id"], ("needs_review",))["status"], "needs_review")
+        status, body = self.op("POST", f"/api/billing/orders/{order['id']}/resolve",
+                               {"action": "cancel", "note": "settled by hand"})
+        self.assertEqual((status, body["data"]["status"]), (200, "closed"))
+        self.assertEqual(self.op("POST", f"/api/billing/orders/{order['id']}/resolve",
+                                 {"action": "cancel", "note": "again"})[0], 409)
+        self.assertEqual(self.op("POST", f"/api/billing/orders/{order['id']}/recheck")[1]["data"]["result"],
+                         "closed_alert")
+        self.mock_ctl(f"/_mock/orders/{order['id']}/set", {"status": "paid", "readback_amount": 50000})
+        with self.app.db.tx() as conn:
+            conn.execute("UPDATE orders SET last_check_at = 0 WHERE id = ?", (order["id"],))
+        self.assertNotIn(order["id"], self.app.orders.due_checks())
+        self.app.poller.cycle()
+        status, body = self.op("POST", f"/api/billing/orders/{order['id']}/recheck")
+        self.assertEqual(body["data"]["result"], "closed_alert")
+        got = self.app.orders.get(order["id"])
+        self.assertEqual(got["status"], "closed")
+        self.assertIn("operator closed", got["alert"])
+        time.sleep(0.3)
+        self.assertEqual((self.gw.manage_calls, self.gw.balance(self.buyer_id)), (0, 0))
+        self.assertEqual(self.call("GET", f"/api/pay/orders/{order['id']}")[1]["data"]["status"], "closed")
+        # The alert is cleared with a note; it does not come back when the provider repeats itself.
+        self.assertEqual(self.op("POST", f"/api/billing/orders/{order['id']}/clear-alert", {})[1]["code"],
+                         "NOTE_REQUIRED")
+        status, body = self.op("POST", f"/api/billing/orders/{order['id']}/clear-alert",
+                               {"note": "customer was credited by hand"})
+        self.assertEqual((status, body["data"]["alert"], body["data"]["status"]), (200, None, "closed"))
+        self.mock_ctl(f"/_mock/orders/{order['id']}/fire")
+        self.op("POST", f"/api/billing/orders/{order['id']}/recheck")
+        self.assertIsNone(self.app.orders.get(order["id"])["alert"])
+        self.assertEqual(self.op("POST", f"/api/billing/orders/{order['id']}/clear-alert", {"note": "x"})[0], 409)
+        # The operator can still change their mind, with a note.
+        status, body = self.op("POST", f"/api/billing/orders/{order['id']}/resolve",
+                               {"action": "credit", "note": "credit after all"})
+        self.assertEqual(body["data"]["status"], "credited")
+        self.assertEqual(self.gw.manage_calls, 1)
+
+    def test_partial_reversals_add_up(self):
+        order = self.create(50000)[1]["data"]
+        self.mock_ctl(f"/_mock/orders/{order['id']}/set", {"status": "paid"})
+        units = self.wait_status(order["id"], ("credited",))["units"]
+        part = units_for(10000, 16300)
+        status, body = self.op("POST", f"/api/billing/orders/{order['id']}/reverse",
+                               {"units": part, "current_balance_units": units, "note": "part"})
+        self.assertEqual((status, body["data"]["status"], body["data"]["reversed_units"]), (200, "reversed", part))
+        mine = self.call("GET", f"/api/pay/orders/{order['id']}")[1]["data"]
+        self.assertEqual((mine["reversed_units"], mine["reversed_idr"]), (part, 10000))
+        status, body = self.op("POST", f"/api/billing/orders/{order['id']}/reverse",
+                               {"units": units - part + 1, "current_balance_units": units, "note": "too much"})
+        self.assertEqual((status, body["code"]), (400, "UNITS_TOO_HIGH"))
+        status, body = self.op("POST", f"/api/billing/orders/{order['id']}/reverse",
+                               {"units": units - part, "current_balance_units": units, "note": "the rest"})
+        self.assertEqual((status, body["data"]["reversed_units"]), (200, units))
+        self.assertEqual(self.gw.balance(self.buyer_id), 0)
+        self.assertEqual(self.call("GET", f"/api/pay/orders/{order['id']}")[1]["data"]["reversed_idr"], 50000)
+        status, body = self.op("POST", f"/api/billing/orders/{order['id']}/reverse",
+                               {"units": 1, "current_balance_units": 10, "note": "x"})
+        self.assertEqual((status, body["code"]), (409, "NOT_REVERSIBLE"))
+        status, body = self.op("GET", "/api/billing/summary?days=7")
+        totals = body["data"]["totals"]
+        self.assertEqual((totals["units"], totals["credited_units"], totals["reversed_units"]), (units, 0, units))
 
     def test_recheck(self):
         order = self.create(50000)[1]["data"]
@@ -594,6 +752,19 @@ class KeyGuardForwarding(Stack):
         status, body = self.call("POST", "/api/token/", good, token="bad")
         self.assertEqual(status, 401)  # the gateway's own answer, unchanged
         self.assertEqual(len(self.gw.token_requests), 3)
+        # Another spelling of a field, or a field twice, never reaches the gateway.
+        for raw in (b'{"name":"k","remain_quota":1000,"Unlimited_Quota":true}',
+                    b'{"name":"k","remain_quota":1000,"unlimited_quota":false,"unlimited_quota":true}',
+                    b'{"id":4,"name":"k","remain_quota":1000,"Group":"vip"}'):
+            for method in ("POST", "PUT"):
+                status, body = self.call(method, "/api/token/", raw=raw)
+                self.assertEqual((status, body["code"]), (400, "BAD_REQUEST"), raw)
+        self.assertEqual(len(self.gw.token_requests), 3)
+        # What is forwarded is the checked object, not the client's bytes.
+        status, body = self.call("PUT", "/api/token/", raw=b'{"id":4, "name":"k", "remain_quota":0, "used_quota":9}')
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(self.gw.token_requests[-1]["body"]),
+                         {"id": 4, "name": "k", "remain_quota": 0, "unlimited_quota": False})
         self.assertEqual(self.call("DELETE", "/api/token/")[0], 404)
 
     def test_health(self):

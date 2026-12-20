@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#141A24" media="(prefers-color-scheme: dark)">
   <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="These docs as a plain-text list for AI tools (llms.txt)">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/css/base.css">
@@ -90,7 +91,7 @@
 <section class="docs-sec" aria-labelledby="how">
 <h2 id="how">How credit works</h2>
 
-<ul><li>Your balance is the credit on your account. Each request deducts its cost when it finishes.</li><li>Requests that fail with an error are not charged. A stream that was cut short is charged for the tokens delivered.</li><li>A request that is already running when the balance runs out is completed and charged, so the balance can end slightly below zero. After that, every request is refused with <a href="/docs/errors/#insufficient_user_quota">403</a> until you add credit.</li><li>Each key has a spend cap that you set. Caps do not set money aside: they limit what each key may take from the balance. See <a href="/docs/authentication/#spend-cap">Spend cap</a>.</li></ul>
+<ul><li>Your balance is the credit on your account. Each request deducts its cost when it finishes.</li><li>Requests that fail with an error are not charged. A stream that was cut short is charged for the tokens delivered.</li><li>The balance is checked when a request starts. A request that is already running when the balance runs out is completed and charged in full, so the balance can go below zero by the cost of every request running at that moment. After that, every request is refused with <a href="/docs/errors/#insufficient_user_quota">403</a> until you add credit.</li><li>Each key has a spend cap that you set. Caps do not set money aside: they limit what each key may take from the balance. See <a href="/docs/authentication/#spend-cap">Spend cap</a>.</li></ul>
 
 </section>
 <section class="docs-sec" aria-labelledby="add-credit">
@@ -103,7 +104,7 @@
 <h3>Ways to pay</h3>
 <ul><li><span data-pay-bank>QRIS, bank transfer (virtual account) and e-wallets, through our payment provider. The first time, you are asked for an e-mail address, which the payment provider needs.</span></li><li><span data-pay-crypto>Crypto (USDT or USDC), where offered, from <span class="num" data-pay="crypto_min">Rp&nbsp;50.000</span>. It is shown on the Billing page only where it is available to you, and you confirm a short notice before you pay.</span></li></ul>
 <h3>Limits</h3>
-<ul><li>Up to <span data-pay-daily><span class="num" data-pay="daily">Rp&nbsp;10.000.000</span> a day</span>.</li><li>If several payments are already waiting, finish or cancel one before you start another.</li><li>A payment page stays open for <span class="num" data-pay="ttl">60 minutes</span>. Pay before it closes, or start a new payment. If you paid after it closed, write to <a href="/docs/support/">support</a> with the order number.</li></ul>
+<ul><li><span data-pay-daily>A daily limit: up to <span class="num" data-pay="daily">Rp&nbsp;10.000.000</span> in any 24 hours. Payments still waiting count toward it too, and so does a payment you cancelled, until its payment page closes (about an hour), because it can still be paid.</span></li><li>If several payments are already waiting, finish or cancel one before you start another.</li><li>A payment page stays open for <span class="num" data-pay="ttl">60 minutes</span>. Pay before it closes, or start a new payment. A payment that still arrives after the page closed is credited automatically. Write to <a href="/docs/support/">support</a> with the order number only if the credit has not appeared a day later.</li></ul>
 <h3 id="statuses">Payment states</h3>
 <div class="docs-table"><table class="ledger dtable " role="table"><caption class="sr-only">Payment states</caption><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">State</th><th role="columnheader" scope="col">Meaning</th></tr></thead><tbody role="rowgroup">
 <tr role="row"><td role="cell" class="strong" data-l="State">Waiting for payment</td><td role="cell" data-l="Meaning">The payment was started and the money has not arrived yet.</td></tr>
@@ -111,9 +112,11 @@
 <tr role="row"><td role="cell" class="strong" data-l="State">Credit added</td><td role="cell" data-l="Meaning">The credit is on your balance.</td></tr>
 <tr role="row"><td role="cell" class="strong" data-l="State">Expired</td><td role="cell" data-l="Meaning">The payment page closed before a payment arrived.</td></tr>
 <tr role="row"><td role="cell" class="strong" data-l="State">Cancelled</td><td role="cell" data-l="Meaning">You cancelled the payment. A payment that still arrives is credited.</td></tr>
-<tr role="row"><td role="cell" class="strong" data-l="State">Failed</td><td role="cell" data-l="Meaning">The payment could not be started. Nothing was charged. Try again.</td></tr>
+<tr role="row"><td role="cell" class="strong" data-l="State">Failed</td><td role="cell" data-l="Meaning">The payment could not be started, or the provider refused it. Nothing was charged. Try again.</td></tr>
 <tr role="row"><td role="cell" class="strong" data-l="State">Being checked</td><td role="cell" data-l="Meaning">Something did not match, for example the amount. We check it by hand.</td></tr>
 <tr role="row"><td role="cell" class="strong" data-l="State">Reversed</td><td role="cell" data-l="Meaning">Credit from this payment was taken back.</td></tr>
+<tr role="row"><td role="cell" class="strong" data-l="State">Partly reversed</td><td role="cell" data-l="Meaning">Part of the credit from this payment was taken back. The page shows how much.</td></tr>
+<tr role="row"><td role="cell" class="strong" data-l="State">Closed</td><td role="cell" data-l="Meaning">Our team checked the payment and closed it without adding credit. Contact us if you have a question.</td></tr>
 </tbody></table></div>
 </div>
 <div class="docs-pay-off" data-pay-off hidden>
@@ -147,7 +150,7 @@
     <tr role="row" class="total-rule"><th role="rowheader" scope="row">Cost</th><td role="cell"></td><td role="cell" class="r num" data-cost="total">Rp&nbsp;4,40</td></tr>
   </tbody>
 </table></div>
-<ul><li>Cached input tokens are charged at the cached input price, when the model has one.</li><li>Reasoning tokens count as output.</li><li>A request that cost less than one rupiah is listed as &ldquo;&lt; Rp 1&rdquo;. It is never free.</li><li>Some models have one price per request, whatever its length.</li><li>The console&#39;s <a href="/console/#/usage">Usage</a> page lists every billed request with its tokens and cost, and a receipt that shows the sum.</li></ul>
+<ul><li>Cached input tokens are charged at the cached input price, when the model has one.</li><li>Input written to the prompt cache (<code>cache_control</code> on <a href="/docs/messages/">Messages</a>) is charged at the cache-write price, listed under <a href="/docs/models/#prices">Models and pricing</a>. It is above the input price: <span class="num">125%</span> of it for the Claude models listed today. Writing to the one-hour cache costs <span class="num">160%</span> of the cache-write price: <span class="num">200%</span> of the input price for those models.</li><li>Reasoning tokens count as output.</li><li>A request that cost less than one rupiah is listed as &ldquo;&lt; Rp 1&rdquo;. It is never free.</li><li>Some models have one price per request, whatever its length.</li><li>The console&#39;s <a href="/console/#/usage">Usage</a> page lists every billed request with its tokens and cost, and a receipt that shows the sum.</li></ul>
 
 </section>
     </div>

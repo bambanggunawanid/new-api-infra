@@ -408,6 +408,9 @@ h3{font-size:14px;line-height:1.4;font-weight:650}
    provider's channels, the e-mail for the receipt, the crypto notice, one line of what is
    paid and added, then the provider's page */
 .pay-form{max-width:560px;margin-top:var(--s6)}
+/* the form folded away while a payment waits above (billing.js setFormWaiting) */
+.pay-another{max-width:560px;margin-top:var(--s6)}
+.pay-another .help{margin:0 0 var(--s2)}
 .pay-form .cap-field{margin-bottom:var(--s6)}
 .pay-form .cap-field .presets{margin-bottom:0}
 .pay-methods{min-width:0;margin:0 0 var(--s6);padding:0;border:0}

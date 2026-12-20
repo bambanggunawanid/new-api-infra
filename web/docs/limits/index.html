@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#141A24" media="(prefers-color-scheme: dark)">
   <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="These docs as a plain-text list for AI tools (llms.txt)">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/css/base.css">
@@ -116,7 +117,7 @@
 
 <div class="docs-table"><table class="ledger dtable " role="table"><caption class="sr-only">Timeouts</caption><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Case</th><th role="columnheader" scope="col">What happens</th></tr></thead><tbody role="rowgroup">
 <tr role="row"><td role="cell" class="strong" data-l="Case">Streaming, model silent</td><td role="cell" data-l="What happens">If the model sends nothing for <span class="num">300</span> seconds, the stream is ended. It counts as <a href="/docs/streaming/#cut-short">cut short</a>.</td></tr>
-<tr role="row"><td role="cell" class="strong" data-l="Case">Without streaming</td><td role="cell" data-l="What happens">The API sets no time limit. But the connection sends nothing until the whole answer is ready, and a connection that stays silent that long may be closed on its way to you.</td></tr>
+<tr role="row"><td role="cell" class="strong" data-l="Case">Without streaming</td><td role="cell" data-l="What happens">The connection sends nothing until the whole answer is ready. If that takes more than <span class="num">900</span> seconds (<span class="num">15</span> minutes), the request is ended with <a href="/docs/errors/#gateway_timeout">504 <code>gateway_timeout</code></a>, even if the model was still working. A connection that stays silent that long may also be closed sooner on its way to you.</td></tr>
 </tbody></table></div>
 <ul><li>Stream any request that can take more than a minute: long answers, large <code>max_tokens</code>, reasoning models.</li><li>Set your client&#39;s read timeout to at least <span class="num">300</span> seconds for streams. The SDK default of <span class="num">600</span> seconds is fine.</li><li>If your client gives up and retries, both attempts may be charged.</li></ul>
 

@@ -12,7 +12,14 @@ from .ratelimit import Limiter
 from .server import BillingServer, Handler
 from .worker import CreditWorker, Poller
 
-PAID_LIKE = "('paid', 'crediting', 'credited', 'reversed') OR (status = 'needs_review' AND paid_at IS NOT NULL)"
+# Orders whose money arrived: paid ones, and those an operator is deciding or closed after payment.
+PAID_LIKE = ("('paid', 'crediting', 'credited', 'reversed') "
+             "OR (status IN ('needs_review', 'closed') AND paid_at IS NOT NULL)")
+# Credit the customers hold from payments: what was added, less what was taken back.
+NET_CREDIT = ("SUM(CASE WHEN status IN ('credited', 'reversed') THEN units - COALESCE(reversed_units, 0) "
+              "ELSE 0 END)")
+# Paid, but the credit is not (yet) on the customer's balance.
+NOT_CREDITED = "SUM(CASE WHEN status IN ('credited', 'reversed') THEN 0 ELSE units END)"
 
 
 class App:
@@ -39,12 +46,16 @@ class App:
     # Operator views ----------------------------------------------------------------------------
 
     def summary(self, days: int) -> dict:
+        """Money in by the day it was paid (WIB). `units` is what was paid for; `credited_units`
+        is the credit customers hold from it (added, less taken back, also when the take-back
+        came on a later day); `reversed_units` the part taken back; `uncredited_units` paid
+        but not on the balance (still crediting, needs review, or closed by an operator)."""
         since = int(time.time()) - days * 86400
         q = self.db.query
+        amounts = (f"SUM(amount_idr) AS rupiah, SUM(units) AS units, {NET_CREDIT} AS credited_units, "
+                   f"COALESCE(SUM(reversed_units), 0) AS reversed_units, {NOT_CREDITED} AS uncredited_units")
         by_day = [dict(r) for r in q(
-            f"SELECT date(paid_at + 25200, 'unixepoch') AS day, COUNT(*) AS paid_count, "
-            f"SUM(amount_idr) AS rupiah, SUM(units) AS units, "
-            f"SUM(CASE WHEN status IN ('credited', 'reversed') THEN units ELSE 0 END) AS credited_units "
+            f"SELECT date(paid_at + 25200, 'unixepoch') AS day, COUNT(*) AS paid_count, {amounts} "
             f"FROM orders WHERE paid_at >= ? AND (status IN {PAID_LIKE}) GROUP BY day ORDER BY day",
             (since,))]
         by_method = [dict(r) for r in q(
@@ -54,7 +65,9 @@ class App:
         status_counts = {r["status"]: r["n"] for r in q(
             "SELECT status, COUNT(*) AS n FROM orders WHERE created_at >= ? GROUP BY status", (since,))}
         totals = dict(q(f"SELECT COUNT(*) AS paid_count, COALESCE(SUM(amount_idr), 0) AS rupiah, "
-                        f"COALESCE(SUM(units), 0) AS units FROM orders WHERE paid_at >= ? "
+                        f"COALESCE(SUM(units), 0) AS units, COALESCE({NET_CREDIT}, 0) AS credited_units, "
+                        f"COALESCE(SUM(reversed_units), 0) AS reversed_units, "
+                        f"COALESCE({NOT_CREDITED}, 0) AS uncredited_units FROM orders WHERE paid_at >= ? "
                         f"AND (status IN {PAID_LIKE})", (since,))[0])
         needs_review = self.db.one("SELECT COUNT(*) FROM orders WHERE status = 'needs_review'")[0]
         alerts = self.db.one("SELECT COUNT(*) FROM orders WHERE alert IS NOT NULL")[0]

@@ -5,8 +5,12 @@
 #      and $DEPLOY_DIR/billing-data/billing.db (payment orders; absent until billing
 #      has started once)
 #   2. sqlite3 ".backup" snapshot (consistent while the services keep writing; WAL-aware).
-#      Both snapshots of one run are taken seconds apart: restore them as a pair.
-#   3. PRAGMA integrity_check on the snapshot, gzip, sha256
+#      All snapshots of one run are taken back to back, the gateway's first and billing.db
+#      last, before any checking or compressing: restore them as a pair. The small gap
+#      between them errs one way only: billing.db may know a credit the gateway snapshot
+#      lacks (order "Credit added", balance without it; `python -m billing credit-audit`
+#      finds it), never the reverse, which would make the restored service credit twice.
+#   3. PRAGMA integrity_check on each snapshot, gzip, sha256
 #   4. bundle .env + pin files (needed to rebuild on a fresh VM)
 #   5. keep BACKUP_KEEP_DAYS daily folders locally
 #   6. upload the day's folder with rclone when BACKUP_RCLONE_REMOTE is set
@@ -85,16 +89,24 @@ restore_billing_owner() {
 }
 trap restore_billing_owner EXIT
 
-artifacts=()
+# Snapshots first, all of them, gateway before billing (see 2. above); nothing slow between.
+snapshots=()
 for db in "${databases[@]}"; do
   name="$(basename "${db}" .db)"
   snapshot="${dest}/.${name}-${stamp}.snapshot"
-  artifact="${dest}/${name}-${stamp}.db.gz"
   rm -f "${snapshot}" "${snapshot}-wal" "${snapshot}-shm"
-
   log "snapshot ${db}"
   sqlite3 "${db}" ".timeout 60000" ".backup '${snapshot}'"
   [[ -s "${snapshot}" ]] || die "sqlite3 produced an empty snapshot for ${db}"
+  snapshots+=("${snapshot}")
+done
+
+artifacts=()
+for i in "${!databases[@]}"; do
+  db="${databases[i]}"
+  snapshot="${snapshots[i]}"
+  name="$(basename "${db}" .db)"
+  artifact="${dest}/${name}-${stamp}.db.gz"
 
   integrity="$(sqlite3 "${snapshot}" 'PRAGMA integrity_check;')"
   [[ "${integrity}" == "ok" ]] || die "integrity_check failed for the snapshot of ${db}: ${integrity}"

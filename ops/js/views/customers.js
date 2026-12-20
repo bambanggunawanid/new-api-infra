@@ -29,7 +29,7 @@ export function userState(u) {
 function nameCell(u) {
   const role = roleWord(u.role);
   return h("span", { class: "ops-name" },
-    h("a", { class: "row-link", href: `#/customers?id=${encodeURIComponent(u.id)}` }, u.username),
+    h("a", { class: "row-link link-solo", href: `#/customers?id=${encodeURIComponent(u.id)}` }, u.username),
     u.display_name && u.display_name !== u.username ? h("span", { class: "quiet" }, ` ${u.display_name}`) : null,
     role ? h("span", { class: "ops-tag" }, role) : null);
 }
@@ -196,20 +196,43 @@ async function toggleStatus(u, reload) {
 
 // ---- one customer ------------------------------------------------------------------------------------
 
-function creditRows(items) {
+// Credit log rows -> { at, change, after, what, by, order }. The billing service adds and takes
+// back payment credit with its own account (`service`, from /api/billing/status), so those rows
+// are payments, not operator changes; each is matched to the customer's order with the same
+// units, credited (or taken back) within two minutes of the log row.
+function creditRows(items, { service = "", orders = [] } = {}) {
+  const near = (a, b) => Math.abs((Number(a) || 0) - (Number(b) || 0)) <= 120;
+  const used = new Set();
+  const findOrder = (units, at, taken) => {
+    const o = orders.find((x) => !used.has(x.id) && (taken
+      ? Number(x.reversed_units) >= units && near(x.reversed_at, at)
+      : Number(x.units) === units && near(x.credited_at, at)));
+    if (o) used.add(o.id);
+    return o || null;
+  };
   return items.map((row) => {
     const other = parseOther(row.other);
     const op = other.op || {};
     const params = op.params || {};
     const by = other.admin_info?.admin_username || "";
+    const payment = Boolean(service) && by === service;
     let change = null;
     let what = row.content || "";
-    if (op.action === "user.quota_add") { change = Number(params.quota) || 0; what = "Credit added by an operator"; }
-    else if (op.action === "user.quota_subtract") { change = -(Number(params.quota) || 0); what = "Credit removed by an operator"; }
-    else if (op.action === "user.quota_override") { what = "Balance set by an operator"; }
+    let order = null;
+    if (op.action === "user.quota_add") {
+      change = Number(params.quota) || 0;
+      if (payment) { what = "Payment"; order = findOrder(change, row.created_at, false); } else what = "Credit added by an operator";
+    } else if (op.action === "user.quota_subtract") {
+      change = -(Number(params.quota) || 0);
+      if (payment) { what = "Payment credit taken back"; order = findOrder(-change, row.created_at, true); } else what = "Credit removed by an operator";
+    } else if (op.action === "user.quota_override") { what = "Balance set by an operator"; }
     else if (/redemption|redeem/i.test(what)) what = "Top-up code redeemed";
-    return { at: row.created_at, change, after: params.to, what, by };
+    return { at: row.created_at, change, after: params.to, what, by, order };
   });
+}
+function creditWhat(r) {
+  if (!r.order) return r.what;
+  return h("span", null, `${r.what} `, h("a", { class: "link link-solo mono", href: `#/payments?id=${encodeURIComponent(r.order.id)}` }, r.order.id));
 }
 
 async function customerPage(ctx, id) {
@@ -251,7 +274,7 @@ async function customerPage(ctx, id) {
       ])),
       h("section", { class: "block" }, sectionHead("Usage", { note: "Last 30 days, by model", end: h("a", { class: "link", href: `#/usage?user=${encodeURIComponent(u.username)}&days=30` }, "All requests") }), usage),
       h("section", { class: "block" }, sectionHead("Latest requests"), requests),
-      h("section", { class: "block" }, sectionHead("Credit history", { note: "Codes and operator changes" }), credits),
+      h("section", { class: "block" }, sectionHead("Credit history", { note: "Payments, codes and operator changes" }), credits),
       h("section", { class: "block" }, sectionHead("Payments", { end: h("a", { class: "link", href: `#/payments?q=${encodeURIComponent(u.username)}` }, "All payments") }), payments));
 
     loadRegion(usage, async () => {
@@ -278,23 +301,31 @@ async function customerPage(ctx, id) {
       ], d.rows, { caption: "Usage by model" }) : h("p", { class: "quiet" }, "No requests counted in the last 30 days."),
     ], { skeleton: skeleton("rows", 3) });
 
-    loadRegion(requests, () => api.logs({ username: u.username, p: 1, page_size: 10 }), (data) => {
-      const items = data.items || [];
+    // requests and failed requests only: credit changes (type 1) are listed under Credit history
+    loadRegion(requests, () => api.logs({ username: u.username, p: 1, page_size: 30 }), (data) => {
+      const items = (data.items || []).filter((r) => r.type === 2 || r.type === 5).slice(0, 10);
       if (!items.length) return h("p", { class: "quiet" }, "No requests yet.");
       return table([
         { label: "Time", cell: (r) => whenNode(r.created_at) },
-        { label: "Model", cls: "m mono", cell: (r) => r.model_name || h("span", { class: "quiet" }, r.type === 1 ? "Credit" : "") },
+        { label: "Model", cls: "m mono", cell: (r) => r.model_name || "" },
         { label: "Key", cls: "k ops-hide-phone", cell: (r) => r.token_name || "" },
         { label: "Cost", align: "right", cls: "amt", cell: (r) => (r.type === 5 ? h("span", { class: "quiet" }, "Error") : r.type === 2 ? unitsMoney(r.quota, { cost: true }) : "") },
       ], items, { caption: "Latest requests" });
     }, { skeleton: skeleton("rows", 3) });
 
-    loadRegion(credits, () => api.logs({ username: u.username, type: 1, p: 1, page_size: 20 }), (data) => {
-      const rows = creditRows(data.items || []);
+    loadRegion(credits, async () => {
+      const [data, orders] = await Promise.all([
+        api.logs({ username: u.username, type: 1, p: 1, page_size: 20 }),
+        api.billingOrders({ q: u.username, status: "credited,reversed", page: 1, size: 50 }).catch(() => null),
+      ]);
+      const list = Array.isArray(orders) ? orders : (orders?.items || []);
+      return { data, orders: list.filter((o) => Number(o.user_id) === Number(u.id)) };
+    }, ({ data, orders }) => {
+      const rows = creditRows(data.items || [], { service: ctx.billing()?.gateway_token?.username || "", orders });
       if (!rows.length) return h("p", { class: "quiet" }, "No credit changes yet.");
       return table([
         { label: "Time", cell: (r) => whenNode(r.at) },
-        { label: "What", cls: "wrap", cell: (r) => r.what },
+        { label: "What", cls: "wrap", cell: creditWhat },
         { label: "Change", align: "right", cell: (r) => (r.change === null ? "" : signed(unitsToUsd(r.change))) },
         { label: "Balance after", align: "right", cls: "ops-hide-phone", cell: (r) => (r.after === undefined ? "" : unitsMoney(r.after)) },
         { label: "By", cls: "ops-hide-phone", cell: (r) => r.by },

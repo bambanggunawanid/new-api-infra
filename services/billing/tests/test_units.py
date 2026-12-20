@@ -185,6 +185,51 @@ class KeyGuard(unittest.TestCase):
 
     def test_status_only_passes(self):
         self.assertIsNone(keyguard.check(b'{"id":3,"status":2}', True, "PUT"))
+        # Only the id and the status go on, whatever else the body carries.
+        refusal, out = keyguard.guard(b'{"id":3,"status":2,"unlimited_quota":true,"group":"vip"}', True, "PUT")
+        self.assertIsNone(refusal)
+        self.assertEqual(json.loads(out), {"id": 3, "status": 2})
+
+    def test_other_spellings_and_duplicates_are_refused(self):
+        # Go's encoding/json matches names without regard to case (with Unicode simple
+        # folding) and lets the last of two equal names win.
+        for raw in ('{"name":"k","remain_quota":1000,"Unlimited_Quota":true}',
+                    '{"name":"k","remain_quota":1000,"unlimited_quota":false,"UNLIMITED_QUOTA":true}',
+                    '{"name":"k","remain_quota":1000,"unlimited_Quota":true}',
+                    '{"name":"k","remain_quota":1000,"Group":"vip"}',
+                    '{"name":"k","remain_quota":1000,"group":"","GROUP":"vip"}',
+                    '{"name":"k","remain_quota":1000,"group":"","group":"vip"}',
+                    '{"name":"k","remain_quota":1000,"Remain_Quota":0}',
+                    '{"name":"k","remain_quota":1000,"unlimited_quota":false,"unlimited_quota":false}',
+                    '{"name":"k","remain_quota":1000,"\u0055nlimited_quota":true}',
+                    '{"name":"k","remain_quota":1000,"group":"","grou\u017f":"x","\u017ftatus":1}',
+                    '{"name":"k","remain_quota":1000,"unlimited_quota":false,"Auto_Groups":["vip"]}',
+                    '{"name":"k","remain_quota":1000,"unlimited_quota":false,"model_limits":"a","model_limits":"b"}'):
+            for method in ("POST", "PUT"):
+                refusal, out = keyguard.guard(raw.encode(), False, method)
+                self.assertIsNotNone(refusal, raw)
+                self.assertIsNone(out)
+        # U+017F (long s) folds to "s" and U+212A (Kelvin sign) to "k" in Go.
+        for name in ("\u017ftatus", "\\u017ftatus", "\u212aey", "\\u212aey", "remain_quota".upper(),
+                     "allow_ip\u017f"):
+            raw = '{"name":"k","remain_quota":1000,"%s":true}' % name
+            self.assertEqual(keyguard.check(raw.encode(), False, "POST")[1]["code"], "BAD_REQUEST", name)
+        self.assertEqual(keyguard.check(b'{"id":1,"id":2,"status":1}', True, "PUT")[1]["code"], "BAD_REQUEST")
+
+    def test_forwards_only_the_checked_fields(self):
+        raw = (b'{"name":"k","remain_quota":1000,"group":"default","model_limits_enabled":true,'
+               b'"model_limits":"gpt-4o","allow_ips":"","expired_time":-1,"cross_group_retry":false,'
+               b'"key":"sk-x","used_quota":5,"user_id":9,"something_else":{"Unlimited_Quota":true}}')
+        refusal, out = keyguard.guard(raw, False, "POST")
+        self.assertIsNone(refusal)
+        sent = json.loads(out)
+        self.assertEqual(sent, {"name": "k", "remain_quota": 1000, "group": "default", "model_limits_enabled": True,
+                                "model_limits": "gpt-4o", "allow_ips": "", "expired_time": -1,
+                                "cross_group_retry": False, "unlimited_quota": False})
+        self.assertTrue(out.isascii())
+        # A lone surrogate is passed on escaped, never as bytes that cannot be encoded.
+        refusal, out = keyguard.guard(b'{"name":"\\ud800k","remain_quota":1}', False, "POST")
+        self.assertIsNone(refusal)
 
 
 class Redaction(unittest.TestCase):

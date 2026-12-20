@@ -13,7 +13,9 @@ import {
 const DAY = 86400;
 
 // Money in from the billing service, for today, 7 and 30 days. by_day rows carry the paid
-// day ("YYYY-MM-DD" in WIB, as the service groups them) with paid_count, rupiah and units.
+// day ("YYYY-MM-DD" in WIB, as the service groups them) with paid_count, rupiah, units (what
+// was paid for), credited_units (credit customers hold from it: added less taken back) and
+// uncredited_units (paid but not added yet).
 function moneyRows(summary) {
   const days = Array.isArray(summary?.by_day) ? summary.by_day : [];
   const today = startOfToday();
@@ -26,7 +28,9 @@ function moneyRows(summary) {
     count: acc.count + (Number(row.paid_count) || 0),
     idr: acc.idr + (Number(row.rupiah ?? row.amount_idr) || 0),
     units: acc.units + (Number(row.units) || 0),
-  }), { count: 0, idr: 0, units: 0 });
+    credited: acc.credited + (Number(row.credited_units) || 0),
+    uncredited: acc.uncredited + (Number(row.uncredited_units) || 0),
+  }), { count: 0, idr: 0, units: 0, credited: 0, uncredited: 0 });
   return [
     { label: "Today", ...sum(today) },
     { label: "Last 7 days", ...sum(today - 6 * DAY) },
@@ -39,7 +43,8 @@ function moneyTable(summary) {
     { label: "Period", cell: (r) => r.label },
     { label: "Payments", align: "right", cell: (r) => count(r.count) },
     { label: "Paid", align: "right", cls: "amt", cell: (r) => rupiah(r.idr) },
-    { label: "Credit added", align: "right", cell: (r) => unitsMoney(r.units) },
+    { label: "Credit added", align: "right", cell: (r) => unitsMoney(r.credited) },
+    { label: "Not added yet", align: "right", cell: (r) => unitsMoney(r.uncredited) },
   ], moneyRows(summary), { caption: "Money in" });
 }
 
@@ -136,7 +141,7 @@ export async function overviewView(ctx) {
     if (gw.configured === false) addAlert("stop", "The billing service has no gateway token.", "Paid orders cannot be credited. Set up the service account.", { label: "Open setup", href: "#/settings" });
     else if (gw.ok === false) addAlert("stop", "The billing service cannot add credit.", "Its gateway token was refused. Set up the service account again.", { label: "Open setup", href: "#/settings" });
     const review = Number(billing.queue?.needs_review) || 0;
-    if (review > 0) addAlert("stop", `${plural(review, "payment")} ${review === 1 ? "needs" : "need"} a decision.`, "The credit was not added automatically.", { label: "Review", href: "#/payments?status=needs_review" });
+    if (review > 0) addAlert("near", `${plural(review, "payment")} ${review === 1 ? "needs" : "need"} a decision.`, "The credit was not added automatically.", { label: "Review", href: "#/payments?status=needs_review" });
     const pollAge = billing.last_poll ? nowSeconds() - Number(billing.last_poll) : 0;
     if (pollAge > 600) addAlert("near", "The billing service has not checked open payments for over 10 minutes.", "Late payments are not picked up while it is stopped.", { label: "Check health", href: "#/settings" });
     const sandbox = billing.sandbox_overrides || {};
@@ -202,7 +207,7 @@ export async function overviewView(ctx) {
     return [
       h("p", { class: "ops-line" }, `${count(p.enabled)} of ${plural(p.total, "provider")} switched on.`),
       p.stopped.length ? table([
-        { label: "Provider", cls: "wrap", cell: (c) => h("a", { class: "row-link", href: `#/providers?q=${encodeURIComponent(c.name)}` }, c.name) },
+        { label: "Provider", cls: "wrap", cell: (c) => h("a", { class: "row-link link-solo", href: `#/providers?q=${encodeURIComponent(c.name)}` }, c.name) },
         { label: "State", cell: (c) => (c.status === 3 ? statusMark("warn", "Off after errors") : statusMark("off", "Switched off")) },
       ], p.stopped, { caption: "Providers that are off" }) : null,
     ];

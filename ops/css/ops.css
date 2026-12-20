@@ -41,7 +41,9 @@
 /* filters above a list: search, selects and the button on one line */
 .ops-filters{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-bottom:var(--s6)}
 .ops-filters > .input{flex:1 1 220px;max-width:320px}
-.ops-filters > .select-wrap{flex:0 1 auto}
+/* the wrap is as wide as its select, so the chevron sits inside the box (base.css makes the
+   wrap 100% up to 420 px and puts the chevron at its right edge) */
+.ops-filters > .select-wrap{flex:0 0 auto;width:auto;max-width:260px}
 .ops-filters > .select-wrap .select{width:auto;max-width:260px}
 
 /* three figures in a row under the ink rule (Overview, Usage) */
@@ -125,7 +127,7 @@
   .ops-pair{grid-template-columns:minmax(0,1fr)}
   .ops-facts > div{grid-template-columns:minmax(0,1fr);row-gap:2px}
   .ops-usage-filters{grid-template-columns:minmax(0,1fr)}
-  .ops-filters > .select-wrap{flex:1 1 auto}
+  .ops-filters > .select-wrap{flex:1 1 auto;max-width:none}
   .ops-filters > .select-wrap .select{width:100%;max-width:none}
   .ops-filters > .btn{flex:1 1 auto}
   .ops-env .mono{max-width:38vw}

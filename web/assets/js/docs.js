@@ -133,15 +133,19 @@ function wirePriceTable(rows) {
     return;
   }
   const withCached = rows.some((row) => !row.perRequest && row.cached !== undefined);
-  const columns = withCached ? 4 : 3;
+  // writing to the prompt cache has its own price on some models (Claude): shown when any has one
+  const withWrite = rows.some((row) => !row.perRequest && row.cacheWrite !== undefined);
+  const columns = 3 + (withCached ? 1 : 0) + (withWrite ? 1 : 0);
   const head = (text, right) => h("th", { role: "columnheader", scope: "col", class: right ? "r" : null }, text);
-  table.tHead.rows[0].replaceChildren(head("Model"), head("Input", true), withCached ? head("Cached input", true) : null, head("Output", true));
+  table.tHead.rows[0].replaceChildren(head("Model"), head("Input", true), withCached ? head("Cached input", true) : null,
+    withWrite ? head("Cache write", true) : null, head("Output", true));
   const price = (label, text) => h("td", { role: "cell", class: "r num", dataset: { l: label } }, text);
   const line = (row) => h("tr", { role: "row" },
     h("td", { role: "cell", class: "m mono" }, row.name),
     row.perRequest
       ? h("td", { role: "cell", class: "r num per", colspan: String(columns - 1) }, `${row.perCallText} per request`)
-      : [price("Input", row.inputText), withCached ? price("Cached", row.cachedText) : null, price("Output", row.outputText)]);
+      : [price("Input", row.inputText), withCached ? price("Cached", row.cachedText) : null,
+        withWrite ? price("Cache write", row.cacheWriteText) : null, price("Output", row.outputText)]);
 
   const render = () => {
     const query = search.value.trim().toLowerCase();
@@ -306,6 +310,7 @@ function wireToc() {
 
 // ---- search --------------------------------------------------------------------------------------
 // The index is small (one entry per page, section and error row) and loaded on first use.
+// entry.x is shown under a result; entry.m is searched too but never shown.
 let index = null;
 function loadIndex() {
   if (!index) {
@@ -326,7 +331,7 @@ function search(entries, query) {
   entries.forEach((entry, order) => {
     const head = fold(entry.h);
     const page = fold(entry.p);
-    const text = fold(entry.x);
+    const text = fold(entry.m ? `${entry.x} ${entry.m}` : entry.x);
     let score = 0;
     for (const word of words) {
       if (head.includes(word)) score += head.split(/\s+/).includes(word) ? 12 : 8;

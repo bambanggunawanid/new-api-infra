@@ -80,8 +80,8 @@ jobs:
           fi
           # The docs search index is committed by hand (no build step): it must match the pages.
           node web/docs/make-search-index.js
-          if ! git diff --exit-code -- web/docs/search-index.json; then
-            echo "::error::web/docs/search-index.json is stale: run node web/docs/make-search-index.js and commit it"
+          if ! git diff --exit-code -- web/docs/search-index.json web/llms.txt; then
+            echo "::error::web/docs/search-index.json or web/llms.txt is stale: run node web/docs/make-search-index.js and commit them"
             exit 1
           fi
 

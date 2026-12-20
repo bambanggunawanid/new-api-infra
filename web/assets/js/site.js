@@ -555,6 +555,8 @@ export function parseAmount(text) {
 //   methods   [{ id: "bank" | "crypto", provider, picker, min }] usable by this visitor;
 //             crypto only when the service allows it for this visitor's country
 //   packs, min, max, dailyMax: whole rupiah; ttlMin: minutes an order stays open
+//   dailyLeft  whole rupiah this customer can still start in the next 24 hours (orders still
+//              waiting count); null when unknown (signed out, or the service did not say)
 // The rate check: the console shows balances at config.js's rate and the service credits at
 // its own. If the two differed a customer would pay one amount and see another, so no
 // payment starts; the owner is told once in the browser console.
@@ -588,6 +590,8 @@ export function readPayConfig(raw) {
     rate: Number(src.rate) || 0,
     packs: [...new Set(packs)].sort((a, b) => a - b).slice(0, 6),
     min, max, dailyMax: payInt(src.daily_max_idr, 0), ttlMin: payInt(src.order_ttl_min, 60),
+    dailyLeft: Number.isFinite(Number(src.daily_left_idr)) && src.daily_left_idr !== null && src.daily_left_idr !== ""
+      ? Math.max(0, Math.floor(Number(src.daily_left_idr))) : null,
     methods, needsEmail: src.needs_email === true, termsVersion: String(src.terms_version || ""),
   };
 }
@@ -1265,7 +1269,9 @@ export function setupPrompt() {
 
 // priceRows(pricing, group = "default") -> one row per model the group may use, A to Z:
 //   { name, vendor, perRequest: false, input, output, cached,          USD per 1M tokens (cached may be undefined)
-//     inputText, outputText, cachedText }                              the same in the display currency ("Rp 48.900")
+//     cacheWrite,                                                      USD per 1M tokens written to the prompt cache
+//                                                                      (5-minute cache; undefined when not priced)
+//     inputText, outputText, cachedText, cacheWriteText }              the same in the display currency ("Rp 48.900")
 //   { name, vendor, perRequest: true, perCall, perCallText }           USD per request, and "Rp 652"
 // pricing is the body of GET /api/pricing. A model ratio of 1 equals 2 USD per 1M input
 // tokens. vendor is the provider's name when the gateway gives one, else "".
@@ -1286,11 +1292,14 @@ export function priceRows(pricing, group = "default") {
       const output = input * (Number(m.completion_ratio) || 1);
       const hasCached = m.cache_ratio !== undefined && m.cache_ratio !== null && Number(m.cache_ratio) >= 0;
       const cached = hasCached ? input * Number(m.cache_ratio) : undefined;
+      const hasWrite = m.create_cache_ratio !== undefined && m.create_cache_ratio !== null && Number(m.create_cache_ratio) > 0;
+      const cacheWrite = hasWrite ? input * Number(m.create_cache_ratio) : undefined;
       return {
-        name: m.model_name, vendor, perRequest: false, input, output, cached,
+        name: m.model_name, vendor, perRequest: false, input, output, cached, cacheWrite,
         inputText: money(input, { price: true }),
         outputText: money(output, { price: true }),
         cachedText: cached === undefined ? "" : money(cached, { price: true }),
+        cacheWriteText: cacheWrite === undefined ? "" : money(cacheWrite, { price: true }),
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));

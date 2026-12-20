@@ -30,15 +30,30 @@ operator ─ ops-proxy :8082 (tailnet) ─ /api/billing/* ───────�
    backoff (or `needs_review` when the account no longer exists).
 4. No clear answer (timeout, 5xx, cut connection): the worker reads the gateway's admin log
    (`GET /api/log/?type=1&username=…&start_timestamp=T-5`) for a row by the service account
-   with this customer and this many units. Found: `credited`. Not found: `needs_review` for
-   the operator. The credit call is never repeated automatically.
+   with this customer and this many units. Found: `credited`. Not found: the order stays
+   `crediting` and the log is read again after 15 and 45 seconds (a paused gateway can write
+   a queued credit after answering the first read); still not found: `needs_review` for the
+   operator. The credit call is never repeated automatically.
 5. A poller (every `BILLING_POLL_SECONDS`) reads open orders from the provider (callbacks get
    lost), expires overdue ones, keeps checking expired and cancelled orders for 24 hours
    (late payments are credited), settles stuck `crediting` orders and re-checks the log for
    `needs_review` orders whose credit outcome was unknown.
 
 States: `created → pending → paid → crediting → credited`, side exits `failed`, `expired`,
-`cancelled`, `needs_review`, `reversed`. Every change is a row in `order_events`.
+`cancelled`, `needs_review`, `reversed`, `closed`. Every change is a row in `order_events`.
+
+- `cancelled` is the customer's cancel: the provider checkout may still be paid, and a late
+  payment is credited. `closed` is an operator's decision (resolve `cancel`): final, never
+  polled; a payment reported for it later raises an alert and credits nothing. Only another
+  operator decision (resolve `credit` or `mark_credited`) reopens it.
+- `failed`: the payment page could not be made, or the provider reported the payment itself
+  as failed (Tripay `FAILED`; Duitku `02` before the order's deadline). Customers see which
+  (`failure`: `start` or `payment`). `expired`: time ran out.
+- `reversed`: some or all of the credit was taken back; `reversed_units` adds up every
+  take-back, up to the order's units.
+- The daily maximum counts every order that is or may become credit, and cancelled, expired
+  or failed orders while their checkout can still be paid (until 15 minutes after
+  `expires_at`). The per-customer creation limit is used only by orders that pass every check.
 
 Crypto: invoices are priced in rupiah. `paid` with a shortfall or excess of at most 1 % is
 credited in full; anything else (larger difference, `underpaid` after expiry, accepted by hand
@@ -62,7 +77,7 @@ Public port 8090 (the web door proxies these):
 | `GET /api/pay/orders/{id}` | customer | own order; a pending order is re-read from the provider when the last read is older than 15 s |
 | `POST /api/pay/orders/{id}/cancel` | customer | `created`/`pending` only; a later valid payment is still credited |
 | `POST /api/pay/webhook/tripay\|duitku\|oxapay` | signature | answers: Tripay `{"success":true}`, Duitku `OK`, OxaPay `ok`; bad signature: Tripay 200 `{"success":false}`, Duitku 401, OxaPay 400 |
-| `POST /api/token/`, `PUT /api/token/` | customer (checked by the gateway) | key guard: refuses `unlimited_quota`, a missing or non-integer cap (a new key needs a cap above 0), and groups other than `""`/`default`; otherwise forwards the bytes unchanged |
+| `POST /api/token/`, `PUT /api/token/` | customer (checked by the gateway) | key guard: refuses `unlimited_quota`, a missing or non-integer cap (a new key needs a cap above 0), groups other than `""`/`default`, duplicate field names and other spellings of a field (`Unlimited_Quota`: the gateway's Go JSON reader ignores case); otherwise forwards the checked fields only, serialised again, never the client's bytes |
 | `GET /healthz` | none | `{"ok":true}` when the database opens |
 
 Error codes a page may see: `AUTH_UNAUTHORIZED`, `ACCOUNT_DISABLED`, `RATE_MISMATCH` (409),
@@ -78,12 +93,13 @@ Operator port 8091 (ops-proxy only; the caller's gateway session must have role 
 
 | Method, path | Notes |
 |---|---|
-| `GET /api/billing/summary?days=` | totals, by day (WIB), by provider and method, counts by status, `needs_review`, `alerts` |
+| `GET /api/billing/summary?days=` | totals, by day (WIB), by provider and method, counts by status, `needs_review`, `alerts`. Totals and days carry `units` (paid for), `credited_units` (credit customers hold from payments: added less taken back), `reversed_units` and `uncredited_units` (paid, not on the balance) |
 | `GET /api/billing/orders?status=&q=&provider=&page=&size=` | `status` may be a comma list, or `alert`; `q` matches order id, username, provider reference, user id |
 | `GET /api/billing/orders/{id}` | order, `events`, stored provider `payloads` (personal data masked) |
 | `POST /api/billing/orders/{id}/recheck` | provider read-back now (or the log lookup for an unknown credit) |
-| `POST /api/billing/orders/{id}/resolve` | `{action:"credit"\|"mark_credited"\|"cancel", note}` for `needs_review`, `paid`, `expired`. `credit` on an order whose earlier credit call got no answer first reads the gateway log again: a late credit found there settles the order as `credited` without a second call; an unreadable log gives 503 `GATEWAY_UNAVAILABLE` |
-| `POST /api/billing/orders/{id}/reverse` | `{units, current_balance_units, note}`: subtracts `min(units, current_balance_units)` from a `credited` order |
+| `POST /api/billing/orders/{id}/resolve` | `{action:"credit"\|"mark_credited"\|"cancel", note}` for `needs_review`, `paid`, `expired` (`cancel` makes the order `closed`), and `credit`/`mark_credited` for `closed`. `credit` on an order whose earlier credit call got no answer first reads the gateway log again: a late credit found there settles the order as `credited` without a second call; an unreadable log gives 503 `GATEWAY_UNAVAILABLE` |
+| `POST /api/billing/orders/{id}/reverse` | `{units, current_balance_units, note}`: subtracts `min(units, current_balance_units)` from a `credited` or partly `reversed` order, at most what is left of its units; clears a refund alert |
+| `POST /api/billing/orders/{id}/clear-alert` | `{note}`: the operator handled the order's alert; status unchanged, recorded in the trail. The same cause does not raise the alert again |
 | `GET /api/billing/status` | modes, providers, rate, token check, poller and worker times, queue sizes; never a secret |
 
 ## Environment
@@ -131,6 +147,7 @@ python -m billing selftest              # configuration check, no network; exit 
 python -m billing show-config           # configuration with every secret shown as (set)/(empty)
 python -m billing list-orders [--status needs_review,paid] [--limit 50]
 python -m billing credit-check TU-20261220-7K3QF9   # order, events, matching gateway log rows
+python -m billing credit-audit --since 20261220T031500+0700   # after a gateway restore: credits missing from it
 ```
 
 On the server: `docker exec newapi-billing python -m billing list-orders --status needs_review`.

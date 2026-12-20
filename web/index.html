@@ -116,7 +116,7 @@
               <text class="m-label" x="0%" y="88" text-anchor="start">0</text><text class="m-label g-odd" x="14%" y="88" text-anchor="middle">25.000</text><text class="m-label" x="28%" y="88" text-anchor="middle">50.000</text><text class="m-label g-odd" x="42%" y="88" text-anchor="middle">75.000</text><text class="m-label" x="56%" y="88" text-anchor="middle">100.000</text><text class="m-label g-odd" x="70%" y="88" text-anchor="middle">125.000</text><text class="m-label m-label-cap" x="84%" y="88" text-anchor="middle">150.000</text><text class="m-label g-odd" x="100%" y="88" text-anchor="end">175.000</text>
               <svg x="84%" overflow="visible"><rect class="m-gap" x="-4.5" y="22" width="9" height="40"/><rect class="m-cap" x="-1.5" y="0" width="3" height="74"/></svg>
             </svg></div>
-          <p class="ro-past"><span>A request that needs more than <span class="num" data-ex="8700">Rp&nbsp;8.700</span> is refused.</span></p>
+          <p class="ro-past"><span>A request whose input alone costs more than <span class="num" data-ex="8700">Rp&nbsp;8.700</span> is refused.</span></p>
         </div>
         <div class="inst-foot">
           <span class="state state-near"><i></i>Near cap</span>
@@ -176,7 +176,7 @@
   <div class="wrap">
     <div class="sec-head">
       <h2>The key stops at the cap.</h2>
-      <p class="body-l">No key exists without a cap: you set one when you create the key. The cap is checked before every request. When it is spent, that key stops answering and your other keys keep working. A request that is already running can finish slightly over.</p>
+      <p class="body-l">No key exists without a cap: you set one when you create the key. The cap is checked when each request starts. When it is spent, that key stops taking new requests and your other keys keep working. Requests that were already running finish and are charged in full, so a key can end over its cap by what they cost.</p>
     </div>
 
     <p class="label list-label" id="keys-label">Three example keys</p>
@@ -214,7 +214,7 @@
               <svg x="88%" overflow="visible"><rect class="m-gap" x="-3" y="0" width="6" height="28"/><rect class="m-cap" x="-1" y="2" width="2" height="24"/></svg>
             </svg></div>
         <div class="k-state"><span class="state state-near"><i></i>Near cap</span>
-          <p class="key-note">A request that needs more than <span class="num" data-ex="4350">Rp&nbsp;4.350</span> is refused.</p></div>
+          <p class="key-note">A request whose input alone costs more than <span class="num" data-ex="4350">Rp&nbsp;4.350</span> is refused.</p></div>
       </div>
 
       <div class="key is-reached" role="listitem">
@@ -234,7 +234,7 @@
     </div>
 
     <dl class="spec cap-facts">
-      <div><dt>A leak has a ceiling</dt><dd>A leaked key or a runaway loop stops at the cap, not at your whole balance.</dd></div>
+      <div><dt>A leak runs into the cap</dt><dd>A leaked key or a runaway loop gets no new requests once its cap is spent. Requests it already had running still finish and are charged, and many at once can take it well past the cap, so pause a leaked key at once.</dd></div>
       <div><dt>401 at the cap</dt><dd>The API gives a key at its cap the same answer as a wrong key: 401. The console shows which keys have stopped.</dd></div>
       <div><dt>You can change it</dt><dd>Raise or lower a cap at any time in the console.</dd></div>
       <div><dt>More limits on each key</dt><dd>Restrict a key to chosen models, to your server's IP addresses, or to an expiry date. Pause or delete one key without touching the others.</dd></div>
@@ -445,8 +445,8 @@
         <details open><summary>How do I pay?</summary><p class="faq-a">You pay from prepaid credit. Each request deducts its cost from your balance. <span data-buy-faq>The Billing page of the console shows how to buy credit.</span></p></details>
         <details><summary>Can I get my money back?</summary><p class="faq-a">Credit is not paid out in cash. If a payment went wrong, we put it right as credit on your account. The <a class="link" href="/terms.html" data-link="terms">terms</a> have the details.</p></details>
         <details><summary>What happens when a key reaches its cap?</summary><p class="faq-a">The key stops answering and returns 401. Your other keys keep working. Raise the cap in the console and the key answers again.</p></details>
-        <details><summary>Can a key spend more than its cap?</summary><p class="faq-a">The cap is checked before every request. A request that is already running can finish slightly over. The next request is refused.</p></details>
-        <details><summary>Why did my request return 401 or 403?</summary><p class="faq-a">401 means the key is mistyped, paused, expired or at its cap; the API gives the same answer for all four, and API keys in the console shows which. 403 means the request needs more than the key has left under its cap, or your balance is empty.</p></details>
+        <details><summary>Can a key spend more than its cap?</summary><p class="faq-a">Yes, by what its running requests cost. The cap is checked when each request starts, and a request that has started is completed and charged in full. Many requests at the same time can take a key well past its cap. Set <code>max_tokens</code> and limit how many requests run at once to keep this small.</p></details>
+        <details><summary>Why did my request return 401 or 403?</summary><p class="faq-a">401 means the key is mistyped, paused, expired or at its cap; the API gives the same answer for all four, and API keys in the console shows which. 403 means the input of the request alone costs more than the key has left under its cap, or your balance is empty.</p></details>
         <details><summary>Does every key need a cap?</summary><p class="faq-a">Yes. You set the cap when you create the key and you can change it later. There is no key without a cap.</p></details>
       </div>
       <div class="faq-col">

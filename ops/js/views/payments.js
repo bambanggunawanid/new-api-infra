@@ -18,11 +18,12 @@ export const ORDER_STATES = {
   paid: ["warn", "Paid, credit not added yet"],
   crediting: ["warn", "Adding credit"],
   credited: ["on", "Credit added"],
-  needs_review: ["stop", "Needs review"],
+  needs_review: ["warn", "Needs review"],
   expired: ["off", "Expired"],
   cancelled: ["off", "Cancelled"],
   failed: ["off", "Failed"],
   reversed: ["off", "Reversed"],
+  closed: ["off", "Closed without credit"],
 };
 export function orderState(status) {
   const [kind, label] = ORDER_STATES[status] || ["off", status || "Unknown"];
@@ -33,17 +34,56 @@ const REVIEW_REASONS = {
   credit_unknown: "The credit call to the gateway timed out and no matching credit was found. Check the customer's credit history before you add credit.",
   user_missing: "The customer's account no longer exists.",
   underpaid: "Less than the order amount arrived.",
+  overpaid: "More than the order amount arrived.",
   amount_mismatch: "The provider reports a different amount than the order.",
   duplicate_reference: "The provider's reference already belongs to another order.",
   manual_accept: "The amount needs an operator's decision.",
 };
-// The received amount of a crypto payment, as the provider reported it.
-function receivedText(received) {
-  if (typeof received !== "object" || !received) return String(received);
+// The billing service credits an order in full when at least this share arrived (BUILD.md
+// 3.3 rule 5: a shortfall of up to 1 %); below it the order waits for an operator.
+const FULL_SHARE = 0.99;
+
+// What arrived for an order, from the order's own fields: the billing service stores the
+// provider's report in `received` ({txs:[{amount, currency, network}], stable_total,
+// value_ratio} for crypto). Money is shown in rupiah: the received share of the order.
+//   { share: 0.9 | null, rupiah: 45000 | null, provider: "2.4422 USDT" | "", none: bool, short: bool, over: bool }
+export function paymentFacts(order) {
+  const received = order.received && typeof order.received === "object" ? order.received : null;
+  const share = received && received.value_ratio !== undefined && received.value_ratio !== null && Number.isFinite(Number(received.value_ratio))
+    ? Number(received.value_ratio) : null;
+  const txs = Array.isArray(received?.txs) ? received.txs : [];
+  const units = new Set(txs.map((t) => t.currency).filter(Boolean));
+  let provider = "";
+  if (received?.stable_total !== undefined && received.stable_total !== null && Number(received.stable_total) > 0) {
+    provider = `${received.stable_total}${units.size === 1 ? ` ${[...units][0]}` : " in stablecoins"}`;
+  } else if (txs.length) {
+    provider = txs.map((t) => `${t.amount ?? "?"} ${t.currency || ""}`.trim()).join(" + ");
+  }
+  const arrived = share !== null ? share > 0 : Boolean(provider);
+  return {
+    share,
+    rupiah: share !== null ? Math.round((Number(order.amount_idr) || 0) * share) : null,
+    provider,
+    // no money is known to have arrived: never marked paid, the provider reported nothing, and
+    // no review reason says it did (an amount mismatch on a bank order stores no `received`)
+    none: !order.paid_at && !arrived && !order.review_reason,
+    short: share !== null && share > 0 && share < FULL_SHARE,
+    over: share !== null && share > 2 - FULL_SHARE,
+  };
+}
+function percent(share) { return `${Math.round(share * 1000) / 10}%`; }
+function receivedNode(order, pay) {
   const parts = [];
-  if (received.amount !== undefined) parts.push(`${received.amount} ${received.currency || ""}`.trim());
-  if (received.value_ratio !== undefined) parts.push(`${Math.round(Number(received.value_ratio) * 1000) / 10}% of the order`);
-  return parts.length ? parts.join(", ") : JSON.stringify(received);
+  if (pay.rupiah !== null) parts.push(h("span", { class: "num strong" }, `About ${rupiah(pay.rupiah)}`), ` (${percent(pay.share)} of the order)`);
+  if (pay.provider) parts.push(parts.length ? ". " : "", h("span", { class: "quiet" }, `The provider reports ${pay.provider}.`));
+  return parts.length ? h("span", null, parts) : h("span", { class: "quiet" }, "No details from the provider");
+}
+// Why an order waits for review. An amount mismatch on a crypto order is a shortfall or an
+// overpayment: say which, from the received share.
+function reviewReason(order, pay) {
+  if (order.review_reason === "amount_mismatch" && pay.short) return REVIEW_REASONS.underpaid;
+  if (order.review_reason === "amount_mismatch" && pay.over) return REVIEW_REASONS.overpaid;
+  return REVIEW_REASONS[order.review_reason] || order.review_reason;
 }
 export function methodText(order) {
   const provider = PROVIDERS[order.provider] || order.provider || "";
@@ -55,7 +95,7 @@ export function methodText(order) {
 // Small table of orders for the customer page and the list.
 export function ordersTable(rows, { caption = "Payments", showCustomer = true } = {}) {
   return table([
-    { label: "Order", cls: "mono", cell: (o) => h("a", { class: "row-link", href: `#/payments?id=${encodeURIComponent(o.id)}` }, o.id) },
+    { label: "Order", cls: "mono", cell: (o) => h("a", { class: "row-link link-solo", href: `#/payments?id=${encodeURIComponent(o.id)}` }, o.id) },
     showCustomer ? { label: "Customer", cls: "wrap", cell: (o) => o.username || (o.user_id ? `ID ${o.user_id}` : "") } : null,
     { label: "Amount", align: "right", cls: "amt", cell: (o) => rupiah(o.amount_idr) },
     { label: "Method", cls: "wrap ops-hide-phone", cell: (o) => methodText(o) },
@@ -134,19 +174,30 @@ function payloadList(payloads) {
 }
 
 function resolveDialog(order, reload) {
+  const pay = paymentFacts(order);
+  const who = order.username || `customer ${order.user_id}`;
+  const full = unitsMoney(order.units);
   const choice = { value: order.status === "needs_review" || order.status === "paid" ? "credit" : "cancel" };
+  // a closed order can be reopened (credit, or credited by hand), not closed again
   const options = [
     { value: "credit", label: "Add the credit" },
     { value: "mark_credited", label: "Already added by hand" },
-    { value: "cancel", label: "Cancel the order" },
-  ];
+    order.status === "closed" ? null : { value: "cancel", label: "Close without credit" },
+  ].filter(Boolean);
+  if (!options.some((o) => o.value === choice.value)) choice.value = options[0].value;
   const seg = segmented(options, choice.value, (v) => { choice.value = v; explain(); }, { label: "Decision", class: "seg-stretch" });
   const help = h("p", { class: "help" });
   const explain = () => {
+    let credit = `The billing service adds ${full} of credit, the whole order, to ${order.username || "the customer"} once, through the normal credit path.`;
+    if (pay.short) {
+      credit = `Only about ${rupiah(pay.rupiah)} (${percent(pay.share)}) of the ${rupiah(order.amount_idr)} order arrived. This adds the whole order, ${full}, to ${order.username || "the customer"} once. To add only what arrived, cancel the order and add ${rupiah(pay.rupiah)} on the customer's page.`;
+    } else if (pay.none) {
+      credit = `No payment is recorded for this order. This adds the whole order, ${full}, to ${order.username || "the customer"} once. Choose it only if you saw the money arrive in the provider's dashboard.`;
+    }
     help.textContent = {
-      credit: `The billing service adds ${unitsMoney(order.units)} of credit to ${order.username || "the customer"} once, through the normal credit path.`,
+      credit,
       mark_credited: "Records that the credit was already added by hand. No credit is added now.",
-      cancel: "Closes the order without credit. If the customer did pay, settle it with them separately.",
+      cancel: "Closes the order for good, without credit. A payment the provider reports later only raises an alert. If the customer did pay, settle it with them separately.",
     }[choice.value];
   };
   explain();
@@ -156,21 +207,25 @@ function resolveDialog(order, reload) {
     body: [h("div", { class: "field" }, h("span", { class: "field-label" }, "Decision"), seg, help), field("Note", note, "Required. Stored with the order's event trail.")],
     review: async () => {
       const text = readNote(note);
+      let paidLine = order.paid_at ? `The provider confirmed the payment of ${rupiah(order.amount_idr)}.` : null;
+      if (pay.short) paidLine = `Only about ${rupiah(pay.rupiah)} (${percent(pay.share)}) of it arrived. The whole order is added anyway.`;
+      else if (pay.none) paidLine = "No payment is recorded for this order. The whole order is added anyway.";
+      else if (pay.share !== null) paidLine = `About ${rupiah(pay.rupiah)} (${percent(pay.share)}) of it arrived.`;
       const lines = {
-        credit: [`Add ${unitsMoney(order.units)} of credit to ${order.username || `customer ${order.user_id}`} for order ${order.id} (paid ${rupiah(order.amount_idr)})?`],
+        credit: [`Add ${full} of credit to ${who} for order ${order.id} (order of ${rupiah(order.amount_idr)})?`, paidLine].filter(Boolean),
         mark_credited: [`Record order ${order.id} as credited by hand? No credit is added now.`],
-        cancel: [`Cancel order ${order.id} of ${rupiah(order.amount_idr)} for ${order.username || `customer ${order.user_id}`} without credit?`],
+        cancel: [`Close order ${order.id} of ${rupiah(order.amount_idr)} for ${who} without credit?`],
       }[choice.value];
       return {
         lines: [...lines, h("p", { class: "dialog-text" }, h("strong", null, "Note: "), text)],
-        confirmLabel: { credit: `Add ${unitsMoney(order.units)} of credit`, mark_credited: "Record as credited", cancel: "Cancel the order" }[choice.value],
+        confirmLabel: { credit: pay.short || pay.none ? `Add the whole ${full} of credit` : `Add ${full} of credit`, mark_credited: "Record as credited", cancel: "Close without credit" }[choice.value],
         danger: choice.value === "cancel",
         note: text,
       };
     },
     commit: async (_c, r) => {
       const after = await api.billingResolve(order.id, choice.value, r.note);
-      let text = { mark_credited: "The order is recorded as credited.", cancel: "The order is cancelled." }[choice.value];
+      let text = { mark_credited: "The order is recorded as credited.", cancel: "The order is closed without credit." }[choice.value];
       if (choice.value === "credit") {
         // the service waits up to 20 s for its credit worker before it answers
         text = after?.status === "credited" ? `${unitsMoney(order.units)} of credit added to ${order.username || "the customer"}.`
@@ -186,14 +241,16 @@ async function reverseDialog(order, reload) {
   if (!order.user_id) throw new Notice("This order has no customer ID, so the balance cannot be read.");
   const customer = await api.user(order.user_id);
   const balanceUnits = Number(customer.quota) || 0;
-  const maxUnits = Math.max(0, Math.min(Number(order.units) || 0, balanceUnits));
+  const already = Number(order.reversed_units) || 0;
+  const leftUnits = Math.max(0, (Number(order.units) || 0) - already);
+  const maxUnits = Math.max(0, Math.min(leftUnits, balanceUnits));
   const maxRp = Math.floor(unitsToRupiah(maxUnits));
   const amount = amountInput({ value: maxRp });
   const note = noteInput("Why, for the record. Example: provider refunded the payment");
   confirmFlow({
     name: "reverse", title: `Take back credit for ${order.id}`,
     body: [
-      h("p", { class: "dialog-text" }, `${customer.username} has ${unitsMoney(balanceUnits)} now. The order added ${unitsMoney(order.units)}. At most ${unitsMoney(maxUnits)} can be taken back.`),
+      h("p", { class: "dialog-text" }, `${customer.username} has ${unitsMoney(balanceUnits)} now. The order added ${unitsMoney(order.units)}${already ? `, and ${unitsMoney(already)} of it was already taken back` : ""}. At most ${unitsMoney(maxUnits)} can be taken back.`),
       amountField("Amount to take back", amount, "Never more than the balance: the server does not stop at zero."),
       field("Note", note, "Required. Stored with the order's event trail."),
     ],
@@ -225,6 +282,26 @@ async function reverseDialog(order, reload) {
   });
 }
 
+function clearAlertDialog(order, reload) {
+  const note = noteInput("What you did about it, for the record. Example: refunded the customer by bank transfer");
+  confirmFlow({
+    name: "clear-alert", title: `Clear the alert of ${order.id}`,
+    body: [h("p", { class: "dialog-text" }, order.alert), field("Note", note, "Required. Stored with the order's event trail.")],
+    review: async () => {
+      const text = readNote(note);
+      return {
+        lines: [`Clear the alert of order ${order.id}? The order's status stays as it is.`, h("p", { class: "dialog-text" }, h("strong", null, "Note: "), text)],
+        confirmLabel: "Clear the alert", note: text,
+      };
+    },
+    commit: async (_c, r) => {
+      await api.billingClearAlert(order.id, r.note);
+      return `The alert is cleared. Note: ${r.note}`;
+    },
+    onDone: async (text) => { await reload(); message(text); },
+  });
+}
+
 async function orderPage(ctx, id) {
   const page = h("div", { class: "page" });
 
@@ -242,15 +319,18 @@ async function orderPage(ctx, id) {
       }, { fallback: "The provider could not be asked." }));
       actions.push(btn);
     }
-    if (["needs_review", "paid", "expired"].includes(order.status)) {
+    if (["needs_review", "paid", "expired", "closed"].includes(order.status)) {
       actions.push(h("button", { class: "btn btn-primary", type: "button", onclick: () => resolveDialog(order, reload) }, "Decide"));
     }
-    if (order.status === "credited") {
+    if (order.status === "credited" || (order.status === "reversed" && (Number(order.reversed_units) || 0) < (Number(order.units) || 0))) {
       const btn = h("button", { class: "btn", type: "button" }, "Take back credit");
       btn.addEventListener("click", () => run(btn, () => reverseDialog(order, reload)));
       actions.push(btn);
     }
+    if (order.alert) actions.push(h("button", { class: "btn", type: "button", onclick: () => clearAlertDialog(order, reload) }, "Clear the alert"));
     const events = Array.isArray(order.events) ? order.events : [];
+    const pay = paymentFacts(order);
+    const contact = order.contact && typeof order.contact === "object" ? order.contact : null;
     const payloads = Array.isArray(order.payloads) ? order.payloads : [];
     page.replaceChildren(
       pageHead(`Order ${order.id}`, "One payment, what the provider said, and what happened to it.", actions),
@@ -258,18 +338,21 @@ async function orderPage(ctx, id) {
       h("section", { class: "block ops-first" }, sectionHead("Order"), facts([
         ["Status", orderState(order.status)],
         ["Customer", order.user_id ? h("a", { class: "link", href: `#/customers?id=${encodeURIComponent(order.user_id)}` }, order.username || `ID ${order.user_id}`) : (order.username || "")],
-        ["Paid amount", h("span", { class: "num strong" }, rupiah(order.amount_idr))],
+        contact ? ["Receipt e-mail", contact.email ? h("a", { class: "link", href: `mailto:${contact.email}` }, contact.email)
+          : h("span", { class: "quiet" }, order.method === "crypto" ? "None given: crypto payments do not ask for one" : "None given")] : null,
+        ["Order amount", h("span", { class: "num strong" }, rupiah(order.amount_idr))],
         ["Credit", h("span", { class: "num" }, unitsMoney(order.units), " ", h("span", { class: "quiet" }, `(${count(order.units)} units)`))],
         order.rate ? ["Rate at order", h("span", { class: "num" }, `${rupiah(order.rate)} per US dollar`)] : null,
         ["Method", methodText(order)],
         ["Provider reference", order.provider_ref ? codeLine(order.provider_ref) : ""],
         ["Created", whenNode(order.created_at)],
         ["Expires", whenNode(order.expires_at)],
-        order.paid_at ? ["Paid", whenNode(order.paid_at)] : null,
+        order.paid_at ? ["Paid", whenNode(order.paid_at)]
+          : pay.none ? ["Paid", h("span", { class: "quiet" }, "No payment recorded")] : null,
         order.credited_at ? ["Credit added", whenNode(order.credited_at)] : null,
         order.reversed_units ? ["Taken back", h("span", { class: "num" }, unitsMoney(order.reversed_units), " ", whenNode(order.reversed_at))] : null,
-        order.received ? ["Received", receivedText(order.received)] : null,
-        order.review_reason ? ["Why it needs review", REVIEW_REASONS[order.review_reason] || order.review_reason] : null,
+        order.received ? ["Received", receivedNode(order, pay)] : null,
+        order.review_reason ? ["Why it needs review", reviewReason(order, pay)] : null,
         order.alert ? ["Alert", h("span", null, statusMark("stop", "Alert"), " ", order.alert)] : null,
         order.provider_status ? ["Provider's status", h("span", { class: "mono" }, order.provider_status)] : null,
         order.last_error ? ["Last problem", order.last_error] : null,

@@ -25,7 +25,7 @@ ORDER_PATH = re.compile(r"^/api/pay/orders/([A-Za-z0-9-]{1,40})$")
 CANCEL_PATH = re.compile(r"^/api/pay/orders/([A-Za-z0-9-]{1,40})/cancel$")
 WEBHOOK_PATH = re.compile(r"^/api/pay/webhook/(tripay|duitku|oxapay)$")
 OP_ORDER_PATH = re.compile(r"^/api/billing/orders/([A-Za-z0-9-]{1,40})$")
-OP_ACTION_PATH = re.compile(r"^/api/billing/orders/([A-Za-z0-9-]{1,40})/(recheck|resolve|reverse)$")
+OP_ACTION_PATH = re.compile(r"^/api/billing/orders/([A-Za-z0-9-]{1,40})/(recheck|resolve|reverse|clear-alert)$")
 
 UNAUTHORIZED = (401, "AUTH_UNAUTHORIZED", "Your session has ended. Sign in again.")
 GATEWAY_DOWN = (503, "GATEWAY_UNAVAILABLE", "The service is restarting. Try again in a few seconds.")
@@ -290,16 +290,19 @@ class Handler(BaseHTTPRequestHandler):
                 "methods": methods, "needs_email": cfg.bank_enabled, "email_hint": None,
                 "terms_version": cfg.terms_version}
         auth = self.headers.get("Authorization", "")
-        if auth and cfg.bank_enabled:
+        # A signed-in customer also gets what is left of the daily maximum (any method, crypto
+        # only included) and, for bank methods, whether an e-mail is already stored.
+        if auth and methods:
             try:
                 ident = app.gateway.identify(auth)
             except (Unauthorized, GatewayDown):
                 ident = None
             if ident:
-                stored = app.orders.contact(ident.user_id)
-                if stored.get("email"):
-                    data["needs_email"] = False
-                    data["email_hint"] = logs.mask_email(stored["email"])
+                if cfg.bank_enabled:
+                    stored = app.orders.contact(ident.user_id)
+                    if stored.get("email"):
+                        data["needs_email"] = False
+                        data["email_hint"] = logs.mask_email(stored["email"])
                 data.update(app.orders.open_summary(ident.user_id))
         return self.ok(data)
 
@@ -343,8 +346,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def webhook(self, provider_name):
         app = self.app
-        if provider_name == "oxapay" and not app.cfg.crypto_enabled:
-            raise Reply(*NOT_FOUND)
+        # Every configured adapter takes callbacks, also with its method switched off for new
+        # orders: payments already in flight must still be finished (providers.build).
         provider = app.providers.get(provider_name)
         if provider is None:
             raise Reply(*NOT_FOUND)
@@ -360,11 +363,11 @@ class Handler(BaseHTTPRequestHandler):
         if not self.app.ip_limiter.allow(("keys", self.client_ip())):
             raise Reply(*RATE_LIMITED)
         status_only = self.query.get("status_only", "").lower() in ("true", "1")
-        refusal = keyguard.check(self.body, status_only if method == "PUT" else False, method)
+        refusal, checked = keyguard.guard(self.body, status_only if method == "PUT" else False, method)
         if refusal:
             logs.info("key_guard_refused", method=method, code=refusal[1]["code"])
             return self._send(refusal[0], refusal[1])
-        status, ctype, body = keyguard.forward(self.app.cfg.gateway_url, method, self.path, self.body, self.headers)
+        status, ctype, body = keyguard.forward(self.app.cfg.gateway_url, method, self.path, checked, self.headers)
         self._send(status, None, content_type=ctype, raw=body)
 
     # Operator routes -------------------------------------------------------------------------
@@ -396,6 +399,8 @@ class Handler(BaseHTTPRequestHandler):
             data = for_operator(order)
             data["events"] = app.orders.events(order["id"])
             data["payloads"] = app.orders.payloads(order["id"])
+            # the receipt e-mail/phone the customer gave at checkout (operator port only; never logged)
+            data["contact"] = app.orders.contact(order["user_id"]) if order.get("user_id") else {}
             return self.ok(data)
         m = OP_ACTION_PATH.match(path)
         if m and method == "POST":
@@ -408,6 +413,8 @@ class Handler(BaseHTTPRequestHandler):
             body = self._json_body()
             if action == "resolve":
                 order = app.orders.resolve(order_id, body.get("action"), body.get("note"), operator)
+            elif action == "clear-alert":
+                order = app.orders.clear_alert(order_id, body.get("note"), operator)
             else:
                 order = app.orders.reverse(order_id, body.get("units"), body.get("current_balance_units"),
                                            body.get("note"), operator)
