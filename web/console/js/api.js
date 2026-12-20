@@ -71,6 +71,13 @@ function failure(res, body) {
 //                    gateway restarts. The session may well be alive, so nothing is cleared
 //                    and the caller shows an ordinary error with "Try again".
 export function refresh() {
+  // The gateway sets the script-readable hint cookie new_api_has_session next to the
+  // HttpOnly refresh cookie. Without it there is no session to refresh, so a signed-out
+  // visitor is spared a request that can only answer 401 (and an error in the console).
+  if (!/(?:^|;\s*)new_api_has_session=/.test(document.cookie)) {
+    clearSession();
+    return Promise.resolve(false);
+  }
   if (!refreshing) {
     refreshing = (async () => {
       try {
@@ -261,6 +268,26 @@ export async function pricing() {
 }
 export function topupInfo() { return request("GET", "/api/user/topup/info"); }
 export function redeem(code) { return request("POST", "/api/user/topup", { body: { key: code } }); }
+
+// ---- payments (our billing service behind /api/pay/, same envelope as the gateway) ----
+// The service checks the same bearer token with the gateway and answers 401 only when the
+// session is gone, so request()'s session rules apply unchanged. Amounts are whole rupiah.
+
+// What can be paid and how. Works signed out too, so it is asked without the token.
+// Works signed out. A signed-in customer's token is sent when one is held, so the answer
+// can say that a receipt e-mail is already stored (needs_email false) and how much of the
+// daily maximum is left; a stale token only yields the signed-out answer, never a 401.
+export function payConfig() {
+  const signedIn = state.token && state.expiresAt > Date.now() / 1000 + 5;
+  return request("GET", "/api/pay/config", { auth: false, headers: signedIn ? { Authorization: `Bearer ${state.token}` } : {} });
+}
+// Tripay's payment channels that accept this amount; [] for providers that pick on their own page.
+export function payChannels(amountIdr) { return request("GET", "/api/pay/channels", { query: { amount_idr: amountIdr } }); }
+// { amount_idr, method: "bank" | "crypto", channel?, email?, phone?, accept_crypto_notice? } -> the order
+export function createOrder(order) { return request("POST", "/api/pay/orders", { body: order }); }
+export function listOrders(page = 1, size = 10) { return request("GET", "/api/pay/orders", { query: { page, size } }); }
+export function getOrder(id) { return request("GET", `/api/pay/orders/${encodeURIComponent(id)}`); }
+export function cancelOrder(id) { return request("POST", `/api/pay/orders/${encodeURIComponent(id)}/cancel`); }
 
 // Streamed chat completion for the playground; returns the fetch Response.
 export function playground(payload, signal) {

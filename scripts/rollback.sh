@@ -35,7 +35,13 @@ rollback_images() {
     || die "${LAST_GOOD_FILE} does not exist yet (it is created by the first make pin-tag); nothing to roll back to"
   for key in "${PIN_KEYS[@]}"; do
     want="$(env_get "${key}" "${LAST_GOOD_FILE}")"
-    [[ -n "${want}" ]] || die "${LAST_GOOD_FILE} has no value for ${key}; fix the file by hand from ${HISTORY_FILE}"
+    if [[ -z "${want}" ]]; then
+      # A pin key added to the kit after LAST_GOOD_TAG was written (BILLING_TAG on its
+      # first deploy): there is no older value, so the current one is the only known good.
+      [[ -n "$(env_get "${key}")" ]] || die "neither ${LAST_GOOD_FILE} nor ${ENV_FILE} has a value for ${key}; fix it by hand from ${HISTORY_FILE}"
+      warn "${LAST_GOOD_FILE} has no value for ${key} (added later); keeping ${key}=$(env_get "${key}")"
+      continue
+    fi
     if [[ "$(env_get "${key}")" != "${want}" ]]; then
       log "${key}: $(env_get "${key}") -> ${want}"
       env_set "${key}" "${want}"

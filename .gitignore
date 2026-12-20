@@ -5,6 +5,7 @@
 
 # Runtime directories that exist only on the server (/opt/newapi).
 /data/
+/billing-data/
 /backup/
 /logs/
 /rclone/
@@ -19,3 +20,6 @@ rclone.conf
 *.db-wal
 *.db-shm
 *.db.gz
+
+# Bytecode caches from running the billing tests or CLI without PYTHONDONTWRITEBYTECODE.
+__pycache__/

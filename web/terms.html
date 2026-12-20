@@ -16,8 +16,10 @@
   <script type="module" src="/assets/js/page.js"></script>
 </head>
 <body>
-<!-- STARTING DRAFT. Have this text reviewed for your company, your country and your
-     upstream providers' terms before you sell to customers. -->
+<!-- STARTING DRAFT FOR LEGAL REVIEW. Have this text reviewed for your company, your country,
+     your upstream providers' terms and your payment processors' terms (Tripay, Duitku, OxaPay)
+     before you sell to customers. Section 3 is written to stay true whichever processor is
+     configured and whether crypto is on or off; check it again if you change how credit is sold. -->
 <a class="skip" href="#main">Skip to content</a>
 <header class="nav">
   <div class="wrap nav-row">
@@ -28,9 +30,11 @@
       <a href="/#pricing">Models and pricing</a>
       <a href="/#quickstart">Quickstart</a>
       <a href="/#faq">Questions</a>
+      <a href="/docs/">Docs</a>
     </nav>
     <div class="nav-end">
       <button class="icon-btn" type="button" data-theme-toggle hidden></button>
+      <a class="btn btn-quiet nav-docs" href="/docs/">Docs</a>
       <a class="btn btn-quiet nav-signin" href="/console/#/login">Sign in</a>
       <a class="btn btn-primary" href="/console/#/register" data-signup>Get an API key</a>
     </div>
@@ -42,7 +46,7 @@
     <div class="wrap">
       <div class="legal">
         <h1>Terms of Service</h1>
-        <p class="updated">Last updated: <span class="num">18 December 2026</span></p>
+        <p class="updated">Last updated: <span class="num">20 December 2026</span></p>
 
         <h2>1. The service</h2>
         <p><span data-brand-name>BlanceAI</span> ("we") provides an API gateway that forwards your requests to AI models operated by third-party providers, and a console to manage API keys, credit and usage. By creating an account or using an API key you accept these terms.</p>
@@ -59,6 +63,14 @@
           <li>The service is prepaid. Each request deducts its cost from your balance at the prices shown in the console when the request is made.</li>
           <li>Balances, prices and costs are shown in <span data-cur-name>rupiah</span>.</li>
           <li>Prices can change. The current price list is always shown in the console.</li>
+          <li><strong>Buying credit.</strong> You add credit on the Billing page of the console: choose one of the packs shown there or enter your own amount, then pay online. You can also redeem a top-up code that we give you. When online payment is not available, contact us to buy credit.</li>
+          <li><strong>Smallest and largest amounts.</strong> The smallest and the largest amount of one payment, and the most you can pay in one day, are shown on the Billing page before you pay. We may limit how many unpaid payments you have open at a time.</li>
+          <li><strong>Payment methods and processors.</strong> Online payments are handled by payment processors, not by us: Tripay or Duitku for bank transfer, virtual account, e-wallet and QRIS. You pay on the processor's page, under its terms. We never receive your bank, card or e-wallet login details.</li>
+          <li><strong>Fees.</strong> You pay exactly the amount shown when you start the payment. We pay the processors' fees.</li>
+          <li><strong>When credit is added.</strong> Credit is added once the processor confirms the payment to us. The credit equals the amount you paid. An unpaid payment expires after the time shown on the payment page; if a payment still reaches us after that, we add the credit.</li>
+          <li><strong>No cash refunds.</strong> Credit is prepaid and is not paid out in cash. If a payment went wrong, for example you paid twice or a payment was not added, tell us: we check it with the processor and put it right as credit on your account. Where we do return money, for example because the law requires it, we do so by bank transfer.</li>
+          <li><strong>Reversed payments and mistakes.</strong> If a payment is reversed or charged back after its credit was added, or credit was added by mistake, we may take that credit back from your balance.</li>
+          <li><strong>Crypto.</strong> Where we offer payment in crypto, it is handled by OxaPay and is not offered to customers in Indonesia. You must confirm that before you pay. Send the exact amount, on the network shown, before the payment expires: a payment that is late, short or on another network can be lost, or added as credit only after a manual check. Credit bought with crypto is not paid back in crypto.</li>
         </ul>
 
         <h2>4. Acceptable use</h2>
@@ -94,6 +106,7 @@
       <a href="/console/#/login">Sign in</a>
       <a href="/#pricing">Pricing</a>
       <a href="/#quickstart">Quickstart</a>
+      <a href="/docs/">Docs</a>
       <a href="/#faq">Questions</a>
       <a href="/terms.html" data-link="terms">Terms</a>
       <a href="/privacy.html" data-link="privacy">Privacy</a>

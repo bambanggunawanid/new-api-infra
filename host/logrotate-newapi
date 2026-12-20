@@ -16,6 +16,23 @@
     endscript
 }
 
+# ops-proxy (operator console) JSON access log: 90 days, kept longer because it is the
+# record of who did what from which tailnet device. Same reopen signal.
+/opt/newapi/logs/ops-proxy/*.log {
+    daily
+    rotate 90
+    dateext
+    missingok
+    notifempty
+    compress
+    delaycompress
+    nocreate
+    sharedscripts
+    postrotate
+        /usr/bin/docker kill --signal=USR1 newapi-ops-proxy >/dev/null 2>&1 || true
+    endscript
+}
+
 # Backup run log (appended to by scripts/backup.sh).
 /opt/newapi/logs/backup.log {
     su root newapi

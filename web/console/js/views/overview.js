@@ -4,6 +4,7 @@
 import { count, duration, figure, fillOnce, fmtDate, h, meter, money, pct, plural, stateMark } from "/assets/js/site.js";
 import * as api from "../api.js";
 import * as store from "../store.js";
+import { buyLabel } from "../pay.js";
 import { dailyChart, runway, shareBar } from "../chart.js";
 import { emptyState, loadRegion, pageHead, quotaMoney, quotaToUsd, sectionHead, segmented, skeleton, table } from "../ui.js";
 import { isPlayground } from "./usage.js";
@@ -51,7 +52,7 @@ function checklist(user, keys) {
       done: balance > 0, title: "Add credit.",
       text: balance > 0 ? ["Your balance is ", h("span", { class: "num" }, money(balance)), "."]
         : ["Your balance is ", h("span", { class: "num" }, money(0)), ". Requests are refused until you add credit."],
-      label: "Contact us to buy credit", href: "#/billing",
+      label: buyLabel(), href: "#/billing",
     },
     { done: keys.length > 0, title: "Create a key and set its cap.", text: "One key per app. The cap is the most that key can spend.", label: "Create key", href: "#/keys?create=1" },
     { done: (user.request_count || 0) > 0, title: "Send a first request.", text: "Change the base URL and the key in the code you already have.", label: "Open the quickstart", href: "#/quickstart" },
@@ -84,7 +85,7 @@ function balanceCell(user) {
     runway({ balance, avg: way.avg }),
     h("dl", { class: "bal-facts" }, facts),
     h("div", { class: "bal-cta" },
-      h("a", { class: "btn btn-primary", href: "#/billing" }, "Contact us to buy credit"),
+      h("a", { class: "btn btn-primary", href: "#/billing" }, buyLabel()),
       h("a", { class: "link link-solo", href: "#/billing" }, "Have a top-up code?")));
 }
 

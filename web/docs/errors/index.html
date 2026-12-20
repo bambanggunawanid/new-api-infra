@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Errors · BlanceAI docs</title>
+  <meta name="description" content="Every error the API returns, and what to do about it. Decide from the HTTP status first, then from error.code.">
+  <meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141A24" media="(prefers-color-scheme: dark)">
+  <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/landing.css">
+  <link rel="stylesheet" href="/assets/css/docs.css">
+  <script src="/config.js"></script>
+  <script src="/assets/js/theme-init.js"></script>
+  <script type="module" src="/assets/js/docs.js"></script>
+</head>
+<body class="docs-page">
+<!--
+  Developer documentation. Complete without JavaScript; /assets/js/docs.js adds search, code
+  tabs with a remembered language, Copy, the live price list, live payment settings and the
+  on-page highlight. Facts on these pages were checked against the API on the date shown
+  under the title; re-check them after every upgrade of the API software, then change that
+  date. No style attributes and no inline scripts: the site's Content-Security-Policy forbids
+  them, and the CI grep rejects any text that looks like a style or event-handler attribute
+  anywhere in this file, code samples included.
+  The header, the side navigation and the footer are the same on every page: change all of
+  them together, and run "node web/docs/make-search-index.js" after any change to the text.
+-->
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap nav-row docs-nav-row">
+    <a class="brand" href="/" data-brand><svg class="mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false"><rect class="mark-bar" x="2" y="10" width="13" height="8"/><rect class="mark-hl" x="17" y="3" width="9" height="22"/><rect class="mark-tick" x="20" y="3" width="3" height="22"/></svg><span>BlanceAI</span></a>
+    <nav class="nav-links" aria-label="Site">
+      <a href="/docs/" aria-current="true">Docs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/#faq">Questions</a>
+      <a href="/console/">Console</a>
+    </nav>
+    <div class="nav-end">
+      <button class="icon-btn" type="button" data-theme-toggle hidden></button>
+      <a class="btn btn-quiet nav-signin" href="/console/#/login">Sign in</a>
+      <a class="btn btn-primary" href="/console/#/register" data-signup>Get an API key</a>
+    </div>
+  </div>
+</header>
+
+<div class="docs-shell">
+  <div class="docs-side">
+    <div class="docs-search" data-docs-search hidden>
+      <label class="sr-only" for="docs-q">Search the docs</label>
+      <input class="input docs-q" id="docs-q" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false" aria-describedby="docs-q-status">
+      <p class="docs-q-status" id="docs-q-status" role="status"></p>
+      <ul class="docs-results" id="docs-results" aria-label="Search results" hidden></ul>
+    </div>
+    <nav class="docs-nav docs-nav-wide" aria-label="Docs">
+<div class="docs-group"><p class="docs-label" id="nw-g0">Get started</p><ul aria-labelledby="nw-g0"><li><a class="docs-link" href="/docs/">Introduction</a></li><li><a class="docs-link" href="/docs/quickstart/">Quickstart</a></li><li><a class="docs-link" href="/docs/authentication/">Authentication and keys</a></li><li><a class="docs-link" href="/docs/sdks/">SDKs and compatibility</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g1">API reference</p><ul aria-labelledby="nw-g1"><li><a class="docs-link" href="/docs/models/">Models and pricing</a></li><li><a class="docs-link" href="/docs/chat-completions/">Chat completions</a></li><li><a class="docs-link" href="/docs/messages/">Messages (Anthropic format)</a></li><li><a class="docs-link" href="/docs/responses/">Responses</a></li><li><a class="docs-link" href="/docs/embeddings/">Embeddings</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g2">Guides</p><ul aria-labelledby="nw-g2"><li><a class="docs-link" href="/docs/streaming/">Streaming</a></li><li><a class="docs-link" href="/docs/errors/" aria-current="page">Errors</a></li><li><a class="docs-link" href="/docs/limits/">Limits and timeouts</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g3">Account</p><ul aria-labelledby="nw-g3"><li><a class="docs-link" href="/docs/billing/">Billing and credit</a></li><li><a class="docs-link" href="/docs/changelog/">Changelog</a></li><li><a class="docs-link" href="/docs/support/">Support</a></li></ul></div>
+    </nav>
+    <details class="docs-nav-narrow">
+      <summary>All pages</summary>
+      <nav class="docs-nav" aria-label="Docs pages">
+<div class="docs-group"><p class="docs-label" id="nn-g0">Get started</p><ul aria-labelledby="nn-g0"><li><a class="docs-link" href="/docs/">Introduction</a></li><li><a class="docs-link" href="/docs/quickstart/">Quickstart</a></li><li><a class="docs-link" href="/docs/authentication/">Authentication and keys</a></li><li><a class="docs-link" href="/docs/sdks/">SDKs and compatibility</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g1">API reference</p><ul aria-labelledby="nn-g1"><li><a class="docs-link" href="/docs/models/">Models and pricing</a></li><li><a class="docs-link" href="/docs/chat-completions/">Chat completions</a></li><li><a class="docs-link" href="/docs/messages/">Messages (Anthropic format)</a></li><li><a class="docs-link" href="/docs/responses/">Responses</a></li><li><a class="docs-link" href="/docs/embeddings/">Embeddings</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g2">Guides</p><ul aria-labelledby="nn-g2"><li><a class="docs-link" href="/docs/streaming/">Streaming</a></li><li><a class="docs-link" href="/docs/errors/" aria-current="page">Errors</a></li><li><a class="docs-link" href="/docs/limits/">Limits and timeouts</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g3">Account</p><ul aria-labelledby="nn-g3"><li><a class="docs-link" href="/docs/billing/">Billing and credit</a></li><li><a class="docs-link" href="/docs/changelog/">Changelog</a></li><li><a class="docs-link" href="/docs/support/">Support</a></li></ul></div>
+      </nav>
+    </details>
+  </div>
+
+  <main id="main" class="docs-main" data-docs-page="errors">
+    <div class="docs-head">
+      <h1>Errors</h1>
+      <p class="docs-lede">Every error the API returns, and what to do about it. Decide from the HTTP status first, then from error.code.</p>
+      <p class="docs-updated">Last updated <time class="num" datetime="2026-12-20">20 December 2026</time></p>
+    </div>
+    <details class="docs-toc docs-toc-narrow">
+      <summary>On this page</summary>
+      <ul><li><a href="#shape">What an error looks like</a></li><li><a href="#statuses">Status codes</a></li><li><a href="#all">All errors</a></li><li><a href="#provider">Errors from the model provider</a></li><li><a href="#request-id">Request IDs</a></li><li><a href="#handling">Handle errors in code</a></li><li><a href="#retries">When to retry</a></li></ul>
+    </details>
+    <aside class="docs-toc docs-toc-wide" aria-labelledby="toc-label">
+      <p class="docs-label" id="toc-label">On this page</p>
+      <ul><li><a href="#shape">What an error looks like</a></li><li><a href="#statuses">Status codes</a></li><li><a href="#all">All errors</a></li><li><a href="#provider">Errors from the model provider</a></li><li><a href="#request-id">Request IDs</a></li><li><a href="#handling">Handle errors in code</a></li><li><a href="#retries">When to retry</a></li></ul>
+    </aside>
+    <div class="docs-body">
+<section class="docs-sec" aria-labelledby="shape">
+<h2 id="shape">What an error looks like</h2>
+
+<p>Most errors come in the OpenAI shape, with a request ID at the end of the message:</p>
+<div class="code" data-tabs>
+  <div class="code-tabs" role="tablist" aria-label="OpenAI shape" hidden>
+    <button class="code-tab" role="tab" type="button" id="err-c1-json-tab" aria-selected="true" aria-controls="err-c1-json-panel" tabindex="0">OpenAI shape</button>
+    <button class="code-tab code-copy" type="button" hidden>Copy</button>
+  </div>
+  <div role="tabpanel" id="err-c1-json-panel" aria-labelledby="err-c1-json-tab"><p class="code-cap">OpenAI shape</p><pre tabindex="0"><code><span class="l">{</span><span class="l">  "error": {</span><span class="l">    "message": "Insufficient user quota, remaining quota: ＄0.000000 (request id: 202612201359121148969418268d9d6R9m9HCaa)",</span><span class="l">    "type": "new_api_error",</span><span class="l">    "code": "insufficient_user_quota"</span><span class="l">  }</span><span class="l">}</span></code></pre></div>
+</div>
+<p>On <code>/v1/messages</code>, errors after the request was accepted come in the Anthropic shape:</p>
+<div class="code" data-tabs>
+  <div class="code-tabs" role="tablist" aria-label="Anthropic shape" hidden>
+    <button class="code-tab" role="tab" type="button" id="err-c2-json-tab" aria-selected="true" aria-controls="err-c2-json-panel" tabindex="0">Anthropic shape</button>
+    <button class="code-tab code-copy" type="button" hidden>Copy</button>
+  </div>
+  <div role="tabpanel" id="err-c2-json-panel" aria-labelledby="err-c2-json-tab"><p class="code-cap">Anthropic shape</p><pre tabindex="0"><code><span class="l">{</span><span class="l">  "error": {</span><span class="l">    "type": "new_api_error",</span><span class="l">    "message": "Overloaded (request id: 202612201359121148969418268d9d6R9m9HCaa)"</span><span class="l">  },</span><span class="l">  "type": "error"</span><span class="l">}</span></code></pre></div>
+</div>
+<p>A few errors come from the front of the API, before a request is handled. They have no request ID and no CORS headers:</p>
+<div class="code" data-tabs>
+  <div class="code-tabs" role="tablist" aria-label="Front of the API" hidden>
+    <button class="code-tab" role="tab" type="button" id="err-c3-json-tab" aria-selected="true" aria-controls="err-c3-json-panel" tabindex="0">Front of the API</button>
+    <button class="code-tab code-copy" type="button" hidden>Copy</button>
+  </div>
+  <div role="tabpanel" id="err-c3-json-panel" aria-labelledby="err-c3-json-tab"><p class="code-cap">Front of the API</p><pre tabindex="0"><code><span class="l">{</span><span class="l">  "error": {</span><span class="l">    "message": "Rate limit exceeded at the gateway edge. Slow down and retry.",</span><span class="l">    "type": "rate_limit_error",</span><span class="l">    "param": null,</span><span class="l">    "code": "rate_limit_exceeded"</span><span class="l">  }</span><span class="l">}</span></code></pre></div>
+</div>
+<ul><li><code>error.type</code> is usually <code>new_api_error</code>, not the OpenAI or Anthropic error types. Do not branch on it.</li><li><code>error.code</code> is often an empty string. When it is set, branch on it rather than on the message.</li><li><code>error.param</code> may be missing.</li><li>Message text can change, and it follows the <code>Accept-Language</code> header: with <code>zh-CN</code> it is written in Chinese. Never match on it.</li><li>Amounts in messages are in US dollars (<code>＄</code>), the unit the API counts in. The console shows the same amounts in <span data-cur-name>rupiah</span>.</li></ul>
+
+</section>
+<section class="docs-sec" aria-labelledby="statuses">
+<h2 id="statuses">Status codes</h2>
+
+<div class="docs-table"><table class="ledger dtable " role="table"><caption class="sr-only">Status codes</caption><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Status</th><th role="columnheader" scope="col">Meaning</th><th role="columnheader" scope="col">Retry</th></tr></thead><tbody role="rowgroup">
+<tr role="row"><td role="cell" class="num" data-l="Status">400</td><td role="cell" data-l="Meaning">The request is malformed.</td><td role="cell" data-l="Retry">No. Fix the request.</td></tr>
+<tr role="row"><td role="cell" class="num" data-l="Status">401</td><td role="cell" data-l="Meaning">The key was not accepted.</td><td role="cell" data-l="Retry">No. Check the key in <a href="/console/#/keys">API keys</a>.</td></tr>
+<tr role="row"><td role="cell" class="num" data-l="Status">403</td><td role="cell" data-l="Meaning">The request was refused: empty balance, key limits, or not enough left under the cap.</td><td role="cell" data-l="Retry">No. Fix the cause first.</td></tr>
+<tr role="row"><td role="cell" class="num" data-l="Status">404</td><td role="cell" data-l="Meaning">Unknown model, path or method.</td><td role="cell" data-l="Retry">No.</td></tr>
+<tr role="row"><td role="cell" class="num" data-l="Status">413</td><td role="cell" data-l="Meaning">The body is over 25 MB.</td><td role="cell" data-l="Retry">No. Send less.</td></tr>
+<tr role="row"><td role="cell" class="num" data-l="Status">429</td><td role="cell" data-l="Meaning">Too many requests.</td><td role="cell" data-l="Retry">Yes, after <code>Retry-After</code> or with backoff.</td></tr>
+<tr role="row"><td role="cell" class="num" data-l="Status">500, 503, 529</td><td role="cell" data-l="Meaning">An error at the model or on its way.</td><td role="cell" data-l="Retry">Yes, with backoff.</td></tr>
+<tr role="row"><td role="cell" class="num" data-l="Status">502, 504</td><td role="cell" data-l="Meaning">The API itself could not answer.</td><td role="cell" data-l="Retry">Yes, after a few seconds.</td></tr>
+</tbody></table></div>
+
+</section>
+<section class="docs-sec" aria-labelledby="all">
+<h2 id="all">All errors</h2>
+
+<p>Messages are shown as the API sends them, with amounts and request IDs shortened to &ldquo;…&rdquo;. Each row can be linked to: <code>/docs/errors/#insufficient_user_quota</code>.</p>
+<div class="docs-table"><table class="ledger dtable errors" role="table"><caption class="sr-only">All errors</caption><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Status</th><th role="columnheader" scope="col">Situation and message</th><th role="columnheader" scope="col">Type and code</th><th role="columnheader" scope="col">What to do</th></tr></thead><tbody role="rowgroup">
+<tr role="row" class="group"><th role="columnheader" scope="colgroup" colspan="4" id="s400">400 Bad request</th></tr>
+<tr role="row" id="invalid-json"><td role="cell" class="num" data-l="Status"><span class="num">400</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">The body is not valid JSON.</span><span class="err-msg">Invalid request: invalid JSON request body (request id: …)</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>new_api_error</code><br><span class="err-k">code</span> <code>""</code></td><td role="cell" data-l="What to do">Send valid JSON with <code>Content-Type: application/json</code>.</td></tr>
+<tr role="row" id="model-missing"><td role="cell" class="num" data-l="Status"><span class="num">400</span></td><td role="cell" data-l="Situation and message"><span class="err-sit"><code>model</code> is missing.</span><span class="err-msg">Model name not specified, model name cannot be empty (request id: …)</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>new_api_error</code><br><span class="err-k">code</span> <code>""</code></td><td role="cell" data-l="What to do">Add the <code>model</code> field.</td></tr>
+<tr role="row" id="invalid_request"><td role="cell" class="num" data-l="Status"><span class="num">400</span></td><td role="cell" data-l="Situation and message"><span class="err-sit"><code>messages</code> is missing.</span><span class="err-msg">field messages is required (request id: …)</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>new_api_error</code><br><span class="err-k">code</span> <code>invalid_request</code></td><td role="cell" data-l="What to do">Add the <code>messages</code> field.</td></tr>
+<tr role="row" id="messages-type"><td role="cell" class="num" data-l="Status"><span class="num">400</span></td><td role="cell" data-l="Situation and message"><span class="err-sit"><code>/v1/messages</code>: <code>messages</code> is not an array. Anthropic shape.</span><span class="err-msg">json: cannot unmarshal string into Go struct field … (request id: …)</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>new_api_error</code><br><span class="err-k">code</span> none</td><td role="cell" data-l="What to do">Send <code>messages</code> as an array.</td></tr>
+<tr role="row" id="context_length_exceeded"><td role="cell" class="num" data-l="Status"><span class="num">400</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">From the model: the input is too long for the model.</span><span class="err-msg">This model's maximum context length is … tokens. However, your messages resulted in … tokens.</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>invalid_request_error</code><br><span class="err-k">code</span> <code>context_length_exceeded</code></td><td role="cell" data-l="What to do">Shorten the input, or use a model that takes more.</td></tr>
+<tr role="row" class="group"><th role="columnheader" scope="colgroup" colspan="4" id="s401">401 Unauthorized</th></tr>
+<tr role="row" id="invalid-token"><td role="cell" class="num" data-l="Status"><span class="num">401</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">The key is missing, mistyped, paused, expired, deleted or at its cap.</span><span class="err-msg">Invalid token (request id: …)</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>new_api_error</code><br><span class="err-k">code</span> <code>""</code></td><td role="cell" data-l="What to do">Do not retry. <a href="/console/#/keys">API keys</a> in the console shows which case it is.</td></tr>
+<tr role="row" id="provider-401"><td role="cell" class="num" data-l="Status"><span class="num">401</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">From the model provider: our own access to the model failed. Not your key.</span><span class="err-msg">Incorrect API key provided: …</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>invalid_request_error</code><br><span class="err-k">code</span> <code>invalid_api_key</code></td><td role="cell" data-l="What to do">A fault on our side. Write to <a href="/docs/support/">support</a> with the request ID.</td></tr>
+<tr role="row" class="group"><th role="columnheader" scope="colgroup" colspan="4" id="s403">403 Forbidden</th></tr>
+<tr role="row" id="insufficient_user_quota"><td role="cell" class="num" data-l="Status"><span class="num">403</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">Your balance is empty.</span><span class="err-msg">Insufficient user quota, remaining quota: ＄… (request id: …)</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>new_api_error</code><br><span class="err-k">code</span> <code>insufficient_user_quota</code></td><td role="cell" data-l="What to do"><a href="/console/#/billing">Add credit</a>, then retry.</td></tr>
+<tr role="row" id="pre_consume_token_quota_failed"><td role="cell" class="num" data-l="Status"><span class="num">403</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">The input of this request would cost more than the key has left under its cap.</span><span class="err-msg">token quota is not enough, token remain quota: ＄…, need quota: ＄… (request id: …)</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>new_api_error</code><br><span class="err-k">code</span> <code>pre_consume_token_quota_failed</code></td><td role="cell" data-l="What to do">Raise the key's cap, or send a shorter request. Nothing was charged.</td></tr>
+<tr role="row" id="model-not-allowed"><td role="cell" class="num" data-l="Status"><span class="num">403</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">The key is limited to other models.</span><span class="err-msg">This token has no access to model gpt-4o (request id: …)</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>new_api_error</code><br><span class="err-k">code</span> <code>""</code></td><td role="cell" data-l="What to do">Use one of the key's models, or change the key's models in the console.</td></tr>
+<tr role="row" id="access_denied"><td role="cell" class="num" data-l="Status"><span class="num">403</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">The key is limited to IP addresses, and this request came from another one.</span><span class="err-msg">Your IP address is not on this token's allowlist (request id: …)</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>new_api_error</code><br><span class="err-k">code</span> <code>access_denied</code></td><td role="cell" data-l="What to do">Add the address to the key, or send from a listed address.</td></tr>
+<tr role="row" id="channel-suffix"><td role="cell" class="num" data-l="Status"><span class="num">403</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">Something was added after the key.</span><span class="err-msg">Regular users cannot specify a channel (request id: …)</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>new_api_error</code><br><span class="err-k">code</span> <code>""</code></td><td role="cell" data-l="What to do">Send the key exactly as the console shows it.</td></tr>
+<tr role="row" id="user-banned"><td role="cell" class="num" data-l="Status"><span class="num">403</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">The account is disabled.</span><span class="err-msg">User has been banned (request id: …)</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>new_api_error</code><br><span class="err-k">code</span> <code>""</code></td><td role="cell" data-l="What to do">Write to <a href="/docs/support/">support</a>.</td></tr>
+<tr role="row" class="group"><th role="columnheader" scope="colgroup" colspan="4" id="s404">404 Not found</th></tr>
+<tr role="row" id="model_not_found"><td role="cell" class="num" data-l="Status"><span class="num">404</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">No model with this ID.</span><span class="err-msg">Model no-such-model is not configured for any group available to this request (request id: …)</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>new_api_error</code><br><span class="err-k">code</span> <code>model_not_found</code></td><td role="cell" data-l="What to do">Check the ID against <a href="/docs/models/">the model list</a>.</td></tr>
+<tr role="row" id="invalid-url"><td role="cell" class="num" data-l="Status"><span class="num">404</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">Unknown path under <code>/v1/</code>, or the wrong method.</span><span class="err-msg">Invalid URL (PUT /v1/chat/completions)</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>invalid_request_error</code><br><span class="err-k">code</span> <code>""</code></td><td role="cell" data-l="What to do">Check the method and the path. An Anthropic SDK with <code>/v1</code> in its base URL gets this too.</td></tr>
+<tr role="row" id="not_found"><td role="cell" class="num" data-l="Status"><span class="num">404</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">The bare host, without <code>/v1</code>. No request ID.</span><span class="err-msg">Not found. This host only serves /v1/ API routes.</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>invalid_request_error</code><br><span class="err-k">code</span> <code>not_found</code></td><td role="cell" data-l="What to do">Add <code>/v1</code> to the base URL.</td></tr>
+<tr role="row" class="group"><th role="columnheader" scope="colgroup" colspan="4" id="s413">413 Request too large</th></tr>
+<tr role="row" id="request_too_large"><td role="cell" class="num" data-l="Status"><span class="num">413</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">The request body is over <span class="num">25 MB</span>. No request ID.</span><span class="err-msg">Request body too large. The limit is 25 MB.</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>invalid_request_error</code><br><span class="err-k">code</span> <code>request_too_large</code></td><td role="cell" data-l="What to do">Send less, or pass images by URL. See <a href="/docs/limits/#request-size">Limits</a>.</td></tr>
+<tr role="row" class="group"><th role="columnheader" scope="colgroup" colspan="4" id="s429">429 Too many requests</th></tr>
+<tr role="row" id="rate_limit_exceeded"><td role="cell" class="num" data-l="Status"><span class="num">429</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">Too many requests from your IP address at once. Comes with <code>Retry-After: 1</code>. No request ID.</span><span class="err-msg">Rate limit exceeded at the gateway edge. Slow down and retry.</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>rate_limit_error</code><br><span class="err-k">code</span> <code>rate_limit_exceeded</code></td><td role="cell" data-l="What to do">Wait for the <code>Retry-After</code> seconds, then retry. Send fewer requests at once. See <a href="/docs/limits/#rate-limits">Rate limits</a>.</td></tr>
+<tr role="row" id="request-limit"><td role="cell" class="num" data-l="Status"><span class="num">429</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">A per-account request limit, if one is set. None is set today.</span><span class="err-msg">You have reached the request limit: maximum … requests in … minutes (request id: …)</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>new_api_error</code><br><span class="err-k">code</span> <code>""</code></td><td role="cell" data-l="What to do">Wait, then send fewer requests.</td></tr>
+<tr role="row" id="provider-429"><td role="cell" class="num" data-l="Status"><span class="num">429</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">From the model provider: the model is busy.</span><span class="err-msg">The model provider's own message.</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> the provider's<br><span class="err-k">code</span> the provider's</td><td role="cell" data-l="What to do">Retry with exponential backoff. No <code>Retry-After</code> header is sent with this one.</td></tr>
+<tr role="row" class="group"><th role="columnheader" scope="colgroup" colspan="4" id="s5xx">5xx Server errors</th></tr>
+<tr role="row" id="do_request_failed"><td role="cell" class="num" data-l="Status"><span class="num">500</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">The model could not be reached, or closed the connection before answering.</span><span class="err-msg">upstream error: do request failed (request id: …)</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>new_api_error</code><br><span class="err-k">code</span> <code>do_request_failed</code></td><td role="cell" data-l="What to do">Retry with backoff. If it keeps happening, write to support with the request ID.</td></tr>
+<tr role="row" id="provider-500"><td role="cell" class="num" data-l="Status"><span class="num">500, 503</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">From the model provider: an error on the model's side.</span><span class="err-msg">The model provider's own message.</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>server_error</code><br><span class="err-k">code</span> <code>null</code> or <code>service_unavailable</code></td><td role="cell" data-l="What to do">Retry with backoff.</td></tr>
+<tr role="row" id="bad_gateway"><td role="cell" class="num" data-l="Status"><span class="num">502</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">The API is restarting or not reachable. Comes with <code>Retry-After: 5</code>. No request ID.</span><span class="err-msg">Gateway backend is unavailable. Retry shortly.</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>api_error</code><br><span class="err-k">code</span> <code>bad_gateway</code></td><td role="cell" data-l="What to do">Retry after <span class="num">5</span> seconds.</td></tr>
+<tr role="row" id="bad_response_status_code"><td role="cell" class="num" data-l="Status"><span class="num">502</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">From the model provider: an answer that is not JSON.</span><span class="err-msg">openai_error</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>bad_response_status_code</code><br><span class="err-k">code</span> <code>bad_response_status_code</code></td><td role="cell" data-l="What to do">Retry with backoff.</td></tr>
+<tr role="row" id="no-channel"><td role="cell" class="num" data-l="Status"><span class="num">503</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">The model is on the list but cannot be reached right now.</span><span class="err-msg">No available channel for model gpt-4o-mini under group default (distributor) (request id: …)</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>new_api_error</code><br><span class="err-k">code</span> <code>model_not_found</code></td><td role="cell" data-l="What to do">Retry later, or use another model.</td></tr>
+<tr role="row" id="gateway_timeout"><td role="cell" class="num" data-l="Status"><span class="num">504</span></td><td role="cell" data-l="Situation and message"><span class="err-sit">The API took too long to answer. No request ID.</span><span class="err-msg">Gateway backend timed out.</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>api_error</code><br><span class="err-k">code</span> <code>gateway_timeout</code></td><td role="cell" data-l="What to do">Retry. Stream long requests; see <a href="/docs/streaming/">Streaming</a>.</td></tr>
+<tr role="row" id="overloaded"><td role="cell" class="num" data-l="Status"><span class="num">529</span></td><td role="cell" data-l="Situation and message"><span class="err-sit"><code>/v1/messages</code>: the model is overloaded. Anthropic shape.</span><span class="err-msg">Overloaded (request id: …)</span></td><td role="cell" data-l="Type and code"><span class="err-k">type</span> <code>&lt;nil&gt;</code><br><span class="err-k">code</span> none</td><td role="cell" data-l="What to do">Retry with exponential backoff.</td></tr>
+</tbody></table></div>
+
+</section>
+<section class="docs-sec" aria-labelledby="provider">
+<h2 id="provider">Errors from the model provider</h2>
+
+<p>Some errors come from the company that runs the model. They are passed to you with the provider's own <code>type</code>, <code>code</code> and message, and without a request ID in the message; the header still has it. Two things to know:</p>
+<ul><li>A <strong>401 whose message is not <code>Invalid token</code></strong> is about our access to the model, not about your key. Write to support with the request ID.</li><li>A <strong>429 from the provider</strong> has no <code>Retry-After</code> header. Retry with exponential backoff.</li></ul>
+
+</section>
+<section class="docs-sec" aria-labelledby="request-id">
+<h2 id="request-id">Request IDs</h2>
+
+<p>Every answer the API sends has an <code>X-Oneapi-Request-Id</code> header, errors and streams included. Errors made by the API repeat it at the end of the message: <code>(request id: …)</code>. Log it with every request, and quote it when you write to support. Treat it as an opaque string.</p>
+<div class="code" data-tabs>
+  <div class="code-tabs" role="tablist" aria-label="Read the request ID" hidden>
+    <button class="code-tab" role="tab" type="button" id="err-c4-curl-tab" aria-selected="true" aria-controls="err-c4-curl-panel" tabindex="0" data-lang="curl">curl</button>
+    <button class="code-tab" role="tab" type="button" id="err-c4-python-tab" aria-selected="false" aria-controls="err-c4-python-panel" tabindex="-1" data-lang="python">Python</button>
+    <button class="code-tab" role="tab" type="button" id="err-c4-node-tab" aria-selected="false" aria-controls="err-c4-node-panel" tabindex="-1" data-lang="node">Node.js</button>
+    <button class="code-tab code-copy" type="button" hidden>Copy</button>
+  </div>
+  <div role="tabpanel" id="err-c4-curl-panel" aria-labelledby="err-c4-curl-tab"><p class="code-cap">curl</p><pre tabindex="0"><code><span class="l">curl -si <span data-api-base="v1">https://api.blanceai.com/v1</span>/models \</span><span class="l">  -H "Authorization: Bearer $<span data-env-key>BLANCEAI_API_KEY</span>" | grep -i "^x-oneapi-request-id"</span></code></pre></div>
+  <div role="tabpanel" id="err-c4-python-panel" aria-labelledby="err-c4-python-tab"><p class="code-cap">Python</p><pre tabindex="0"><code><span class="l">import os</span><span class="l">from openai import OpenAI</span><span class="l"></span><span class="l">client = OpenAI(</span><span class="l">    base_url="<span data-api-base="v1">https://api.blanceai.com/v1</span>",</span><span class="l">    api_key=os.environ["<span data-env-key>BLANCEAI_API_KEY</span>"],</span><span class="l">)</span><span class="l"></span><span class="l">raw = client.chat.completions.with_raw_response.create(</span><span class="l">    model="<span data-sample-model="chat">gpt-4o-mini</span>",</span><span class="l">    messages=[{"role": "user", "content": "Hello"}],</span><span class="l">)</span><span class="l">print(raw.headers.get("x-oneapi-request-id"))</span><span class="l">completion = raw.parse()</span></code></pre></div>
+  <div role="tabpanel" id="err-c4-node-panel" aria-labelledby="err-c4-node-tab"><p class="code-cap">Node.js</p><pre tabindex="0"><code><span class="l">import OpenAI from "openai";</span><span class="l"></span><span class="l">const client = new OpenAI({</span><span class="l">  baseURL: "<span data-api-base="v1">https://api.blanceai.com/v1</span>",</span><span class="l">  apiKey: process.env.<span data-env-key>BLANCEAI_API_KEY</span>,</span><span class="l">});</span><span class="l"></span><span class="l">const { data: completion, response } = await client.chat.completions</span><span class="l">  .create({ model: "<span data-sample-model="chat">gpt-4o-mini</span>", messages: [{ role: "user", content: "Hello" }] })</span><span class="l">  .withResponse();</span><span class="l">console.log(response.headers.get("x-oneapi-request-id"));</span></code></pre></div>
+</div>
+<ul><li>Other ID headers in an answer, such as <code>x-request-id</code>, are not ours, and support cannot look them up. The OpenAI SDKs show that one as <code>_request_id</code>.</li><li>Any <code>x-ratelimit-*</code> headers do not describe your limits.</li><li>In the console, each billed request on the Usage page opens a receipt with its request ID.</li><li>Errors from the front of the API (413, the edge 429, 502, 504, the bare host 404) have no request ID. Note the time instead.</li></ul>
+
+</section>
+<section class="docs-sec" aria-labelledby="handling">
+<h2 id="handling">Handle errors in code</h2>
+
+<div class="code" data-tabs>
+  <div class="code-tabs" role="tablist" aria-label="Handle an error" hidden>
+    <button class="code-tab" role="tab" type="button" id="err-c5-python-tab" aria-selected="true" aria-controls="err-c5-python-panel" tabindex="0" data-lang="python">Python</button>
+    <button class="code-tab" role="tab" type="button" id="err-c5-node-tab" aria-selected="false" aria-controls="err-c5-node-panel" tabindex="-1" data-lang="node">Node.js</button>
+    <button class="code-tab code-copy" type="button" hidden>Copy</button>
+  </div>
+  <div role="tabpanel" id="err-c5-python-panel" aria-labelledby="err-c5-python-tab"><p class="code-cap">Python</p><pre tabindex="0"><code><span class="l">import os</span><span class="l">import openai</span><span class="l"></span><span class="l">client = openai.OpenAI(</span><span class="l">    base_url="<span data-api-base="v1">https://api.blanceai.com/v1</span>",</span><span class="l">    api_key=os.environ["<span data-env-key>BLANCEAI_API_KEY</span>"],</span><span class="l">)</span><span class="l"></span><span class="l">try:</span><span class="l">    completion = client.chat.completions.create(</span><span class="l">        model="<span data-sample-model="chat">gpt-4o-mini</span>",</span><span class="l">        messages=[{"role": "user", "content": "Hello"}],</span><span class="l">    )</span><span class="l">    print(completion.choices[0].message.content)</span><span class="l">except openai.APIStatusError as err:</span><span class="l">    request_id = err.response.headers.get("x-oneapi-request-id")</span><span class="l">    print(err.status_code, err.code, request_id)</span><span class="l">except openai.APIConnectionError:</span><span class="l">    print("No answer from the API. Check the base URL and your network.")</span></code></pre></div>
+  <div role="tabpanel" id="err-c5-node-panel" aria-labelledby="err-c5-node-tab"><p class="code-cap">Node.js</p><pre tabindex="0"><code><span class="l">import OpenAI from "openai";</span><span class="l"></span><span class="l">const client = new OpenAI({</span><span class="l">  baseURL: "<span data-api-base="v1">https://api.blanceai.com/v1</span>",</span><span class="l">  apiKey: process.env.<span data-env-key>BLANCEAI_API_KEY</span>,</span><span class="l">});</span><span class="l"></span><span class="l">try {</span><span class="l">  const completion = await client.chat.completions.create({</span><span class="l">    model: "<span data-sample-model="chat">gpt-4o-mini</span>",</span><span class="l">    messages: [{ role: "user", content: "Hello" }],</span><span class="l">  });</span><span class="l">  console.log(completion.choices[0].message.content);</span><span class="l">} catch (err) {</span><span class="l">  if (err instanceof OpenAI.APIError &amp;&amp; err.status) {</span><span class="l">    console.log(err.status, err.code, err.headers?.get("x-oneapi-request-id"));</span><span class="l">  } else {</span><span class="l">    throw err;</span><span class="l">  }</span><span class="l">}</span></code></pre></div>
+</div>
+<p>The SDKs raise a class per status: <code>AuthenticationError</code> for 401, <code>PermissionDeniedError</code> for 403, <code>NotFoundError</code> for 404, <code>RateLimitError</code> for 429 and so on.</p>
+
+</section>
+<section class="docs-sec" aria-labelledby="retries">
+<h2 id="retries">When to retry</h2>
+
+<ul><li>Retry 429 from the front of the API after its <code>Retry-After</code> (<span class="num">1</span> second).</li><li>Retry 502 after <span class="num">5</span> seconds.</li><li>Retry other 429, 5xx and 529 answers with exponential backoff, and stop after a few attempts.</li><li>Do not retry 400, 401, 403, 404 or 413. They fail the same way again.</li><li>A timeout on your side does not prove that nothing was charged. See <a href="/docs/sdks/#retries">Retries and timeouts</a>.</li></ul>
+<p>Requests that fail with an error are not charged.</p>
+
+</section>
+    </div>
+    <nav class="docs-pager" aria-label="Previous and next page">
+      <a class="docs-prev" href="/docs/streaming/" rel="prev"><span class="docs-pager-label">Previous</span><span class="docs-pager-title">Streaming</span></a><a class="docs-next" href="/docs/limits/" rel="next"><span class="docs-pager-label">Next</span><span class="docs-pager-title">Limits and timeouts</span></a>
+    </nav>
+  </main>
+</div>
+
+<footer class="footer">
+  <div class="wrap footer-row docs-footer-row">
+    <div class="footer-brand">
+      <a class="brand" href="/" data-brand><svg class="mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false"><rect class="mark-bar" x="2" y="10" width="13" height="8"/><rect class="mark-hl" x="17" y="3" width="9" height="22"/><rect class="mark-tick" x="20" y="3" width="3" height="22"/></svg><span>BlanceAI</span></a>
+      <p class="footer-note">© <span class="num" data-year>2026</span> <span data-brand-name>BlanceAI</span>.</p>
+    </div>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="/console/">Console</a>
+      <a href="/console/#/login">Sign in</a>
+      <a href="/docs/">Docs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/#faq">Questions</a>
+      <a href="/terms.html" data-link="terms">Terms</a>
+      <a href="/privacy.html" data-link="privacy">Privacy</a>
+      <a href="mailto:support@blanceai.com" data-contact>Contact</a>
+      <a href="#" data-link="status" hidden>Status</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

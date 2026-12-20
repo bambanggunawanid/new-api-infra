@@ -16,8 +16,10 @@
   <script type="module" src="/assets/js/page.js"></script>
 </head>
 <body>
-<!-- STARTING DRAFT. Have this text reviewed for your company, your country and your
-     upstream providers' terms before you sell to customers. -->
+<!-- STARTING DRAFT FOR LEGAL REVIEW. Have this text reviewed for your company, your country,
+     your upstream providers' terms and your payment processors' terms (Tripay, Duitku, OxaPay)
+     before you sell to customers. The payment parts describe what the billing service stores
+     (services/billing); check them again when it changes. -->
 <a class="skip" href="#main">Skip to content</a>
 <header class="nav">
   <div class="wrap nav-row">
@@ -28,9 +30,11 @@
       <a href="/#pricing">Models and pricing</a>
       <a href="/#quickstart">Quickstart</a>
       <a href="/#faq">Questions</a>
+      <a href="/docs/">Docs</a>
     </nav>
     <div class="nav-end">
       <button class="icon-btn" type="button" data-theme-toggle hidden></button>
+      <a class="btn btn-quiet nav-docs" href="/docs/">Docs</a>
       <a class="btn btn-quiet nav-signin" href="/console/#/login">Sign in</a>
       <a class="btn btn-primary" href="/console/#/register" data-signup>Get an API key</a>
     </div>
@@ -42,31 +46,33 @@
     <div class="wrap">
       <div class="legal">
         <h1>Privacy Policy</h1>
-        <p class="updated">Last updated: <span class="num">16 December 2026</span></p>
+        <p class="updated">Last updated: <span class="num">20 December 2026</span></p>
 
         <h2>1. What we collect</h2>
         <ul>
           <li><strong>Account data:</strong> your username, your e-mail address and a hashed password.</li>
           <li><strong>Usage records:</strong> for every API request, the time, the model, the key used, token counts, cost, duration, your IP address and a request ID. These records are your usage log and the basis for billing.</li>
           <li><strong>Request content:</strong> prompts and outputs pass through our gateway to the model provider. We do not store them in the usage log.</li>
+          <li><strong>Payment records:</strong> for every online payment, the order number, amount, payment method, status and times, and the processor's reference for it. For a bank transfer, e-wallet or QRIS payment, also the e-mail address you give for the receipt, and a phone number when the processor needs one for the method you chose. We keep that e-mail address for your next payment. For a crypto payment, also your confirmation of the notice shown before you pay and the country your connection came from. We never receive your bank, card or e-wallet login details.</li>
           <li><strong>Technical logs:</strong> our servers and our network provider (Cloudflare) log request metadata such as IP address, path and status code for security and troubleshooting. These logs do not contain request bodies or API keys.</li>
         </ul>
 
         <h2>2. How we use it</h2>
-        <p>To provide the service, bill usage, prevent abuse, fix problems and answer support requests. We use your e-mail address to send account e-mails, such as verification codes and password reset links, and to contact you about your account. We do not sell personal data and we do not use your prompts or outputs to train models.</p>
+        <p>To provide the service, bill usage, prevent abuse, fix problems and answer support requests. We use your e-mail address to send account e-mails, such as verification codes and password reset links, and to contact you about your account. The e-mail address you give for a payment is used only to send your payment receipt through the payment processor. We do not sell personal data and we do not use your prompts or outputs to train models.</p>
 
         <h2>3. Who receives data</h2>
         <ul>
           <li><strong>Model providers:</strong> the content of a request is sent to the provider of the model you selected, under that provider's terms.</li>
+          <li><strong>Payment processors:</strong> Tripay or Duitku, for bank transfer, virtual account, e-wallet and QRIS payments, receive your username, the order number, the amount and the e-mail address (and phone number, where needed) for the receipt. OxaPay, for crypto payments where we offer them, receives the order number and the amount only. You pay on the processor's page, and the processor handles your payment details under its own privacy policy.</li>
           <li><strong>Infrastructure providers:</strong> hosting and network services that run the gateway on our behalf.</li>
           <li><strong>Authorities:</strong> when the law requires it.</li>
         </ul>
 
         <h2>4. Cookies</h2>
-        <p>The console uses only the cookies needed to keep you signed in. The website stores your colour-theme choice in your browser. There are no advertising or analytics cookies.</p>
+        <p>The console uses only the cookies needed to keep you signed in. The website stores your colour-theme choice in your browser. There are no advertising or analytics cookies. When you choose how to pay, the Billing page shows the payment methods' logos from the processor's servers, so the processor sees your IP address. The processor's own payment page sets its own cookies.</p>
 
         <h2>5. Retention</h2>
-        <p>Account data is kept while your account exists. Usage records are kept as long as needed for billing, accounting and dispute handling. Technical logs are kept for a short period, then deleted.</p>
+        <p>Account data is kept while your account exists. Usage records and payment records are kept as long as needed for billing, accounting, tax and dispute handling. Technical logs are kept for a short period, then deleted.</p>
 
         <h2>6. Your choices</h2>
         <p>You can see your usage records in the console, change your display name and password there, and ask us to correct or delete your account data. Some records must be kept where the law requires it.</p>
@@ -92,6 +98,7 @@
       <a href="/console/#/login">Sign in</a>
       <a href="/#pricing">Pricing</a>
       <a href="/#quickstart">Quickstart</a>
+      <a href="/docs/">Docs</a>
       <a href="/#faq">Questions</a>
       <a href="/terms.html" data-link="terms">Terms</a>
       <a href="/privacy.html" data-link="privacy">Privacy</a>

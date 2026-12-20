@@ -44,9 +44,11 @@
       <a href="#pricing">Models and pricing</a>
       <a href="#quickstart">Quickstart</a>
       <a href="#faq">Questions</a>
+      <a href="/docs/">Docs</a>
     </nav>
     <div class="nav-end">
       <button class="icon-btn" type="button" data-theme-toggle hidden></button>
+      <a class="btn btn-quiet nav-docs" href="/docs/">Docs</a>
       <a class="btn btn-quiet nav-signin" href="/console/#/login">Sign in</a>
       <a class="btn btn-primary" href="/console/#/register" data-signup>Get an API key</a>
     </div>
@@ -64,7 +66,7 @@
       <a class="btn btn-primary btn-lg" href="/console/#/register" data-signup>Get an API key</a>
       <button class="btn btn-lg" type="button" id="copy-prompt" hidden>Copy setup prompt</button>
     </div>
-    <p class="hero-money">Prepaid credit. Every amount is shown in <span data-cur-name>rupiah</span>. <a class="link" href="#credit">Contact us to buy credit</a>.</p>
+    <p class="hero-money">Prepaid credit. Every amount is shown in <span data-cur-name>rupiah</span>. <a class="link" href="#credit" data-buy-link>How to buy credit</a>.</p>
 
     <!-- The instrument: one example key in three states. The first state is shown; the
          switch (hidden until JavaScript runs) shows the other two. -->
@@ -391,9 +393,11 @@
       </div>
 
       <aside class="credit" id="credit" aria-labelledby="credit-title">
-        <h3 id="credit-title">Contact us to buy credit.</h3>
-        <p>Requests are paid from the credit on your account.</p>
-        <a class="btn" href="mailto:support@blanceai.com" data-contact>Contact us</a>
+        <!-- Written to be true whether or not online payment is on; landing.js asks the
+             billing service and switches to "Add credit" or "Contact us to buy credit". -->
+        <h3 id="credit-title" data-buy-title>Buying credit.</h3>
+        <p data-buy-text>Requests are paid from the credit on your account. The Billing page of the console shows how to buy it.</p>
+        <a class="btn" href="mailto:support@blanceai.com" data-contact data-buy-action>Contact us</a>
         <p class="credit-mail" data-needs-support><a class="link" href="mailto:support@blanceai.com" data-support-email>support@blanceai.com</a></p>
       </aside>
     </div>
@@ -407,7 +411,7 @@
       <h2>Live in three steps.</h2>
       <ol class="steps" role="list">
         <li><div><h3 data-step-title>Create an account.</h3><p data-step-text>Sign up with your e-mail address and open the console.</p></div></li>
-        <li><div><h3>Add credit and create a key.</h3><p>Contact us to buy credit. Create a key and set its spend cap. You can reveal the key again later from the key list.</p></div></li>
+        <li><div><h3>Add credit and create a key.</h3><p><span data-buy-step>Put credit on your account from the Billing page.</span> Create a key and set its spend cap. You can reveal the key again later from the key list.</p></div></li>
         <li><div><h3>Change the base URL.</h3><p>Keep your code and your SDK. Set the base URL to <code data-api-base="v1">https://api.blanceai.com/v1</code> and use your new key.</p></div></li>
       </ol>
       <a class="btn btn-on-code btn-lg" href="/console/#/register" data-signup>Create an account</a>
@@ -438,14 +442,15 @@
     </div>
     <div class="faq" id="faq-list">
       <div class="faq-col">
-        <details open><summary>How do I pay?</summary><p class="faq-a">You pay from prepaid credit. Each request deducts its cost from your balance. Contact us to buy credit.</p></details>
+        <details open><summary>How do I pay?</summary><p class="faq-a">You pay from prepaid credit. Each request deducts its cost from your balance. <span data-buy-faq>The Billing page of the console shows how to buy credit.</span></p></details>
+        <details><summary>Can I get my money back?</summary><p class="faq-a">Credit is not paid out in cash. If a payment went wrong, we put it right as credit on your account. The <a class="link" href="/terms.html" data-link="terms">terms</a> have the details.</p></details>
         <details><summary>What happens when a key reaches its cap?</summary><p class="faq-a">The key stops answering and returns 401. Your other keys keep working. Raise the cap in the console and the key answers again.</p></details>
         <details><summary>Can a key spend more than its cap?</summary><p class="faq-a">The cap is checked before every request. A request that is already running can finish slightly over. The next request is refused.</p></details>
         <details><summary>Why did my request return 401 or 403?</summary><p class="faq-a">401 means the key is mistyped, paused, expired or at its cap; the API gives the same answer for all four, and API keys in the console shows which. 403 means the request needs more than the key has left under its cap, or your balance is empty.</p></details>
         <details><summary>Does every key need a cap?</summary><p class="faq-a">Yes. You set the cap when you create the key and you can change it later. There is no key without a cap.</p></details>
-        <details><summary>Where can I see what I spent?</summary><p class="faq-a">The console shows your balance, daily spend, and a log of every request with its tokens, duration and cost.</p></details>
       </div>
       <div class="faq-col">
+        <details><summary>Where can I see what I spent?</summary><p class="faq-a">The console shows your balance, daily spend, and a log of every request with its tokens, duration and cost.</p></details>
         <details><summary>Can I see a key again after I create it?</summary><p class="faq-a">Yes. Open API keys in the console and select Reveal.</p></details>
         <details><summary>Do I have to change my code?</summary><p class="faq-a">Only the base URL and the API key. The API follows the OpenAI format (<code>/v1/chat/completions</code>, <code>/v1/embeddings</code> and others) and the Anthropic format (<code>/v1/messages</code>), so official SDKs and most frameworks work unchanged.</p></details>
         <details><summary>Does streaming work?</summary><p class="faq-a">Yes. Set <code>"stream": true</code> and tokens arrive as server-sent events while the model generates them.</p></details>
@@ -486,6 +491,7 @@
       <a href="/console/#/login">Sign in</a>
       <a href="#pricing">Pricing</a>
       <a href="#quickstart">Quickstart</a>
+      <a href="/docs/">Docs</a>
       <a href="#faq">Questions</a>
       <a href="/terms.html" data-link="terms">Terms</a>
       <a href="/privacy.html" data-link="privacy">Privacy</a>

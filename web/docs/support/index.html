@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Support · BlanceAI docs</title>
+  <meta name="description" content="Write to us when something does not work as these pages describe.">
+  <meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141A24" media="(prefers-color-scheme: dark)">
+  <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/landing.css">
+  <link rel="stylesheet" href="/assets/css/docs.css">
+  <script src="/config.js"></script>
+  <script src="/assets/js/theme-init.js"></script>
+  <script type="module" src="/assets/js/docs.js"></script>
+</head>
+<body class="docs-page">
+<!--
+  Developer documentation. Complete without JavaScript; /assets/js/docs.js adds search, code
+  tabs with a remembered language, Copy, the live price list, live payment settings and the
+  on-page highlight. Facts on these pages were checked against the API on the date shown
+  under the title; re-check them after every upgrade of the API software, then change that
+  date. No style attributes and no inline scripts: the site's Content-Security-Policy forbids
+  them, and the CI grep rejects any text that looks like a style or event-handler attribute
+  anywhere in this file, code samples included.
+  The header, the side navigation and the footer are the same on every page: change all of
+  them together, and run "node web/docs/make-search-index.js" after any change to the text.
+-->
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap nav-row docs-nav-row">
+    <a class="brand" href="/" data-brand><svg class="mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false"><rect class="mark-bar" x="2" y="10" width="13" height="8"/><rect class="mark-hl" x="17" y="3" width="9" height="22"/><rect class="mark-tick" x="20" y="3" width="3" height="22"/></svg><span>BlanceAI</span></a>
+    <nav class="nav-links" aria-label="Site">
+      <a href="/docs/" aria-current="true">Docs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/#faq">Questions</a>
+      <a href="/console/">Console</a>
+    </nav>
+    <div class="nav-end">
+      <button class="icon-btn" type="button" data-theme-toggle hidden></button>
+      <a class="btn btn-quiet nav-signin" href="/console/#/login">Sign in</a>
+      <a class="btn btn-primary" href="/console/#/register" data-signup>Get an API key</a>
+    </div>
+  </div>
+</header>
+
+<div class="docs-shell">
+  <div class="docs-side">
+    <div class="docs-search" data-docs-search hidden>
+      <label class="sr-only" for="docs-q">Search the docs</label>
+      <input class="input docs-q" id="docs-q" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false" aria-describedby="docs-q-status">
+      <p class="docs-q-status" id="docs-q-status" role="status"></p>
+      <ul class="docs-results" id="docs-results" aria-label="Search results" hidden></ul>
+    </div>
+    <nav class="docs-nav docs-nav-wide" aria-label="Docs">
+<div class="docs-group"><p class="docs-label" id="nw-g0">Get started</p><ul aria-labelledby="nw-g0"><li><a class="docs-link" href="/docs/">Introduction</a></li><li><a class="docs-link" href="/docs/quickstart/">Quickstart</a></li><li><a class="docs-link" href="/docs/authentication/">Authentication and keys</a></li><li><a class="docs-link" href="/docs/sdks/">SDKs and compatibility</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g1">API reference</p><ul aria-labelledby="nw-g1"><li><a class="docs-link" href="/docs/models/">Models and pricing</a></li><li><a class="docs-link" href="/docs/chat-completions/">Chat completions</a></li><li><a class="docs-link" href="/docs/messages/">Messages (Anthropic format)</a></li><li><a class="docs-link" href="/docs/responses/">Responses</a></li><li><a class="docs-link" href="/docs/embeddings/">Embeddings</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g2">Guides</p><ul aria-labelledby="nw-g2"><li><a class="docs-link" href="/docs/streaming/">Streaming</a></li><li><a class="docs-link" href="/docs/errors/">Errors</a></li><li><a class="docs-link" href="/docs/limits/">Limits and timeouts</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g3">Account</p><ul aria-labelledby="nw-g3"><li><a class="docs-link" href="/docs/billing/">Billing and credit</a></li><li><a class="docs-link" href="/docs/changelog/">Changelog</a></li><li><a class="docs-link" href="/docs/support/" aria-current="page">Support</a></li></ul></div>
+    </nav>
+    <details class="docs-nav-narrow">
+      <summary>All pages</summary>
+      <nav class="docs-nav" aria-label="Docs pages">
+<div class="docs-group"><p class="docs-label" id="nn-g0">Get started</p><ul aria-labelledby="nn-g0"><li><a class="docs-link" href="/docs/">Introduction</a></li><li><a class="docs-link" href="/docs/quickstart/">Quickstart</a></li><li><a class="docs-link" href="/docs/authentication/">Authentication and keys</a></li><li><a class="docs-link" href="/docs/sdks/">SDKs and compatibility</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g1">API reference</p><ul aria-labelledby="nn-g1"><li><a class="docs-link" href="/docs/models/">Models and pricing</a></li><li><a class="docs-link" href="/docs/chat-completions/">Chat completions</a></li><li><a class="docs-link" href="/docs/messages/">Messages (Anthropic format)</a></li><li><a class="docs-link" href="/docs/responses/">Responses</a></li><li><a class="docs-link" href="/docs/embeddings/">Embeddings</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g2">Guides</p><ul aria-labelledby="nn-g2"><li><a class="docs-link" href="/docs/streaming/">Streaming</a></li><li><a class="docs-link" href="/docs/errors/">Errors</a></li><li><a class="docs-link" href="/docs/limits/">Limits and timeouts</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g3">Account</p><ul aria-labelledby="nn-g3"><li><a class="docs-link" href="/docs/billing/">Billing and credit</a></li><li><a class="docs-link" href="/docs/changelog/">Changelog</a></li><li><a class="docs-link" href="/docs/support/" aria-current="page">Support</a></li></ul></div>
+      </nav>
+    </details>
+  </div>
+
+  <main id="main" class="docs-main" data-docs-page="support">
+    <div class="docs-head">
+      <h1>Support</h1>
+      <p class="docs-lede">Write to us when something does not work as these pages describe.</p>
+      <p class="docs-updated">Last updated <time class="num" datetime="2026-12-20">20 December 2026</time></p>
+    </div>
+    <details class="docs-toc docs-toc-narrow">
+      <summary>On this page</summary>
+      <ul><li><a href="#contact">Contact</a></li><li><a href="#what-to-send">What to send</a></li><li><a href="#first">Check first</a></li></ul>
+    </details>
+    <aside class="docs-toc docs-toc-wide" aria-labelledby="toc-label">
+      <p class="docs-label" id="toc-label">On this page</p>
+      <ul><li><a href="#contact">Contact</a></li><li><a href="#what-to-send">What to send</a></li><li><a href="#first">Check first</a></li></ul>
+    </aside>
+    <div class="docs-body">
+<section class="docs-sec" aria-labelledby="contact">
+<h2 id="contact">Contact</h2>
+
+<p data-needs-support>Write to <a href="mailto:support@blanceai.com" data-support-email>support@blanceai.com</a>.</p>
+<p>Sign in to the <a href="/console/">console</a> first if your question is about your keys, your usage or your balance: most answers are there.</p>
+
+</section>
+<section class="docs-sec" aria-labelledby="what-to-send">
+<h2 id="what-to-send">What to send</h2>
+
+<ul>
+<li>The request ID from the <code>X-Oneapi-Request-Id</code> header, or from the receipt on the console's Usage page. See <a href="/docs/errors/#request-id">Request IDs</a>.</li>
+<li>When it happened, with your time zone.</li>
+<li>The endpoint and the model ID.</li>
+<li>The HTTP status and <code>error.code</code>.</li>
+<li>The name of the key, as shown in the console.</li>
+<li>For a payment: the order number from the Billing page.</li>
+</ul>
+<p><strong>Never send an API key.</strong> We never ask for one. If you sent one by mistake, delete it in <a href="/console/#/keys">API keys</a> and create a new one.</p>
+
+</section>
+<section class="docs-sec" aria-labelledby="first">
+<h2 id="first">Check first</h2>
+
+<ul>
+<li>401: open <a href="/console/#/keys">API keys</a>. It shows whether the key is at its cap, paused or expired.</li>
+<li>403: check your balance on <a href="/console/#/billing">Billing</a> and the key's limits.</li>
+<li>429: send fewer requests at once. See <a href="/docs/limits/#rate-limits">Rate limits</a>.</li>
+<li>5xx: retry after a few seconds. See <a href="/docs/errors/#retries">When to retry</a>.</li>
+</ul>
+
+</section>
+    </div>
+    <nav class="docs-pager" aria-label="Previous and next page">
+      <a class="docs-prev" href="/docs/changelog/" rel="prev"><span class="docs-pager-label">Previous</span><span class="docs-pager-title">Changelog</span></a>
+    </nav>
+  </main>
+</div>
+
+<footer class="footer">
+  <div class="wrap footer-row docs-footer-row">
+    <div class="footer-brand">
+      <a class="brand" href="/" data-brand><svg class="mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false"><rect class="mark-bar" x="2" y="10" width="13" height="8"/><rect class="mark-hl" x="17" y="3" width="9" height="22"/><rect class="mark-tick" x="20" y="3" width="3" height="22"/></svg><span>BlanceAI</span></a>
+      <p class="footer-note">© <span class="num" data-year>2026</span> <span data-brand-name>BlanceAI</span>.</p>
+    </div>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="/console/">Console</a>
+      <a href="/console/#/login">Sign in</a>
+      <a href="/docs/">Docs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/#faq">Questions</a>
+      <a href="/terms.html" data-link="terms">Terms</a>
+      <a href="/privacy.html" data-link="privacy">Privacy</a>
+      <a href="mailto:support@blanceai.com" data-contact>Contact</a>
+      <a href="#" data-link="status" hidden>Status</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

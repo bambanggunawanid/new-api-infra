@@ -7,6 +7,7 @@
 import { applyBrand, brand, config, h, money, plural, themeButton, themeControl } from "/assets/js/site.js";
 import * as api from "./api.js";
 import * as store from "./store.js";
+import * as pay from "./pay.js";
 import {
   banner, closeAllDialogs, dialog, dialogsSettled, errorBox, isSessionError, message, openDialogName, pageHead, quotaToUsd,
   setFlash, skeleton, withMenu,
@@ -96,6 +97,7 @@ function buildShell() {
     brand("/", { class: "side-brand" }),
     h("nav", { class: "side-nav", "aria-label": "Console" }, groups),
     h("div", { class: "side-foot" },
+      h("a", { class: "side-link", href: "/docs/" }, "Docs"),
       config.links.supportEmail ? h("a", { class: "side-link", href: `mailto:${config.links.supportEmail}` }, "Support") : null,
       h("button", { class: "side-link", type: "button", onclick: signOut }, "Sign out"))));
 
@@ -134,6 +136,7 @@ function buildShell() {
       body: [
         h("nav", { class: "more-list", "aria-label": "More pages" },
           morePages.map((page) => h("a", { class: "more-link", href: hashFor(page.route), "aria-current": page.route === here ? "page" : null }, page.label)),
+          h("a", { class: "more-link", href: "/docs/" }, "Docs"),
           config.links.supportEmail ? h("a", { class: "more-link", href: `mailto:${config.links.supportEmail}` }, "Support") : null),
         h("div", { class: "more-theme" }, h("span", { class: "field-label", id: "more-theme" }, "Theme"), themeControl({ class: "seg-block" })),
         h("button", { class: "btn btn-block", type: "button", onclick: async () => { await ctl.close("cancel"); signOut(); } }, "Sign out"),
@@ -164,12 +167,12 @@ function buildShell() {
     // the two account banners (spec 8.12); rebuilt only when their text changes
     let next = null;
     let key = "";
-    const action = { label: "Contact us to buy credit", href: "#/billing" };
+    const action = { label: pay.buyLabel(), href: "#/billing" };
     if (way.state === "empty") {
-      key = "empty";
+      key = `empty-${action.label}`;
       next = () => banner("stop", ["Your balance is empty.", "Requests are refused until you add credit."], action);
     } else if (way.state === "low") {
-      key = `low-${way.days}`;
+      key = `low-${way.days}-${action.label}`;
       const lead = way.days < 1 ? "Less than a day of credit left" : `About ${plural(way.days, "day")} of credit left`;
       next = () => banner("near", [lead, "at this week's pace."], action);
     }
@@ -180,9 +183,11 @@ function buildShell() {
   }
 
   const unsubscribe = store.subscribe(update);
+  // the banners' button follows whether credit can be bought online
+  const unsubscribePay = pay.subscribe(update);
   return {
     root, main, update,
-    destroy() { unsubscribe(); },
+    destroy() { unsubscribe(); unsubscribePay(); },
     setActive(route) {
       for (const item of current) {
         if (item.route === route) item.el.setAttribute("aria-current", "page"); else item.el.removeAttribute("aria-current");
@@ -359,9 +364,14 @@ api.setSessionLostHandler(() => {
 // error with "Try again" is shown: a session that may be alive is not treated as ended.
 async function start() {
   const timer = setTimeout(() => app.replaceChildren(h("div", { class: "boot" }, skeleton("page"))), 200);
+  // Whether credit is bought online decides the wording of the banners and the Overview, so
+  // it is asked now, beside the session. It never fails; a slow answer does not hold up the
+  // console for more than 3 s (the wording switches when it arrives).
+  const payments = Promise.race([pay.loadPayConfig(), wait(3000)]);
   try {
     await api.loadStatus();
     await api.refresh();
+    await payments;
   } catch (err) {
     app.replaceChildren(h("main", { class: "boot boot-error", id: "main", tabindex: "-1" },
       brand("/"), errorBox(err, start, "The console could not be loaded. Try again.")));

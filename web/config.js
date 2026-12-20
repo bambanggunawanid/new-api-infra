@@ -18,7 +18,9 @@ window.BLANCE = {
     apiBaseUrl: "https://api.blanceai.com",
     supportEmail: "support@blanceai.com",
     // Optional: where "Contact us" and "Contact us to buy credit" go (WhatsApp, Telegram,
-    // a contact page). Empty falls back to an e-mail to supportEmail.
+    // a contact page). Empty falls back to an e-mail to supportEmail. "Contact us to buy
+    // credit" is shown instead of "Add credit" while online payment is off (see
+    // features.payments below).
     salesUrl: "",
     // Optional public status page. A "Status" link appears in the footer only when set.
     statusUrl: "",
@@ -50,6 +52,12 @@ window.BLANCE = {
   //
   // To show US dollars instead, remove this line (or set
   // { code: "USD", locale: "en-US", rate: 1 }) and set the caps below in dollars.
+  //
+  // ONLINE PAYMENT NEEDS THE SAME RATE ON THE SERVER: "rate" must equal PAY_IDR_PER_USD in
+  // the server's .env (the billing service credits payments at that rate). While the two
+  // differ, the site does not start a payment and shows "Contact us to buy credit"; the
+  // browser console says why, and scripts/verify.sh reports the difference. Online payment
+  // also needs the rupiah setting: in US dollars it stays off.
   currency: { code: "IDR", locale: "id-ID", rate: 16300 },
 
   features: {
@@ -61,14 +69,23 @@ window.BLANCE = {
     // "Forgot password" on the sign-in page. Reset links are sent by e-mail, so the
     // gateway needs outgoing mail (SMTP) configured. Set to false to hide the link.
     passwordReset: true,
+    // "Add credit" (packs, your own amount, bank transfer, e-wallet, QRIS and, if switched on,
+    // crypto) on the Billing page. "auto": offered when the billing service on the server has
+    // a payment provider configured (PAY_PROVIDER or CRYPTO_ENABLED in .env) and the rate above
+    // equals PAY_IDR_PER_USD; otherwise the site says "Contact us to buy credit". false: never
+    // offer online payment, whatever the server says. Packs, the smallest and largest amount
+    // and the daily limit are set in .env (PAY_PACKS_IDR, PAY_MIN_IDR, PAY_MAX_IDR,
+    // PAY_DAILY_MAX_IDR), not here.
+    payments: "auto",
   },
 
   billing: {
-    // Optional paragraph printed on the Billing page under "Contact us to buy credit".
-    // Empty by default: the site states no minimum, expiry, refund or delivery terms
-    // until you write your own here.
+    // Optional paragraph printed on the Billing page under the heading "Add credit" (or
+    // "Contact us to buy credit" while online payment is off). Plain text; empty hides it.
+    // The terms of buying credit are on /terms.html, section 3.
     note: "",
-    // Optional credit packs, shown on the Billing page as links that open "url".
+    // Optional links to buy credit elsewhere, shown on the Billing page only while online
+    // payment is off (the packs of online payment come from PAY_PACKS_IDR in .env).
     // "amount" is in the display currency set above (rupiah here). Leave empty to hide.
     // Example: { label: "Starter", amount: 100000, url: "https://pay.example.com/starter" }
     packs: [],

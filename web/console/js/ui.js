@@ -381,15 +381,16 @@ export function dialog(opts) {
   return ctl;
 }
 
-// confirmDialog({ title, message, confirmLabel, danger = true }) -> Promise<boolean>
+// confirmDialog({ title, message, confirmLabel, cancelLabel, danger = true }) -> Promise<boolean>
 // A destructive confirm opens with focus on Cancel; its button repeats the verb and object.
-export function confirmDialog({ title, message: text, confirmLabel = "Confirm", danger = true, name = "confirm", returnFocus }) {
+// cancelLabel replaces "Cancel" where that word would be ambiguous ("Cancel payment").
+export function confirmDialog({ title, message: text, confirmLabel = "Confirm", cancelLabel = "Cancel", danger = true, name = "confirm", returnFocus }) {
   return new Promise((resolve) => {
     let answer = false;
     dialog({
       name, title,
       body: h("p", { class: "dialog-text" }, text),
-      submitLabel: confirmLabel, submitKind: danger ? "danger" : "primary",
+      submitLabel: confirmLabel, submitKind: danger ? "danger" : "primary", cancelLabel,
       initialFocus: "cancel", returnFocus,
       onSubmit: (ctl) => { answer = true; ctl.close("submit"); },
       onClose: () => { settle.then(() => resolve(answer)); },
@@ -604,33 +605,39 @@ export function segmented(options, value, onChange, { label, class: cls } = {}) 
 //   help: "sentence",     under the preview
 //   note: node,           an extra line under the preview ("Rp 48.200 of this cap is already spent.")
 //   onInput: (amount) => {},
-// }) -> { el, input, read() -> amount in the display currency, set(amount), valid() }
+//   preview: true,        false: no meter and no "Stops at" highlighter. For an amount that is not
+//                         a cap (the payment amount on Billing): the highlighter is for caps only
+//   name: "cap", tag: "Required", presetsLabel, maxPresets: 4,   wording of a non-cap use
+// }) -> { el, input, read() -> amount in the display currency, set(amount) }
 //
 // The digits are regrouped while typing ("100000" -> "100.000") and the caret is kept. In a
 // currency without decimals a decimal part is never read as more rupiah: a pasted
 // "Rp 100.000,00" is 100.000, and a typed "," followed by one or two digits adds nothing.
 // The preview is the meter the key will have, with a tick scale; "Stops at" carries the
 // view's one highlighter.
-export function capField({ value = 0, spent = 0, presets, increments = false, help, note, label = "Spend cap", onInput } = {}) {
+export function capField({
+  value = 0, spent = 0, presets, increments = false, help, note, label = "Spend cap", onInput,
+  preview: withPreview = true, name = "cap", tag = "Required", presetsLabel, maxPresets = 4,
+} = {}) {
   const id = nextId("cap");
   const whole = config.currency.decimals === 0;
   const base = Number(value) || 0;
-  const list = (presets || config.console.capPresets || []).slice(0, increments ? 3 : 4);
+  const list = (presets || config.console.capPresets || []).slice(0, increments ? 3 : maxPresets);
   const input = h("input", {
-    class: "num", id, name: "cap", type: "text", inputmode: whole ? "numeric" : "decimal", autocomplete: "off",
+    class: "num", id, name, type: "text", inputmode: whole ? "numeric" : "decimal", autocomplete: "off",
     "aria-describedby": `${id}-help`, value: base > 0 ? formatAmount(base) : "",
   });
   const chips = list.map((amount) => h("button", { class: "chip num", type: "button", "aria-pressed": "false" },
     increments ? `+\u00A0${moneyDisplay(amount)}` : moneyDisplay(amount)));
   const zero = h("span", { class: "cap-zero num" }, `${money(spent)} spent`);
   const flag = h("span", { class: "cap-flag" });
-  const preview = h("div", { class: "cap-preview" }, zero, flag);
+  const preview = withPreview ? h("div", { class: "cap-preview" }, zero, flag) : null;
   const helpEl = h("p", { class: "help", id: `${id}-help` },
     help || "Checked before every request. When it is spent, this key stops answering. You can change it later.");
   const el = h("div", { class: "cap-field cap-console" },
-    h("div", { class: "cap-head" }, h("label", { for: id }, label), h("span", { class: "quiet" }, "Required")),
+    h("div", { class: "cap-head" }, h("label", { for: id }, label), tag ? h("span", { class: "quiet" }, tag) : null),
     h("div", { class: "cap-input" }, h("span", { class: "cap-rp", "aria-hidden": "true" }, currencyMark()), input),
-    list.length ? h("div", { class: "presets", role: "group", "aria-label": increments ? "Raise the cap by" : "Common caps" }, chips) : null,
+    list.length ? h("div", { class: "presets", role: "group", "aria-label": presetsLabel || (increments ? "Raise the cap by" : "Common caps") }, chips) : null,
     preview, note ? h("p", { class: "cap-note" }, note) : null, helpEl);
 
   const read = () => parseAmount(input.value);
@@ -638,6 +645,7 @@ export function capField({ value = 0, spent = 0, presets, increments = false, he
   const draw = () => {
     const amount = read();
     chips.forEach((chip, i) => chip.setAttribute("aria-pressed", String(amount > 0 && amount === (increments ? base + list[i] : list[i]))));
+    if (!withPreview) return;
     fill(flag, amount > 0 ? ["Stops at ", highlightDisplay(amount)] : null);
     flag.hidden = !(amount > 0);
     const capUsd = fromDisplay(amount);

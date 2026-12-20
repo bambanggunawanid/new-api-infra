@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Hot-safe backup of the new-api SQLite database.
+# Hot-safe backup of the SQLite databases: the gateway's and the billing service's.
 #
 #   1. find every *.db directly in $DEPLOY_DIR/data (new-api's default is one-api.db)
-#   2. sqlite3 ".backup" snapshot (consistent while new-api keeps writing; WAL-aware)
+#      and $DEPLOY_DIR/billing-data/billing.db (payment orders; absent until billing
+#      has started once)
+#   2. sqlite3 ".backup" snapshot (consistent while the services keep writing; WAL-aware).
+#      Both snapshots of one run are taken seconds apart: restore them as a pair.
 #   3. PRAGMA integrity_check on the snapshot, gzip, sha256
 #   4. bundle .env + pin files (needed to rebuild on a fresh VM)
 #   5. keep BACKUP_KEEP_DAYS daily folders locally
@@ -21,6 +24,7 @@ umask 027
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lib.sh"
 
 DATA_DIR="${DEPLOY_DIR}/data"
+BILLING_DATA_DIR="${DEPLOY_DIR}/billing-data"
 BACKUP_ROOT="${DEPLOY_DIR}/backup"
 LOG_FILE="${DEPLOY_DIR}/logs/backup.log"
 RCLONE_CONFIG_FILE="${DEPLOY_DIR}/rclone/rclone.conf"
@@ -65,6 +69,21 @@ find "${BACKUP_ROOT}" -maxdepth 2 -type f \( -name '.*.snapshot*' -o -name '*.pa
 
 mapfile -t databases < <(find "${DATA_DIR}" -maxdepth 1 -type f -name '*.db' | sort)
 (( ${#databases[@]} > 0 )) || die "no SQLite database (*.db) found in ${DATA_DIR}; is new-api running and has it booted once?"
+if [[ -f "${BILLING_DATA_DIR}/billing.db" ]]; then
+  databases+=("${BILLING_DATA_DIR}/billing.db")
+elif [[ -d "${BILLING_DATA_DIR}" ]]; then
+  warn "no ${BILLING_DATA_DIR}/billing.db yet (the billing service has not started once); only the gateway database is backed up"
+fi
+
+# sqlite3 runs as root here. Should it have to create billing.db-wal or -shm (the billing
+# service stopped), those files would belong to root and the service, which runs as uid
+# ${BILLING_UID}, could no longer write its database. Give any such file back.
+restore_billing_owner() {
+  [[ -d "${BILLING_DATA_DIR}" ]] || return 0
+  find "${BILLING_DATA_DIR}" -maxdepth 1 -type f -name 'billing.db*' ! -user "${BILLING_UID}" \
+    -exec chown "${BILLING_UID}:newapi" {} + 2>/dev/null || true
+}
+trap restore_billing_owner EXIT
 
 artifacts=()
 for db in "${databases[@]}"; do

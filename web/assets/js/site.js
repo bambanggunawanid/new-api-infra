@@ -90,6 +90,13 @@ function readBilling(raw, currency) {
   return { ...src, note: typeof src.note === "string" ? src.note.trim() : "", packs };
 }
 
+// payments is "auto" (the payment service decides) or false (never offer online payment);
+// any other value is read as "auto", so a typo cannot switch payments off by accident.
+function readFeatures(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  return { signup: true, playground: true, passwordReset: true, ...src, payments: src.payments === false ? false : "auto" };
+}
+
 const CURRENCY = readCurrency(RAW.currency);
 
 // The normalised site configuration. Read settings from here, never from window.BLANCE.
@@ -97,7 +104,7 @@ const CURRENCY = readCurrency(RAW.currency);
 //   config.links    { apiBaseUrl, supportEmail, salesUrl, statusUrl, terms, privacy }
 //   config.theme    { accent, accentDark, defaultMode }
 //   config.currency { code, locale, rate, decimals, symbol, configured }   e.g. IDR, id-ID, 16300, 0, "Rp", true
-//   config.features { signup, playground, passwordReset }
+//   config.features { signup, playground, passwordReset, payments }   payments: "auto" | false
 //   config.billing  { note, packs: [{ label, url, amount (display currency) }] }
 //   config.console  { defaultKeyCap, capPresets, lowBalanceDays } in the display currency
 //   config.landing  { heroTitle, heroSubtitle, faq: [{ q, a }] }
@@ -109,7 +116,7 @@ export const config = {
   },
   theme: { accent: "", accentDark: "", defaultMode: "auto", ...(RAW.theme || {}) },
   currency: CURRENCY,
-  features: { signup: true, playground: true, passwordReset: true, ...(RAW.features || {}) },
+  features: readFeatures(RAW.features),
   billing: readBilling(RAW.billing, CURRENCY),
   console: readConsole(RAW.console, CURRENCY),
   landing: { heroTitle: "", heroSubtitle: "", faq: [], ...(RAW.landing || {}) },
@@ -124,7 +131,7 @@ export function apiBase() {
   return `${location.protocol}//api.${host}`;
 }
 
-// Where "Contact us" and "Contact us to buy credit" go: config.links.salesUrl, else a mail
+// Where "Contact us" and "Contact us to buy credit" (the wording while online payment is off) go: config.links.salesUrl, else a mail
 // link to the support address, else "" (hide the control).
 export function contactHref() {
   if (config.links.salesUrl) return config.links.salesUrl;
@@ -534,6 +541,65 @@ export function parseAmount(text) {
   if (!cleaned.join("")) return 0;
   const number = Number(`${cleaned[0] || "0"}.${cleaned.slice(1).join("") || "0"}`);
   return Number.isFinite(number) ? number : 0;
+}
+
+// ---- online payment ---------------------------------------------------------------
+
+// Our billing service answers GET /api/pay/config (also signed out). readPayConfig(answer)
+// says what this visitor can pay with, so the landing page, the docs and the console use one
+// rule for "Add credit" versus "Contact us to buy credit".
+//   usable    the service is on, one method can be used by this visitor, config.js allows it
+//             (features.payments) and the two rupiah rates are equal
+//   enabled   the service is on (it may still be unusable here, for example a rate mismatch)
+//   rateOk    config.js currency.rate equals the service's PAY_IDR_PER_USD
+//   methods   [{ id: "bank" | "crypto", provider, picker, min }] usable by this visitor;
+//             crypto only when the service allows it for this visitor's country
+//   packs, min, max, dailyMax: whole rupiah; ttlMin: minutes an order stays open
+// The rate check: the console shows balances at config.js's rate and the service credits at
+// its own. If the two differed a customer would pay one amount and see another, so no
+// payment starts; the owner is told once in the browser console.
+let payRateWarned = false;
+function payInt(value, fallback = 0) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+export function readPayConfig(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const min = payInt(src.min_idr, 20000);
+  const max = Math.max(min, payInt(src.max_idr, 5000000));
+  const methods = (Array.isArray(src.methods) ? src.methods : [])
+    .filter((m) => m && (m.id === "bank" || (m.id === "crypto" && m.allowed === true)))
+    .map((m) => ({ id: m.id, provider: String(m.provider || ""), picker: m.id === "bank" && m.picker === true, min: Math.max(min, payInt(m.min_idr, min)) }))
+    .filter((m) => m.min <= max);
+  const packs = (Array.isArray(src.packs) ? src.packs : []).map((p) => payInt(p)).filter((p) => p >= min && p <= max);
+  const enabled = src.enabled === true && config.features.payments !== false;
+  let rateOk = false;
+  if (enabled && methods.length) {
+    rateOk = CURRENCY.code === "IDR" && String(src.currency || "IDR").toUpperCase() === "IDR"
+      && Number(src.rate) > 0 && Number(src.rate) === CURRENCY.rate;
+    if (!rateOk && !payRateWarned) {
+      payRateWarned = true;
+      console.warn(`Online payment is off on this page: config.js currency (${CURRENCY.code} at ${CURRENCY.rate}) differs from the `
+        + `billing service (IDR at ${src.rate}). Set currency.rate in web/config.js to PAY_IDR_PER_USD in .env.`);
+    }
+  }
+  return {
+    enabled, rateOk, usable: enabled && methods.length > 0 && rateOk,
+    rate: Number(src.rate) || 0,
+    packs: [...new Set(packs)].sort((a, b) => a - b).slice(0, 6),
+    min, max, dailyMax: payInt(src.daily_max_idr, 0), ttlMin: payInt(src.order_ttl_min, 60),
+    methods, needsEmail: src.needs_email === true, termsVersion: String(src.terms_version || ""),
+  };
+}
+
+// The ways to pay in one phrase: "bank transfer, e-wallet or QRIS, or crypto".
+export function payMethodsPhrase(methods) {
+  const ids = (methods || []).map((m) => m.id);
+  const bank = ids.includes("bank");
+  const crypto = ids.includes("crypto");
+  if (bank && crypto) return "bank transfer, e-wallet or QRIS, or crypto";
+  if (crypto) return "crypto";
+  return "bank transfer, e-wallet or QRIS";
 }
 
 // ---- numbers ------------------------------------------------------------------

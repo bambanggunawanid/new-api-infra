@@ -22,11 +22,12 @@
 	},
 
 	"acls": [
-		// Owner devices: the dashboard published by `tailscale serve` (HTTPS 443) and SSH.
+		// Owner devices: the dashboard published by `tailscale serve` (HTTPS 443), the
+		// operator console (`tailscale serve --https=8443`, HTTPS 8443) and SSH.
 		{
 			"action": "accept",
 			"src":    ["tag:newapi-owner"],
-			"dst":    ["tag:newapi-server:443", "tag:newapi-server:22"],
+			"dst":    ["tag:newapi-server:443", "tag:newapi-server:8443", "tag:newapi-server:22"],
 		},
 		// Every other device of tailnet members: the SSH port only. Reaching the port
 		// does not grant a login; the "ssh" block below decides who gets a shell.

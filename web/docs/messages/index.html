@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Messages (Anthropic format) · BlanceAI docs</title>
+  <meta name="description" content="POST /v1/messages takes a conversation in the Anthropic Messages format, for the Anthropic SDKs and tools built on them.">
+  <meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141A24" media="(prefers-color-scheme: dark)">
+  <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/landing.css">
+  <link rel="stylesheet" href="/assets/css/docs.css">
+  <script src="/config.js"></script>
+  <script src="/assets/js/theme-init.js"></script>
+  <script type="module" src="/assets/js/docs.js"></script>
+</head>
+<body class="docs-page">
+<!--
+  Developer documentation. Complete without JavaScript; /assets/js/docs.js adds search, code
+  tabs with a remembered language, Copy, the live price list, live payment settings and the
+  on-page highlight. Facts on these pages were checked against the API on the date shown
+  under the title; re-check them after every upgrade of the API software, then change that
+  date. No style attributes and no inline scripts: the site's Content-Security-Policy forbids
+  them, and the CI grep rejects any text that looks like a style or event-handler attribute
+  anywhere in this file, code samples included.
+  The header, the side navigation and the footer are the same on every page: change all of
+  them together, and run "node web/docs/make-search-index.js" after any change to the text.
+-->
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap nav-row docs-nav-row">
+    <a class="brand" href="/" data-brand><svg class="mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false"><rect class="mark-bar" x="2" y="10" width="13" height="8"/><rect class="mark-hl" x="17" y="3" width="9" height="22"/><rect class="mark-tick" x="20" y="3" width="3" height="22"/></svg><span>BlanceAI</span></a>
+    <nav class="nav-links" aria-label="Site">
+      <a href="/docs/" aria-current="true">Docs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/#faq">Questions</a>
+      <a href="/console/">Console</a>
+    </nav>
+    <div class="nav-end">
+      <button class="icon-btn" type="button" data-theme-toggle hidden></button>
+      <a class="btn btn-quiet nav-signin" href="/console/#/login">Sign in</a>
+      <a class="btn btn-primary" href="/console/#/register" data-signup>Get an API key</a>
+    </div>
+  </div>
+</header>
+
+<div class="docs-shell">
+  <div class="docs-side">
+    <div class="docs-search" data-docs-search hidden>
+      <label class="sr-only" for="docs-q">Search the docs</label>
+      <input class="input docs-q" id="docs-q" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false" aria-describedby="docs-q-status">
+      <p class="docs-q-status" id="docs-q-status" role="status"></p>
+      <ul class="docs-results" id="docs-results" aria-label="Search results" hidden></ul>
+    </div>
+    <nav class="docs-nav docs-nav-wide" aria-label="Docs">
+<div class="docs-group"><p class="docs-label" id="nw-g0">Get started</p><ul aria-labelledby="nw-g0"><li><a class="docs-link" href="/docs/">Introduction</a></li><li><a class="docs-link" href="/docs/quickstart/">Quickstart</a></li><li><a class="docs-link" href="/docs/authentication/">Authentication and keys</a></li><li><a class="docs-link" href="/docs/sdks/">SDKs and compatibility</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g1">API reference</p><ul aria-labelledby="nw-g1"><li><a class="docs-link" href="/docs/models/">Models and pricing</a></li><li><a class="docs-link" href="/docs/chat-completions/">Chat completions</a></li><li><a class="docs-link" href="/docs/messages/" aria-current="page">Messages (Anthropic format)</a></li><li><a class="docs-link" href="/docs/responses/">Responses</a></li><li><a class="docs-link" href="/docs/embeddings/">Embeddings</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g2">Guides</p><ul aria-labelledby="nw-g2"><li><a class="docs-link" href="/docs/streaming/">Streaming</a></li><li><a class="docs-link" href="/docs/errors/">Errors</a></li><li><a class="docs-link" href="/docs/limits/">Limits and timeouts</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g3">Account</p><ul aria-labelledby="nw-g3"><li><a class="docs-link" href="/docs/billing/">Billing and credit</a></li><li><a class="docs-link" href="/docs/changelog/">Changelog</a></li><li><a class="docs-link" href="/docs/support/">Support</a></li></ul></div>
+    </nav>
+    <details class="docs-nav-narrow">
+      <summary>All pages</summary>
+      <nav class="docs-nav" aria-label="Docs pages">
+<div class="docs-group"><p class="docs-label" id="nn-g0">Get started</p><ul aria-labelledby="nn-g0"><li><a class="docs-link" href="/docs/">Introduction</a></li><li><a class="docs-link" href="/docs/quickstart/">Quickstart</a></li><li><a class="docs-link" href="/docs/authentication/">Authentication and keys</a></li><li><a class="docs-link" href="/docs/sdks/">SDKs and compatibility</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g1">API reference</p><ul aria-labelledby="nn-g1"><li><a class="docs-link" href="/docs/models/">Models and pricing</a></li><li><a class="docs-link" href="/docs/chat-completions/">Chat completions</a></li><li><a class="docs-link" href="/docs/messages/" aria-current="page">Messages (Anthropic format)</a></li><li><a class="docs-link" href="/docs/responses/">Responses</a></li><li><a class="docs-link" href="/docs/embeddings/">Embeddings</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g2">Guides</p><ul aria-labelledby="nn-g2"><li><a class="docs-link" href="/docs/streaming/">Streaming</a></li><li><a class="docs-link" href="/docs/errors/">Errors</a></li><li><a class="docs-link" href="/docs/limits/">Limits and timeouts</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g3">Account</p><ul aria-labelledby="nn-g3"><li><a class="docs-link" href="/docs/billing/">Billing and credit</a></li><li><a class="docs-link" href="/docs/changelog/">Changelog</a></li><li><a class="docs-link" href="/docs/support/">Support</a></li></ul></div>
+      </nav>
+    </details>
+  </div>
+
+  <main id="main" class="docs-main" data-docs-page="messages">
+    <div class="docs-head">
+      <h1>Messages (Anthropic format)</h1>
+      <p class="docs-lede">POST /v1/messages takes a conversation in the Anthropic Messages format, for the Anthropic SDKs and tools built on them.</p>
+      <p class="docs-updated">Last updated <time class="num" datetime="2026-12-20">20 December 2026</time></p>
+    </div>
+    <details class="docs-toc docs-toc-narrow">
+      <summary>On this page</summary>
+      <ul><li><a href="#request">Request</a></li><li><a href="#parameters">Parameters</a></li><li><a href="#response">Response</a></li><li><a href="#tools">Tools</a></li><li><a href="#streaming">Streaming</a></li><li><a href="#not-available">Not available</a></li><li><a href="#errors">Errors in this format</a></li></ul>
+    </details>
+    <aside class="docs-toc docs-toc-wide" aria-labelledby="toc-label">
+      <p class="docs-label" id="toc-label">On this page</p>
+      <ul><li><a href="#request">Request</a></li><li><a href="#parameters">Parameters</a></li><li><a href="#response">Response</a></li><li><a href="#tools">Tools</a></li><li><a href="#streaming">Streaming</a></li><li><a href="#not-available">Not available</a></li><li><a href="#errors">Errors in this format</a></li></ul>
+    </aside>
+    <div class="docs-body">
+<section class="docs-sec" aria-labelledby="request">
+<h2 id="request">Request</h2>
+
+<p class="docs-endpoint"><span class="docs-method">POST</span> <code><span data-api-base="v1">https://api.blanceai.com/v1</span>/messages</code></p>
+<p>In the Anthropic SDKs, set the base URL without <code>/v1</code>: <code><span data-api-base>https://api.blanceai.com</span></code>. The SDK adds <code>/v1/messages</code> itself.</p>
+<div class="code" data-tabs>
+  <div class="code-tabs" role="tablist" aria-label="Request" hidden>
+    <button class="code-tab" role="tab" type="button" id="msg-c1-curl-tab" aria-selected="true" aria-controls="msg-c1-curl-panel" tabindex="0" data-lang="curl">curl</button>
+    <button class="code-tab" role="tab" type="button" id="msg-c1-python-tab" aria-selected="false" aria-controls="msg-c1-python-panel" tabindex="-1" data-lang="python">Python</button>
+    <button class="code-tab" role="tab" type="button" id="msg-c1-node-tab" aria-selected="false" aria-controls="msg-c1-node-panel" tabindex="-1" data-lang="node">Node.js</button>
+    <button class="code-tab code-copy" type="button" hidden>Copy</button>
+  </div>
+  <div role="tabpanel" id="msg-c1-curl-panel" aria-labelledby="msg-c1-curl-tab"><p class="code-cap">curl</p><pre tabindex="0"><code><span class="l">curl <span data-api-base="v1">https://api.blanceai.com/v1</span>/messages \</span><span class="l">  -H "x-api-key: $<span data-env-key>BLANCEAI_API_KEY</span>" \</span><span class="l">  -H "anthropic-version: 2023-06-01" \</span><span class="l">  -H "Content-Type: application/json" \</span><span class="l">  -d '{</span><span class="l">    "model": "<span data-sample-model="claude">claude-sonnet-4-20250514</span>",</span><span class="l">    "max_tokens": 1024,</span><span class="l">    "messages": [{"role": "user", "content": "Hello"}]</span><span class="l">  }'</span></code></pre></div>
+  <div role="tabpanel" id="msg-c1-python-panel" aria-labelledby="msg-c1-python-tab"><p class="code-cap">Python (Anthropic SDK)</p><pre tabindex="0"><code><span class="l">import os</span><span class="l">import anthropic</span><span class="l"></span><span class="l">client = anthropic.Anthropic(</span><span class="l">    base_url="<span data-api-base>https://api.blanceai.com</span>",</span><span class="l">    api_key=os.environ["<span data-env-key>BLANCEAI_API_KEY</span>"],</span><span class="l">)</span><span class="l"></span><span class="l">message = client.messages.create(</span><span class="l">    model="<span data-sample-model="claude">claude-sonnet-4-20250514</span>",</span><span class="l">    max_tokens=1024,</span><span class="l">    messages=[{"role": "user", "content": "Hello"}],</span><span class="l">)</span><span class="l">print(message.content[0].text)</span></code></pre></div>
+  <div role="tabpanel" id="msg-c1-node-panel" aria-labelledby="msg-c1-node-tab"><p class="code-cap">Node.js (Anthropic SDK)</p><pre tabindex="0"><code><span class="l">import Anthropic from "@anthropic-ai/sdk";</span><span class="l"></span><span class="l">const client = new Anthropic({</span><span class="l">  baseURL: "<span data-api-base>https://api.blanceai.com</span>",</span><span class="l">  apiKey: process.env.<span data-env-key>BLANCEAI_API_KEY</span>,</span><span class="l">});</span><span class="l"></span><span class="l">const message = await client.messages.create({</span><span class="l">  model: "<span data-sample-model="claude">claude-sonnet-4-20250514</span>",</span><span class="l">  max_tokens: 1024,</span><span class="l">  messages: [{ role: "user", content: "Hello" }],</span><span class="l">});</span><span class="l">console.log(message.content[0].text);</span></code></pre></div>
+</div>
+<p>Send the key as <code>x-api-key</code> or as <code>Authorization: Bearer</code>. The <code>anthropic-version</code> header is accepted but not required.</p>
+
+</section>
+<section class="docs-sec" aria-labelledby="parameters">
+<h2 id="parameters">Parameters</h2>
+
+<div class="docs-table"><table class="ledger dtable params" role="table"><caption class="sr-only">Request parameters</caption><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Name</th><th role="columnheader" scope="col">Type</th><th role="columnheader" scope="col">Required</th><th role="columnheader" scope="col">Description</th></tr></thead><tbody role="rowgroup">
+<tr role="row"><td role="cell" class="m" data-l="Name"><code>model</code></td><td role="cell" data-l="Type">string</td><td role="cell" data-l="Required">required</td><td role="cell" data-l="Description">Model ID from the <a href="/docs/models/">price list</a>.</td></tr>
+<tr role="row"><td role="cell" class="m" data-l="Name"><code>max_tokens</code></td><td role="cell" data-l="Type">integer</td><td role="cell" data-l="Required">required</td><td role="cell" data-l="Description">The most tokens the model may write.</td></tr>
+<tr role="row"><td role="cell" class="m" data-l="Name"><code>messages</code></td><td role="cell" data-l="Type">array</td><td role="cell" data-l="Required">required</td><td role="cell" data-l="Description">The conversation: items with a <code>role</code> (<code>user</code> or <code>assistant</code>) and <code>content</code>, as text or a list of content blocks. Must be an array.</td></tr>
+<tr role="row"><td role="cell" class="m" data-l="Name"><code>system</code></td><td role="cell" data-l="Type">string or array</td><td role="cell" data-l="Required">optional</td><td role="cell" data-l="Description">Instructions for the model.</td></tr>
+<tr role="row"><td role="cell" class="m" data-l="Name"><code>stream</code></td><td role="cell" data-l="Type">boolean</td><td role="cell" data-l="Required">optional</td><td role="cell" data-l="Description">Send the answer as events. See <a href="/docs/streaming/#messages">Streaming</a>.</td></tr>
+<tr role="row"><td role="cell" class="m" data-l="Name"><code>tools</code></td><td role="cell" data-l="Type">array</td><td role="cell" data-l="Required">optional</td><td role="cell" data-l="Description">Tools the model may use. See <a href="#tools">Tools</a>.</td></tr>
+<tr role="row"><td role="cell" class="m" data-l="Name"><code>tool_choice</code></td><td role="cell" data-l="Type">object</td><td role="cell" data-l="Required">optional</td><td role="cell" data-l="Description">Whether and which tool the model must use.</td></tr>
+</tbody></table></div>
+<p>Other parts of the Anthropic format, such as extended thinking, prompt caching with <code>cache_control</code>, and documents, are not tested here. Whether they work depends on the model.</p>
+
+</section>
+<section class="docs-sec" aria-labelledby="response">
+<h2 id="response">Response</h2>
+
+<div class="code" data-tabs>
+  <div class="code-tabs" role="tablist" aria-label="Example response" hidden>
+    <button class="code-tab" role="tab" type="button" id="msg-c2-json-tab" aria-selected="true" aria-controls="msg-c2-json-panel" tabindex="0">Example response</button>
+    <button class="code-tab code-copy" type="button" hidden>Copy</button>
+  </div>
+  <div role="tabpanel" id="msg-c2-json-panel" aria-labelledby="msg-c2-json-tab"><p class="code-cap">Example response</p><pre tabindex="0"><code><span class="l">{</span><span class="l">  "id": "msg_01XfDUDYJgAACzvnptvVoYEL",</span><span class="l">  "type": "message",</span><span class="l">  "role": "assistant",</span><span class="l">  "model": "<span data-sample-model="claude">claude-sonnet-4-20250514</span>",</span><span class="l">  "content": [{"type": "text", "text": "Hello. How can I help?"}],</span><span class="l">  "stop_reason": "end_turn",</span><span class="l">  "usage": {</span><span class="l">    "input_tokens": 8,</span><span class="l">    "cache_creation_input_tokens": 0,</span><span class="l">    "cache_read_input_tokens": 0,</span><span class="l">    "output_tokens": 9</span><span class="l">  }</span><span class="l">}</span></code></pre></div>
+</div>
+<ul><li><code>content</code> is a list of blocks; text answers are in blocks of type <code>text</code>.</li><li><code>stop_reason</code> is <code>end_turn</code>, <code>max_tokens</code> or <code>tool_use</code>.</li><li><code>usage</code> holds <code>input_tokens</code>, <code>output_tokens</code> and the cache counts. It can hold extra fields; ignore the ones you do not know.</li></ul>
+
+</section>
+<section class="docs-sec" aria-labelledby="tools">
+<h2 id="tools">Tools</h2>
+
+<p>Tool definitions and <code>tool_choice</code> are accepted in the Anthropic format. When the model wants a tool, the answer holds a <code>tool_use</code> block with an <code>id</code>, a <code>name</code> and an <code>input</code> object, and <code>stop_reason</code> is <code>tool_use</code>. Send the result back as a <code>tool_result</code> block in the next <code>user</code> message.</p>
+
+</section>
+<section class="docs-sec" aria-labelledby="streaming">
+<h2 id="streaming">Streaming</h2>
+
+<p>With <code>"stream": true</code> the answer comes as named events, ending with <code>message_stop</code>. There is no <code>[DONE]</code> line. See <a href="/docs/streaming/#messages">Streaming</a> for the event order and for how to tell a complete answer from one that was cut short.</p>
+
+</section>
+<section class="docs-sec" aria-labelledby="not-available">
+<h2 id="not-available">Not available</h2>
+
+<p>Token counting (<code>POST /v1/messages/count_tokens</code>) answers <a href="/docs/errors/#invalid-url">404</a>, so <code>client.messages.count_tokens()</code> in the Anthropic SDKs fails.</p>
+
+</section>
+<section class="docs-sec" aria-labelledby="errors">
+<h2 id="errors">Errors in this format</h2>
+
+<p>Once a request has been accepted, errors on this endpoint come in the Anthropic shape: <code>{"error": {"type": "...", "message": "..."}, "type": "error"}</code>. Errors about the key, the model ID or a model the key may not use still come in the OpenAI shape. The Anthropic SDKs read both.</p>
+<p>The <code>error.type</code> here is not always one of Anthropic's types; it can even be the text <code>&lt;nil&gt;</code>. Decide what to do from the HTTP status. See <a href="/docs/errors/">Errors</a>.</p>
+
+</section>
+    </div>
+    <nav class="docs-pager" aria-label="Previous and next page">
+      <a class="docs-prev" href="/docs/chat-completions/" rel="prev"><span class="docs-pager-label">Previous</span><span class="docs-pager-title">Chat completions</span></a><a class="docs-next" href="/docs/responses/" rel="next"><span class="docs-pager-label">Next</span><span class="docs-pager-title">Responses</span></a>
+    </nav>
+  </main>
+</div>
+
+<footer class="footer">
+  <div class="wrap footer-row docs-footer-row">
+    <div class="footer-brand">
+      <a class="brand" href="/" data-brand><svg class="mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false"><rect class="mark-bar" x="2" y="10" width="13" height="8"/><rect class="mark-hl" x="17" y="3" width="9" height="22"/><rect class="mark-tick" x="20" y="3" width="3" height="22"/></svg><span>BlanceAI</span></a>
+      <p class="footer-note">© <span class="num" data-year>2026</span> <span data-brand-name>BlanceAI</span>.</p>
+    </div>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="/console/">Console</a>
+      <a href="/console/#/login">Sign in</a>
+      <a href="/docs/">Docs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/#faq">Questions</a>
+      <a href="/terms.html" data-link="terms">Terms</a>
+      <a href="/privacy.html" data-link="privacy">Privacy</a>
+      <a href="mailto:support@blanceai.com" data-contact>Contact</a>
+      <a href="#" data-link="status" hidden>Status</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

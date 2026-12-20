@@ -2,15 +2,17 @@
 # new-api gateway stack: Oracle Cloud A1 (arm64), zero inbound public ports.
 #
 #   Cloudflare edge -> cloudflared (outbound tunnel) -> edge-proxy (nginx) -> new-api -> SQLite
-#   Tailnet         -> tailscale serve (host)        -> 127.0.0.1:3000     -> new-api dashboard
+#                                                                          -> billing -> SQLite
+#   Tailnet :443    -> tailscale serve (host) -> 127.0.0.1:3000 -> new-api dashboard
+#   Tailnet :8443   -> tailscale serve (host) -> 127.0.0.1:8082 -> ops-proxy (operator console)
 #
 # Always drive this file through the Makefile, which passes
 #   --env-file $DEPLOY_DIR/.env -f $DEPLOY_DIR/compose/docker-compose.yml
 # Relative paths below resolve against this file's directory (compose/).
 #
 # Rules this file must keep (scripts/verify.sh asserts them on the live host):
-#   * only new-api publishes a port, and only on 127.0.0.1
-#   * edge-proxy and cloudflared publish nothing
+#   * only new-api (3000) and ops-proxy (8082) publish a port, and only on 127.0.0.1
+#   * edge-proxy, billing and cloudflared publish nothing
 #   * every image is digest-pinned through .env after the first boot (make pin-tag)
 
 name: newapi
@@ -39,7 +41,9 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET is empty - run scripts/bootstrap.sh}
       # Real client IPs: new-api (gin) only believes X-Forwarded-For / X-Real-IP sent by
       # these peers. The range is the compose bridge below: edge-proxy (172.30.0.20) for
-      # public traffic and the bridge gateway (172.30.0.1) for tailscale serve.
+      # public traffic, billing (172.30.0.50) for the key guard, which passes on the
+      # address edge-proxy set, ops-proxy (172.30.0.60) for the operator console's tailnet
+      # address, and the bridge gateway (172.30.0.1) for the dashboard's tailscale serve.
       TRUSTED_PROXIES: 172.30.0.0/24
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
       SESSION_COOKIE_TRUSTED_URL: ${SESSION_COOKIE_TRUSTED_URL:-}
@@ -72,7 +76,8 @@ services:
     image: nginx:${EDGE_PROXY_TAG:-stable-alpine}
     container_name: newapi-edge-proxy
     restart: unless-stopped
-    # NO ports: reachable only from the compose bridge (cloudflared).
+    # NO ports: reachable only from the compose bridge (cloudflared). The operator door
+    # is a separate container (ops-proxy), so this one never needs a published port.
     volumes:
       # Directory mount on purpose. A single-file bind mount keeps the old inode after
       # rsync replaces the file, so `nginx -s reload` would never see a new config.
@@ -96,6 +101,145 @@ services:
     networks:
       edge:
         ipv4_address: 172.30.0.20
+
+  billing:
+    # Payment service: top-up orders, provider webhooks, and the key guard in front of
+    # POST/PUT /api/token/. Python standard library only, so the stock image runs the
+    # code from the kit as it is (no build step); digest-pinned through .env like the rest.
+    image: python:${BILLING_TAG:-3.12-alpine}
+    container_name: newapi-billing
+    restart: unless-stopped
+    # NO ports: edge-proxy (web door, :8090) and ops-proxy (operator door, :8091) reach it
+    # over the compose bridge.
+    # Fixed non-root uid: scripts/bootstrap.sh gives ${DEPLOY_DIR}/billing-data to it.
+    user: "10001:10001"
+    working_dir: /app
+    # /app is the working directory, so "-m billing" finds the package in services/billing.
+    command: ["python", "-m", "billing", "serve"]
+    volumes:
+      # Service code from the kit, read-only. scripts/deploy-sync.sh syncs services/
+      # world-readable, because this uid is neither the owner nor in the group.
+      - ../services/billing:/app:ro
+      # billing.db (+ -wal, -shm). Server-only: PROTECTED in scripts/deploy-sync.sh,
+      # snapshotted by scripts/backup.sh next to the gateway database.
+      - ${DEPLOY_DIR:-/opt/newapi}/billing-data:/data
+    labels:
+      # Changes whenever a file under services/billing changes (computed by the Makefile
+      # and scripts/lib.sh), so `compose up` recreates the container and the new code
+      # runs. Python reads its code once at start.
+      newapi.billing-code: ${BILLING_CODE_HASH:-}
+    environment:
+      TZ: ${TZ:-Asia/Jakarta}
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      # Every value below is documented in .env.example. Passed one by one on purpose:
+      # the container never sees the gateway's SESSION_SECRET or the tunnel token.
+      BILLING_GATEWAY_TOKEN: ${BILLING_GATEWAY_TOKEN:-}
+      BILLING_SERVICE_USERNAME: ${BILLING_SERVICE_USERNAME:-}
+      BILLING_TEST_BASE_URLS: ${BILLING_TEST_BASE_URLS:-}
+      WEB_HOSTNAME: ${WEB_HOSTNAME:-}
+      PAY_IDR_PER_USD: ${PAY_IDR_PER_USD:-16300}
+      PAY_PROVIDER: ${PAY_PROVIDER:-none}
+      PAY_PACKS_IDR: ${PAY_PACKS_IDR:-50000,100000,250000,500000}
+      PAY_MIN_IDR: ${PAY_MIN_IDR:-20000}
+      PAY_MAX_IDR: ${PAY_MAX_IDR:-5000000}
+      PAY_DAILY_MAX_IDR: ${PAY_DAILY_MAX_IDR:-10000000}
+      PAY_MAX_OPEN_ORDERS: ${PAY_MAX_OPEN_ORDERS:-3}
+      PAY_ORDER_TTL_MIN: ${PAY_ORDER_TTL_MIN:-60}
+      TRIPAY_MODE: ${TRIPAY_MODE:-sandbox}
+      TRIPAY_MERCHANT_CODE: ${TRIPAY_MERCHANT_CODE:-}
+      TRIPAY_API_KEY: ${TRIPAY_API_KEY:-}
+      TRIPAY_PRIVATE_KEY: ${TRIPAY_PRIVATE_KEY:-}
+      TRIPAY_CHANNELS: ${TRIPAY_CHANNELS:-QRIS,QRIS2,BRIVA,BNIVA,MANDIRIVA,BCAVA,PERMATAVA,OVO,DANA,SHOPEEPAY}
+      DUITKU_MODE: ${DUITKU_MODE:-sandbox}
+      DUITKU_MERCHANT_CODE: ${DUITKU_MERCHANT_CODE:-}
+      DUITKU_API_KEY: ${DUITKU_API_KEY:-}
+      DUITKU_SIGNATURE_VERSION: ${DUITKU_SIGNATURE_VERSION:-1}
+      CRYPTO_ENABLED: ${CRYPTO_ENABLED:-false}
+      CRYPTO_PROVIDER: ${CRYPTO_PROVIDER:-oxapay}
+      OXAPAY_MODE: ${OXAPAY_MODE:-sandbox}
+      OXAPAY_MERCHANT_KEY: ${OXAPAY_MERCHANT_KEY:-}
+      CRYPTO_MIN_IDR: ${CRYPTO_MIN_IDR:-50000}
+      CRYPTO_BLOCK_COUNTRIES: ${CRYPTO_BLOCK_COUNTRIES:-ID}
+      CRYPTO_ALLOW_UNKNOWN_COUNTRY: ${CRYPTO_ALLOW_UNKNOWN_COUNTRY:-false}
+      CRYPTO_NOTICE_VERSION: ${CRYPTO_NOTICE_VERSION:-1}
+      PAY_TERMS_VERSION: ${PAY_TERMS_VERSION:-1}
+      PAY_SANDBOX_SKIP_READBACK: ${PAY_SANDBOX_SKIP_READBACK:-false}
+      BILLING_POLL_SECONDS: ${BILLING_POLL_SECONDS:-60}
+      BILLING_LOG_LEVEL: ${BILLING_LOG_LEVEL:-info}
+    # On SIGTERM the service waits up to 25 s for a credit call in flight, so that a clean
+    # answer from the gateway is not turned into an unknown outcome by the default 10 s kill.
+    stop_grace_period: 35s
+    healthcheck:
+      # /healthz answers {"ok":true} once billing.db opens. Python is the only tool in the
+      # image that speaks HTTP, so the check is a urllib one-liner.
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import sys, urllib.request as u;
+          sys.exit(0 if u.urlopen("http://127.0.0.1:8090/healthz", timeout=4).status == 200 else 1)
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 15s
+    depends_on:
+      # Every customer call is checked against the gateway (/api/user/self) and every
+      # credit goes through it; starting first would only produce failed checks.
+      new-api:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+    networks:
+      edge:
+        ipv4_address: 172.30.0.50
+
+  ops-proxy:
+    # Operator console door. Same nginx image and pin as edge-proxy (EDGE_PROXY_TAG).
+    image: nginx:${EDGE_PROXY_TAG:-stable-alpine}
+    container_name: newapi-ops-proxy
+    restart: unless-stopped
+    # Loopback only. The tailnet reaches it through `tailscale serve --https=8443` on the
+    # host; the nginx config refuses every TCP peer except the bridge gateway (= the host)
+    # and loopback, so cloudflared and the other containers get 403 here.
+    ports:
+      - "127.0.0.1:8082:8082"
+    volumes:
+      # Directory mounts only (see edge-proxy below for why).
+      - ./ops-proxy:/etc/nginx/conf.d:ro
+      # The operator console (static files) ...
+      - ../ops:/usr/share/nginx/ops:ro
+      # ... and, from the public website's files, only what the config exposes:
+      # /assets/ (design system), /shared/ (console modules) and /config.js.
+      - ../web:/usr/share/nginx/web:ro
+      - ${DEPLOY_DIR:-/opt/newapi}/logs/ops-proxy:/var/log/ops
+    environment:
+      TZ: ${TZ:-Asia/Jakarta}
+      NGINX_ENTRYPOINT_QUIET_LOGS: "1"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8082/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 10s
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /run
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+    networks:
+      edge:
+        ipv4_address: 172.30.0.60
 
   cloudflared:
     image: cloudflare/cloudflared:${CLOUDFLARED_TAG:-latest}
@@ -134,7 +278,8 @@ networks:
       com.docker.network.bridge.name: br-newapi
     ipam:
       config:
-        # Keep in sync with: TRUSTED_PROXIES above and set_real_ip_from / upstream in
-        # compose/edge-proxy/default.conf.
+        # Keep in sync with: TRUSTED_PROXIES above, set_real_ip_from / upstream in
+        # compose/edge-proxy/default.conf and the peer guard / upstreams in
+        # compose/ops-proxy/default.conf.
         - subnet: 172.30.0.0/24
           gateway: 172.30.0.1

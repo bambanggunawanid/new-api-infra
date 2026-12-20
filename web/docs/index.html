@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Docs · BlanceAI docs</title>
+  <meta name="description" content="One API for the AI models on our price list. It speaks the OpenAI format and the Anthropic format, so your code and SDKs keep working once you change the base URL and the key.">
+  <meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141A24" media="(prefers-color-scheme: dark)">
+  <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/landing.css">
+  <link rel="stylesheet" href="/assets/css/docs.css">
+  <script src="/config.js"></script>
+  <script src="/assets/js/theme-init.js"></script>
+  <script type="module" src="/assets/js/docs.js"></script>
+</head>
+<body class="docs-page">
+<!--
+  Developer documentation. Complete without JavaScript; /assets/js/docs.js adds search, code
+  tabs with a remembered language, Copy, the live price list, live payment settings and the
+  on-page highlight. Facts on these pages were checked against the API on the date shown
+  under the title; re-check them after every upgrade of the API software, then change that
+  date. No style attributes and no inline scripts: the site's Content-Security-Policy forbids
+  them, and the CI grep rejects any text that looks like a style or event-handler attribute
+  anywhere in this file, code samples included.
+  The header, the side navigation and the footer are the same on every page: change all of
+  them together, and run "node web/docs/make-search-index.js" after any change to the text.
+-->
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap nav-row docs-nav-row">
+    <a class="brand" href="/" data-brand><svg class="mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false"><rect class="mark-bar" x="2" y="10" width="13" height="8"/><rect class="mark-hl" x="17" y="3" width="9" height="22"/><rect class="mark-tick" x="20" y="3" width="3" height="22"/></svg><span>BlanceAI</span></a>
+    <nav class="nav-links" aria-label="Site">
+      <a href="/docs/" aria-current="true">Docs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/#faq">Questions</a>
+      <a href="/console/">Console</a>
+    </nav>
+    <div class="nav-end">
+      <button class="icon-btn" type="button" data-theme-toggle hidden></button>
+      <a class="btn btn-quiet nav-signin" href="/console/#/login">Sign in</a>
+      <a class="btn btn-primary" href="/console/#/register" data-signup>Get an API key</a>
+    </div>
+  </div>
+</header>
+
+<div class="docs-shell">
+  <div class="docs-side">
+    <div class="docs-search" data-docs-search hidden>
+      <label class="sr-only" for="docs-q">Search the docs</label>
+      <input class="input docs-q" id="docs-q" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false" aria-describedby="docs-q-status">
+      <p class="docs-q-status" id="docs-q-status" role="status"></p>
+      <ul class="docs-results" id="docs-results" aria-label="Search results" hidden></ul>
+    </div>
+    <nav class="docs-nav docs-nav-wide" aria-label="Docs">
+<div class="docs-group"><p class="docs-label" id="nw-g0">Get started</p><ul aria-labelledby="nw-g0"><li><a class="docs-link" href="/docs/" aria-current="page">Introduction</a></li><li><a class="docs-link" href="/docs/quickstart/">Quickstart</a></li><li><a class="docs-link" href="/docs/authentication/">Authentication and keys</a></li><li><a class="docs-link" href="/docs/sdks/">SDKs and compatibility</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g1">API reference</p><ul aria-labelledby="nw-g1"><li><a class="docs-link" href="/docs/models/">Models and pricing</a></li><li><a class="docs-link" href="/docs/chat-completions/">Chat completions</a></li><li><a class="docs-link" href="/docs/messages/">Messages (Anthropic format)</a></li><li><a class="docs-link" href="/docs/responses/">Responses</a></li><li><a class="docs-link" href="/docs/embeddings/">Embeddings</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g2">Guides</p><ul aria-labelledby="nw-g2"><li><a class="docs-link" href="/docs/streaming/">Streaming</a></li><li><a class="docs-link" href="/docs/errors/">Errors</a></li><li><a class="docs-link" href="/docs/limits/">Limits and timeouts</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g3">Account</p><ul aria-labelledby="nw-g3"><li><a class="docs-link" href="/docs/billing/">Billing and credit</a></li><li><a class="docs-link" href="/docs/changelog/">Changelog</a></li><li><a class="docs-link" href="/docs/support/">Support</a></li></ul></div>
+    </nav>
+    <details class="docs-nav-narrow">
+      <summary>All pages</summary>
+      <nav class="docs-nav" aria-label="Docs pages">
+<div class="docs-group"><p class="docs-label" id="nn-g0">Get started</p><ul aria-labelledby="nn-g0"><li><a class="docs-link" href="/docs/" aria-current="page">Introduction</a></li><li><a class="docs-link" href="/docs/quickstart/">Quickstart</a></li><li><a class="docs-link" href="/docs/authentication/">Authentication and keys</a></li><li><a class="docs-link" href="/docs/sdks/">SDKs and compatibility</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g1">API reference</p><ul aria-labelledby="nn-g1"><li><a class="docs-link" href="/docs/models/">Models and pricing</a></li><li><a class="docs-link" href="/docs/chat-completions/">Chat completions</a></li><li><a class="docs-link" href="/docs/messages/">Messages (Anthropic format)</a></li><li><a class="docs-link" href="/docs/responses/">Responses</a></li><li><a class="docs-link" href="/docs/embeddings/">Embeddings</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g2">Guides</p><ul aria-labelledby="nn-g2"><li><a class="docs-link" href="/docs/streaming/">Streaming</a></li><li><a class="docs-link" href="/docs/errors/">Errors</a></li><li><a class="docs-link" href="/docs/limits/">Limits and timeouts</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g3">Account</p><ul aria-labelledby="nn-g3"><li><a class="docs-link" href="/docs/billing/">Billing and credit</a></li><li><a class="docs-link" href="/docs/changelog/">Changelog</a></li><li><a class="docs-link" href="/docs/support/">Support</a></li></ul></div>
+      </nav>
+    </details>
+  </div>
+
+  <main id="main" class="docs-main" data-docs-page="introduction">
+    <div class="docs-head">
+      <h1>Introduction</h1>
+      <p class="docs-lede">One API for the AI models on our price list. It speaks the OpenAI format and the Anthropic format, so your code and SDKs keep working once you change the base URL and the key.</p>
+      <p class="docs-updated">Last updated <time class="num" datetime="2026-12-20">20 December 2026</time></p>
+    </div>
+    <details class="docs-toc docs-toc-narrow">
+      <summary>On this page</summary>
+      <ul><li><a href="#base-url">Base URL</a></li><li><a href="#before-you-start">Before you start</a></li><li><a href="#two-formats">Two formats, one key</a></li><li><a href="#endpoints">Endpoints</a></li><li><a href="#paying">How you pay</a></li><li><a href="#next">Where to go next</a></li></ul>
+    </details>
+    <aside class="docs-toc docs-toc-wide" aria-labelledby="toc-label">
+      <p class="docs-label" id="toc-label">On this page</p>
+      <ul><li><a href="#base-url">Base URL</a></li><li><a href="#before-you-start">Before you start</a></li><li><a href="#two-formats">Two formats, one key</a></li><li><a href="#endpoints">Endpoints</a></li><li><a href="#paying">How you pay</a></li><li><a href="#next">Where to go next</a></li></ul>
+    </aside>
+    <div class="docs-body">
+<section class="docs-sec" aria-labelledby="base-url">
+<h2 id="base-url">Base URL</h2>
+
+<p>Every request goes to this address:</p>
+<div class="code" data-tabs>
+  <div class="code-tabs" role="tablist" aria-label="Base URL" hidden>
+    <button class="code-tab" role="tab" type="button" id="intro-c1-url-tab" aria-selected="true" aria-controls="intro-c1-url-panel" tabindex="0">Base URL</button>
+    <button class="code-tab code-copy" type="button" hidden>Copy</button>
+  </div>
+  <div role="tabpanel" id="intro-c1-url-panel" aria-labelledby="intro-c1-url-tab"><p class="code-cap">Base URL</p><pre tabindex="0"><code><span class="l"><span data-api-base="v1">https://api.blanceai.com/v1</span></span></code></pre></div>
+</div>
+<p>OpenAI SDKs and plain HTTP clients use it as shown, with <code>/v1</code> at the end. The Anthropic SDKs take it without <code>/v1</code>: <code><span data-api-base>https://api.blanceai.com</span></code>. Paths outside <code>/v1/</code> are not served.</p>
+
+</section>
+<section class="docs-sec" aria-labelledby="before-you-start">
+<h2 id="before-you-start">Before you start</h2>
+
+<p>You need three things, all from the <a href="/console/">console</a>:</p>
+<ol><li>An account. <a href="/console/#/register" data-signup>Create one</a> with your e-mail address.</li><li>Credit on your balance. Requests are prepaid; see <a href="/docs/billing/">Billing and credit</a>.</li><li>An API key. Every key has a spend cap that you set; see <a href="/docs/authentication/">Authentication and keys</a>.</li></ol>
+<p>The <a href="/docs/quickstart/">Quickstart</a> takes you through all three and your first request.</p>
+
+</section>
+<section class="docs-sec" aria-labelledby="two-formats">
+<h2 id="two-formats">Two formats, one key</h2>
+
+<p>The API accepts requests in the OpenAI format and in the Anthropic format. The same key works for both, and every model on the price list can be called by its model ID.</p>
+<ul><li><strong>OpenAI format</strong>: chat completions, responses, embeddings and the model list. Use the official OpenAI SDKs or any client that lets you set an OpenAI-compatible base URL.</li><li><strong>Anthropic format</strong>: messages. Use the official Anthropic SDKs or any client that lets you set the Anthropic base URL.</li></ul>
+
+</section>
+<section class="docs-sec" aria-labelledby="endpoints">
+<h2 id="endpoints">Endpoints</h2>
+
+<div class="docs-table"><table class="ledger dtable " role="table"><caption class="sr-only">Supported endpoints</caption><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Method</th><th role="columnheader" scope="col">Path</th><th role="columnheader" scope="col">Page</th></tr></thead><tbody role="rowgroup">
+<tr role="row"><td role="cell" class="mono" data-l="Method">GET</td><td role="cell" class="mono" data-l="Path">/v1/models</td><td role="cell" data-l="Page"><a href="/docs/models/">Models and pricing</a></td></tr>
+<tr role="row"><td role="cell" class="mono" data-l="Method">POST</td><td role="cell" class="mono" data-l="Path">/v1/chat/completions</td><td role="cell" data-l="Page"><a href="/docs/chat-completions/">Chat completions</a></td></tr>
+<tr role="row"><td role="cell" class="mono" data-l="Method">POST</td><td role="cell" class="mono" data-l="Path">/v1/messages</td><td role="cell" data-l="Page"><a href="/docs/messages/">Messages (Anthropic format)</a></td></tr>
+<tr role="row"><td role="cell" class="mono" data-l="Method">POST</td><td role="cell" class="mono" data-l="Path">/v1/responses</td><td role="cell" data-l="Page"><a href="/docs/responses/">Responses</a></td></tr>
+<tr role="row"><td role="cell" class="mono" data-l="Method">POST</td><td role="cell" class="mono" data-l="Path">/v1/embeddings</td><td role="cell" data-l="Page"><a href="/docs/embeddings/">Embeddings</a></td></tr>
+</tbody></table></div>
+<p>Other OpenAI-format paths are passed through when a model on the price list supports them: <code>/v1/completions</code>, <code>/v1/images/generations</code>, <code>/v1/audio/speech</code>, <code>/v1/audio/transcriptions</code>, <code>/v1/moderations</code> and <code>/v1/rerank</code>. These pages do not describe them further.</p>
+<p>Not available: token counting (<code>/v1/messages/count_tokens</code>), files, fine-tuning and batch requests.</p>
+
+</section>
+<section class="docs-sec" aria-labelledby="paying">
+<h2 id="paying">How you pay</h2>
+
+<p>The API is prepaid. Each request deducts its cost from your balance, at the price listed for its model. Prices, costs and balances are shown in <span data-cur-name>rupiah</span>. Each key also has a spend cap, so one key can never spend more than you allowed it.</p>
+<p><a href="/docs/billing/">Billing and credit</a> explains how to add credit and how the cost of a request is worked out.</p>
+
+</section>
+<section class="docs-sec" aria-labelledby="next">
+<h2 id="next">Where to go next</h2>
+
+<ul><li><a href="/docs/quickstart/">Quickstart</a>: your first request in curl, Python or Node.js.</li><li><a href="/docs/sdks/">SDKs and compatibility</a>: base URLs, environment variables, retries.</li><li><a href="/docs/streaming/">Streaming</a>: answers as they are written, and how to tell when one was cut short.</li><li><a href="/docs/errors/">Errors</a>: every status and error code, and what to do about each.</li></ul>
+
+</section>
+    </div>
+    <nav class="docs-pager" aria-label="Previous and next page">
+      <a class="docs-next" href="/docs/quickstart/" rel="next"><span class="docs-pager-label">Next</span><span class="docs-pager-title">Quickstart</span></a>
+    </nav>
+  </main>
+</div>
+
+<footer class="footer">
+  <div class="wrap footer-row docs-footer-row">
+    <div class="footer-brand">
+      <a class="brand" href="/" data-brand><svg class="mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false"><rect class="mark-bar" x="2" y="10" width="13" height="8"/><rect class="mark-hl" x="17" y="3" width="9" height="22"/><rect class="mark-tick" x="20" y="3" width="3" height="22"/></svg><span>BlanceAI</span></a>
+      <p class="footer-note">© <span class="num" data-year>2026</span> <span data-brand-name>BlanceAI</span>.</p>
+    </div>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="/console/">Console</a>
+      <a href="/console/#/login">Sign in</a>
+      <a href="/docs/">Docs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/#faq">Questions</a>
+      <a href="/terms.html" data-link="terms">Terms</a>
+      <a href="/privacy.html" data-link="privacy">Privacy</a>
+      <a href="mailto:support@blanceai.com" data-contact>Contact</a>
+      <a href="#" data-link="status" hidden>Status</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

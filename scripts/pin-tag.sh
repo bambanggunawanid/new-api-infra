@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
 # Image pin management. Pins live in .env as NEW_API_TAG / EDGE_PROXY_TAG /
-# CLOUDFLARED_TAG with the value "<label>@sha256:<digest>". Docker resolves such a
-# reference by digest; the label in front is only there for humans.
+# CLOUDFLARED_TAG / BILLING_TAG with the value "<label>@sha256:<digest>". Docker resolves
+# such a reference by digest; the label in front is only there for humans.
 #
 #   pin-tag.sh pin                      record the digests of the RUNNING containers in .env
 #   pin-tag.sh float <service> [tag]    un-pin one service (or "all") to a floating tag
+#   pin-tag.sh prepin <service> [tag]   pull a tag and pin its digest WITHOUT a running
+#                                       container (first deploy of a new image: RUNBOOK 12.2)
 #   pin-tag.sh show                     print current pins, LAST_GOOD_TAG and what is running
 #
-#   <service> is one of: new-api, edge-proxy, cloudflared, all
+#   <service> is one of: new-api, edge-proxy, ops-proxy, cloudflared, billing, all
+#   (ops-proxy runs the edge-proxy image: both share EDGE_PROXY_TAG)
 #
 # Files written next to .env:
-#   LAST_GOOD_TAG  the three pins that were in effect BEFORE the most recent pin change.
+#   LAST_GOOD_TAG  the pins that were in effect BEFORE the most recent pin change.
 #                  `make rollback` (scripts/rollback.sh) restores exactly these.
 #   PIN_HISTORY    append-only log of every pin change, so older digests stay findable.
 set -Eeuo pipefail
@@ -23,16 +26,17 @@ LAST_GOOD_FILE="${DEPLOY_DIR}/LAST_GOOD_TAG"
 HISTORY_FILE="${DEPLOY_DIR}/PIN_HISTORY"
 
 usage() {
-  sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
 service_to_key() {
   case "$1" in
-    new-api)     printf 'NEW_API_TAG' ;;
-    edge-proxy)  printf 'EDGE_PROXY_TAG' ;;
-    cloudflared) printf 'CLOUDFLARED_TAG' ;;
-    *) die "unknown service '$1' (expected new-api, edge-proxy, cloudflared or all)" ;;
+    new-api)               printf 'NEW_API_TAG' ;;
+    edge-proxy|ops-proxy)  printf 'EDGE_PROXY_TAG' ;;
+    cloudflared)           printf 'CLOUDFLARED_TAG' ;;
+    billing)               printf 'BILLING_TAG' ;;
+    *) die "unknown service '$1' (expected new-api, edge-proxy, ops-proxy, cloudflared, billing or all)" ;;
   esac
 }
 
@@ -75,6 +79,10 @@ version_label() {
       ;;
     CLOUDFLARED_TAG)
       raw="$(docker exec "${CT_TUNNEL}" cloudflared --version 2>/dev/null | sed -n 's|.*version \([0-9][0-9.]*\).*|\1|p' || true)"
+      ;;
+    BILLING_TAG)
+      raw="$(docker exec "${CT_BILLING}" python -c 'import platform; print(platform.python_version())' 2>/dev/null || true)"
+      [[ -n "${raw}" ]] && raw="${raw}-alpine"
       ;;
   esac
   # Keep only characters that are legal in an image tag; a tag cannot start with . or -
@@ -158,6 +166,34 @@ cmd_float() {
   history_append "float"
 }
 
+# A new pinned image (BILLING_TAG on its first deploy) has no running container yet, so
+# `pin` cannot read its digest, and CI's `make verify` fails on a floating tag. This pulls
+# the tag and writes "<tag>@sha256:<digest>" from the registry answer instead.
+cmd_prepin() {
+  local target="${1:-}" tag="${2:-}" key ref digest
+  [[ -n "${target}" && "${target}" != "all" ]] || usage
+  key="$(service_to_key "${target}")"
+  if [[ -z "${tag}" ]]; then
+    tag="$(env_get "${key}")"
+    tag="${tag%%@*}"
+    [[ -n "${tag}" ]] || tag="${PIN_FLOATING[${key}]}"
+  fi
+  [[ "${tag}" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]] || die "'${tag}' is not a valid image tag"
+  ref="${PIN_REPO[${key}]}:${tag}"
+  log "pulling ${ref}"
+  docker pull --quiet "${ref}" >/dev/null || die "could not pull ${ref}"
+  digest="$(docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "${ref}" \
+    | grep -E "^(docker\.io/)?(library/)?${PIN_REPO[${key}]}@sha256:[0-9a-f]{64}$" | head -n 1 | sed 's/.*@//' || true)"
+  [[ -n "${digest}" ]] || die "no registry digest recorded for ${ref}"
+  if [[ "$(env_get "${key}")" == "${tag}@${digest}" ]]; then
+    ok "${key} is already ${tag}@${digest}"
+    return 0
+  fi
+  env_set "${key}" "${tag}@${digest}"
+  history_append "prepin"
+  ok "${key}=${tag}@${digest} written to ${ENV_FILE} (make pin-tag replaces the label once it runs)"
+}
+
 cmd_show() {
   local key container running
   printf '%s\n' "Pins in ${ENV_FILE}:"
@@ -169,10 +205,9 @@ cmd_show() {
     printf '  (none yet - created by the first make pin-tag)\n'
   fi
   printf '%s\n' "Running containers:"
-  for key in "${PIN_KEYS[@]}"; do
-    container="${PIN_CONTAINER[${key}]}"
-    running="$(docker inspect -f '{{.Config.Image}}' "${container}" 2>/dev/null || printf 'not running')"
-    printf '  %-16s %s\n' "${container}" "${running}"
+  for container in "${ALL_CONTAINERS[@]}"; do
+    running="$(docker inspect -f '{{.Config.Image}}' "${container}" 2>/dev/null)" || running="not running"
+    printf '  %-18s %s\n' "${container}" "${running}"
   done
 }
 
@@ -180,8 +215,9 @@ cmd_show() {
 have jq || die "jq is not installed - run: sudo bash scripts/bootstrap.sh"
 
 case "${1:-}" in
-  pin)   cmd_pin ;;
-  float) shift; cmd_float "$@" ;;
-  show)  cmd_show ;;
-  *)     usage ;;
+  pin)    cmd_pin ;;
+  float)  shift; cmd_float "$@" ;;
+  prepin) shift; cmd_prepin "$@" ;;
+  show)   cmd_show ;;
+  *)      usage ;;
 esac

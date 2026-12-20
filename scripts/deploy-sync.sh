@@ -26,6 +26,7 @@ PROTECTED=(
   "/.github/"
   "/.env"
   "/data/"
+  "/billing-data/"
   "/backup/"
   "/logs/"
   "/rclone/"
@@ -56,24 +57,30 @@ check_kit() {
     || die "${src} does not look like the new-api kit (Makefile, compose/docker-compose.yml, scripts/lib.sh); refusing to sync"
 }
 
+# Kit directories read inside containers by a user that is neither the owner nor in the
+# group: nginx workers (uid 101) serve web/ and ops/, the billing service (uid 10001)
+# runs services/. These, and only these, are world-readable. None holds a secret.
+WORLD_READABLE=(web ops services)
+
 run_rsync() {
-  local from="$1" to="$2" args=() path
+  local from="$1" to="$2" args=() path dir
   for path in "${PROTECTED[@]}"; do args+=("--exclude=${path}"); done
+  for dir in "${WORLD_READABLE[@]}"; do args+=("--exclude=/${dir}/"); done
   # -c: compare by checksum, so files that did not change are not touched at all.
   # Directories end up 2770 and files lose group-write and all "other" bits, whatever
   # the umask of the caller is. No owner/group/time preservation: several users
   # (operator, CI runner) deploy into the same group-owned tree.
   rsync --recursive --links --perms --checksum --delete --omit-dir-times \
     --no-owner --no-group --chmod=D2770,Fg-w,Fo-rwx \
-    "${args[@]}" --exclude=/web/ "${from}/" "${to}/"
-  # web/ is the public website. nginx serves it as an unprivileged user inside the
-  # edge-proxy container, so these files (and only these) are world-readable.
-  if [[ -d "${from}/web" ]]; then
-    mkdir -p "${to}/web"
-    rsync --recursive --links --perms --checksum --delete --omit-dir-times \
-      --no-owner --no-group --chmod=D2775,F644 \
-      "${from}/web/" "${to}/web/"
-  fi
+    "${args[@]}" "${from}/" "${to}/"
+  for dir in "${WORLD_READABLE[@]}"; do
+    if [[ -d "${from}/${dir}" ]]; then
+      mkdir -p "${to}/${dir}"
+      rsync --recursive --links --perms --checksum --delete --omit-dir-times \
+        --no-owner --no-group --chmod=D2775,F644 \
+        "${from}/${dir}/" "${to}/${dir}/"
+    fi
+  done
 }
 
 have rsync || die "rsync is not installed - run: sudo bash scripts/bootstrap.sh"

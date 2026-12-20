@@ -404,6 +404,68 @@ h3{font-size:14px;line-height:1.4;font-weight:650}
 .bill-ledger .empty{border-top:2px solid var(--ink)}
 .credits > * > tr > .d{width:1%;padding-right:var(--s8);white-space:nowrap}
 
+/* Add credit: the amount (the cap field's input without its meter), the way to pay, the
+   provider's channels, the e-mail for the receipt, the crypto notice, one line of what is
+   paid and added, then the provider's page */
+.pay-form{max-width:560px;margin-top:var(--s6)}
+.pay-form .cap-field{margin-bottom:var(--s6)}
+.pay-form .cap-field .presets{margin-bottom:0}
+.pay-methods{min-width:0;margin:0 0 var(--s6);padding:0;border:0}
+.pay-methods legend{padding:0}
+/* a radio or checkbox row inside a field keeps the .check layout, not the field label's */
+.pay-form .field > label.check{display:flex;margin-bottom:0;font-size:14px;line-height:1.5;font-weight:400}
+.pay-one{margin-bottom:var(--s6);font-size:14px;line-height:1.5}
+.pay-ch-group + .pay-ch-group{margin-top:var(--s4)}
+.pay-ch-head{margin-bottom:6px;font-size:12.5px;line-height:1.4;font-weight:500;color:var(--ink-3)}
+.pay-ch-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:var(--s2)}
+.pay-channels:focus{outline:0}
+.pay-channels[aria-invalid="true"] .pay-ch{border-color:var(--stop)}
+.pay-ch{display:grid;grid-template-columns:18px 64px minmax(0,1fr);align-items:center;gap:10px;min-height:48px;padding:var(--s2) var(--s3);
+  border:1px solid var(--edge);border-radius:var(--r-control);background:var(--surface);font-size:14px;line-height:1.35;cursor:pointer}
+.pay-ch:hover{border-color:var(--ink)}
+.pay-ch:has(input:checked){border-color:var(--action);background:var(--action-tint);box-shadow:inset 0 0 0 1px var(--action)}
+.pay-ch input{width:18px;height:18px;margin:0;accent-color:var(--action)}
+/* provider logos are drawn for a white ground, so they keep one in the dark theme too */
+.pay-ch-logo{display:flex;align-items:center;justify-content:center;width:64px;height:28px;padding:2px;border-radius:2px;background:#FFFFFF}
+.pay-ch-logo:empty,.pay-ch-logo:has(> img[hidden]){background:none}
+.pay-ch-icon{display:block;max-width:100%;max-height:24px;width:auto;height:auto;object-fit:contain}
+.pay-ch-name{min-width:0;overflow-wrap:anywhere}
+.pay-ch-wait{margin-top:0}
+.pay-crypto .pay-notice{padding-top:var(--s3);border-top:1px solid var(--rule);font-size:13.5px;line-height:1.5;color:var(--ink-2)}
+.pay-crypto .pay-notice strong{color:var(--ink);font-weight:650}
+.pay-notice ul{margin-top:var(--s1);padding-left:1.2em;list-style:disc}
+.pay-notice li + li{margin-top:2px}
+.pay-consent{align-items:flex-start;margin-top:var(--s3);padding:var(--s2) 0}
+.pay-consent input{margin-top:2px}
+.pay-crypto.is-invalid .pay-consent span{color:var(--ink)}
+.pay-sum{margin-bottom:var(--s4);font-size:15px;line-height:1.5}
+.pay-sum strong{font-weight:650}
+.pay-msg:not(:empty){margin-bottom:var(--s4)}
+.pay-after{margin-top:var(--s2)}
+
+/* one payment, opened above the panels (#/billing?order=<id>) */
+.pay-view{padding-bottom:var(--s6);border-bottom:1px solid var(--rule)}
+.pay-view .sec-head{padding-top:var(--s3);border-top:2px solid var(--ink)}
+.pay-view h2:focus{outline:0}
+.pay-view h2{overflow-wrap:anywhere}
+.pay-id{font-size:14px;font-weight:500}
+.pay-state{max-width:44em;font-size:15px;line-height:1.5}
+.pay-state strong{font-weight:650}
+.pay-state .note{margin-top:var(--s1)}
+.pay-facts{display:flex;flex-wrap:wrap;gap:var(--s3) var(--s8);margin-top:var(--s4)}
+.pay-facts dt{font-size:12.5px;line-height:1.4;color:var(--ink-3)}
+.pay-facts dd{margin:0;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.pay-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);margin-top:var(--s6)}
+
+/* the customer's payments */
+.pay-list:focus{outline:0}
+.pay-list{max-width:640px}
+.pay-list .empty{border-top:2px solid var(--ink)}
+.pay-table > * > tr > .d{width:1%;padding-right:var(--s8);white-space:nowrap}
+.pay-table > * > tr > td.o{overflow-wrap:anywhere}
+.pay-table > tbody > tr > td.s-open{font-weight:600}
+.pay-table > tbody > tr > td.s-done{color:var(--ink-3)}
+
 /* ---------- 13. Models and pricing ---------- */
 .price-bar{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);margin-bottom:var(--s4)}
 .price-bar .input{flex:0 1 320px;min-width:0}
@@ -519,6 +581,17 @@ h3{font-size:14px;line-height:1.4;font-weight:650}
   .credits > tbody > tr > td.amt{grid-area:a;text-align:right}
   .credits > tbody > tr > td.d{grid-area:d;font-size:12.5px;line-height:1.5;color:var(--ink-3)}
   .bill-contact .btn{flex:1 1 100%}
+  /* payments: the payment and its amount; then the date and the status */
+  .pay-table,.pay-table > tbody{display:block}
+  .pay-table > thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .pay-table > tbody > tr{display:grid;grid-template-columns:minmax(0,1fr) max-content;grid-template-areas:"o a" "d s";column-gap:var(--s3);row-gap:2px;padding:10px 0;border-bottom:1px solid var(--rule)}
+  .pay-table > tbody > tr > td{display:block;width:auto;height:auto;padding:0;border:0;text-align:left}
+  .pay-table > tbody > tr > td.o{grid-area:o}
+  .pay-table > tbody > tr > td.amt{grid-area:a;text-align:right}
+  .pay-table > tbody > tr > td.d{grid-area:d;font-size:12.5px;line-height:1.5;color:var(--ink-3)}
+  .pay-table > tbody > tr > td.s{grid-area:s;text-align:right;font-size:12.5px;line-height:1.5}
+  .pay-ch-list{grid-template-columns:minmax(0,1fr)}
+  .pay-submit .btn,.pay-actions .btn{flex:1 1 100%;width:100%}
   .bill-block .sec-head{flex-wrap:wrap}
   .bill-block .sec-end{flex:1 1 100%;margin-left:0}
 

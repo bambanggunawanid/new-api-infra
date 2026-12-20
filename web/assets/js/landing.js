@@ -8,8 +8,8 @@
 // API data is untrusted: it only ever enters the page as text (h() and textContent).
 import { EXAMPLES_AS_WRITTEN, exampleAmount } from "/assets/js/page.js";
 import {
-  config, copied, copyText, count, figureDisplay, fillOnce, fmtDate, fromDisplay, h, highlightDisplay,
-  meter, money, moneyDisplay, plural, priceGroups, priceRows, setupPrompt, toDisplay, wireCode,
+  config, contactHref, copied, copyText, count, figureDisplay, fillOnce, fmtDate, fromDisplay, h, highlightDisplay,
+  meter, money, moneyDisplay, payMethodsPhrase, plural, priceGroups, priceRows, readPayConfig, setupPrompt, toDisplay, wireCode,
 } from "/assets/js/site.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -37,6 +37,47 @@ if (!config.features.signup) {
   const text = $("[data-step-text]");
   if (title) title.textContent = "Get an account.";
   if (text) text.textContent = "Contact us for an account, then sign in to the console.";
+}
+
+// ---- how credit is bought ---------------------------------------------------------
+// The HTML says it in words that are true either way. The billing service then tells us
+// whether this visitor can pay online: "Add credit" in the console, or "Contact us to buy
+// credit". When it cannot be asked, the second is shown: writing to us always works.
+function buyWording(offer) {
+  const set = (selector, text) => { const el = $(selector); if (el) el.textContent = text; };
+  const link = $("[data-buy-link]");
+  const action = $("[data-buy-action]");
+  if (offer.usable) {
+    const ways = payMethodsPhrase(offer.methods);
+    if (link) { link.textContent = "Add credit"; link.setAttribute("href", "/console/#/billing"); }
+    set("[data-buy-title]", "Add credit in the console.");
+    set("[data-buy-text]", `Pay by ${ways}. Requests are paid from the credit on your account.`);
+    if (action) { action.textContent = "Add credit"; action.setAttribute("href", "/console/#/billing"); action.hidden = false; }
+    set("[data-buy-step]", `Add credit in the console by ${ways}.`);
+    set("[data-buy-faq]", `Add credit on the Billing page of the console, by ${ways}.`);
+    return;
+  }
+  if (link) { link.textContent = "Contact us to buy credit"; link.setAttribute("href", "#credit"); }
+  set("[data-buy-title]", "Contact us to buy credit.");
+  set("[data-buy-text]", "Requests are paid from the credit on your account.");
+  if (action && contactHref()) { action.textContent = "Contact us"; action.setAttribute("href", contactHref()); }
+  set("[data-buy-step]", "Contact us to buy credit.");
+  set("[data-buy-faq]", "Contact us to buy credit.");
+}
+if ($("[data-buy-link], [data-buy-title], [data-buy-step], [data-buy-faq]")) {
+  (async () => {
+    let raw = null;
+    if (config.features.payments !== false) {
+      try {
+        const res = await fetch("/api/pay/config", { headers: { Accept: "application/json" }, credentials: "same-origin" });
+        const body = res.ok ? await res.json() : null;
+        if (body && body.success !== false) raw = body.data !== undefined ? body.data : body;
+      } catch {
+        raw = null;                       // no answer: the contact wording below
+      }
+    }
+    buyWording(readPayConfig(raw));
+  })();
 }
 
 // ---- hero: one example key in three states ----------------------------------------

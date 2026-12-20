@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Embeddings · BlanceAI docs</title>
+  <meta name="description" content="POST /v1/embeddings turns text into vectors of numbers, for search, clustering and comparison.">
+  <meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141A24" media="(prefers-color-scheme: dark)">
+  <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/landing.css">
+  <link rel="stylesheet" href="/assets/css/docs.css">
+  <script src="/config.js"></script>
+  <script src="/assets/js/theme-init.js"></script>
+  <script type="module" src="/assets/js/docs.js"></script>
+</head>
+<body class="docs-page">
+<!--
+  Developer documentation. Complete without JavaScript; /assets/js/docs.js adds search, code
+  tabs with a remembered language, Copy, the live price list, live payment settings and the
+  on-page highlight. Facts on these pages were checked against the API on the date shown
+  under the title; re-check them after every upgrade of the API software, then change that
+  date. No style attributes and no inline scripts: the site's Content-Security-Policy forbids
+  them, and the CI grep rejects any text that looks like a style or event-handler attribute
+  anywhere in this file, code samples included.
+  The header, the side navigation and the footer are the same on every page: change all of
+  them together, and run "node web/docs/make-search-index.js" after any change to the text.
+-->
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap nav-row docs-nav-row">
+    <a class="brand" href="/" data-brand><svg class="mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false"><rect class="mark-bar" x="2" y="10" width="13" height="8"/><rect class="mark-hl" x="17" y="3" width="9" height="22"/><rect class="mark-tick" x="20" y="3" width="3" height="22"/></svg><span>BlanceAI</span></a>
+    <nav class="nav-links" aria-label="Site">
+      <a href="/docs/" aria-current="true">Docs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/#faq">Questions</a>
+      <a href="/console/">Console</a>
+    </nav>
+    <div class="nav-end">
+      <button class="icon-btn" type="button" data-theme-toggle hidden></button>
+      <a class="btn btn-quiet nav-signin" href="/console/#/login">Sign in</a>
+      <a class="btn btn-primary" href="/console/#/register" data-signup>Get an API key</a>
+    </div>
+  </div>
+</header>
+
+<div class="docs-shell">
+  <div class="docs-side">
+    <div class="docs-search" data-docs-search hidden>
+      <label class="sr-only" for="docs-q">Search the docs</label>
+      <input class="input docs-q" id="docs-q" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false" aria-describedby="docs-q-status">
+      <p class="docs-q-status" id="docs-q-status" role="status"></p>
+      <ul class="docs-results" id="docs-results" aria-label="Search results" hidden></ul>
+    </div>
+    <nav class="docs-nav docs-nav-wide" aria-label="Docs">
+<div class="docs-group"><p class="docs-label" id="nw-g0">Get started</p><ul aria-labelledby="nw-g0"><li><a class="docs-link" href="/docs/">Introduction</a></li><li><a class="docs-link" href="/docs/quickstart/">Quickstart</a></li><li><a class="docs-link" href="/docs/authentication/">Authentication and keys</a></li><li><a class="docs-link" href="/docs/sdks/">SDKs and compatibility</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g1">API reference</p><ul aria-labelledby="nw-g1"><li><a class="docs-link" href="/docs/models/">Models and pricing</a></li><li><a class="docs-link" href="/docs/chat-completions/">Chat completions</a></li><li><a class="docs-link" href="/docs/messages/">Messages (Anthropic format)</a></li><li><a class="docs-link" href="/docs/responses/">Responses</a></li><li><a class="docs-link" href="/docs/embeddings/" aria-current="page">Embeddings</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g2">Guides</p><ul aria-labelledby="nw-g2"><li><a class="docs-link" href="/docs/streaming/">Streaming</a></li><li><a class="docs-link" href="/docs/errors/">Errors</a></li><li><a class="docs-link" href="/docs/limits/">Limits and timeouts</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g3">Account</p><ul aria-labelledby="nw-g3"><li><a class="docs-link" href="/docs/billing/">Billing and credit</a></li><li><a class="docs-link" href="/docs/changelog/">Changelog</a></li><li><a class="docs-link" href="/docs/support/">Support</a></li></ul></div>
+    </nav>
+    <details class="docs-nav-narrow">
+      <summary>All pages</summary>
+      <nav class="docs-nav" aria-label="Docs pages">
+<div class="docs-group"><p class="docs-label" id="nn-g0">Get started</p><ul aria-labelledby="nn-g0"><li><a class="docs-link" href="/docs/">Introduction</a></li><li><a class="docs-link" href="/docs/quickstart/">Quickstart</a></li><li><a class="docs-link" href="/docs/authentication/">Authentication and keys</a></li><li><a class="docs-link" href="/docs/sdks/">SDKs and compatibility</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g1">API reference</p><ul aria-labelledby="nn-g1"><li><a class="docs-link" href="/docs/models/">Models and pricing</a></li><li><a class="docs-link" href="/docs/chat-completions/">Chat completions</a></li><li><a class="docs-link" href="/docs/messages/">Messages (Anthropic format)</a></li><li><a class="docs-link" href="/docs/responses/">Responses</a></li><li><a class="docs-link" href="/docs/embeddings/" aria-current="page">Embeddings</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g2">Guides</p><ul aria-labelledby="nn-g2"><li><a class="docs-link" href="/docs/streaming/">Streaming</a></li><li><a class="docs-link" href="/docs/errors/">Errors</a></li><li><a class="docs-link" href="/docs/limits/">Limits and timeouts</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g3">Account</p><ul aria-labelledby="nn-g3"><li><a class="docs-link" href="/docs/billing/">Billing and credit</a></li><li><a class="docs-link" href="/docs/changelog/">Changelog</a></li><li><a class="docs-link" href="/docs/support/">Support</a></li></ul></div>
+      </nav>
+    </details>
+  </div>
+
+  <main id="main" class="docs-main" data-docs-page="embeddings">
+    <div class="docs-head">
+      <h1>Embeddings</h1>
+      <p class="docs-lede">POST /v1/embeddings turns text into vectors of numbers, for search, clustering and comparison.</p>
+      <p class="docs-updated">Last updated <time class="num" datetime="2026-12-20">20 December 2026</time></p>
+    </div>
+    <details class="docs-toc docs-toc-narrow">
+      <summary>On this page</summary>
+      <ul><li><a href="#request">Request</a></li><li><a href="#parameters">Parameters</a></li><li><a href="#response">Response</a></li><li><a href="#cost">Cost</a></li></ul>
+    </details>
+    <aside class="docs-toc docs-toc-wide" aria-labelledby="toc-label">
+      <p class="docs-label" id="toc-label">On this page</p>
+      <ul><li><a href="#request">Request</a></li><li><a href="#parameters">Parameters</a></li><li><a href="#response">Response</a></li><li><a href="#cost">Cost</a></li></ul>
+    </aside>
+    <div class="docs-body">
+<section class="docs-sec" aria-labelledby="request">
+<h2 id="request">Request</h2>
+
+<p class="docs-endpoint"><span class="docs-method">POST</span> <code><span data-api-base="v1">https://api.blanceai.com/v1</span>/embeddings</code></p>
+<p>The samples use <code data-sample-model="embedding">text-embedding-3-small</code>. Use an embedding model from the <a href="/docs/models/">price list</a>.</p>
+<div class="code" data-tabs>
+  <div class="code-tabs" role="tablist" aria-label="Request" hidden>
+    <button class="code-tab" role="tab" type="button" id="emb-c1-curl-tab" aria-selected="true" aria-controls="emb-c1-curl-panel" tabindex="0" data-lang="curl">curl</button>
+    <button class="code-tab" role="tab" type="button" id="emb-c1-python-tab" aria-selected="false" aria-controls="emb-c1-python-panel" tabindex="-1" data-lang="python">Python</button>
+    <button class="code-tab" role="tab" type="button" id="emb-c1-node-tab" aria-selected="false" aria-controls="emb-c1-node-panel" tabindex="-1" data-lang="node">Node.js</button>
+    <button class="code-tab code-copy" type="button" hidden>Copy</button>
+  </div>
+  <div role="tabpanel" id="emb-c1-curl-panel" aria-labelledby="emb-c1-curl-tab"><p class="code-cap">curl</p><pre tabindex="0"><code><span class="l">curl <span data-api-base="v1">https://api.blanceai.com/v1</span>/embeddings \</span><span class="l">  -H "Authorization: Bearer $<span data-env-key>BLANCEAI_API_KEY</span>" \</span><span class="l">  -H "Content-Type: application/json" \</span><span class="l">  -d '{</span><span class="l">    "model": "<span data-sample-model="embedding">text-embedding-3-small</span>",</span><span class="l">    "input": ["First text", "Second text"]</span><span class="l">  }'</span></code></pre></div>
+  <div role="tabpanel" id="emb-c1-python-panel" aria-labelledby="emb-c1-python-tab"><p class="code-cap">Python</p><pre tabindex="0"><code><span class="l">import os</span><span class="l">from openai import OpenAI</span><span class="l"></span><span class="l">client = OpenAI(</span><span class="l">    base_url="<span data-api-base="v1">https://api.blanceai.com/v1</span>",</span><span class="l">    api_key=os.environ["<span data-env-key>BLANCEAI_API_KEY</span>"],</span><span class="l">)</span><span class="l"></span><span class="l">result = client.embeddings.create(</span><span class="l">    model="<span data-sample-model="embedding">text-embedding-3-small</span>",</span><span class="l">    input=["First text", "Second text"],</span><span class="l">)</span><span class="l">for item in result.data:</span><span class="l">    print(item.index, len(item.embedding))</span></code></pre></div>
+  <div role="tabpanel" id="emb-c1-node-panel" aria-labelledby="emb-c1-node-tab"><p class="code-cap">Node.js</p><pre tabindex="0"><code><span class="l">import OpenAI from "openai";</span><span class="l"></span><span class="l">const client = new OpenAI({</span><span class="l">  baseURL: "<span data-api-base="v1">https://api.blanceai.com/v1</span>",</span><span class="l">  apiKey: process.env.<span data-env-key>BLANCEAI_API_KEY</span>,</span><span class="l">});</span><span class="l"></span><span class="l">const result = await client.embeddings.create({</span><span class="l">  model: "<span data-sample-model="embedding">text-embedding-3-small</span>",</span><span class="l">  input: ["First text", "Second text"],</span><span class="l">});</span><span class="l">for (const item of result.data) {</span><span class="l">  console.log(item.index, item.embedding.length);</span><span class="l">}</span></code></pre></div>
+</div>
+
+</section>
+<section class="docs-sec" aria-labelledby="parameters">
+<h2 id="parameters">Parameters</h2>
+
+<div class="docs-table"><table class="ledger dtable params" role="table"><caption class="sr-only">Request parameters</caption><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Name</th><th role="columnheader" scope="col">Type</th><th role="columnheader" scope="col">Required</th><th role="columnheader" scope="col">Description</th></tr></thead><tbody role="rowgroup">
+<tr role="row"><td role="cell" class="m" data-l="Name"><code>model</code></td><td role="cell" data-l="Type">string</td><td role="cell" data-l="Required">required</td><td role="cell" data-l="Description">Embedding model ID.</td></tr>
+<tr role="row"><td role="cell" class="m" data-l="Name"><code>input</code></td><td role="cell" data-l="Type">string or array</td><td role="cell" data-l="Required">required</td><td role="cell" data-l="Description">One text, or a list of texts. Each gets its own vector.</td></tr>
+<tr role="row"><td role="cell" class="m" data-l="Name"><code>encoding_format</code></td><td role="cell" data-l="Type">string</td><td role="cell" data-l="Required">optional</td><td role="cell" data-l="Description"><code>float</code> or <code>base64</code>. The SDKs choose one for you.</td></tr>
+<tr role="row"><td role="cell" class="m" data-l="Name"><code>user</code></td><td role="cell" data-l="Type">string</td><td role="cell" data-l="Required">optional</td><td role="cell" data-l="Description">Your own ID for the end user.</td></tr>
+</tbody></table></div>
+
+</section>
+<section class="docs-sec" aria-labelledby="response">
+<h2 id="response">Response</h2>
+
+<div class="code" data-tabs>
+  <div class="code-tabs" role="tablist" aria-label="Example response (vectors shortened)" hidden>
+    <button class="code-tab" role="tab" type="button" id="emb-c2-json-tab" aria-selected="true" aria-controls="emb-c2-json-panel" tabindex="0">Example response (vectors shortened)</button>
+    <button class="code-tab code-copy" type="button" hidden>Copy</button>
+  </div>
+  <div role="tabpanel" id="emb-c2-json-panel" aria-labelledby="emb-c2-json-tab"><p class="code-cap">Example response (vectors shortened)</p><pre tabindex="0"><code><span class="l">{</span><span class="l">  "object": "list",</span><span class="l">  "data": [</span><span class="l">    {"object": "embedding", "index": 0, "embedding": [0.0123, -0.0456, 0.0789, 0.0012]},</span><span class="l">    {"object": "embedding", "index": 1, "embedding": [-0.0311, 0.0094, 0.0527, -0.0188]}</span><span class="l">  ],</span><span class="l">  "model": "<span data-sample-model="embedding">text-embedding-3-small</span>",</span><span class="l">  "usage": {"prompt_tokens": 4, "total_tokens": 4}</span><span class="l">}</span></code></pre></div>
+</div>
+<p>Each item of <code>data</code> has the <code>index</code> of its input and the <code>embedding</code> vector. <code>usage</code> counts the input tokens.</p>
+
+</section>
+<section class="docs-sec" aria-labelledby="cost">
+<h2 id="cost">Cost</h2>
+
+<p>Only input tokens are charged. A short text can cost less than one rupiah; such a request is listed in the console as &ldquo;&lt; Rp 1&rdquo;, and it is never free.</p>
+
+</section>
+    </div>
+    <nav class="docs-pager" aria-label="Previous and next page">
+      <a class="docs-prev" href="/docs/responses/" rel="prev"><span class="docs-pager-label">Previous</span><span class="docs-pager-title">Responses</span></a><a class="docs-next" href="/docs/streaming/" rel="next"><span class="docs-pager-label">Next</span><span class="docs-pager-title">Streaming</span></a>
+    </nav>
+  </main>
+</div>
+
+<footer class="footer">
+  <div class="wrap footer-row docs-footer-row">
+    <div class="footer-brand">
+      <a class="brand" href="/" data-brand><svg class="mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false"><rect class="mark-bar" x="2" y="10" width="13" height="8"/><rect class="mark-hl" x="17" y="3" width="9" height="22"/><rect class="mark-tick" x="20" y="3" width="3" height="22"/></svg><span>BlanceAI</span></a>
+      <p class="footer-note">© <span class="num" data-year>2026</span> <span data-brand-name>BlanceAI</span>.</p>
+    </div>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="/console/">Console</a>
+      <a href="/console/#/login">Sign in</a>
+      <a href="/docs/">Docs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/#faq">Questions</a>
+      <a href="/terms.html" data-link="terms">Terms</a>
+      <a href="/privacy.html" data-link="privacy">Privacy</a>
+      <a href="mailto:support@blanceai.com" data-contact>Contact</a>
+      <a href="#" data-link="status" hidden>Status</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

@@ -69,7 +69,10 @@ than a third hostname, so sign-in cookies live on one origin only. The hostname 
 equal `WEB_HOSTNAME` in `/opt/newapi/.env`.
 
 Never route any hostname to `new-api:3000`: that would publish the admin dashboard. The
-admin dashboard is reachable over Tailscale only.
+admin dashboard is reachable over Tailscale only. The same goes for `ops-proxy:8082` (the
+operator console: it answers 403 to the tunnel anyway) and for `billing:8090` or
+`billing:8091` (the payment service: its public paths already reach it through
+`edge-proxy:8080`, and its operator port must stay private).
 
 ### What happens to everything else
 
@@ -113,6 +116,26 @@ Notes:
 
 - The website's static files are sent with `Cache-Control: no-cache`, so a deploy is
   visible at once and nothing has to be purged.
+
+### 4b. Payment provider callbacks (once payments are switched on)
+
+Tripay, Duitku and OxaPay call `https://your-domain.tld/api/pay/webhook/<provider>` from
+their own servers. A browser challenge would make those calls fail silently, and the
+provider gives up after a few retries (Tripay after 3 tries 2 minutes apart). Add, on the
+website's zone:
+
+| Where | Setting | Value |
+| --- | --- | --- |
+| Security → WAF → Custom rules | New rule "Payment callbacks" | *If* `URI Path` `starts with` `/api/pay/webhook/` *and* `Request Method` `equals` `POST` *then* **Skip**: all remaining custom rules, rate limiting rules, managed rules, Super Bot Fight Mode and Browser Integrity Check |
+| Security → Bots | Bot Fight Mode | **Off** (it cannot be skipped per path) |
+
+This only lets the request reach `edge-proxy`; nothing is trusted because of it. The
+billing service checks every callback's signature and then asks the provider for the
+payment's real status before it adds credit. Check the Cloudflare **Security → Events**
+log after the first sandbox payment: a callback that was challenged shows there.
+
+Never register a `www.` URL at a provider: `www` is a redirect, and a provider's
+server-to-server POST does not follow it.
 
 ## 5. Never put Cloudflare Access in front of `/v1/*`
 

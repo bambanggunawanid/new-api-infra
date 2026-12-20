@@ -11,7 +11,8 @@
 #   4. creates the 'newapi' user/group and the /opt/newapi tree, copies this kit into it
 #   5. creates /opt/newapi/.env (generates SESSION_SECRET, asks for the tunnel token)
 #   6. installs the backup timer, logrotate rule, sudoers rule, fail2ban sshd jail
-#   7. installs Tailscale, joins the tailnet, publishes the dashboard with `tailscale serve`
+#   7. installs Tailscale, joins the tailnet, publishes the dashboard (:443) and the
+#      operator console (:8443) with `tailscale serve`
 #
 # Optional environment overrides:
 #   DEPLOY_DIR=/opt/newapi        where the stack lives
@@ -210,6 +211,13 @@ deploy_tree() {
   # Not group-writable and not setgid: logrotate refuses "insecure" parent directories.
   install -d -o root -g "${SERVICE_GROUP}" -m 0750 "${DEPLOY_DIR}/logs/edge-proxy"
   install -d -o root -g "${SERVICE_GROUP}" -m 0750 "${DEPLOY_DIR}/logs/new-api"
+  install -d -o root -g "${SERVICE_GROUP}" -m 0750 "${DEPLOY_DIR}/logs/ops-proxy"
+  # billing.db of the payment service. The container runs as uid ${BILLING_UID} (not root),
+  # so that uid owns the directory; operators read it through the group, like data/.
+  # SQLite keeps -wal and -shm files beside the database, hence a directory of its own.
+  install -d -o "${BILLING_UID}" -g "${SERVICE_GROUP}" -m 2750 "${DEPLOY_DIR}/billing-data"
+  find "${DEPLOY_DIR}/billing-data" -maxdepth 1 -type f -name 'billing.db*' ! -user "${BILLING_UID}" \
+    -exec chown "${BILLING_UID}:${SERVICE_GROUP}" {} +
   install -d -o root -g "${SERVICE_GROUP}" -m 2770 "${DEPLOY_DIR}/rclone"
   if [[ ! -f "${DEPLOY_DIR}/rclone/rclone.conf" ]]; then
     install -o root -g "${SERVICE_GROUP}" -m 0660 /dev/null "${DEPLOY_DIR}/rclone/rclone.conf"
@@ -224,7 +232,8 @@ deploy_tree() {
   if [[ "$(readlink -f "${KIT_DIR}")" != "$(readlink -f "${DEPLOY_DIR}")" ]]; then
     "${SELF_DIR}/deploy-sync.sh" "${KIT_DIR}" "${DEPLOY_DIR}"
     chgrp -R "${SERVICE_GROUP}" "${DEPLOY_DIR}/compose" "${DEPLOY_DIR}/scripts" "${DEPLOY_DIR}/systemd" \
-      "${DEPLOY_DIR}/host" "${DEPLOY_DIR}/docs" "${DEPLOY_DIR}/web" "${DEPLOY_DIR}/Makefile" "${DEPLOY_DIR}/.env.example" 2>/dev/null || true
+      "${DEPLOY_DIR}/host" "${DEPLOY_DIR}/docs" "${DEPLOY_DIR}/web" "${DEPLOY_DIR}/ops" "${DEPLOY_DIR}/services" \
+      "${DEPLOY_DIR}/Makefile" "${DEPLOY_DIR}/.env.example" 2>/dev/null || true
     [[ -d "${DEPLOY_DIR}/.rollback" ]] && chgrp -R "${SERVICE_GROUP}" "${DEPLOY_DIR}/.rollback"
   else
     log "bootstrap is running from ${DEPLOY_DIR} itself; kit files left as they are"
@@ -239,7 +248,8 @@ env_file() {
     install -o root -g "${SERVICE_GROUP}" -m 0660 "${example}" "${env}"
     log "created ${env} from .env.example"
   fi
-  # Variables added to .env.example after this server was first set up.
+  # Variables added to .env.example after this server was first set up (the payment
+  # settings, BILLING_TAG, ...). Existing values are never overwritten.
   while IFS= read -r key; do
     if ! grep -qE "^${key}=" "${env}"; then
       value="$(env_get "${key}" "${example}")"
@@ -280,6 +290,9 @@ EOF
 
   if interactive; then
     log "public hostnames: API = $(env_get PUBLIC_HOSTNAME "${env}"), website = $(env_get WEB_HOSTNAME "${env}") (edit ${env} to change)"
+  fi
+  if [[ "$(env_get PAY_PROVIDER "${env}")" == "none" && "$(env_get CRYPTO_ENABLED "${env}")" != "true" ]]; then
+    log "payments are off (PAY_PROVIDER=none, CRYPTO_ENABLED=false); docs/RUNBOOK.md section 12 switches them on"
   fi
 
   chown root:"${SERVICE_GROUP}" "${env}"
@@ -366,6 +379,15 @@ EOF
   ok "newapi-backup.timer: $(systemctl show -p NextElapseUSecRealtime --value newapi-backup.timer 2>/dev/null || echo enabled)"
 }
 
+# serve_has_proxy TAILNET_PORT LOCAL_PORT -> 0 when tailscale serve already proxies
+# https://<node>:TAILNET_PORT to http://127.0.0.1:LOCAL_PORT.
+serve_has_proxy() {
+  local tport="$1" lport="$2"
+  tailscale serve status --json 2>/dev/null | jq -e --arg tp ":${tport}" --arg lp "127.0.0.1:${lport}" '
+    [.Web // {} | to_entries[] | select(.key | endswith($tp)) | .value.Handlers // {} | .[] | .Proxy // ""]
+    | any(contains($lp))' >/dev/null 2>&1
+}
+
 install_tailscale() {
   step "Tailscale (admin plane)"
   if [[ "${SKIP_TAILSCALE}" == "1" ]]; then
@@ -404,9 +426,17 @@ install_tailscale() {
   fi
   [[ -n "${OPS_USER}" ]] && tailscale set --operator="${OPS_USER}"
 
-  # Tailnet-only HTTPS in front of the dashboard. NEVER `tailscale funnel`.
-  if ! timeout 60 tailscale serve --bg http://127.0.0.1:3000 </dev/null; then
+  # Tailnet-only HTTPS in front of the dashboard (:443) and the operator console (:8443).
+  # NEVER `tailscale funnel`. A mapping that is already in place is left alone.
+  if serve_has_proxy 443 3000; then
+    log "tailscale serve :443 -> http://127.0.0.1:3000 already in place"
+  elif ! timeout 60 tailscale serve --bg http://127.0.0.1:3000 </dev/null; then
     warn "tailscale serve could not be enabled. Turn on MagicDNS and HTTPS certificates in the Tailscale admin console (DNS page), then run: sudo tailscale serve --bg http://127.0.0.1:3000"
+  fi
+  if serve_has_proxy "${OPS_TAILNET_PORT}" "${OPS_HOST_PORT}"; then
+    log "tailscale serve :${OPS_TAILNET_PORT} -> http://127.0.0.1:${OPS_HOST_PORT} already in place"
+  elif ! timeout 60 tailscale serve --bg --https="${OPS_TAILNET_PORT}" "http://127.0.0.1:${OPS_HOST_PORT}" </dev/null; then
+    warn "the operator console mapping could not be enabled; run: sudo tailscale serve --bg --https=${OPS_TAILNET_PORT} http://127.0.0.1:${OPS_HOST_PORT}"
   fi
   if tailscale serve status --json 2>/dev/null | jq -e '[.AllowFunnel // {} | .[]] | any(. == true)' >/dev/null 2>&1; then
     tailscale funnel reset || true
@@ -417,14 +447,18 @@ install_tailscale() {
   dns="${dns%.}"
   if [[ "${dns}" == *.ts.net ]]; then
     # Secure cookies + strict origin checks, valid only for the tailnet dashboard URL.
-    # The customer console on the public website signs in against the same new-api,
-    # so its origin is trusted as well.
-    local origins="https://${dns}" web_host
+    # The operator console (:8443) and the customer console on the public website sign
+    # in against the same new-api, so their origins are trusted as well.
+    local origins="https://${dns},https://${dns}:${OPS_TAILNET_PORT}" web_host
     web_host="$(env_get WEB_HOSTNAME "${DEPLOY_DIR}/.env")"
     [[ -z "${web_host}" ]] || origins+=",https://${web_host}"
+    if [[ "$(env_get SESSION_COOKIE_TRUSTED_URL "${DEPLOY_DIR}/.env")" != "${origins}" ]]; then
+      env_set SESSION_COOKIE_TRUSTED_URL "${origins}" "${DEPLOY_DIR}/.env"
+      warn "SESSION_COOKIE_TRUSTED_URL changed; apply it with: make restart SERVICE=new-api"
+    fi
     env_set SESSION_COOKIE_SECURE "true" "${DEPLOY_DIR}/.env"
-    env_set SESSION_COOKIE_TRUSTED_URL "${origins}" "${DEPLOY_DIR}/.env"
     ok "dashboard URL (tailnet only): https://${dns}"
+    ok "operator console (tailnet only): https://${dns}:${OPS_TAILNET_PORT}/"
     [[ -z "${web_host}" ]] || ok "customer console (public): https://${web_host}/console/"
   else
     warn "could not read this node's MagicDNS name; SESSION_COOKIE_SECURE left as it is"
@@ -446,6 +480,7 @@ summary() {
     4. Open the dashboard over the tailnet, create the admin account, add a channel
        and a throwaway test token; fill TEST_VIRTUAL_KEY, TEST_MODEL, RESERVED_PUBLIC_IP.
     5. make pin-tag && make backup && make verify
+    6. Operator console: make ops-url (tailnet only). Payments: RUNBOOK section 12.
 EOF
 }
 

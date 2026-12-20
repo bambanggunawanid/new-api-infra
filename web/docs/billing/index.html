@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Billing and credit · BlanceAI docs</title>
+  <meta name="description" content="Requests are paid from prepaid credit on your account. Prices, costs and balances are in rupiah.">
+  <meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141A24" media="(prefers-color-scheme: dark)">
+  <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/landing.css">
+  <link rel="stylesheet" href="/assets/css/docs.css">
+  <script src="/config.js"></script>
+  <script src="/assets/js/theme-init.js"></script>
+  <script type="module" src="/assets/js/docs.js"></script>
+</head>
+<body class="docs-page">
+<!--
+  Developer documentation. Complete without JavaScript; /assets/js/docs.js adds search, code
+  tabs with a remembered language, Copy, the live price list, live payment settings and the
+  on-page highlight. Facts on these pages were checked against the API on the date shown
+  under the title; re-check them after every upgrade of the API software, then change that
+  date. No style attributes and no inline scripts: the site's Content-Security-Policy forbids
+  them, and the CI grep rejects any text that looks like a style or event-handler attribute
+  anywhere in this file, code samples included.
+  The header, the side navigation and the footer are the same on every page: change all of
+  them together, and run "node web/docs/make-search-index.js" after any change to the text.
+-->
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap nav-row docs-nav-row">
+    <a class="brand" href="/" data-brand><svg class="mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false"><rect class="mark-bar" x="2" y="10" width="13" height="8"/><rect class="mark-hl" x="17" y="3" width="9" height="22"/><rect class="mark-tick" x="20" y="3" width="3" height="22"/></svg><span>BlanceAI</span></a>
+    <nav class="nav-links" aria-label="Site">
+      <a href="/docs/" aria-current="true">Docs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/#faq">Questions</a>
+      <a href="/console/">Console</a>
+    </nav>
+    <div class="nav-end">
+      <button class="icon-btn" type="button" data-theme-toggle hidden></button>
+      <a class="btn btn-quiet nav-signin" href="/console/#/login">Sign in</a>
+      <a class="btn btn-primary" href="/console/#/register" data-signup>Get an API key</a>
+    </div>
+  </div>
+</header>
+
+<div class="docs-shell">
+  <div class="docs-side">
+    <div class="docs-search" data-docs-search hidden>
+      <label class="sr-only" for="docs-q">Search the docs</label>
+      <input class="input docs-q" id="docs-q" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false" aria-describedby="docs-q-status">
+      <p class="docs-q-status" id="docs-q-status" role="status"></p>
+      <ul class="docs-results" id="docs-results" aria-label="Search results" hidden></ul>
+    </div>
+    <nav class="docs-nav docs-nav-wide" aria-label="Docs">
+<div class="docs-group"><p class="docs-label" id="nw-g0">Get started</p><ul aria-labelledby="nw-g0"><li><a class="docs-link" href="/docs/">Introduction</a></li><li><a class="docs-link" href="/docs/quickstart/">Quickstart</a></li><li><a class="docs-link" href="/docs/authentication/">Authentication and keys</a></li><li><a class="docs-link" href="/docs/sdks/">SDKs and compatibility</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g1">API reference</p><ul aria-labelledby="nw-g1"><li><a class="docs-link" href="/docs/models/">Models and pricing</a></li><li><a class="docs-link" href="/docs/chat-completions/">Chat completions</a></li><li><a class="docs-link" href="/docs/messages/">Messages (Anthropic format)</a></li><li><a class="docs-link" href="/docs/responses/">Responses</a></li><li><a class="docs-link" href="/docs/embeddings/">Embeddings</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g2">Guides</p><ul aria-labelledby="nw-g2"><li><a class="docs-link" href="/docs/streaming/">Streaming</a></li><li><a class="docs-link" href="/docs/errors/">Errors</a></li><li><a class="docs-link" href="/docs/limits/">Limits and timeouts</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g3">Account</p><ul aria-labelledby="nw-g3"><li><a class="docs-link" href="/docs/billing/" aria-current="page">Billing and credit</a></li><li><a class="docs-link" href="/docs/changelog/">Changelog</a></li><li><a class="docs-link" href="/docs/support/">Support</a></li></ul></div>
+    </nav>
+    <details class="docs-nav-narrow">
+      <summary>All pages</summary>
+      <nav class="docs-nav" aria-label="Docs pages">
+<div class="docs-group"><p class="docs-label" id="nn-g0">Get started</p><ul aria-labelledby="nn-g0"><li><a class="docs-link" href="/docs/">Introduction</a></li><li><a class="docs-link" href="/docs/quickstart/">Quickstart</a></li><li><a class="docs-link" href="/docs/authentication/">Authentication and keys</a></li><li><a class="docs-link" href="/docs/sdks/">SDKs and compatibility</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g1">API reference</p><ul aria-labelledby="nn-g1"><li><a class="docs-link" href="/docs/models/">Models and pricing</a></li><li><a class="docs-link" href="/docs/chat-completions/">Chat completions</a></li><li><a class="docs-link" href="/docs/messages/">Messages (Anthropic format)</a></li><li><a class="docs-link" href="/docs/responses/">Responses</a></li><li><a class="docs-link" href="/docs/embeddings/">Embeddings</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g2">Guides</p><ul aria-labelledby="nn-g2"><li><a class="docs-link" href="/docs/streaming/">Streaming</a></li><li><a class="docs-link" href="/docs/errors/">Errors</a></li><li><a class="docs-link" href="/docs/limits/">Limits and timeouts</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g3">Account</p><ul aria-labelledby="nn-g3"><li><a class="docs-link" href="/docs/billing/" aria-current="page">Billing and credit</a></li><li><a class="docs-link" href="/docs/changelog/">Changelog</a></li><li><a class="docs-link" href="/docs/support/">Support</a></li></ul></div>
+      </nav>
+    </details>
+  </div>
+
+  <main id="main" class="docs-main" data-docs-page="billing">
+    <div class="docs-head">
+      <h1>Billing and credit</h1>
+      <p class="docs-lede">Requests are paid from prepaid credit on your account. Prices, costs and balances are in rupiah.</p>
+      <p class="docs-updated">Last updated <time class="num" datetime="2026-12-20">20 December 2026</time></p>
+    </div>
+    <details class="docs-toc docs-toc-narrow">
+      <summary>On this page</summary>
+      <ul><li><a href="#how">How credit works</a></li><li><a href="#add-credit">Add credit</a></li><li><a href="#top-up-codes">Top-up codes</a></li><li><a href="#refunds">Refunds</a></li><li><a href="#cost">What a request costs</a></li></ul>
+    </details>
+    <aside class="docs-toc docs-toc-wide" aria-labelledby="toc-label">
+      <p class="docs-label" id="toc-label">On this page</p>
+      <ul><li><a href="#how">How credit works</a></li><li><a href="#add-credit">Add credit</a></li><li><a href="#top-up-codes">Top-up codes</a></li><li><a href="#refunds">Refunds</a></li><li><a href="#cost">What a request costs</a></li></ul>
+    </aside>
+    <div class="docs-body">
+<section class="docs-sec" aria-labelledby="how">
+<h2 id="how">How credit works</h2>
+
+<ul><li>Your balance is the credit on your account. Each request deducts its cost when it finishes.</li><li>Requests that fail with an error are not charged. A stream that was cut short is charged for the tokens delivered.</li><li>A request that is already running when the balance runs out is completed and charged, so the balance can end slightly below zero. After that, every request is refused with <a href="/docs/errors/#insufficient_user_quota">403</a> until you add credit.</li><li>Each key has a spend cap that you set. Caps do not set money aside: they limit what each key may take from the balance. See <a href="/docs/authentication/#spend-cap">Spend cap</a>.</li></ul>
+
+</section>
+<section class="docs-sec" aria-labelledby="add-credit">
+<h2 id="add-credit">Add credit</h2>
+
+<div class="docs-pay" data-pay-on>
+<p>Open <a href="/console/#/billing">Billing</a> in the console and select Add credit.</p>
+<ol><li>Choose an amount: <span data-pay="amounts"><span class="num">Rp&nbsp;50.000</span>, <span class="num">Rp&nbsp;100.000</span>, <span class="num">Rp&nbsp;250.000</span> or <span class="num">Rp&nbsp;500.000</span>, or any amount from <span class="num">Rp&nbsp;20.000</span> to <span class="num">Rp&nbsp;5.000.000</span></span>.</li><li>Choose how to pay. The Billing page lists the ways available to you.</li><li>Pay on the payment page you are sent to, then come back to the console.</li><li>The credit is added when the payment is confirmed. The Billing page shows the state of each payment.</li></ol>
+<p>You pay exactly the amount you choose, and the same amount is added as credit.</p>
+<h3>Ways to pay</h3>
+<ul><li><span data-pay-bank>QRIS, bank transfer (virtual account) and e-wallets, through our payment provider. The first time, you are asked for an e-mail address, which the payment provider needs.</span></li><li><span data-pay-crypto>Crypto (USDT or USDC), where offered, from <span class="num" data-pay="crypto_min">Rp&nbsp;50.000</span>. It is shown on the Billing page only where it is available to you, and you confirm a short notice before you pay.</span></li></ul>
+<h3>Limits</h3>
+<ul><li>Up to <span data-pay-daily><span class="num" data-pay="daily">Rp&nbsp;10.000.000</span> a day</span>.</li><li>If several payments are already waiting, finish or cancel one before you start another.</li><li>A payment page stays open for <span class="num" data-pay="ttl">60 minutes</span>. Pay before it closes, or start a new payment. If you paid after it closed, write to <a href="/docs/support/">support</a> with the order number.</li></ul>
+<h3 id="statuses">Payment states</h3>
+<div class="docs-table"><table class="ledger dtable " role="table"><caption class="sr-only">Payment states</caption><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">State</th><th role="columnheader" scope="col">Meaning</th></tr></thead><tbody role="rowgroup">
+<tr role="row"><td role="cell" class="strong" data-l="State">Waiting for payment</td><td role="cell" data-l="Meaning">The payment was started and the money has not arrived yet.</td></tr>
+<tr role="row"><td role="cell" class="strong" data-l="State">Paid</td><td role="cell" data-l="Meaning">The money arrived. The credit is being added.</td></tr>
+<tr role="row"><td role="cell" class="strong" data-l="State">Credit added</td><td role="cell" data-l="Meaning">The credit is on your balance.</td></tr>
+<tr role="row"><td role="cell" class="strong" data-l="State">Expired</td><td role="cell" data-l="Meaning">The payment page closed before a payment arrived.</td></tr>
+<tr role="row"><td role="cell" class="strong" data-l="State">Cancelled</td><td role="cell" data-l="Meaning">You cancelled the payment. A payment that still arrives is credited.</td></tr>
+<tr role="row"><td role="cell" class="strong" data-l="State">Failed</td><td role="cell" data-l="Meaning">The payment could not be started. Nothing was charged. Try again.</td></tr>
+<tr role="row"><td role="cell" class="strong" data-l="State">Being checked</td><td role="cell" data-l="Meaning">Something did not match, for example the amount. We check it by hand.</td></tr>
+<tr role="row"><td role="cell" class="strong" data-l="State">Reversed</td><td role="cell" data-l="Meaning">Credit from this payment was taken back.</td></tr>
+</tbody></table></div>
+</div>
+<div class="docs-pay-off" data-pay-off hidden>
+<p>To buy credit, contact us<span data-needs-support> at <a href="mailto:support@blanceai.com" data-support-email>support@blanceai.com</a></span>. We add the credit to your account.</p>
+</div>
+
+</section>
+<section class="docs-sec" aria-labelledby="top-up-codes">
+<h2 id="top-up-codes">Top-up codes</h2>
+
+<p>A top-up code adds credit when you redeem it. Enter it on the <a href="/console/#/billing">Billing</a> page of the console.</p>
+
+</section>
+<section class="docs-sec" aria-labelledby="refunds">
+<h2 id="refunds">Refunds</h2>
+
+<p>Credit is not paid back in cash. If something went wrong with a payment or a charge, write to <a href="/docs/support/">support</a>; mistakes are put right as credit. The <a href="/terms.html" data-link="terms">Terms of Service</a> have the details.</p>
+
+</section>
+<section class="docs-sec" aria-labelledby="cost">
+<h2 id="cost">What a request costs</h2>
+
+<p>Each model has a price per one million input tokens and per one million output tokens, listed under <a href="/docs/models/#prices">Models and pricing</a>. A request costs:</p>
+<p class="docs-formula">input tokens × input price ÷ <span class="num">1.000.000</span><br>+ output tokens × output price ÷ <span class="num">1.000.000</span></p>
+<p data-cost-intro>An example: a model priced at <span class="num" data-cost="pin">Rp&nbsp;2.445</span> per one million input tokens and <span class="num" data-cost="pout">Rp&nbsp;9.780</span> per one million output tokens. These are example prices.</p>
+<div class="docs-receipt"><table class="receipt-lines" role="table">
+  <caption class="sr-only">Cost of one example request</caption>
+  <tbody role="rowgroup">
+    <tr role="row"><th role="rowheader" scope="row">Input</th><td role="cell"><span class="num">1.000</span> tokens × <span class="num" data-cost="pin">Rp&nbsp;2.445</span> ÷ <span class="num">1.000.000</span></td><td role="cell" class="r num" data-cost="in">Rp&nbsp;2,44</td></tr>
+    <tr role="row"><th role="rowheader" scope="row">Output</th><td role="cell"><span class="num">200</span> tokens × <span class="num" data-cost="pout">Rp&nbsp;9.780</span> ÷ <span class="num">1.000.000</span></td><td role="cell" class="r num" data-cost="out">Rp&nbsp;1,96</td></tr>
+    <tr role="row" class="total-rule"><th role="rowheader" scope="row">Cost</th><td role="cell"></td><td role="cell" class="r num" data-cost="total">Rp&nbsp;4,40</td></tr>
+  </tbody>
+</table></div>
+<ul><li>Cached input tokens are charged at the cached input price, when the model has one.</li><li>Reasoning tokens count as output.</li><li>A request that cost less than one rupiah is listed as &ldquo;&lt; Rp 1&rdquo;. It is never free.</li><li>Some models have one price per request, whatever its length.</li><li>The console&#39;s <a href="/console/#/usage">Usage</a> page lists every billed request with its tokens and cost, and a receipt that shows the sum.</li></ul>
+
+</section>
+    </div>
+    <nav class="docs-pager" aria-label="Previous and next page">
+      <a class="docs-prev" href="/docs/limits/" rel="prev"><span class="docs-pager-label">Previous</span><span class="docs-pager-title">Limits and timeouts</span></a><a class="docs-next" href="/docs/changelog/" rel="next"><span class="docs-pager-label">Next</span><span class="docs-pager-title">Changelog</span></a>
+    </nav>
+  </main>
+</div>
+
+<footer class="footer">
+  <div class="wrap footer-row docs-footer-row">
+    <div class="footer-brand">
+      <a class="brand" href="/" data-brand><svg class="mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false"><rect class="mark-bar" x="2" y="10" width="13" height="8"/><rect class="mark-hl" x="17" y="3" width="9" height="22"/><rect class="mark-tick" x="20" y="3" width="3" height="22"/></svg><span>BlanceAI</span></a>
+      <p class="footer-note">© <span class="num" data-year>2026</span> <span data-brand-name>BlanceAI</span>.</p>
+    </div>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="/console/">Console</a>
+      <a href="/console/#/login">Sign in</a>
+      <a href="/docs/">Docs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/#faq">Questions</a>
+      <a href="/terms.html" data-link="terms">Terms</a>
+      <a href="/privacy.html" data-link="privacy">Privacy</a>
+      <a href="mailto:support@blanceai.com" data-contact>Contact</a>
+      <a href="#" data-link="status" hidden>Status</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

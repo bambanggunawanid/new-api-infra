@@ -59,8 +59,8 @@ jobs:
       #
       # rsync --delete danger, and why it is safe here (see scripts/deploy-sync.sh):
       #   * the destination must carry the .newapi-deploy-root sentinel
-      #   * .git, .env, data/, backup/, logs/, rclone/, .rollback/, LAST_GOOD_TAG and
-      #     PIN_HISTORY are excluded, and rsync never deletes excluded paths
+      #   * .git, .env, data/, billing-data/, backup/, logs/, rclone/, .rollback/,
+      #     LAST_GOOD_TAG and PIN_HISTORY are excluded, and rsync never deletes excluded paths
       #   * the previous kit is snapshotted to DEPLOY_DIR/.rollback first
       - name: Sync kit into the deploy directory
         id: sync
@@ -74,7 +74,7 @@ jobs:
           {
             echo "### Image pins in ${DEPLOY_DIR}/.env"
             echo '```'
-            grep -E '^(NEW_API_TAG|EDGE_PROXY_TAG|CLOUDFLARED_TAG)=' .env
+            grep -E '^(NEW_API_TAG|EDGE_PROXY_TAG|CLOUDFLARED_TAG|BILLING_TAG)=' .env
             echo '```'
           } >> "${GITHUB_STEP_SUMMARY}"
 

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Limits and timeouts · BlanceAI docs</title>
+  <meta name="description" content="How large a request may be, how many you can send, and how long the API waits.">
+  <meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141A24" media="(prefers-color-scheme: dark)">
+  <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/landing.css">
+  <link rel="stylesheet" href="/assets/css/docs.css">
+  <script src="/config.js"></script>
+  <script src="/assets/js/theme-init.js"></script>
+  <script type="module" src="/assets/js/docs.js"></script>
+</head>
+<body class="docs-page">
+<!--
+  Developer documentation. Complete without JavaScript; /assets/js/docs.js adds search, code
+  tabs with a remembered language, Copy, the live price list, live payment settings and the
+  on-page highlight. Facts on these pages were checked against the API on the date shown
+  under the title; re-check them after every upgrade of the API software, then change that
+  date. No style attributes and no inline scripts: the site's Content-Security-Policy forbids
+  them, and the CI grep rejects any text that looks like a style or event-handler attribute
+  anywhere in this file, code samples included.
+  The header, the side navigation and the footer are the same on every page: change all of
+  them together, and run "node web/docs/make-search-index.js" after any change to the text.
+-->
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap nav-row docs-nav-row">
+    <a class="brand" href="/" data-brand><svg class="mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false"><rect class="mark-bar" x="2" y="10" width="13" height="8"/><rect class="mark-hl" x="17" y="3" width="9" height="22"/><rect class="mark-tick" x="20" y="3" width="3" height="22"/></svg><span>BlanceAI</span></a>
+    <nav class="nav-links" aria-label="Site">
+      <a href="/docs/" aria-current="true">Docs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/#faq">Questions</a>
+      <a href="/console/">Console</a>
+    </nav>
+    <div class="nav-end">
+      <button class="icon-btn" type="button" data-theme-toggle hidden></button>
+      <a class="btn btn-quiet nav-signin" href="/console/#/login">Sign in</a>
+      <a class="btn btn-primary" href="/console/#/register" data-signup>Get an API key</a>
+    </div>
+  </div>
+</header>
+
+<div class="docs-shell">
+  <div class="docs-side">
+    <div class="docs-search" data-docs-search hidden>
+      <label class="sr-only" for="docs-q">Search the docs</label>
+      <input class="input docs-q" id="docs-q" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false" aria-describedby="docs-q-status">
+      <p class="docs-q-status" id="docs-q-status" role="status"></p>
+      <ul class="docs-results" id="docs-results" aria-label="Search results" hidden></ul>
+    </div>
+    <nav class="docs-nav docs-nav-wide" aria-label="Docs">
+<div class="docs-group"><p class="docs-label" id="nw-g0">Get started</p><ul aria-labelledby="nw-g0"><li><a class="docs-link" href="/docs/">Introduction</a></li><li><a class="docs-link" href="/docs/quickstart/">Quickstart</a></li><li><a class="docs-link" href="/docs/authentication/">Authentication and keys</a></li><li><a class="docs-link" href="/docs/sdks/">SDKs and compatibility</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g1">API reference</p><ul aria-labelledby="nw-g1"><li><a class="docs-link" href="/docs/models/">Models and pricing</a></li><li><a class="docs-link" href="/docs/chat-completions/">Chat completions</a></li><li><a class="docs-link" href="/docs/messages/">Messages (Anthropic format)</a></li><li><a class="docs-link" href="/docs/responses/">Responses</a></li><li><a class="docs-link" href="/docs/embeddings/">Embeddings</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g2">Guides</p><ul aria-labelledby="nw-g2"><li><a class="docs-link" href="/docs/streaming/">Streaming</a></li><li><a class="docs-link" href="/docs/errors/">Errors</a></li><li><a class="docs-link" href="/docs/limits/" aria-current="page">Limits and timeouts</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nw-g3">Account</p><ul aria-labelledby="nw-g3"><li><a class="docs-link" href="/docs/billing/">Billing and credit</a></li><li><a class="docs-link" href="/docs/changelog/">Changelog</a></li><li><a class="docs-link" href="/docs/support/">Support</a></li></ul></div>
+    </nav>
+    <details class="docs-nav-narrow">
+      <summary>All pages</summary>
+      <nav class="docs-nav" aria-label="Docs pages">
+<div class="docs-group"><p class="docs-label" id="nn-g0">Get started</p><ul aria-labelledby="nn-g0"><li><a class="docs-link" href="/docs/">Introduction</a></li><li><a class="docs-link" href="/docs/quickstart/">Quickstart</a></li><li><a class="docs-link" href="/docs/authentication/">Authentication and keys</a></li><li><a class="docs-link" href="/docs/sdks/">SDKs and compatibility</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g1">API reference</p><ul aria-labelledby="nn-g1"><li><a class="docs-link" href="/docs/models/">Models and pricing</a></li><li><a class="docs-link" href="/docs/chat-completions/">Chat completions</a></li><li><a class="docs-link" href="/docs/messages/">Messages (Anthropic format)</a></li><li><a class="docs-link" href="/docs/responses/">Responses</a></li><li><a class="docs-link" href="/docs/embeddings/">Embeddings</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g2">Guides</p><ul aria-labelledby="nn-g2"><li><a class="docs-link" href="/docs/streaming/">Streaming</a></li><li><a class="docs-link" href="/docs/errors/">Errors</a></li><li><a class="docs-link" href="/docs/limits/" aria-current="page">Limits and timeouts</a></li></ul></div>
+<div class="docs-group"><p class="docs-label" id="nn-g3">Account</p><ul aria-labelledby="nn-g3"><li><a class="docs-link" href="/docs/billing/">Billing and credit</a></li><li><a class="docs-link" href="/docs/changelog/">Changelog</a></li><li><a class="docs-link" href="/docs/support/">Support</a></li></ul></div>
+      </nav>
+    </details>
+  </div>
+
+  <main id="main" class="docs-main" data-docs-page="limits">
+    <div class="docs-head">
+      <h1>Limits and timeouts</h1>
+      <p class="docs-lede">How large a request may be, how many you can send, and how long the API waits.</p>
+      <p class="docs-updated">Last updated <time class="num" datetime="2026-12-20">20 December 2026</time></p>
+    </div>
+    <details class="docs-toc docs-toc-narrow">
+      <summary>On this page</summary>
+      <ul><li><a href="#request-size">Request size</a></li><li><a href="#rate-limits">Rate limits</a></li><li><a href="#model-limits">Model limits</a></li><li><a href="#timeouts">Timeouts</a></li><li><a href="#connections">Connections</a></li></ul>
+    </details>
+    <aside class="docs-toc docs-toc-wide" aria-labelledby="toc-label">
+      <p class="docs-label" id="toc-label">On this page</p>
+      <ul><li><a href="#request-size">Request size</a></li><li><a href="#rate-limits">Rate limits</a></li><li><a href="#model-limits">Model limits</a></li><li><a href="#timeouts">Timeouts</a></li><li><a href="#connections">Connections</a></li></ul>
+    </aside>
+    <div class="docs-body">
+<section class="docs-sec" aria-labelledby="request-size">
+<h2 id="request-size">Request size</h2>
+
+<p>A request body may be up to <span class="num">25 MB</span>. Larger bodies are refused with <a href="/docs/errors/#request_too_large">413</a>. Base64 makes a file about a third larger, so an image sent inline can be about <span class="num">18 MB</span> at most. Models have their own limits, usually smaller.</p>
+
+</section>
+<section class="docs-sec" aria-labelledby="rate-limits">
+<h2 id="rate-limits">Rate limits</h2>
+
+<p>Requests are limited per IP address:</p>
+<div class="docs-table"><table class="ledger dtable " role="table"><caption class="sr-only">Rate limits per IP address</caption><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Limit</th><th role="columnheader" scope="col">Value</th></tr></thead><tbody role="rowgroup">
+<tr role="row"><td role="cell" class="strong" data-l="Limit">Requests per second</td><td role="cell" data-l="Value"><span class="num">20</span>, with short bursts of up to <span class="num">40</span></td></tr>
+<tr role="row"><td role="cell" class="strong" data-l="Limit">Requests open at the same time</td><td role="cell" data-l="Value"><span class="num">64</span>. A stream counts for as long as it runs.</td></tr>
+</tbody></table></div>
+<p>Over either limit the API answers <a href="/docs/errors/#rate_limit_exceeded">429 <code>rate_limit_exceeded</code></a> with <code>Retry-After: 1</code>. Wait, then retry.</p>
+<ul><li>The limits count requests from your address, not per key. Many keys on one server share them, and so do apps behind one network address.</li><li>There is no limit per account today. If one is introduced, it will be announced in the <a href="/docs/changelog/">Changelog</a>.</li><li>The API sends no rate-limit headers of its own. <code>x-ratelimit-*</code> headers, if you see any, do not describe your limits.</li><li>These numbers can change. Let your code follow 429 and <code>Retry-After</code> rather than a fixed rate.</li></ul>
+
+</section>
+<section class="docs-sec" aria-labelledby="model-limits">
+<h2 id="model-limits">Model limits</h2>
+
+<p>The API sets no limit on tokens or context length. Each model has its own; when a request is over it, the model's error is passed to you, for example <a href="/docs/errors/#context_length_exceeded">400 <code>context_length_exceeded</code></a>.</p>
+
+</section>
+<section class="docs-sec" aria-labelledby="timeouts">
+<h2 id="timeouts">Timeouts</h2>
+
+<div class="docs-table"><table class="ledger dtable " role="table"><caption class="sr-only">Timeouts</caption><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Case</th><th role="columnheader" scope="col">What happens</th></tr></thead><tbody role="rowgroup">
+<tr role="row"><td role="cell" class="strong" data-l="Case">Streaming, model silent</td><td role="cell" data-l="What happens">If the model sends nothing for <span class="num">300</span> seconds, the stream is ended. It counts as <a href="/docs/streaming/#cut-short">cut short</a>.</td></tr>
+<tr role="row"><td role="cell" class="strong" data-l="Case">Without streaming</td><td role="cell" data-l="What happens">The API sets no time limit. But the connection sends nothing until the whole answer is ready, and a connection that stays silent that long may be closed on its way to you.</td></tr>
+</tbody></table></div>
+<ul><li>Stream any request that can take more than a minute: long answers, large <code>max_tokens</code>, reasoning models.</li><li>Set your client&#39;s read timeout to at least <span class="num">300</span> seconds for streams. The SDK default of <span class="num">600</span> seconds is fine.</li><li>If your client gives up and retries, both attempts may be charged.</li></ul>
+
+</section>
+<section class="docs-sec" aria-labelledby="connections">
+<h2 id="connections">Connections</h2>
+
+<p>Connections can be kept open and reused for several requests. Reuse them: it saves the time of a new connection for each request.</p>
+
+</section>
+    </div>
+    <nav class="docs-pager" aria-label="Previous and next page">
+      <a class="docs-prev" href="/docs/errors/" rel="prev"><span class="docs-pager-label">Previous</span><span class="docs-pager-title">Errors</span></a><a class="docs-next" href="/docs/billing/" rel="next"><span class="docs-pager-label">Next</span><span class="docs-pager-title">Billing and credit</span></a>
+    </nav>
+  </main>
+</div>
+
+<footer class="footer">
+  <div class="wrap footer-row docs-footer-row">
+    <div class="footer-brand">
+      <a class="brand" href="/" data-brand><svg class="mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false"><rect class="mark-bar" x="2" y="10" width="13" height="8"/><rect class="mark-hl" x="17" y="3" width="9" height="22"/><rect class="mark-tick" x="20" y="3" width="3" height="22"/></svg><span>BlanceAI</span></a>
+      <p class="footer-note">© <span class="num" data-year>2026</span> <span data-brand-name>BlanceAI</span>.</p>
+    </div>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="/console/">Console</a>
+      <a href="/console/#/login">Sign in</a>
+      <a href="/docs/">Docs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/#faq">Questions</a>
+      <a href="/terms.html" data-link="terms">Terms</a>
+      <a href="/privacy.html" data-link="privacy">Privacy</a>
+      <a href="mailto:support@blanceai.com" data-contact>Contact</a>
+      <a href="#" data-link="status" hidden>Status</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
