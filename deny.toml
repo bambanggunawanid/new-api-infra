@@ -31,6 +31,10 @@ allow = [
     "Zlib",
 ]
 
+# Our own packages are private and have no licence field.
+[licenses.private]
+ignore = true
+
 [bans]
 multiple-versions = "allow"
 wildcards = "allow"
