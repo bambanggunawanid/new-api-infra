@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "xtask"]
+# The desktop app needs a newer Rust and a graphics library: it is a workspace of its own.
+exclude = ["crates/desktop"]
 
 [workspace.package]
 version = "0.1.0"

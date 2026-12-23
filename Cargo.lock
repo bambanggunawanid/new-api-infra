@@ -161,18 +161,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "blance-desktop"
-version = "0.1.0"
-dependencies = [
- "blance-client",
- "blance-common",
- "blance-markdown",
- "blance-money",
- "blance-shapes",
- "blance-tiles",
-]
-
-[[package]]
 name = "blance-e2e"
 version = "0.1.0"
 dependencies = [
