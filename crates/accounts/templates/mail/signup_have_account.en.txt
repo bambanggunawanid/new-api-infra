@@ -1,0 +1,11 @@
+Subject: You already have an account at {{ brand }}
+
+Somebody tried to sign up at {{ brand }} with this e-mail address. It already has an account, so no new one was created.
+
+If it was you, sign in: {{ site }}/login
+If you forgot your password: {{ site }}/forgot
+
+If it was not you, you do not have to do anything. Your account was not changed.
+
+{{ brand }}
+{{ site }}

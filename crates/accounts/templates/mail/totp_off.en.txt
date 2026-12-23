@@ -1,0 +1,11 @@
+Subject: Two-factor sign-in is off
+
+Two-factor sign-in was turned off for your {{ brand }} account on {{ at | date }} at {{ at | time }}. Now your password alone is enough to sign in.
+
+If you turned it off, you do not have to do anything. You can turn it on again: {{ site }}/app/account/2fa
+
+If this was not you, choose a new password now: {{ site }}/forgot
+Then look at your keys and pause the ones you do not trust: {{ site }}/app/keys
+
+{{ brand }}
+{{ site }}

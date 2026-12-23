@@ -1,0 +1,4 @@
+Subject: {{ provider }} is failing
+
+{{ failed }} of {{ requests }} requests failed in 5 minutes, mostly {{ mostly }}.
+Open: {{ ops }}/service/providers

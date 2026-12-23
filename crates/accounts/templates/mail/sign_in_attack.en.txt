@@ -1,0 +1,11 @@
+Subject: Somebody is trying to sign in to your account
+
+There were {{ tries }} wrong passwords for your {{ brand }} account, from browsers that have not signed in to it before. None of these tries got in.
+
+You can still sign in with a browser you have used before.
+
+If you use the same password for other sites, choose a new one: {{ site }}/forgot
+For more safety, turn on two-factor sign-in: {{ site }}/app/account/2fa
+
+{{ brand }}
+{{ site }}

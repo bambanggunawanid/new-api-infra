@@ -1,0 +1,11 @@
+Subject: Verifikasi dua langkah aktif
+
+Verifikasi dua langkah untuk akun {{ brand }} milikmu diaktifkan pada {{ at | date }} pukul {{ at | time }}. Mulai sekarang kamu butuh kata sandi dan kode dari aplikasi autentikator.
+
+Simpan kode pemulihanmu di tempat yang aman. Kamu membutuhkannya jika ponselmu hilang.
+
+Jika ini bukan kamu, buat kata sandi baru sekarang: {{ site }}/forgot
+Lalu periksa kunci-kuncimu dan jeda kunci yang tidak kamu percaya: {{ site }}/app/keys
+
+{{ brand }}
+{{ site }}

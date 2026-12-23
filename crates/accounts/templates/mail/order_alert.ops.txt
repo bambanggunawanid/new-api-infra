@@ -1,0 +1,5 @@
+Subject: Alert on payment {{ order_id }}
+
+{{ (amount_idr * 1000000) | rupiah }} by {{ provider }}. {{ alert }}
+Nothing was changed by itself. Look at the payment, then take credit back or clear the alert with a note.
+Open: {{ ops }}/money/{{ order_id }}

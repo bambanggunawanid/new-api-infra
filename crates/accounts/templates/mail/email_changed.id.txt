@@ -1,0 +1,14 @@
+Subject: Alamat e-mail akunmu sudah diganti
+
+Alamat e-mail akun {{ brand }} milikmu sekarang {{ new_masked }}. Mulai sekarang e-mail kami dikirim ke sana.
+
+Jika kamu yang menggantinya, kamu tidak perlu melakukan apa-apa.
+
+Jika bukan kamu, buka halaman ini dan konfirmasi di sana. Tautan berlaku 7 hari:
+
+{{ undo_link }}
+
+Setelah itu alamat ini berlaku lagi, dan kami mengakhiri semua sesi masuk dan memintamu membuat kata sandi baru. Kunci-kuncimu tetap berfungsi. Periksa kunci-kuncimu dan jeda kunci yang tidak kamu percaya.
+
+{{ brand }}
+{{ site }}

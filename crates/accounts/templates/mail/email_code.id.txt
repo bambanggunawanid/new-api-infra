@@ -1,0 +1,12 @@
+Subject: Kode untuk mengonfirmasi alamat e-mail ini
+
+Masukkan kode ini di halaman tempat kamu mengetik alamat ini:
+
+{{ code }}
+
+Kode ini berlaku satu kali, selama {{ minutes }} menit. Setelah itu, e-mail dari akun {{ brand }} milikmu dikirim ke alamat ini.
+
+Kami tidak pernah meminta kode ini lewat e-mail, chat, atau telepon. Jika kamu tidak tahu mengapa menerima kode ini, abaikan e-mail ini. Tanpa kode, tidak ada yang berubah.
+
+{{ brand }}
+{{ site }}

@@ -1,0 +1,12 @@
+Subject: Penting: datamu di {{ brand }}
+
+Kami wajib memberi tahu kamu tentang insiden keamanan yang menyangkut data pribadimu.
+
+{{ text }}
+
+Kami tidak pernah meminta kata sandi, kode, atau kunci lewat e-mail. Jika kamu menerima e-mail seperti itu, jangan dijawab.
+
+Jika ada pertanyaan, kirim e-mail ke {{ support }}.
+
+{{ brand }}
+{{ site }}

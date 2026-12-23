@@ -1,0 +1,632 @@
+# Every text of the landing page.
+#
+# Each string runs through the template engine before it is shown. All names are explained in names.toml beside this file.
+# Amounts that depend on a price are never written here. The page calculates them from the token counts below.
+#
+# A table under [variants.<name>] replaces the entries with the same path. In a list ([[...]]) the entry with the same
+# id is meant: [variants.payments_off.questions.pay] replaces the answer of the question "pay". When several variants
+# apply, the later one in this file wins: signed_in stands after signup_closed, because a visitor with a session does not
+# need a new account.
+
+updated = 2026-12-23
+
+[meta]
+title = "{{ brand }}: an API for AI models with a hard cap on every key"
+description = "One prepaid API for AI models, in rupiah. Every key has a cap that no request can pass, and every request shows its cost."
+image_alt = "An example API key with a cap of Rp 150.000"
+
+[buttons]
+get_key = "Get an API key"
+sign_in = "Sign in"
+create_account = "Create an account"
+add_credit = "Add credit"
+contact = "Contact us"
+copy_prompt = "Copy setup prompt"
+copy_code = "Copy"
+copied = "Copied"
+quickstart = "Read the quickstart"
+all_prices = "See all prices"
+
+[nav]
+skip = "Skip to content"
+cap = "The cap"
+receipt = "Cost per request"
+models = "Models and pricing"
+questions = "Questions"
+docs = "Docs"
+apps = "Apps"
+sign_in = "Sign in"
+
+[labels]
+example = "Example"
+example_key = "Example key"
+model = "Model"
+key = "Key"
+time = "Time"
+tokens_in = "Tokens in"
+tokens_out = "Tokens out"
+duration = "Duration"
+cost = "Cost"
+spent = "Spent"
+held = "Held"
+left = "Left"
+cap = "Cap"
+state = "State"
+
+# ── Opening ──────────────────────────────────────────────────────────────────────────────────────────────
+
+# The headline is the promise that the tests E05, E06 and E09 of the gate must prove. Publish this page after they pass.
+[hero]
+title = "No key can spend past its cap."
+text = "{{ brand }} is one prepaid API for AI models. You give every key a cap in rupiah. Before a request runs, the most it can cost is held. If that does not fit under the cap, the answer limit is lowered or the request is refused."
+primary = "Get an API key"
+secondary = "Copy setup prompt"
+note = "Prepaid credit. Prices and costs in rupiah."
+credit_link = "How to buy credit"
+example_note = "Example key with example figures."
+switch_label = "Show the example key at"
+
+[hero.key]
+name = "production-backend"
+shown = "sk-blc-9f2c••••a41d"
+cap_idr = 150000
+cap_label = "Cap, the amount you chose"
+
+[[hero.states]]
+id = "working"
+switch = "32%"
+word = "Working"
+spent_idr = 48200
+sentence = "Rp 101.800 is left. Requests are answered."
+
+[[hero.states]]
+id = "near_cap"
+switch = "94%"
+word = "Near its cap"
+spent_idr = 141300
+sentence = "Rp 8.700 is left. A request runs only if the most it can cost fits in that."
+
+[[hero.states]]
+id = "at_cap"
+switch = "Stopped"
+word = "Stopped at its cap"
+spent_idr = 149640
+sentence = "Rp 360 is left. The last request could have cost Rp 412, so it was refused. It cost nothing. Raise the cap and the key answers again."
+
+# ── Change two lines ─────────────────────────────────────────────────────────────────────────────────────
+
+[change]
+title = "Keep your code. Change two lines."
+text = "Set the address and the key. Requests in OpenAI's format and in Anthropic's format both work, with the official SDKs and with streaming."
+link = "Read the quickstart"
+link_to = "/docs/quickstart"
+copy_note = "Copies the new code without the old lines."
+
+# In "diff" the first character of a line says what it is: "-" old line, "+" new line, " " unchanged.
+
+[[change.tabs]]
+id = "python"
+label = "Python"
+language = "python"
+diff = '''
+ import os
+ from openai import OpenAI
+
+ client = OpenAI(
+-    base_url="https://api.openai.com/v1",
++    base_url="{{ api }}/v1",
+-    api_key=os.environ["OPENAI_API_KEY"],
++    api_key=os.environ["BLANCE_API_KEY"],
+ )
+'''
+
+[[change.tabs]]
+id = "node"
+label = "Node.js"
+language = "javascript"
+diff = '''
+ import OpenAI from "openai";
+
+ const client = new OpenAI({
+-  baseURL: "https://api.openai.com/v1",
++  baseURL: "{{ api }}/v1",
+-  apiKey: process.env.OPENAI_API_KEY,
++  apiKey: process.env.BLANCE_API_KEY,
+ });
+'''
+
+[[change.tabs]]
+id = "curl"
+label = "curl"
+language = "bash"
+diff = '''
+-curl https://api.openai.com/v1/chat/completions \
++curl {{ api }}/v1/chat/completions \
+-  -H "Authorization: Bearer $OPENAI_API_KEY" \
++  -H "Authorization: Bearer $BLANCE_API_KEY" \
+   -H "Content-Type: application/json" \
+   -d '{"model": "{{ sample.model }}", "messages": [{"role": "user", "content": "Hello"}]}'
+'''
+
+[[change.tabs]]
+id = "anthropic"
+label = "Anthropic SDK"
+language = "python"
+diff = '''
+ import os
+ import anthropic
+
+ client = anthropic.Anthropic(
++    base_url="{{ api }}",
+-    api_key=os.environ["ANTHROPIC_API_KEY"],
++    api_key=os.environ["BLANCE_API_KEY"],
+ )
+'''
+
+# The text behind "Copy setup prompt": the reader gives it to a coding assistant.
+[setup_prompt]
+text = """
+Use {{ brand }} as the API for this project. It accepts requests in OpenAI's format and in Anthropic's format.
+Read the API key from the environment variable BLANCE_API_KEY. Never write the key into a file of the project.
+OpenAI SDK: set the base URL to {{ api }}/v1.
+Anthropic SDK: set the base URL to {{ api }}, without /v1.
+The model IDs are listed at {{ api }}/v1/models. Ask me which one to use.
+Change nothing else, and keep streaming as it is.
+Do not retry 401, 402 or 403. Tell me what the error message says. 402 means that the cap of the key or the balance of the account does not cover the request.
+After 429, wait for the seconds in the header retry-after, then try again.
+The documentation is at {{ site }}/docs/.
+"""
+
+# ── The cap ──────────────────────────────────────────────────────────────────────────────────────────────
+
+[cap]
+title = "The key stops at the cap."
+text = "You set a cap when you create a key: one amount in total, or an amount for each day, week or month. Before a request goes out, the most it can cost is held from the key and from your balance. When the request ends, you pay its cost and the rest is returned."
+text_more = "Because the money is held first, neither the cap nor the balance can be passed. This is also true for a single large request and for many requests at the same time."
+list_label = "Three example keys"
+mark_80 = "80%"
+
+[[cap.keys]]
+name = "production-backend"
+shown = "sk-blc-9f2c••••a41d"
+cap_idr = 150000
+spent_idr = 48200
+period = "in total"
+state = "Working"
+sentence = "Requests are answered."
+
+[[cap.keys]]
+name = "staging"
+shown = "sk-blc-kq4C••••Mern"
+cap_idr = 50000
+spent_idr = 45650
+period = "a month"
+state = "Near its cap"
+sentence = "A long answer limit is lowered to what the key can still pay. A request that does not fit even then is refused."
+
+[[cap.keys]]
+name = "mobile-app-test"
+shown = "sk-blc-LIhi••••CvZ4"
+cap_idr = 25000
+spent_idr = 24790
+period = "a day"
+state = "Stopped at its cap"
+sentence = "Requests get 402 until 00:00 WIB, when the next day begins, or until you raise the cap."
+
+[[cap.facts]]
+id = "leak"
+title = "A leaked key costs at most its cap"
+text = "If a key gets out, or a program runs in a loop, the loss ends at the cap you chose. With a cap for each day, that is the most for one day. Your other keys keep working. Pause a leaked key at once."
+
+[[cap.facts]]
+id = "error"
+title = "The error names the reason"
+text = "402 with the code api_key_spend_limit_exceeded means the cap. 402 with credit_balance_exhausted means the balance. A refused request costs nothing."
+
+[[cap.facts]]
+id = "change"
+title = "You can change it at any time"
+text = "Raise or lower the cap, pause the key or delete it. The change counts from the next request."
+
+[[cap.facts]]
+id = "limits"
+title = "More limits for each key"
+text = "Allow only chosen models, only the addresses of your servers, or set a last day."
+
+# ── One request and its receipt ──────────────────────────────────────────────────────────────────────────
+
+[receipt]
+title = "Every request shows its cost."
+text = "The page Requests lists each request that ran, with its model, key, tokens, duration and cost. Refused requests are counted for each hour, with the reason. Open a request to see how the cost was worked out, what was held before it ran and what came back."
+list_label = "Example requests, newest first. The second one is open."
+open_title = "How the cost was worked out"
+input_line = "{{ tokens }} input tokens × {{ price }} per 1M"
+output_line = "{{ tokens }} output tokens × {{ price }} per 1M"
+cost_line = "Cost"
+held_title = "What happened to your credit"
+held_line = "Held before it ran"
+charged_line = "Cost"
+returned_line = "Returned"
+held_note = "Held is the most this request could cost: a high estimate of the input and the full answer limit."
+small_note = "Lists show whole rupiah. A request that cost less than one rupiah is listed as < Rp 1, never as Rp 0."
+refused_word = "not charged"
+
+# A refused row stands for one key, one reason and one hour; its time is that of the newest one. refused_word follows it.
+# held = input_bound × input price + answer_limit × output price. The cost comes from tokens_in and tokens_out.
+[[receipt.rows]]
+time = "14:32:07"
+model = "{{ sample.model }}"
+key = "production-backend"
+tokens_in = 1224
+tokens_out = 410
+duration = "1 s"
+
+[[receipt.rows]]
+time = "14:31:52"
+model = "{{ sample.model_large }}"
+key = "production-backend"
+tokens_in = 3906
+tokens_out = 1100
+input_bound = 15200
+answer_limit = 4096
+duration = "4 s"
+open = true
+
+[[receipt.rows]]
+time = "14:31:10"
+model = "{{ sample.model }}"
+key = "staging"
+tokens_in = 9640
+tokens_out = 512
+duration = "2 s"
+
+[[receipt.rows]]
+time = "14:30:26"
+model = "{{ sample.model_large }}"
+key = "mobile-app-test"
+refused = "Cap reached, 3 times, 14:02 to 14:30"
+
+[[receipt.rows]]
+time = "14:29:44"
+model = "{{ sample.model }}"
+key = "production-backend"
+tokens_in = 96
+tokens_out = 41
+duration = "< 1 s"
+
+# ── Models and prices ────────────────────────────────────────────────────────────────────────────────────
+
+[models]
+title = "Models and pricing"
+text = "You pay for the tokens a request uses, at the price of its model. Prices are in rupiah for one million tokens."
+search_label = "Search models"
+search_none = "No model with this name. Try a shorter word."
+column_input = "Input"
+column_cached = "Input read from the cache"
+column_output = "Output"
+cache_note = "Writing to the cache and very long prompts can have their own prices. The full list shows them."
+date_note = "Prices of {{ date }}."
+link = "See all prices"
+link_to = "/docs/models"
+
+[buys]
+title = "What Rp 100.000 buys"
+text = "Three examples at the prices above. Your token counts will differ."
+column_example = "Example"
+column_tokens = "Tokens in + out"
+column_each = "Cost of one"
+column_times = "For Rp 100.000"
+each = "about {{ each }}"
+
+[[buys.examples]]
+id = "chat"
+name = "Short chat reply"
+model = "{{ sample.model }}"
+tokens_in = 500
+tokens_out = 300
+times = "about {{ times }} replies"
+
+[[buys.examples]]
+id = "summary"
+name = "Summary of a long document"
+model = "{{ sample.model }}"
+tokens_in = 20000
+tokens_out = 800
+times = "about {{ times }} summaries"
+
+[[buys.examples]]
+id = "review"
+name = "Code review"
+model = "{{ sample.model_large }}"
+tokens_in = 4000
+tokens_out = 1200
+times = "about {{ times }} reviews"
+
+# ── Buying credit ────────────────────────────────────────────────────────────────────────────────────────
+
+[credit]
+title = "Add credit when you need it"
+text = "Pay with {{ ways }}. You pay exactly the amount you choose, and the same amount is added as credit. We pay the fees of the payment company."
+amounts = "Choose {{ pay.packs }}, or your own amount from {{ pay.min }} to {{ pay.max }}."
+amounts_crypto = "With crypto the smallest amount is {{ pay.crypto_min }}."
+after = "The credit is added when the payment is confirmed. The page Money shows the state of every payment."
+code = "You can also redeem a top-up code there."
+no_cash = "Credit is not paid out in cash, except where the law requires it. The terms have the details."
+no_cash_link = "/terms"
+action = "Add credit"
+
+# amounts_crypto is shown only with the line bank_and_crypto. For a visitor who can pay only with crypto, pay.min is already
+# the smallest amount for crypto.
+# The server takes the line that is true for this visitor. Crypto is never shown to a visitor who may not use it.
+[credit.ways]
+bank = "QRIS, bank transfer or an e-wallet"
+crypto = "crypto (USDT or USDC)"
+bank_and_crypto = "QRIS, bank transfer, an e-wallet or crypto (USDT or USDC)"
+
+# ── Three steps ──────────────────────────────────────────────────────────────────────────────────────────
+
+[steps]
+title = "Three steps to the first answer"
+action = "Create an account"
+
+[[steps.items]]
+id = "account"
+title = "Create an account"
+text = "Sign up with your e-mail address. We send you a code to confirm it."
+
+[[steps.items]]
+id = "key"
+title = "Add credit and create a key"
+text = "Pay with {{ ways }}. Then create a key and set its cap."
+
+[[steps.items]]
+id = "address"
+title = "Change the address"
+text = "Set the base URL to {{ api }}/v1, or to {{ api }} for the Anthropic SDK, and use your new key."
+
+[[steps.code]]
+id = "curl"
+label = "curl"
+language = "bash"
+code = '''
+curl {{ api }}/v1/chat/completions \
+  -H "Authorization: Bearer $BLANCE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "{{ sample.model }}",
+    "stream": true,
+    "messages": [{"role": "user", "content": "Hello"}]
+  }'
+'''
+
+[[steps.code]]
+id = "python"
+label = "Python"
+language = "python"
+code = '''
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="{{ api }}/v1",
+    api_key=os.environ["BLANCE_API_KEY"],
+)
+
+stream = client.chat.completions.create(
+    model="{{ sample.model }}",
+    messages=[{"role": "user", "content": "Hello"}],
+    stream=True,
+)
+for chunk in stream:
+    if chunk.choices:
+        print(chunk.choices[0].delta.content or "", end="")
+'''
+
+[[steps.code]]
+id = "node"
+label = "Node.js"
+language = "javascript"
+code = '''
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  baseURL: "{{ api }}/v1",
+  apiKey: process.env.BLANCE_API_KEY,
+});
+
+const stream = await client.chat.completions.create({
+  model: "{{ sample.model }}",
+  messages: [{ role: "user", content: "Hello" }],
+  stream: true,
+});
+for await (const chunk of stream) {
+  process.stdout.write(chunk.choices[0]?.delta?.content ?? "");
+}
+'''
+
+# ── Command line, desktop app, Telegram ──────────────────────────────────────────────────────────────────
+# "needs" names what must exist before the entry is shown: a released client, or a configured bot.
+
+[apps]
+title = "Also without code"
+text = "The same account and the same balance. Each program gets its own key with its own cap."
+
+[[apps.items]]
+id = "cli"
+needs = "cli"
+title = "Command line"
+text = "Ask a question, chat, see your balance and create keys in the terminal. The command blance setup connects tools such as Claude Code and Codex."
+link = "Install the command line"
+link_to = "/apps"
+
+[[apps.items]]
+id = "desktop"
+needs = "desktop"
+title = "Desktop app"
+text = "Chat with the models and see the cost of every answer. Your conversations stay on your computer."
+link = "Get the desktop app"
+link_to = "/apps"
+
+[[apps.items]]
+id = "telegram"
+needs = "telegram"
+title = "Telegram bot"
+text = "See your balance and your keys, pause a key, and get a notice when a key is near its cap."
+link = "How to connect Telegram"
+link_to = "/docs/telegram"
+
+# ── Twelve questions ─────────────────────────────────────────────────────────────────────────────────────
+
+[questions_head]
+title = "Questions"
+text = "If yours is not here, write to {{ support }}."
+
+[[questions]]
+id = "pay"
+question = "How do I pay?"
+answer = "You add credit first, and each request is paid from it. Add credit on the page Money, with {{ ways }}. There is no subscription and no invoice at the end of the month."
+
+[[questions]]
+id = "refund"
+question = "Can I get my money back?"
+answer = "Credit is not paid out in cash. If something went wrong with a payment, we put it right as credit on your account. Where the law requires that we return money, we do it by bank transfer. The [terms](/terms) have the details."
+
+[[questions]]
+id = "past_cap"
+question = "Can a key spend more than its cap?"
+answer = "No. Before a request goes out, the most it can cost is held from the key. If that does not fit under the cap, the request is refused, or its answer limit is lowered until it fits. The same rule protects your balance: it cannot go below zero."
+
+[[questions]]
+id = "at_cap"
+question = "What happens when a key reaches its cap?"
+answer = "New requests with this key get the error 402 and cost nothing. Your other keys keep working. Raise the cap and the key answers the next request. A cap for a day, a week or a month starts again by itself at 00:00 WIB."
+
+[[questions]]
+id = "held"
+question = "What does held mean?"
+answer = "Held money is set aside while a request runs, because its cost is known only at the end. When the request ends, you pay the cost and the rest is returned at once. If other running requests hold the credit that a new one needs, the new one gets 429 with the time to wait."
+
+[[questions]]
+id = "failed"
+question = "Do I pay for a request that fails?"
+answer = "Not if it fails before the answer begins. If the answer breaks off later, or your program disconnects, you pay for the input and for what was written until then. If our own server fails while your request runs, you pay nothing."
+
+[[questions]]
+id = "codes"
+question = "Why did my request return 401, 402, 403 or 429?"
+answer = "401: the key is wrong, deleted or expired. 402: the cap of the key or your balance does not cover the request. 403: the key is paused or stopped, or it may not use this model, from this address or in this country. 429: too many requests, or other running requests hold the credit. The message says which one it is, and the [error list](/docs/errors) has every code."
+
+[[questions]]
+id = "code"
+question = "Do I have to change my code?"
+answer = "Only the address and the key, if your model is in our [model list](/docs/models). If not, also the model ID. The API takes OpenAI's format (/v1/chat/completions, /v1/responses, /v1/embeddings) and Anthropic's format (/v1/messages), with streaming. Not every model answers on every endpoint; the list shows which. A field or tool that we do not offer gets a 400 that names it."
+
+[[questions]]
+id = "every_key"
+question = "Does every key need a cap?"
+answer = "Yes. There is no key without a cap. You choose the amount and whether it counts in total or for each day, week or month. You can change both later."
+
+[[questions]]
+id = "spent"
+question = "Where can I see what I spent?"
+answer = "In your account. Home shows your balance and what each key spends. Requests lists every request with its tokens and its cost. Money has a statement with every payment."
+
+[[questions]]
+id = "reveal"
+question = "Can I see a key again after I create it?"
+answer = "Yes. Open the key and select Reveal. We ask for your password or your sign-in code first. A deleted key cannot be shown again."
+
+[[questions]]
+id = "prompts"
+question = "Do you store my prompts?"
+answer = "No. We store the time, the model, the token counts and the cost of a request, but not its text and not the answer. The text goes to the maker of the model you chose, or to the company that runs the model for it. Some of them keep it for 30 days. The [privacy policy](/privacy) says more."
+
+# ── Closing and footer ───────────────────────────────────────────────────────────────────────────────────
+
+[closing]
+title = "Choose what a key may cost."
+text = "Create a key, set its cap, change two lines of code."
+action = "Get an API key"
+example_spent = "Rp 0 spent"
+example_cap = "Your cap goes here"
+
+[footer]
+# home is shown with a session, sign_in without one.
+home = "Your account"
+sign_in = "Sign in"
+pricing = "Pricing"
+quickstart = "Quickstart"
+docs = "Docs"
+apps = "Apps"
+questions = "Questions"
+terms = "Terms"
+privacy = "Privacy"
+contact = "Contact"
+status = "Status"
+copyright = "© 2026 {{ operator.company }}"
+
+# ── Variants ─────────────────────────────────────────────────────────────────────────────────────────────
+
+# New accounts are made by the team only. The buttons named "Sign in" lead to /login. "Request an account" leads to /signup,
+# which says in this state how to ask for one.
+[variants.signup_closed]
+[variants.signup_closed.buttons]
+get_key = "Sign in"
+create_account = "Request an account"
+[variants.signup_closed.hero]
+primary = "Sign in"
+note = "New accounts are created by our team at the moment. Write to {{ support }}."
+[variants.signup_closed.steps]
+action = "Request an account"
+[variants.signup_closed.steps.items.account]
+title = "Request an account"
+text = "New accounts are created by our team at the moment. Write to {{ support }}."
+[variants.signup_closed.closing]
+text = "New accounts are created by our team at the moment. Write to {{ support }}."
+action = "Request an account"
+
+# The visitor has a session. get_key and steps.action lead to /app/keys/new, sign_in to /app.
+[variants.signed_in]
+[variants.signed_in.buttons]
+get_key = "Create a key"
+sign_in = "Your account"
+create_account = "Create a key"
+[variants.signed_in.nav]
+sign_in = "Your account"
+[variants.signed_in.hero]
+primary = "Create a key"
+note = "Prepaid credit. Prices and costs in rupiah."
+[variants.signed_in.steps]
+title = "Two steps to the first answer"
+action = "Create a key"
+hide = ["account"]
+[variants.signed_in.closing]
+text = "Create a key, set its cap, change two lines of code."
+action = "Create a key"
+
+# No model is on sale. The price table, [buys] and the rows of [receipt] are left out.
+[variants.no_models]
+[variants.no_models.models]
+text = "No models are listed yet. When they are, this page shows each one with its price in rupiah."
+[variants.no_models.receipt]
+list_label = "The list is empty until models are on sale."
+[variants.no_models.change]
+text = "Set the address and the key. Requests in OpenAI's format and in Anthropic's format both work, with the official SDKs and with streaming. No models are listed yet, so requests are not answered today."
+
+# Nobody can pay online now, or this visitor cannot.
+[variants.payments_off]
+[variants.payments_off.buttons]
+add_credit = "Contact us to buy credit"
+[variants.payments_off.credit]
+title = "Contact us to buy credit"
+text = "Requests are paid from the credit on your account. Online payment is not available at the moment. Write to {{ support }} and we tell you how to buy credit."
+amounts = ""
+amounts_crypto = ""
+after = ""
+code = "If you have a top-up code, redeem it on the page Money."
+action = "Contact us to buy credit"
+[variants.payments_off.steps.items.key]
+title = "Buy credit and create a key"
+text = "Contact us to buy credit. Then create a key and set its cap."
+[variants.payments_off.questions.pay]
+answer = "You buy credit first, and each request is paid from it. Online payment is not available at the moment. Write to {{ support }}."

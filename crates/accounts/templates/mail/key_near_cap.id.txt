@@ -1,0 +1,11 @@
+Subject: Hampir mencapai batas: {{ key_name }}
+
+Kunci "{{ key_name }}" sudah memakai {{ spent_idr_micro | rupiah }} dari batas {{ cap_idr_micro | rupiah }}{% if cap_period == "day" %} per hari{% elif cap_period == "week" %} per minggu{% elif cap_period == "month" %} per bulan{% endif %}.
+
+Kunci ini tetap berfungsi sampai sisanya tidak cukup untuk satu permintaan. Setelah itu permintaan dengan kunci ini ditolak dan tidak dikenai biaya. {% if cap_period == "day" %}Pemakaian dihitung lagi dari nol pada pukul 00:00 WIB berikutnya.{% elif cap_period == "week" %}Pemakaian dihitung lagi dari nol pada hari Senin pukul 00:00 WIB.{% elif cap_period == "month" %}Pemakaian dihitung lagi dari nol pada tanggal 1 bulan depan pukul 00:00 WIB.{% else %}Batas ini menghitung semua pemakaian sejak kunci dibuat, jadi hitungannya tidak kembali ke nol.{% endif %}
+
+Naikkan batasnya: {{ site }}/app/keys/{{ key_id }}
+Pemberitahuan ini bisa diubah atau dimatikan: {{ site }}/app/account/notices
+
+{{ brand }}
+{{ site }}

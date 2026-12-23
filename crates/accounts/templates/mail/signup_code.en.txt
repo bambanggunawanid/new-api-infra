@@ -1,0 +1,12 @@
+Subject: Your code for signing up at {{ brand }}
+
+Enter this code on the sign-up page:
+
+{{ code }}
+
+It works once, for {{ minutes }} minutes.
+
+We never ask for this code by e-mail, chat or phone. If you did not sign up at {{ brand }}, you can ignore this e-mail. Without the code no account is created.
+
+{{ brand }}
+{{ site }}

@@ -1,0 +1,11 @@
+Subject: Telegram terhubung ke akunmu
+
+Sebuah akun Telegram dihubungkan ke akun {{ brand }} milikmu pada {{ at | date }} pukul {{ at | time }}. Bot ini punya kunci sendiri. Bot bisa memakai paling banyak {{ cap_idr_micro | rupiah }}{% if cap_period == "day" %} per hari{% elif cap_period == "week" %} per minggu{% elif cap_period == "month" %} per bulan{% endif %} dari saldomu.
+
+Batas ini bisa diubah di halaman Keys: {{ site }}/app/keys
+
+Jika bukan kamu yang menghubungkannya, putuskan sekarang: {{ site }}/app/account/telegram
+Lalu buat kata sandi baru: {{ site }}/forgot
+
+{{ brand }}
+{{ site }}

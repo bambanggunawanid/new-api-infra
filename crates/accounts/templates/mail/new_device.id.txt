@@ -1,0 +1,16 @@
+Subject: Sebuah program terhubung ke akunmu
+
+Sebuah program dihubungkan ke akun {{ brand }} milikmu.
+
+Nama: {{ name }}
+Kapan: {{ at | date }}, {{ at | time }}
+Di mana: {{ place }}
+Batasnya: {{ allowance_idr_micro | rupiah }} untuk periode yang kamu pilih
+
+Jika ini kamu, kamu tidak perlu melakukan apa-apa.
+
+Jika ini bukan kamu, hapus sekarang: {{ site }}/app/account/devices
+Kunci-kunci yang dibuatnya juga ikut berhenti. Lalu buat kata sandi baru: {{ site }}/forgot
+
+{{ brand }}
+{{ site }}

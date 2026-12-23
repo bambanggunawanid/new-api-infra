@@ -1,0 +1,4 @@
+Subject: {{ provider }}: {{ percent }}% of the spend limit used
+
+We have used {{ percent }}% of our spend limit at {{ provider }}. At 100% its models stop for all customers.
+Raise the limit or add credit there. Open: {{ ops }}/service/providers

@@ -1,0 +1,12 @@
+Subject: Kami menghentikan kunci: {{ key_name }}
+
+Kami menghentikan kunci "{{ key_name }}" di akun {{ brand }} milikmu.
+
+Alasan: {{ reason }}
+
+Permintaan dengan kunci ini ditolak dan tidak dikenai biaya. Kunci lain tetap berfungsi, dan saldomu tidak berubah.
+
+Hanya tim kami yang bisa mengizinkan kunci ini lagi. Kirim e-mail ke {{ support }}. Jika programmu harus tetap berjalan sekarang, buat kunci baru: {{ site }}/app/keys/new
+
+{{ brand }}
+{{ site }}

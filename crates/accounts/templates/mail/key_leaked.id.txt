@@ -1,0 +1,14 @@
+Subject: Kunci ditemukan di tempat umum: {{ key_name }}
+
+Kunci "{{ key_name }}" di akun {{ brand }} milikmu ditemukan di tempat umum: {{ place }}
+
+Kami menghentikannya, supaya tidak ada yang bisa memakai kreditmu dengan kunci ini. Permintaan dengan kunci ini ditolak dan tidak dikenai biaya. Yang sudah terpakai sebelum itu tidak dikembalikan. Kunci ini tidak bisa melewati batasnya; batas per hari, minggu, atau bulan berlaku untuk setiap periode.
+
+Yang perlu kamu lakukan sekarang:
+1. Buat kunci baru dan pasang di programmu: {{ site }}/app/keys/new
+2. Hapus kunci lama: {{ site }}/app/keys/{{ key_id }}
+3. Hapus kunci itu dari tempat ditemukannya.
+4. Periksa apakah ada permintaan yang bukan milikmu: {{ site }}/app/requests?key={{ key_id }}
+
+{{ brand }}
+{{ site }}

@@ -1,0 +1,5 @@
+Subject: Payment needs a decision: {{ order_id }}
+
+{{ (amount_idr * 1000000) | rupiah }} by {{ provider }}. Reason: {{ reason }}
+No credit was added. The customer sees "Being checked".
+Decide: {{ ops }}/money/{{ order_id }}

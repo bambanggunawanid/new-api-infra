@@ -1,0 +1,11 @@
+Subject: Saldomu {{ balance_idr_micro | rupiah }}
+
+Saldo {{ brand }} milikmu {{ balance_idr_micro | rupiah }}. Ini di bawah angka untuk pemberitahuan ini.
+
+Permintaan ditolak jika saldo tidak cukup. Permintaan yang ditolak tidak dikenai biaya, dan saldo tidak bisa kurang dari nol.
+
+Tambah kredit: {{ site }}/app/money
+Pemberitahuan ini bisa diubah atau dimatikan: {{ site }}/app/account/notices
+
+{{ brand }}
+{{ site }}

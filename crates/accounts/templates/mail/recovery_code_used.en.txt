@@ -1,0 +1,14 @@
+Subject: A recovery code was used to sign in
+
+Somebody signed in to your {{ brand }} account with a recovery code. This code does not work again.{% if left == 1 %} 1 code is left.{% elif left > 1 %} {{ left }} codes are left.{% endif %}
+{% if left == 0 %}
+This was your last code. Make new codes now: {{ site }}/app/account/2fa
+Without a code and without your phone, only our support team can help you, and that takes 72 hours.
+{% elif left <= 3 %}
+Make new codes before you run out: {{ site }}/app/account/2fa
+{% endif %}
+If this was not you, choose a new password now: {{ site }}/forgot
+Then look at your keys and pause the ones you do not trust: {{ site }}/app/keys
+
+{{ brand }}
+{{ site }}

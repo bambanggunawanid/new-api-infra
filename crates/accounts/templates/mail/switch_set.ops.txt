@@ -1,0 +1,5 @@
+Subject: Switch set: {{ scope }}{% if target %} {{ target }}{% endif %}
+
+{{ by }} stopped {{ scope }}{% if target %} {{ target }}{% endif %}. Reason: {{ reason }}
+Requests that match are refused until the switch is lifted.
+Open: {{ ops }}/service/switches

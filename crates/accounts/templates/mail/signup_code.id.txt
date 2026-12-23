@@ -1,0 +1,12 @@
+Subject: Kode pendaftaranmu di {{ brand }}
+
+Masukkan kode ini di halaman pendaftaran:
+
+{{ code }}
+
+Kode ini berlaku satu kali, selama {{ minutes }} menit.
+
+Kami tidak pernah meminta kode ini lewat e-mail, chat, atau telepon. Jika kamu tidak mendaftar di {{ brand }}, abaikan e-mail ini. Tanpa kode, tidak ada akun yang dibuat.
+
+{{ brand }}
+{{ site }}

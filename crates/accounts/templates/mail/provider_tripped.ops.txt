@@ -1,0 +1,5 @@
+Subject: {{ provider }} refuses us
+
+{{ provider }} is switched off for customers. Reason: {{ reason }}
+Models that have no other provider answer 503 and cost nothing. A check runs every 60 seconds and switches the provider on again when it passes.
+Look at our key and our credit there. Open: {{ ops }}/service/providers

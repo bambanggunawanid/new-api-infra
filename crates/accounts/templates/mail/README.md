@@ -1,0 +1,20 @@
+# Texts of the e-mails
+
+One file for each kind in `blance_shapes::NoticeKind`: `<kind>.en.txt` and `<kind>.id.txt` for customers, `<kind>.ops.txt` for
+operators. The first line is the subject. After the blank line comes the text. The names are the fields of the kind, and:
+
+| Name | Prints |
+|---|---|
+| `brand`, `site`, `support` | as in `crates/site/content/names.toml` |
+| `ops` | `OPS_URL`, only in `.ops.txt` |
+
+| Filter | Takes | Prints |
+|---|---|---|
+| `rupiah` | micro-rupiah. A field in whole rupiah (`amount_idr`, `paid_in_idr`) is multiplied by 1.000.000 in the text. | `Rp 162.500` |
+| `date` | `Ms` | the day in the language of the mail: `23 Dec 2026`, `23 Des 2026` |
+| `time` | `Ms` | the time with the name of the zone: `14:32 WIB` |
+
+- Date and time are in the zone of the account, in `.ops.txt` in WIB.
+- `reason`, `answer`, `text` and `summary` are shown as the operator typed them. The form must say in which language the
+  customer reads.
+- The bot does not use these files. Some of them link to the page Money, and nothing in Telegram may lead to a payment.

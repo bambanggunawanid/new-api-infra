@@ -1,0 +1,14 @@
+Subject: Key found in public: {{ key_name }}
+
+The key "{{ key_name }}" of your {{ brand }} account was found in public: {{ place }}
+
+We stopped it, so that nobody can spend your credit with it. Requests with it are refused and cost nothing. What was spent before that is not returned. The key could never pass its cap; a cap for a day, a week or a month counts for each period.
+
+What to do now:
+1. Create a new key and put it into your program: {{ site }}/app/keys/new
+2. Delete the old key: {{ site }}/app/keys/{{ key_id }}
+3. Remove the key from the place where it was found.
+4. Look for requests that were not yours: {{ site }}/app/requests?key={{ key_id }}
+
+{{ brand }}
+{{ site }}

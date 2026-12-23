@@ -1,0 +1,12 @@
+Subject: Akunmu dibekukan sementara
+
+Akun {{ brand }} milikmu dibekukan sementara.
+
+Alasan: {{ reason }}
+
+Kamu tidak bisa masuk, dan permintaan dengan kunci-kuncimu ditolak. Permintaan itu tidak dikenai biaya. Saldomu tidak berubah.
+
+Untuk menyelesaikannya, kirim e-mail ke {{ support }}.
+
+{{ brand }}
+{{ site }}

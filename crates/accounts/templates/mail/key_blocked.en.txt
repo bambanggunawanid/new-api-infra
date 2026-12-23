@@ -1,0 +1,12 @@
+Subject: We stopped a key: {{ key_name }}
+
+We stopped the key "{{ key_name }}" of your {{ brand }} account.
+
+Reason: {{ reason }}
+
+Requests with this key are refused and cost nothing. Your other keys keep working, and your balance was not changed.
+
+Only our team can allow this key again. Write to {{ support }}. If your program must go on now, create a new key: {{ site }}/app/keys/new
+
+{{ brand }}
+{{ site }}

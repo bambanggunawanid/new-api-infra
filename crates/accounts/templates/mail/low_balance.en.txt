@@ -1,0 +1,11 @@
+Subject: Your balance is {{ balance_idr_micro | rupiah }}
+
+Your {{ brand }} balance is {{ balance_idr_micro | rupiah }}. This is below the level for this notice.
+
+Requests are refused when the balance cannot cover them. A refused request costs nothing, and the balance cannot go below zero.
+
+Add credit: {{ site }}/app/money
+You can change or turn off this notice: {{ site }}/app/account/notices
+
+{{ brand }}
+{{ site }}

@@ -1,0 +1,12 @@
+Subject: Important: your data at {{ brand }}
+
+We must tell you about a security incident that concerns your personal data.
+
+{{ text }}
+
+We never ask for your password, a code or a key by e-mail. If you get such an e-mail, do not answer it.
+
+Write to {{ support }} with every question.
+
+{{ brand }}
+{{ site }}

@@ -1,0 +1,4 @@
+Subject: {{ amount_idr_micro | rupiah }} not charged to customers today
+
+Requests cost {{ amount_idr_micro | rupiah }} more than was held for them. This is our loss; customers did not pay it. It is above the daily level.
+Look for a model whose input is estimated too low. Open: {{ ops }}/money/margin

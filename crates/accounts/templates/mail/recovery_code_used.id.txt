@@ -1,0 +1,14 @@
+Subject: Kode pemulihan dipakai untuk masuk
+
+Seseorang masuk ke akun {{ brand }} milikmu dengan kode pemulihan. Kode ini tidak berlaku lagi.{% if left > 0 %} Sisa kode: {{ left }}.{% endif %}
+{% if left == 0 %}
+Ini kode terakhirmu. Buat kode baru sekarang: {{ site }}/app/account/2fa
+Tanpa kode dan tanpa ponselmu, hanya tim dukungan kami yang bisa membantu, dan itu butuh waktu 72 jam.
+{% elif left <= 3 %}
+Buat kode baru sebelum habis: {{ site }}/app/account/2fa
+{% endif %}
+Jika ini bukan kamu, buat kata sandi baru sekarang: {{ site }}/forgot
+Lalu periksa kunci-kuncimu dan jeda kunci yang tidak kamu percaya: {{ site }}/app/keys
+
+{{ brand }}
+{{ site }}

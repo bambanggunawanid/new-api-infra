@@ -1,0 +1,11 @@
+Subject: Seseorang mencoba masuk ke akunmu
+
+Ada {{ tries }} percobaan dengan kata sandi salah untuk akun {{ brand }} milikmu, dari browser yang belum pernah dipakai untuk masuk ke akun ini. Tidak satu pun dari percobaan ini berhasil.
+
+Kamu tetap bisa masuk dengan browser yang pernah kamu pakai.
+
+Jika kata sandi ini juga kamu pakai di situs lain, buat yang baru: {{ site }}/forgot
+Supaya lebih aman, aktifkan verifikasi dua langkah: {{ site }}/app/account/2fa
+
+{{ brand }}
+{{ site }}

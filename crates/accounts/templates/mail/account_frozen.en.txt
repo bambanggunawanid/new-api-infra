@@ -1,0 +1,12 @@
+Subject: Your account is on hold
+
+Your {{ brand }} account is on hold.
+
+Reason: {{ reason }}
+
+You cannot sign in, and requests with your keys are refused. They cost nothing. Your balance stays as it is.
+
+To settle this, write to {{ support }}.
+
+{{ brand }}
+{{ site }}

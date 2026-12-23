@@ -1,0 +1,11 @@
+Subject: Kami sedang memeriksa pembayaranmu {{ order_id }}
+
+Pembayaranmu {{ order_id }} sebesar {{ (amount_idr * 1000000) | rupiah }} perlu diperiksa oleh tim kami. Sampai sekarang belum ada kredit yang ditambahkan.
+
+Kamu tidak perlu membayar lagi. Setelah pemeriksaan selesai, hasilnya ada di halaman pembayaran ini:
+{{ site }}/app/money/{{ order_id }}
+
+Jika ada pertanyaan, kirim e-mail ke {{ support }} dan sebutkan nomor pesanan {{ order_id }}.
+
+{{ brand }}
+{{ site }}

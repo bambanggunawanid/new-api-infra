@@ -1,0 +1,14 @@
+Subject: Our terms or privacy policy change on {{ from | date }}
+
+The terms or the privacy policy of {{ brand }} change on {{ from | date }}. In short:
+
+{{ summary }}
+
+Terms: {{ site }}/terms
+Privacy policy: {{ site }}/privacy
+
+If you agree, you do not have to do anything. If you do not agree, you can close your account before that day: {{ site }}/app/account/close
+Questions: {{ support }}
+
+{{ brand }}
+{{ site }}

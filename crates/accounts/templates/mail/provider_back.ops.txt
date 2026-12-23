@@ -1,0 +1,3 @@
+Subject: {{ provider }} works again
+
+{{ provider }} works again after {{ minutes }} {% if minutes == 1 %}minute{% else %}minutes{% endif %}.
