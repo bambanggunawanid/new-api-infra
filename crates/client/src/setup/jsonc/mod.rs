@@ -52,6 +52,13 @@ impl Jsonc {
         Ok(find(&root, path)?.map(|node| self.text[node.span.clone()].to_owned()))
     }
 
+    /// The names inside an object. None, when there is no such object.
+    pub fn names(&self, path: &[String]) -> Result<Vec<String>, SetupError> {
+        let root = self.root()?;
+        let members = find(&root, path)?.and_then(|node| node.members.as_ref());
+        Ok(members.into_iter().flatten().map(|member| member.key.clone()).collect())
+    }
+
     /// Sets an entry and makes the objects above it. Gives the path of the outermost object that was made.
     pub fn set(&mut self, path: &[String], value: &Value) -> Result<Option<Vec<String>>, SetupError> {
         let root = self.root()?;

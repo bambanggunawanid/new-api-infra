@@ -36,6 +36,12 @@ fn item(value: &Value) -> Item {
     }
 }
 
+/// Whether there is a value or a table of this name.
+pub(super) fn has(all: &DocumentMut, path: &[String]) -> bool {
+    let mut item = all.as_item();
+    path.iter().all(|name| item.get(name).map(|inner| item = inner).is_some())
+}
+
 /// The value without the comments around it.
 pub(super) fn get(all: &DocumentMut, path: &[String]) -> Option<String> {
     let mut item = all.as_item();

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/it/keys.rs
+expression: narrow
+---
+6 keys, 1 stopped, 1 near its cap
+
+   NAME                     LEFT  STATE
+B  batch-import           < Rp 1  ▼ At cap
+C  staging              Rp 3.749  ◆ Near cap
+A  production-backe…  Rp 109.536  ■ Working
+F  analytics-worker   Rp 163.000  □ Unused
+E  my-app              Rp 16.170  ■ Working
+D  mobile-app-test        Rp 391  ‖ Paused

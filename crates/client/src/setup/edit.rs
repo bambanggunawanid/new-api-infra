@@ -7,6 +7,7 @@ use super::diff::{DiffLine, diff};
 use super::files::settings_file;
 use super::jsonc::Jsonc;
 use super::note::{self, Copy, Entry, LARGEST, Note, sha256};
+use super::ours::{self, Ours, first_model};
 use super::tools::Change;
 use super::{Facts, Plan, SetupError, Tool, toml, yaml};
 use crate::files::{
@@ -14,8 +15,11 @@ use crate::files::{
 };
 use crate::places::{Places, System, Vars};
 
+/// Stands for a key that is made only when the customer has said yes.
+pub(super) const NEW_KEY: &str = "THE_NEW_KEY";
+
 /// The rights of everybody but the owner.
-const OTHERS: u32 = 0o077;
+pub(super) const OTHERS: u32 = 0o077;
 
 /// A change to the settings of a tool, worked out but not written.
 pub struct Edit {
@@ -34,6 +38,10 @@ pub struct Edit {
     note: Note,
     note_path: PathBuf,
     lock_path: PathBuf,
+    /// The key stands in the file itself.
+    pub holds_key: bool,
+    /// The one model that the tool gets, when it gets only one.
+    pub model: Option<String>,
 }
 
 impl std::fmt::Debug for Edit {
@@ -50,36 +58,18 @@ pub struct Applied {
     pub copy: Option<PathBuf>,
 }
 
-/// A file whose change was taken back.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TakenBack {
-    pub path: PathBuf,
-    /// For sentences: `~/.claude/settings.json`.
-    pub shown: String,
-    pub how: Undone,
+/// The key that [`Facts`] get before the real one exists. [`Edit::use_key`] puts the real one in its place.
+pub fn key_to_come() -> Secret<String> {
+    Secret::new(NEW_KEY.to_owned())
 }
 
-/// How a change was taken back.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Undone {
-    /// The file is as before, byte for byte.
-    Exactly,
-    /// There was no file before, so there is none now.
-    Deleted,
-    /// Somebody has changed the file since. Only our entries were taken out.
-    OurEntries {
-        /// Entries that say something else now, and stay.
-        left: Vec<String>,
-    },
-}
-
-fn lock_path(tool: Tool, places: &Places) -> PathBuf {
+pub(super) fn lock_path(tool: Tool, places: &Places) -> PathBuf {
     note::folder(places).join(format!("{}.lock", tool.id()))
 }
 
 pub(super) fn plan(
     tool: Tool,
-    change: Change,
+    change: &Change,
     facts: &Facts,
     vars: &Vars,
     places: &Places,
@@ -94,10 +84,21 @@ pub(super) fn plan(
         // The file is gone: this is a first time again.
         _ => None,
     };
+    let model = match change {
+        Change::Json(entries) | Change::Toml(entries) => first_model(entries),
+        Change::Yaml(fields) => fields.iter().find(|(name, _)| *name == "model").map(|(_, id)| id.clone()),
+    };
     // An earlier change of ours is taken out first, so a second run never stacks up.
     let base = match (&earlier, &old) {
         (Some(note), Some(old)) => note.take_out(tool, old)?.0,
-        _ => old.clone().unwrap_or_default(),
+        // Settings from another computer have entries of ours and no note.
+        (None, Some(old)) => match ours::look(tool, old, Some(&facts.api))? {
+            // The same entries, but in another place of the file, are as good.
+            Some(Ours::Entries(_)) if changed(change, old)?.0 == *old => return Ok(Plan::Nothing(path)),
+            Some(ours) => ours::remove(tool, old, &ours)?,
+            None => old.clone(),
+        },
+        (_, None) => String::new(),
     };
     let (new, mut note) = changed(change, &base)?;
     if old.as_deref() == Some(new.as_str()) {
@@ -115,11 +116,10 @@ pub(super) fn plan(
         }
         note.earlier = Some(Box::new(earlier));
     }
+    let holds_key = new.contains(facts.key.expose().as_str());
     let mut warnings = warnings(tool, &base, vars);
-    if new.contains(facts.key.expose()) && others_can_read(&path) {
-        warnings.push(format!(
-            "Other users of this computer can read {shown} now. The key will stand in it, so it will be closed to them."
-        ));
+    if holds_key {
+        warnings.push(about_key(tool, &path, &shown));
     }
     Ok(Plan::Edit(Box::new(Edit {
         tool,
@@ -133,26 +133,28 @@ pub(super) fn plan(
         note_path: note::place(tool, &path, places),
         lock_path: lock_path(tool, places),
         path,
+        holds_key,
+        model,
     })))
 }
 
 /// The text with our entries, and what has to be remembered about them.
-fn changed(change: Change, base: &str) -> Result<(String, Note), SetupError> {
+fn changed(change: &Change, base: &str) -> Result<(String, Note), SetupError> {
     let mut note = Note::default();
     let new = match change {
         Change::Json(entries) => {
             let mut all = Jsonc::parse(base)?;
             for (at, value) in entries {
-                let before = all.get(&at)?;
-                note.made.extend(all.set(&at, &value)?);
-                let now = all.get(&at)?.unwrap_or_default();
-                note.entries.push(Entry { path: at, old: before, new: now });
+                let before = all.get(at)?;
+                note.made.extend(all.set(at, value)?);
+                let now = all.get(at)?.unwrap_or_default();
+                note.entries.push(Entry { path: at.clone(), old: before, new: now });
             }
             all.into_text()
         }
         Change::Toml(entries) => {
             let mut all = toml::parse(base)?;
-            for (at, value) in &entries {
+            for (at, value) in entries {
                 note.entries.push(Entry { path: at.clone(), old: toml::get(&all, at), new: String::new() });
                 note.made.extend(toml::set(&mut all, at, value)?);
             }
@@ -162,7 +164,7 @@ fn changed(change: Change, base: &str) -> Result<(String, Note), SetupError> {
             toml::text(&all, base)
         }
         Change::Yaml(fields) => {
-            let (new, block) = yaml::add(base, &fields)?;
+            let (new, block) = yaml::add(base, fields)?;
             note.block = Some(block);
             new
         }
@@ -170,7 +172,7 @@ fn changed(change: Change, base: &str) -> Result<(String, Note), SetupError> {
     Ok((new, note))
 }
 
-fn rights_of(path: &Path) -> Option<fs::Permissions> {
+pub(super) fn rights_of(path: &Path) -> Option<fs::Permissions> {
     fs::metadata(path).ok().map(|meta| meta.permissions())
 }
 
@@ -178,7 +180,7 @@ fn others_can_read(path: &Path) -> bool {
     rights_of(path).as_ref().and_then(mode_of).is_some_and(|mode| mode & OTHERS != 0)
 }
 
-fn read_text(path: &Path, shown: &str) -> Result<Option<String>, SetupError> {
+pub(super) fn read_text(path: &Path, shown: &str) -> Result<Option<String>, SetupError> {
     let raw = match read_at_most(path, LARGEST) {
         Ok(Some(raw)) => raw,
         Ok(None) => return Ok(None),
@@ -190,8 +192,19 @@ fn read_text(path: &Path, shown: &str) -> Result<Option<String>, SetupError> {
     String::from_utf8(raw).map(Some).map_err(|_| SetupError::NotReadable(shown.to_owned()))
 }
 
-fn trouble(shown: &str, error: &std::io::Error) -> SetupError {
+pub(super) fn trouble(shown: &str, error: &std::io::Error) -> SetupError {
     SetupError::Files { path: shown.to_owned(), why: crate::one_line(&error.to_string()) }
+}
+
+/// What the customer should know about a key that will stand in the settings.
+fn about_key(tool: Tool, path: &Path, shown: &str) -> String {
+    if others_can_read(path) {
+        return format!(
+            "Other users of this computer can read {shown} now. The key will stand in it, so it will be closed to them."
+        );
+    }
+    let private = if cfg!(unix) { " Only you can read the file." } else { "" };
+    format!("{} reads the key only from this file, so the key will stand in it.{private}", tool.name())
 }
 
 /// Things that would keep the change from working.
@@ -222,6 +235,17 @@ impl Edit {
         diff(self.old.as_deref().unwrap_or_default(), &self.new)
     }
 
+    /// Puts the key that was made for the tool in the place of [`key_to_come`].
+    pub fn use_key(&mut self, key: Secret<String>) {
+        if self.holds_key && self.secret.expose() == NEW_KEY {
+            let written = yaml::scalar(key.expose());
+            self.new = self.new.replace(NEW_KEY, &written);
+            self.note.block = self.note.block.take().map(|block| block.replace(NEW_KEY, &written));
+            self.note.after = sha256(&self.new);
+        }
+        self.secret = key;
+    }
+
     /// Writes the change. A dated copy of the old file is made first, beside it.
     ///
     /// # Errors
@@ -234,7 +258,7 @@ impl Edit {
             return Err(SetupError::ChangedMeanwhile(self.shown));
         }
         let mut rights = rights_of(&self.path);
-        if self.new.contains(self.secret.expose())
+        if self.holds_key
             && let Some(open) = &rights
             && let Some(mode) = mode_of(open).filter(|mode| mode & OTHERS != 0)
         {
@@ -263,7 +287,7 @@ impl Edit {
 
 /// `settings.json.before-blance-20261223-140000`, never written over. Settings can hold keys of others, so only the owner
 /// may read it.
-fn make_copy(path: &Path, text: &str, now: Ms) -> std::io::Result<PathBuf> {
+pub(super) fn make_copy(path: &Path, text: &str, now: Ms) -> std::io::Result<PathBuf> {
     use std::io::Write;
     let at = Zone::jakarta().civil(now);
     let name = path.file_name().unwrap_or_default().to_string_lossy();
@@ -287,66 +311,4 @@ fn make_copy(path: &Path, text: &str, now: Ms) -> std::io::Result<PathBuf> {
         return Ok(copy);
     }
     Err(std::io::ErrorKind::AlreadyExists.into())
-}
-
-/// Takes back what [`Edit::apply`] did, in every settings file of the tool that was changed here.
-///
-/// # Errors
-/// The tool was not set up here, or a file of it cannot be understood or written. The other files are done then.
-pub fn undo(tool: Tool, places: &Places) -> Result<Vec<TakenBack>, SetupError> {
-    let lock = lock_path(tool, places);
-    let _lock = Lock::take(&lock).map_err(|e| trouble(&places.short(&lock), &e))?;
-    let notes = note::all(tool, places);
-    if notes.is_empty() {
-        return Err(SetupError::NotSetUp(tool.name()));
-    }
-    let mut done = Vec::with_capacity(notes.len());
-    let mut failed = None;
-    for (note_path, note) in notes {
-        let (path, shown) = (note.path.clone(), places.short(&note.path));
-        let how = take_back(tool, note, &shown)
-            .and_then(|how| fs::remove_file(&note_path).map(|()| how).map_err(|e| trouble(&shown, &e)));
-        match how {
-            Ok(how) => done.push(TakenBack { path, shown, how }),
-            Err(error) => failed = failed.or(Some(error)),
-        }
-    }
-    failed.map_or(Ok(done), Err)
-}
-
-fn take_back(tool: Tool, note: Note, shown: &str) -> Result<Undone, SetupError> {
-    let io = |error: std::io::Error| trouble(shown, &error);
-    // Somebody has deleted the file. That took our entries too.
-    let Some(now) = read_text(&note.path, shown)? else { return Ok(Undone::Deleted) };
-    let note = note.in_force(tool, &now);
-    let rights = rights_of(&note.path);
-    let write = |text: &str, give_back: bool| {
-        // The rights that we took away, if they are still as we left them.
-        let given = rights.as_ref().zip(note.mode).filter(|_| give_back);
-        let given = given.filter(|(now, mode)| mode_of(now) == Some(mode & !OTHERS));
-        let given = given.map(|(now, mode)| with_mode(now, mode));
-        replace(&note.path, text.as_bytes(), given.as_ref().or(rights.as_ref())).map_err(io)
-    };
-    if sha256(&now) == note.after {
-        match note.before.as_ref().map(Copy::text) {
-            None => {
-                fs::remove_file(&note.path).map_err(io)?;
-                return Ok(Undone::Deleted);
-            }
-            Some(Some(old)) => {
-                write(&old, true)?;
-                return Ok(Undone::Exactly);
-            }
-            // The copy is gone or was changed.
-            Some(None) => {}
-        }
-    } else if note.before.as_ref().is_some_and(|copy| copy.sha256 == sha256(&now)) {
-        // Cut off before the file was written, or taken back by hand.
-        return Ok(Undone::Exactly);
-    }
-    let (new, left) = note.take_out(tool, &now)?;
-    if new != now || note.mode.is_some() {
-        write(&new, left.is_empty())?;
-    }
-    Ok(Undone::OurEntries { left })
 }

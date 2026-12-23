@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/it/keys.rs
+expression: "person.run(\"keys\").await.good()"
+---
+6 keys, 1 stopped, 1 near its cap
+
+   NAME                STATE                      SPENT  CAP                  LAST USED
+B  batch-import        ▼ Stopped at its cap   Rp 48.900  Rp 48.900 in total   yesterday 21:39
+C  staging             ◆ Near its cap         Rp 28.451  Rp 32.600 in total   today 16:54
+A  production-backend  ■ Working             Rp 295.484  Rp 407.500 in total  today 16:54
+F  analytics-worker    □ Not used yet              Rp 0  Rp 163.000 in total
+E  my-app              ■ Working                 Rp 130  Rp 16.300 in total   12 Dec 20:14
+D  mobile-app-test     ‖ Paused                Rp 7.759  Rp 8.150 in total    18 Dec 14:50

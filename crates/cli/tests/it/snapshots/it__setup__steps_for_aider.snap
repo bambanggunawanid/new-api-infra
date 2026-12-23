@@ -1,0 +1,12 @@
+---
+source: crates/cli/tests/it/setup.rs
+expression: "person.run(\"setup aider\").await.good().replace(&port, \"PORT\")"
+---
+Aider
+Set these variables, then start Aider with this model.
+
+  export OPENAI_API_BASE="http://127.0.0.1:PORT/v1"
+  export OPENAI_API_KEY="YOUR_API_KEY"
+  aider --model openai/claude-haiku-5-5
+
+Print the key: blance token aider

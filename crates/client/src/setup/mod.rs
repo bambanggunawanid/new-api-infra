@@ -10,20 +10,23 @@ mod files;
 mod jsonc;
 mod launch;
 mod note;
+mod ours;
 mod shell;
 mod steps;
 mod toml;
 mod tools;
+mod undo;
 mod yaml;
 
 use std::path::PathBuf;
 
 pub use diff::{DiffLine, Side};
-pub use edit::{Applied, Edit, TakenBack, Undone, undo};
+pub use edit::{Applied, Edit, key_to_come};
 pub use facts::{Facts, Picks};
 pub use files::{Found, find, find_program};
-pub use launch::{Launch, launch};
-pub use steps::Steps;
+pub use launch::{Launch, launch, program_to_start};
+pub use steps::{Missing, Steps, missing};
+pub use undo::{TakenBack, Undone, undo};
 
 use crate::places::{Places, Vars};
 
@@ -105,6 +108,11 @@ impl Tool {
     pub const fn has_file(self) -> bool {
         matches!(self, Self::ClaudeCode | Self::Codex | Self::OpenCode | Self::Zed | Self::Continue)
     }
+
+    /// Whether [`launch`] can start this tool.
+    pub const fn can_start(self) -> bool {
+        matches!(self, Self::ClaudeCode | Self::Codex | Self::Aider)
+    }
 }
 
 /// What setting up a tool means.
@@ -137,12 +145,15 @@ pub enum SetupError {
     Files { path: String, why: String },
     #[error("The folder {0} has a character that a command line would read as a command. Move the program first.")]
     OddFolder(String),
-    #[error("{0} was not set up here, so there is nothing to take back.")]
+    #[error("{0} has no settings from here, so there is nothing to take back.")]
     NotSetUp(&'static str),
     #[error("No model that is offered to you works with {0}.")]
     NoModel(&'static str),
-    #[error("{0} cannot be started from here. Use `blance setup {1}`.")]
-    CannotStart(&'static str, &'static str),
+    /// `blance run` has no way to give our settings to this tool.
+    #[error("{0} cannot be started from here.")]
+    CannotStart(&'static str),
+    #[error("{0} was not found on this computer.")]
+    NotInstalled(&'static str),
 }
 
 /// Works out what setting up a tool would change. Nothing is written.
@@ -151,7 +162,7 @@ pub enum SetupError {
 /// The settings cannot be read or understood, or no model fits.
 pub fn plan(tool: Tool, facts: &Facts, vars: &Vars, places: &Places) -> Result<Plan, SetupError> {
     match tools::entries(tool, facts)? {
-        Some(change) => edit::plan(tool, change, facts, vars, places),
+        Some(change) => edit::plan(tool, &change, facts, vars, places),
         None => Ok(Plan::Steps(steps::steps(tool, facts)?)),
     }
 }

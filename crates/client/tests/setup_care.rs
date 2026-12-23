@@ -11,7 +11,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use blance_client::places::Vars;
-use blance_client::setup::{Plan, Tool, Undone, undo};
+use blance_client::setup::{Plan, Tool, Undone};
 use blance_shapes::Endpoint::{Chat, Messages};
 use common::bench::Bench;
 use common::facts::{KEY, card};
@@ -60,7 +60,7 @@ fn after_taking_back_no_key_of_ours_is_left() {
     bench.set_up(Tool::Continue);
     bench.facts.key = secret(SECOND_KEY);
     bench.set_up(Tool::Continue);
-    undo(Tool::Continue, &bench.places).unwrap();
+    bench.undo_all(Tool::Continue).unwrap();
     let left = holding(bench.dir.path(), "sk-blc-");
     assert!(left.is_empty(), "keys are still in {left:?}");
 }
@@ -139,7 +139,7 @@ fn a_second_folder_of_a_tool_does_not_make_us_forget_the_first() {
     bench.vars = Vars::from_pairs([("HOME", home.to_str().unwrap()), ("CLAUDE_CONFIG_DIR", work.to_str().unwrap())]);
     bench.set_up(Tool::ClaudeCode);
     let mut said = Vec::new();
-    while let Ok(how) = undo(Tool::ClaudeCode, &bench.places) {
+    while let Ok(how) = bench.undo_all(Tool::ClaudeCode) {
         said.push(how);
     }
     let left = fs::read_to_string(&first).unwrap();
@@ -161,10 +161,10 @@ fn a_second_setup_that_was_cut_off_can_still_be_taken_back() {
         bench.facts.api = "https://api2.example.com".into();
         bench.set_up(tool);
         fs::write(&path, &first).unwrap();
-        let said = undo(tool, &bench.places);
+        let said = bench.undo_all(tool);
         let now = fs::read_to_string(&path).unwrap();
         if now.contains("api.example.com") || now.contains(KEY) {
-            let again = undo(tool, &bench.places).map_err(|e| e.to_string());
+            let again = bench.undo_all(tool).map_err(|e| e.to_string());
             left.push(format!("{said:?}, then {again:?}:\n{}", now.replace(KEY, "THE-KEY")));
         }
     }
@@ -181,7 +181,7 @@ fn an_entry_of_the_customer_on_our_line_is_not_taken_away() {
     let text = fs::read_to_string(&path).unwrap();
     assert!(text.contains(ours));
     fs::write(&path, text.replace(ours, &format!("{ours} /* mine */ \"hooks\": {{}}, /* keep */"))).unwrap();
-    let said = undo(Tool::ClaudeCode, &bench.places).unwrap();
+    let said = bench.undo_all(Tool::ClaudeCode).unwrap();
     let back = fs::read_to_string(&path).unwrap();
     assert!(back.contains("\"hooks\""), "{said:?}, and \"hooks\" is gone:\n{back}");
 }
@@ -410,7 +410,7 @@ fn settings_with_comments_anywhere_survive_a_setup_and_taking_back_after_a_chang
         // The customer adds one entry at the top, as people do.
         let changed = new.replacen('{', "{ \"added\": true, ", 1);
         fs::write(&path, &changed).unwrap();
-        let how = undo(Tool::ClaudeCode, &bench.places);
+        let how = bench.undo_all(Tool::ClaudeCode);
         let back = fs::read_to_string(&path).unwrap();
         let all = || format!("BEFORE\n{old}CHANGED\n{changed}BACK ({how:?})\n{back}");
         let mut wanted = before.clone();

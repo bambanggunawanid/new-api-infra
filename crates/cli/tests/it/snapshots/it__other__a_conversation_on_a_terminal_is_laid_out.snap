@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/it/other.rs
+expression: "person.run(&format!(\"history show {id}\")).await.good()"
+---
+Cara hemat?
+
+You  today 16:54
+Cara hemat?
+
+claude-haiku-5-5  today 16:54  Rp 6,00
+Tiga cara, dari termurah:
+
+1. Pakai prompt caching
+2. Pendekkan jawaban
+3. Pilih claude-haiku-5-5
+
+Model       Masuk
+──────  ─────────
+Haiku   Rp 16.300
+Sonnet  Rp 48.900
+
+  fn main() {
+      println!("halo"); // hemat
+  }
+
+Selesai.

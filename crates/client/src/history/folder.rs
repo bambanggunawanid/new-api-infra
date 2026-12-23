@@ -166,7 +166,9 @@ impl History {
     pub(super) fn files(&self) -> Result<Vec<(String, PathBuf, SystemTime)>, HistoryError> {
         let folder = match fs::read_dir(self.conversations()) {
             Ok(folder) => folder,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) if matches!(error.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory) => {
+                return Ok(Vec::new());
+            }
             Err(error) => return Err(error.into()),
         };
         let mut files = Vec::new();

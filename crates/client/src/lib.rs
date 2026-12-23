@@ -14,6 +14,7 @@ pub mod config;
 pub mod credentials;
 mod error;
 pub mod files;
+pub mod floor;
 pub mod history;
 mod http;
 mod inside;

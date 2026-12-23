@@ -56,9 +56,10 @@ impl Facts {
 }
 
 impl Picks {
-    /// Models that answer at this endpoint, in order. A model that is away for a moment still counts.
+    /// Models that answer at this endpoint, in order. A model that is away for a moment still counts, and one whose
+    /// endpoints nobody knows, because only a key is there.
     pub fn with(&self, endpoint: Endpoint) -> impl Iterator<Item = &ModelCard> {
-        self.models.iter().filter(move |m| m.endpoints.contains(&endpoint))
+        self.models.iter().filter(move |m| m.endpoints.is_empty() || m.endpoints.contains(&endpoint))
     }
 
     /// The model for a tool with one model: the wish, if it works there, else the first that does.
@@ -69,6 +70,15 @@ impl Picks {
             None => fitting.next(),
         };
         found.ok_or(SetupError::NoModel(tool.name()))
+    }
+
+    /// Codex is made for the models of OpenAI. Another one only when the customer names it.
+    pub(super) fn for_codex(&self) -> Result<&ModelCard, SetupError> {
+        if self.wished.is_some() {
+            return self.one(Endpoint::Responses, Tool::Codex);
+        }
+        let ours = |m: &&ModelCard| m.maker.eq_ignore_ascii_case("openai") || m.id.starts_with("gpt-");
+        self.with(Endpoint::Responses).find(ours).ok_or(SetupError::NoModel(Tool::Codex.name()))
     }
 
     /// The first model whose id names this family.

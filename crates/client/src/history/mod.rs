@@ -31,7 +31,7 @@ pub enum HistoryError {
     Missing(String),
     #[error("More than one conversation begins with {0}.")]
     Ambiguous(String),
-    #[error("Another program is writing in this conversation. Try again when its answer is finished.")]
+    #[error("This conversation is in use in another window.")]
     Busy,
     #[error("{0}")]
     ReadOnly(ReadOnly),

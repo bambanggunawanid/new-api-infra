@@ -15,7 +15,7 @@ pub(super) enum Change {
 }
 
 /// The largest answer that a tool may ask for when the balance is small.
-const SMALL_ANSWER: u64 = 16_000;
+pub(super) const SMALL_ANSWER: u64 = 16_000;
 
 pub(super) fn entries(tool: Tool, facts: &Facts) -> Result<Option<Change>, SetupError> {
     Ok(Some(match tool {
@@ -70,7 +70,7 @@ pub(super) fn claude_code(facts: &Facts) -> Result<Vec<(Vec<String>, Value)>, Se
 
 /// `~/.codex/config.toml`. It speaks only the Responses format.
 pub(super) fn codex(facts: &Facts) -> Result<Vec<(Vec<String>, Value)>, SetupError> {
-    let model = facts.picks.one(Endpoint::Responses, Tool::Codex)?;
+    let model = facts.picks.for_codex()?;
     let provider = |name: &str| path(&["model_providers", "blance", name]);
     let auth = |name: &str| path(&["model_providers", "blance", "auth", name]);
     Ok(vec![

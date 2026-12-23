@@ -5,6 +5,7 @@ use blance_money::Micros;
 use crate::colour::{self, Rgb, Theme, contrast, nearest_256, tone};
 use crate::floor::Floor;
 use crate::lay::Rect;
+use crate::pixel::pixel;
 use crate::shape::Tone;
 use crate::slot::Fill;
 use crate::strip::Strip;
@@ -18,6 +19,9 @@ pub enum Look {
     Signs,
     /// Two tiles per character as coloured half blocks. Only together with a legend, because colour stands alone here.
     Half,
+    /// Every tile two characters wide, drawn in half blocks, so that four of them close the key's figure. The floor of
+    /// the website for a terminal with colours. Only together with a legend.
+    Figures,
     /// Letters and punctuation from ASCII, for logs, old terminals and screen readers.
     Ascii,
 }
@@ -105,6 +109,8 @@ pub fn sign(fill: Fill, look: Look, theme: Theme) -> Cell {
     let ink = tone(Tone::Ink, None, Theme::Light);
     let (fore, back) = match fill {
         Fill::Gold | Fill::Loose => (tone(Tone::GoldEdge, None, theme), colour::GOLD),
+        // A half block has no room for gold and its frame, so the frame's colour stands for both. It is light on dark.
+        Fill::Held if look == Look::Half => (colour::GOLD, tone(Tone::Frame, None, theme)),
         // Gold inside an ink frame.
         Fill::Held => (colour::GOLD, ink),
         Fill::Stopped => (tone(Tone::StopPale, None, theme), tone(Tone::Stop, None, theme)),
@@ -121,9 +127,21 @@ pub fn sign(fill: Fill, look: Look, theme: Theme) -> Cell {
     Cell { glyph, fore: Some(fore), back: Some(back) }
 }
 
+/// A piece of one pattern, one line high, for the legend beside [`Look::Figures`].
+pub fn swatch(fill: Fill, columns: usize, theme: Theme) -> Grid {
+    // The middle of the figure says more than its edge.
+    let point = |x: usize, y: usize| Some(pixel(fill, x, y, theme));
+    let cells = (0..columns.min(80)).map(|x| Cell { glyph: '▀', fore: point(x, 1), back: point(x, 2) }).collect();
+    Grid { width: columns.min(80), cells }
+}
+
 /// The day strip above a floor made with [`crate::Place::terminal`], as wide as the floor.
 pub fn day_line(floor: &Floor) -> String {
-    let width = usize::try_from(floor.size().0).unwrap_or(0);
+    day_line_over(floor, usize::try_from(floor.size().0).unwrap_or(0))
+}
+
+/// [`day_line`] over a grid that is `width` characters wide, for [`Look::Figures`].
+pub fn day_line_over(floor: &Floor, width: usize) -> String {
     let mut line = vec![' '; width];
     for label in &floor.labels {
         let at = position(label.start, width);
@@ -155,6 +173,9 @@ pub fn bar(spent: Micros, held: Micros, cap: Micros, fill: Fill, width: u32, loo
 fn draw((width, height): (u32, u32), areas: &[(Fill, &[Rect])], look: Look, theme: Theme) -> Grid {
     let size = |n: u32| usize::try_from(n).unwrap_or(0);
     let (width, height) = (size(width), size(height));
+    if look == Look::Figures {
+        return figures(width, height, areas, theme);
+    }
     let mut tiles = vec![SPACE; width * height];
     for (fill, rects) in areas {
         let cell = sign(*fill, look, theme);
@@ -184,6 +205,25 @@ fn draw((width, height): (u32, u32), areas: &[(Fill, &[Rect])], look: Look, them
         }
     }
     Grid { width, cells }
+}
+
+/// Every tile is 2 by 2 points; a character shows two points, one above the other, which makes them square.
+fn figures(width: usize, height: usize, areas: &[(Fill, &[Rect])], theme: Theme) -> Grid {
+    let size = |n: u32| usize::try_from(n).unwrap_or(0);
+    let mut cells = vec![SPACE; width * 2 * height];
+    for (fill, rects) in areas.iter().filter(|(fill, _)| *fill != Fill::Empty) {
+        for r in *rects {
+            for (y, x) in
+                (size(r.y)..size(r.y + r.h)).flat_map(|y| (size(r.x) * 2..size(r.x + r.w) * 2).map(move |x| (y, x)))
+            {
+                if let Some(cell) = cells.get_mut(y * width * 2 + x) {
+                    let point = |y: usize| Some(pixel(*fill, x, y, theme));
+                    *cell = Cell { glyph: '▀', fore: point(y * 2), back: point(y * 2 + 1) };
+                }
+            }
+        }
+    }
+    Grid { width: width * 2, cells }
 }
 
 impl Grid {
@@ -248,6 +288,21 @@ mod tests {
                     }
                 }
                 assert!(!grid.lines(Depth::Plain).concat().contains('\u{1b}'));
+            }
+        }
+    }
+
+    #[test]
+    fn figures_are_two_characters_for_each_tile() {
+        let laid = Floor::lay(&sample(), &Place::terminal(40, 8));
+        for theme in Theme::BOTH {
+            let grid = floor(&laid, Look::Figures, theme);
+            let (letters, wide) = (floor(&laid, Look::Letters, theme), laid.size().0 as usize);
+            assert_eq!((grid.width, grid.cells.len()), (wide * 2, wide * 2 * 8));
+            assert!(day_line_over(&laid, grid.width).chars().count() <= grid.width);
+            for (at, cell) in grid.cells.iter().enumerate() {
+                let tile = letters.cells[at / (wide * 2) * wide + at % (wide * 2) / 2];
+                assert_eq!(cell.back.is_some(), tile.back.is_some(), "a figure where a tile lies: {at}");
             }
         }
     }

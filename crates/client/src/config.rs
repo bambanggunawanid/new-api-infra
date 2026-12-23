@@ -56,6 +56,8 @@ pub const NAMES: [&str; 5] = ["model", "theme", "save_history", "update_check", 
 pub enum ConfigError {
     #[error("{path} cannot be read: {why}.")]
     Unreadable { path: String, why: String },
+    #[error("{path} cannot be written: {why}.")]
+    Unwritable { path: String, why: String },
     /// The file stays as it is.
     #[error("{path} has a mistake in line {line}: {why}.")]
     Mistake { path: String, line: usize, why: String },
@@ -63,8 +65,9 @@ pub enum ConfigError {
     NoSuchName(String),
     #[error("{name} must be {wanted}.")]
     WrongValue { name: &'static str, wanted: &'static str },
-    #[error("BLANCE_BASE_URL is not usable: {0}.")]
-    WrongSite(#[source] blance_common::OriginError),
+    /// `place` says who named it: `--base-url` or `BLANCE_BASE_URL`.
+    #[error("{place} is not usable: {why}.")]
+    WrongSite { place: &'static str, why: blance_common::OriginError },
     #[error("No server is named.")]
     NoSite,
 }
@@ -101,7 +104,8 @@ impl Config {
     /// [`ConfigError::WrongSite`], [`ConfigError::NoSite`]
     pub fn site(&self, asked: Option<&str>) -> Result<Origin, ConfigError> {
         let text = asked.or_else(|| self.vars.get("BLANCE_BASE_URL")).or(USUAL_SITE).ok_or(ConfigError::NoSite)?;
-        Origin::parse(text).map_err(ConfigError::WrongSite)
+        let place = if asked.is_some() { "--base-url" } else { "BLANCE_BASE_URL" };
+        Origin::parse(text).map_err(|why| ConfigError::WrongSite { place, why })
     }
 
     /// The model: what was asked for, `BLANCE_MODEL`, or the file.
@@ -149,7 +153,7 @@ impl Config {
     /// The name or the value is wrong, or the file cannot be written.
     pub fn set(&mut self, name: &str, text: &str) -> Result<(), ConfigError> {
         let item = item_for(name, text)?;
-        let trouble = |error: &std::io::Error| ConfigError::Unreadable {
+        let trouble = |error: &std::io::Error| ConfigError::Unwritable {
             path: self.shown.clone(),
             why: crate::one_line(&error.to_string()),
         };
@@ -263,7 +267,10 @@ mod tests {
         assert_eq!(config.model(Some("asked")).as_deref(), Some("asked"));
         assert_eq!(config.site(None).unwrap().to_string(), "https://env.example");
         assert_eq!(config.site(Some("https://asked.example")).unwrap().to_string(), "https://asked.example");
-        assert!(matches!(config.site(Some("http://asked.example")), Err(ConfigError::WrongSite(_))));
+        assert!(matches!(
+            config.site(Some("http://asked.example")),
+            Err(ConfigError::WrongSite { place: "--base-url", .. })
+        ));
         assert_eq!(config.theme(), Theme::None);
     }
 
@@ -317,6 +324,25 @@ mod tests {
         for name in NAMES {
             assert!(config.get(name).is_ok(), "{name}");
         }
+    }
+
+    #[test]
+    fn without_a_home_folder_the_usual_settings_hold_and_nothing_can_be_written() {
+        let places = Places::nowhere();
+        let mut config = Config::open(&places, &Vars::default()).unwrap();
+        assert!(config.may_look_for_updates());
+        let error = config.set("model", "a").unwrap_err().to_string();
+        assert!(error.contains("cannot be written"), "{error}");
+        let clock = std::sync::Arc::new(blance_common::TestClock::default());
+        assert!(crate::history::History::new(&places, None, clock).list().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_wrong_address_is_reported_with_the_name_of_what_held_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = open(dir.path(), &[("BLANCE_BASE_URL", "foo")]).unwrap();
+        assert!(config.site(None).unwrap_err().to_string().starts_with("BLANCE_BASE_URL is not usable"));
+        assert!(config.site(Some("foo")).unwrap_err().to_string().starts_with("--base-url is not usable"));
     }
 
     #[test]

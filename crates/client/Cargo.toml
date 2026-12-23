@@ -11,6 +11,7 @@ blance-common.workspace = true
 blance-money.workspace = true
 blance-shapes.workspace = true
 blance-wire.workspace = true
+blance-tiles.workspace = true
 blance-markdown.workspace = true
 bytes.workspace = true
 data-encoding.workspace = true

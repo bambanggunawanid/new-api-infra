@@ -3,6 +3,8 @@ use std::sync::LazyLock;
 use blance_markdown::clean;
 use regex::{Captures, Regex};
 
+use super::edit::NEW_KEY;
+
 /// Lines around a change that are shown with it.
 const CONTEXT: usize = 2;
 /// Above this many pairs of lines the change is shown as one block.
@@ -69,8 +71,12 @@ static KEY: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"(?:sk-|blc_)
 fn masked(line: &str) -> String {
     let (Some(entry), Some(key)) = (&*SECRET_ENTRY, &*KEY) else { return "…".to_owned() };
     let line = entry.replace_all(line, |found: &Captures<'_>| {
-        // A key of a known form is masked below and keeps its beginning.
-        let value = if key.is_match(&found[2]) { &found[2] } else { "…" };
+        let value = match &found[2] {
+            NEW_KEY => "(the new key)",
+            // A key of a known form is masked below and keeps its beginning.
+            known if key.is_match(known) => known,
+            _ => "…",
+        };
         format!("{}{value}", &found[1])
     });
     key.replace_all(&line, |found: &Captures<'_>| format!("{}…", &found[0][..11])).into_owned()

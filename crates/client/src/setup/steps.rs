@@ -89,6 +89,39 @@ pub(super) fn steps(tool: Tool, facts: &Facts) -> Result<Steps, SetupError> {
     Ok(Steps { tool, steps, lines, key: facts.key.clone() })
 }
 
+/// What is still missing after the settings of a tool were written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Missing {
+    pub says: String,
+    /// A line for the shell.
+    pub line: String,
+}
+
+/// Tools that do not take the key from their settings. `service` is our name in them.
+pub fn missing(tool: Tool, service: &str) -> Option<Missing> {
+    let id = tool.id();
+    match tool {
+        // Not for the whole shell: there it would also pay for our own program, which then could not show costs.
+        Tool::OpenCode => Some(Missing {
+            says: "OpenCode still needs the key. It reads BLANCE_API_KEY when it starts, so start it like this:"
+                .to_owned(),
+            line: if cfg!(windows) {
+                format!("$env:BLANCE_API_KEY = (blance token {id}); opencode")
+            } else {
+                format!("BLANCE_API_KEY=\"$(blance token {id})\" opencode")
+            },
+        }),
+        Tool::Zed => Some(Missing {
+            says: format!(
+                "Zed still needs the key. In Zed, run \"agent: open settings\", open {service} under \"LLM Providers\" and \
+                 paste the key there. This prints it:"
+            ),
+            line: format!("blance token {id}"),
+        }),
+        _ => None,
+    }
+}
+
 /// One value in a line for the shell. Names of models come from the server.
 fn word(text: &str) -> String {
     shell::word(text, System::this())

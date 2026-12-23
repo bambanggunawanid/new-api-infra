@@ -1,8 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use super::Tool;
-use super::note;
-use crate::files::behind_links;
+use super::note::{self, LARGEST};
+use super::ours;
+use crate::files::{behind_links, read_at_most};
 use crate::places::{Places, System, Vars};
 
 /// What is known about a tool on this computer.
@@ -13,17 +14,33 @@ pub struct Found {
     pub installed: bool,
     /// The file that `blance setup` would change.
     pub settings: Option<PathBuf>,
-    /// We have changed this file, and nobody has taken that back.
+    /// Our entries are in that file, whoever wrote them there.
     pub set_up: bool,
 }
 
-/// Looks for a tool. Nothing is started and nothing is written.
-pub fn find(tool: Tool, vars: &Vars, places: &Places) -> Found {
+/// Looks for a tool. Nothing is started and nothing is written. `api` is our address for model requests, if it is known.
+pub fn find(tool: Tool, vars: &Vars, places: &Places, api: Option<&str>) -> Found {
     let settings = settings_file(tool, vars, &places.home, System::this());
     let folder = settings.as_ref().and_then(|path| path.parent()).is_some_and(Path::is_dir);
     let program = program_name(tool).is_some_and(|name| find_program(name, vars).is_some());
-    let set_up = settings.as_ref().is_some_and(|path| note::of(tool, &behind_links(path), places).is_some());
+    let set_up = settings.as_deref().is_some_and(|path| is_set_up(tool, path, places, api));
     Found { tool, installed: folder || program, settings, set_up }
+}
+
+/// The file decides. Our note only helps to recognise what is in it.
+fn is_set_up(tool: Tool, path: &Path, places: &Places, api: Option<&str>) -> bool {
+    let Ok(Some(raw)) = read_at_most(path, LARGEST) else { return false };
+    let Ok(text) = String::from_utf8(raw) else { return false };
+    if ours::look(tool, &text, api).is_ok_and(|found| found.is_some()) {
+        return true;
+    }
+    // These two cannot be recognised without our address.
+    matches!(tool, Tool::Zed | Tool::Continue)
+        && note::of(tool, &behind_links(path), places).is_some_and(|note| {
+            let note = note.in_force(tool, &text);
+            note.block.as_ref().is_some_and(|block| text.contains(block.as_str()))
+                || note.entries.iter().any(|entry| ours::still_says(tool, &text, &entry.path, &entry.new))
+        })
 }
 
 pub(super) const fn program_name(tool: Tool) -> Option<&'static str> {

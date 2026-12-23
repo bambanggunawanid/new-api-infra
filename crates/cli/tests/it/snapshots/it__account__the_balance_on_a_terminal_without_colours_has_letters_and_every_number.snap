@@ -1,0 +1,25 @@
+---
+source: crates/cli/tests/it/account.rs
+expression: ran.good()
+---
+Rp 202.268 left
+At this week’s pace it lasts to Wednesday 30 December.
+Rp 199.388 is free. Rp 2.880 is held by 3 running requests.
+
+Thu 17 to Tue 22    Today 24 Dec
+AACDAADDAAAABBBBAABBBBAA··························
+AADAAAAAAAAABBCCAABBBBAA··························
+AAAAAAAAAAAABBCAAABBBCAA··························
+AAAAAAAAAAAABBAAAABBCAAA························
+AAAAAAAAAABBBBAAAABBAAAC························
+AAAAAAAAAABBBBAAAABBAACC························
+AAAACCAAAABBBBAAAABBAA▣▣························
+CCAACCAAAABBBBAABBBBAA▣·························
+One tile is Rp 1.000.
+
+A  production-backend  Rp 119.920
+B  batch-import         Rp 48.900
+C  staging              Rp 15.243
+D  mobile-app-test       Rp 4.141
+▣  Held for now          Rp 2.880  by 3 running requests
+·  Free                Rp 199.388

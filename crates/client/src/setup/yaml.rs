@@ -12,7 +12,7 @@ fn item(fields: &[(&'static str, String)], indent: &str) -> String {
 }
 
 /// A text as YAML reads it. A JSON string is always valid YAML.
-fn scalar(text: &str) -> String {
+pub(super) fn scalar(text: &str) -> String {
     let first = text.bytes().next().is_some_and(|b| b.is_ascii_alphabetic());
     let plain = first
         && text.bytes().all(|b| b.is_ascii_alphanumeric() || b" ./_:-".contains(&b))
@@ -97,6 +97,21 @@ fn first_item_indent(rest: &str) -> Option<String> {
         };
     }
     Some("  ".to_owned())
+}
+
+/// The lines of an item as [`add`] writes them, with this address.
+pub(super) fn find(text: &str, address: &str) -> Option<String> {
+    const NAMES: [&str; 5] = ["name", "provider", "model", "apiBase", "apiKey"];
+    let lines: Vec<&str> = text.split_inclusive('\n').collect();
+    let fits = |item: &&[&str]| {
+        let named = item.iter().zip(NAMES).enumerate().all(|(at, (line, name))| {
+            let line = line.trim_start_matches(' ');
+            let line = if at == 0 { line.strip_prefix("- ").unwrap_or_default() } else { line };
+            line.strip_prefix(name).is_some_and(|rest| rest.starts_with(':'))
+        });
+        named && item[3].split_once(':').is_some_and(|(_, value)| value.trim().trim_matches('"') == address)
+    };
+    lines.windows(NAMES.len()).find(fits).map(|item| item.concat())
 }
 
 /// Takes the added lines out again. `false`: they are not there as they were written.

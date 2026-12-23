@@ -104,6 +104,12 @@ impl Places {
         Some(Self { home, config, data, state })
     }
 
+    /// For a server without a home folder: nothing can be read there and nothing can be written.
+    pub fn nowhere() -> Self {
+        let place = PathBuf::from("/dev/null").join(NAME);
+        Self { home: place.clone(), config: place.clone(), data: place.clone(), state: place }
+    }
+
     /// `~/…` for sentences.
     pub fn short(&self, path: &std::path::Path) -> String {
         crate::files::short_path(path, Some(&self.home))

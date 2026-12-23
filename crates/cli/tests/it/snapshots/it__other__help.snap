@@ -1,0 +1,72 @@
+---
+source: crates/cli/tests/it/other.rs
+expression: help
+---
+Ask AI models, and see what your account and your keys spend.
+
+Usage: blance <command> [options]
+
+Ask
+  ask          Ask one question and print the answer
+  chat         Talk with a model
+  history      Show, search, export and delete conversations on this computer
+  models       List the models with their prices
+  prices       Show the prices of one model
+
+Account
+  login        Sign in with the browser, or with a code from another device
+  logout       Sign out, and stop the key of this computer
+  whoami       Show who is signed in
+  balance      Show the balance and how long it lasts
+  usage        Show what was spent by day, model or key
+  requests     List the latest requests
+  request      Show one request with its arithmetic
+
+Keys
+  keys         List, create, change and delete keys
+
+Coding tools
+  setup        Set up a coding tool to use your credit
+  run          Start a coding tool with your credit, without changing its settings
+  token        Print the key of a coding tool, for the tool itself
+
+This program
+  config       Show or change the settings of this program
+  update       Install the newest version
+  doctor       Check the connection, the sign-in and the coding tools
+  completions  Print what a shell needs to complete commands, models and keys
+  man          Print the manual, or write all its pages into a folder
+
+Options for every command
+      --json              Print one JSON object for programs, and ask nothing
+  -q, --quiet             Print only the result
+      --no-color          Print without colours
+      --base-url <URL>    Use another site, for example https://example.com
+  -y, --yes               Answer every question with yes
+  -v, --verbose           Also print the numbers that support asks for
+
+Variables
+  BLANCE_API_KEY          a key that pays for questions, for servers and CI
+  BLANCE_TOKEN            a personal token that reads the account, for servers and CI
+  BLANCE_MODEL            the model when none is named
+  BLANCE_BASE_URL         another site
+  BLANCE_CONFIG_DIR       another folder for settings
+  BLANCE_NO_UPDATE_CHECK  do not look for a new version
+  NO_COLOR                no colours
+
+Exit codes
+  0    done
+  1    failed
+  2    wrong usage
+  3    the credit or a cap does not allow it
+  4    a sign-in is needed
+  5    the network, or the model's maker is away
+  130  stopped with Ctrl+C
+
+Examples
+  blance ask "What does this error mean?" < build.log
+  blance chat -m claude-sonnet-5-6
+  blance keys create my-app --cap 50.000
+  blance setup claude-code
+
+Every command explains itself: blance <command> --help

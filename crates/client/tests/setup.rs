@@ -8,8 +8,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use blance_client::places::Vars;
-use blance_client::setup::{Facts, Picks, Plan, SetupError, Side, Steps, Tool, Undone, find, launch, undo};
-use blance_shapes::Endpoint::Messages;
+use blance_client::setup::{
+    Facts, Missing, Picks, Plan, SetupError, Side, Steps, Tool, Undone, key_to_come, launch, missing,
+};
+use blance_shapes::Endpoint::{Messages, Responses};
 use common::bench::Bench;
 use common::facts::{KEY, card};
 use common::{Stand, http, secret};
@@ -65,12 +67,12 @@ fn each_tool_is_set_up_as_the_golden_file_says_and_taken_back_byte_for_byte() {
         check(&format!("{name}.after.{ending}"), &new);
         assert_eq!(fs::read_to_string(&copy).unwrap(), old);
         assert!(copy.to_str().unwrap().ends_with(".before-blance-20261223-140000"), "{copy:?}");
-        assert!(find(tool, &bench.vars, &bench.places).set_up);
+        assert!(bench.find(tool, true).set_up);
         assert!(matches!(bench.plan(tool).unwrap(), Plan::Nothing(same) if same == path), "{name}: a second run");
 
         assert_eq!(bench.undo(tool), Undone::Exactly);
         assert_eq!(fs::read_to_string(&path).unwrap(), old, "{name}");
-        assert!(matches!(undo(tool, &bench.places), Err(SetupError::NotSetUp(_))));
+        assert!(matches!(bench.undo_all(tool), Err(SetupError::NotSetUp(_))));
     }
 }
 
@@ -183,7 +185,7 @@ fn a_change_between_looking_and_writing_is_noticed() {
     fs::write(&path, "a = 2\n").unwrap();
     assert!(matches!(edit.apply(&bench.clock), Err(SetupError::ChangedMeanwhile(_))));
     assert_eq!(fs::read_to_string(&path).unwrap(), "a = 2\n");
-    assert!(!find(Tool::Codex, &bench.vars, &bench.places).set_up);
+    assert!(!bench.find(Tool::Codex, true).set_up);
 }
 
 #[cfg(unix)]
@@ -220,6 +222,122 @@ fn the_change_is_shown_without_the_key_and_other_keys_are_warned_about() {
     assert_eq!(edit.warnings.len(), 2);
     assert!(edit.warnings[0].contains("ANTHROPIC_API_KEY is set in your shell"));
     assert!(edit.warnings[1].contains("ANTHROPIC_AUTH_TOKEN stands in this file"));
+}
+
+#[test]
+fn settings_from_another_computer_are_recognised_set_up_once_and_taken_back() {
+    for (tool, name, ending) in FILES {
+        let bench = Bench::new();
+        let (path, old) = before(&bench, tool, name, ending);
+        bench.set_up(tool);
+        bench.forget_the_notes();
+        let ours = fs::read_to_string(&path).unwrap();
+        assert!(bench.find(tool, true).set_up, "{name}");
+        assert!(matches!(bench.plan(tool).unwrap(), Plan::Nothing(_)), "{name}: it says all that is needed");
+        let Undone::Recognised { copy } = bench.undo(tool) else { panic!("{name}") };
+        let kept = fs::read_to_string(copy).unwrap();
+        assert_eq!(kept, ours.replace(KEY, "YOUR_API_KEY"), "{name}: no key of ours stays behind");
+        let left = fs::read_to_string(&path).unwrap();
+        assert!(!left.contains("api.example.com") && !left.contains("blance"), "{name}: {left}");
+        assert!(!bench.find(tool, true).set_up);
+        assert!(matches!(bench.undo_all(tool), Err(SetupError::NotSetUp(_))));
+        if !matches!(tool, Tool::Codex | Tool::ClaudeCode) {
+            assert_eq!(left, old, "{name}: nothing else was touched");
+        }
+    }
+}
+
+#[test]
+fn new_settings_over_those_of_another_computer_can_be_taken_back() {
+    for (tool, name, ending) in FILES {
+        let mut bench = Bench::new();
+        let (path, _) = before(&bench, tool, name, ending);
+        bench.set_up(tool);
+        bench.forget_the_notes();
+        bench.facts.picks.wished = Some(if tool == Tool::Codex { "gpt-6" } else { "claude-haiku-4-5" }.into());
+        bench.facts.program = "/usr/bin/blance".into();
+        bench.facts.small_balance = true;
+        match bench.plan(tool).unwrap() {
+            Plan::Edit(edit) => _ = edit.apply(&bench.clock).unwrap(),
+            // Its settings name neither a model nor our program.
+            other => assert!(matches!(other, Plan::Nothing(_)) && tool == Tool::OpenCode, "{name}: {other:?}"),
+        }
+        bench.undo(tool);
+        let left = fs::read_to_string(&path).unwrap();
+        assert!(!left.contains("api.example.com") && !left.contains("blance"), "{name}: {left}");
+    }
+}
+
+#[test]
+fn a_tool_that_wrote_its_file_anew_is_not_set_up_any_more() {
+    for (tool, _, ending) in FILES {
+        let bench = Bench::new();
+        bench.set_up(tool);
+        assert!(bench.find(tool, false).set_up, "{ending}: our note helps without an address");
+        fs::write(bench.settings(tool), if ending.starts_with("json") { "{}\n" } else { "" }).unwrap();
+        assert!(!bench.find(tool, true).set_up);
+        assert!(!bench.find(tool, false).set_up);
+    }
+}
+
+#[test]
+fn the_address_of_somebody_else_is_not_ours() {
+    let bench = Bench::new();
+    for (tool, text) in [
+        (
+            Tool::ClaudeCode,
+            "{\"apiKeyHelper\": \"other token\", \"env\": {\"ANTHROPIC_BASE_URL\": \"https://x.example\"}}",
+        ),
+        (Tool::Zed, "{\"language_models\": {\"anthropic_compatible\": {\"X\": {\"api_url\": \"https://x.example\"}}}}"),
+        (Tool::Codex, "model_provider = \"x\"\n[model_providers.x]\nname = \"X\"\n"),
+        (
+            Tool::Continue,
+            "models:\n  - name: a\n    provider: openai\n    model: b\n    apiBase: https://x.example/v1\n    apiKey: c\n",
+        ),
+    ] {
+        let path = bench.write(tool, text);
+        assert!(!bench.find(tool, true).set_up, "{tool:?}");
+        assert!(matches!(bench.undo_all(tool), Err(SetupError::NotSetUp(_))));
+        assert_eq!(fs::read_to_string(path).unwrap(), text);
+    }
+}
+
+#[test]
+fn a_key_that_is_made_after_the_yes_takes_the_place_that_was_shown() {
+    let mut bench = Bench::new();
+    bench.facts.key = key_to_come();
+    let Plan::Edit(mut edit) = bench.plan(Tool::Continue).unwrap() else { panic!() };
+    assert!(edit.diff().iter().any(|line| line.text == "    apiKey: (the new key)"), "{:?}", edit.diff());
+    assert!(edit.holds_key && edit.warnings[0].contains("reads the key only from this file"));
+    edit.use_key(secret(KEY));
+    edit.apply(&bench.clock).unwrap();
+    check("continue.new.yaml", &fs::read_to_string(bench.settings(Tool::Continue)).unwrap());
+    assert_eq!(bench.undo(Tool::Continue), Undone::Deleted, "the note knows the real text");
+}
+
+#[test]
+fn a_tool_that_takes_the_key_elsewhere_says_so() {
+    let Missing { says, line } = missing(Tool::Zed, "Example").unwrap();
+    assert!(says.contains("open Example") && line == "blance token zed", "{says}");
+    assert!(missing(Tool::OpenCode, "Example").unwrap().line.contains("blance token opencode"));
+    for tool in [Tool::ClaudeCode, Tool::Codex, Tool::Continue] {
+        assert_eq!(missing(tool, "Example"), None);
+    }
+}
+
+#[test]
+fn codex_gets_a_model_of_openai_unless_another_one_is_named() {
+    let mut bench = Bench::new();
+    bench.facts.picks.models.insert(0, card("gemini-3", &[Responses], "Google"));
+    let model = |bench: &Bench| match bench.plan(Tool::Codex) {
+        Ok(Plan::Edit(edit)) => edit.model,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(model(&bench).as_deref(), Some("gpt-6"));
+    bench.facts.picks.wished = Some("gemini-3".into());
+    assert_eq!(model(&bench).as_deref(), Some("gemini-3"));
+    bench.facts.picks = Picks { models: vec![card("gemini-3", &[Responses], "Google")], wished: None };
+    assert!(matches!(bench.plan(Tool::Codex), Err(SetupError::NoModel("Codex"))));
 }
 
 #[test]
@@ -280,5 +398,7 @@ fn a_tool_can_be_started_with_our_settings_and_no_file_of_the_customer_changes()
     for tool in [Tool::Zed, Tool::OpenCode, Tool::Cline] {
         assert!(matches!(start(tool), Err(SetupError::CannotStart(..))));
     }
+    fs::remove_file(bin.join("aider")).unwrap();
+    assert!(matches!(start(Tool::Aider), Err(SetupError::NotInstalled("Aider"))));
     drop(bench.dir);
 }

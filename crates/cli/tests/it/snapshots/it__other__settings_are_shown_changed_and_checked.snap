@@ -1,0 +1,10 @@
+---
+source: crates/cli/tests/it/other.rs
+expression: "person.run(\"config\").await.good()"
+---
+SETTING         VALUE            MEANING
+model           claude-opus-5-6  The model when none is named
+theme           auto             auto, light, dark or none
+save_history    true             Keep conversations on this computer
+update_check    true             Look for a new version once a day
+history_folder                   Another folder for conversations

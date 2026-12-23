@@ -19,13 +19,24 @@ pub struct Launch {
     pub variables: Vec<(&'static str, Secret<String>)>,
 }
 
+/// The program of a tool that [`launch`] can start.
+///
+/// # Errors
+/// [`SetupError::CannotStart`], [`SetupError::NotInstalled`]
+pub fn program_to_start(tool: Tool, vars: &Vars) -> Result<PathBuf, SetupError> {
+    if !tool.can_start() {
+        return Err(SetupError::CannotStart(tool.name()));
+    }
+    program_name(tool).and_then(|name| find_program(name, vars)).ok_or(SetupError::NotInstalled(tool.name()))
+}
+
 /// Prepares the start of a tool. Files that it writes are ours alone.
 ///
 /// # Errors
 /// The tool is not installed, cannot be started in this way, or no model fits.
 pub fn launch(tool: Tool, facts: &Facts, vars: &Vars, places: &Places) -> Result<Launch, SetupError> {
-    let cannot = || SetupError::CannotStart(tool.name(), tool.id());
-    let program = program_name(tool).and_then(|name| find_program(name, vars)).ok_or_else(cannot)?;
+    let cannot = || SetupError::CannotStart(tool.name());
+    let program = program_to_start(tool, vars)?;
     let write = |path: &PathBuf, text: &str| {
         write_private(path, text.as_bytes())
             .map_err(|e| SetupError::Files { path: places.short(path), why: crate::one_line(&e.to_string()) })

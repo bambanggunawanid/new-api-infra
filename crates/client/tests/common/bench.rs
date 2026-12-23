@@ -4,13 +4,15 @@ use std::fs;
 use std::path::PathBuf;
 
 use blance_client::places::{Places, System, Vars};
-use blance_client::setup::{Edit, Facts, Picks, Plan, SetupError, Tool, Undone, find, plan, undo};
+use blance_client::setup::{Edit, Facts, Found, Picks, Plan, SetupError, TakenBack, Tool, Undone, find, plan, undo};
 use blance_common::TestClock;
 use blance_shapes::Endpoint::{Chat, Messages, Responses};
 use blance_shapes::ModelCard;
 
 use super::facts::{KEY, card};
 use super::secret;
+
+pub const API: &str = "https://api.example.com";
 
 pub fn cards() -> Vec<ModelCard> {
     vec![
@@ -37,7 +39,7 @@ impl Bench {
         let vars = Vars::from_pairs([("HOME", home.to_str().unwrap()), ("PATH", home.join("bin").to_str().unwrap())]);
         let places = Places::find(&vars, System::Linux).unwrap();
         let facts = Facts {
-            api: "https://api.example.com".into(),
+            api: API.into(),
             service: "BlanceAI".into(),
             program: "/opt/blance/blance".into(),
             program_on_path: true,
@@ -48,9 +50,14 @@ impl Bench {
         Self { dir, vars, places, facts, clock: TestClock::default() }
     }
 
+    /// What is known about a tool. `true`: together with our address.
+    pub fn find(&self, tool: Tool, api: bool) -> Found {
+        find(tool, &self.vars, &self.places, api.then_some(API))
+    }
+
     /// Where the settings of a tool are. The folder is made.
     pub fn settings(&self, tool: Tool) -> PathBuf {
-        let path = find(tool, &self.vars, &self.places).settings.unwrap();
+        let path = self.find(tool, true).settings.unwrap();
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         path
     }
@@ -77,9 +84,19 @@ impl Bench {
         self.edit(tool).apply(&self.clock).unwrap().copy
     }
 
+    /// As on a computer that these settings were copied to.
+    pub fn forget_the_notes(&self) {
+        fs::remove_dir_all(self.places.config.join("setup")).unwrap();
+    }
+
+    /// Takes every change of a tool back.
+    pub fn undo_all(&self, tool: Tool) -> Result<Vec<TakenBack>, SetupError> {
+        undo(tool, &self.vars, &self.places, Some(API), &self.clock)
+    }
+
     /// Takes the only change of a tool back.
     pub fn undo(&self, tool: Tool) -> Undone {
-        let mut done = undo(tool, &self.places).unwrap();
+        let mut done = self.undo_all(tool).unwrap();
         assert_eq!(done.len(), 1, "{done:?}");
         done.remove(0).how
     }

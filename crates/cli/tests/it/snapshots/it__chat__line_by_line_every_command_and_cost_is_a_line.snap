@@ -1,0 +1,18 @@
+---
+source: crates/cli/tests/it/chat.rs
+expression: err
+---
+claude-haiku-5-5. Write a question and press Enter. /help shows the commands, /quit ends.
+/model ID, /file PATH, /new, /cost, /quit
+Pasted lines are one question. When you type several lines, end each but the last with \
+claude-haiku-5-5:
+1.204 in, 312 out, Rp 6,00. Rp 202.227 left
+The next answer comes from claude-sonnet-5-6.
+Error: There is no model "x".
+See them all: blance models
+claude-sonnet-5-6:
+1.204 in, 312 out, Rp 6,00. Rp 202.227 left
+This chat has cost Rp 11,99 so far.
+A new conversation.
+There is no command /what. See them all: /help
+This works only in the full screen.

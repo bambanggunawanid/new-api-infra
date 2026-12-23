@@ -20,6 +20,7 @@ mod hero;
 mod lay;
 pub mod mark;
 mod motif;
+mod pixel;
 #[cfg(feature = "png")]
 pub mod png;
 mod shape;

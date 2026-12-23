@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/it/setup.rs
+expression: "person.run(\"setup\").await.good()"
+---
+TOOL           STATE            SET UP WITH
+Claude Code    Found here       blance setup claude-code
+Codex          Not found here   blance setup codex
+OpenCode       Not found here   blance setup opencode
+Zed            Not found here   blance setup zed
+Continue       Not found here   blance setup continue
+VS Code        Shows the steps  blance setup vscode
+Cline          Shows the steps  blance setup cline
+Aider          Shows the steps  blance setup aider
+llm            Shows the steps  blance setup llm
+OpenAI SDK     Shows the steps  blance setup openai
+Anthropic SDK  Shows the steps  blance setup anthropic
