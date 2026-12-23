@@ -17,7 +17,7 @@ mod requests;
 mod site;
 mod telegram;
 
-pub use account::{Balance, Device, DeviceRef, Me, ModelCard, Page, Price, Usage, UsageGroup, UsageReport};
+pub use account::{Balance, DeviceRef, Me, ModelCard, Page, Price, Usage, UsageGroup, UsageReport};
 pub use codes::Code;
 pub use error::{ApiError, ErrorBody, ErrorDetail};
 pub use floor::{Floor, FloorCredit, FloorDay, FloorKey, FloorSpend};

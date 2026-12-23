@@ -2,7 +2,7 @@ Subject: Key found in public: {{ key_name }}
 
 The key "{{ key_name }}" of your {{ brand }} account was found in public: {{ place }}
 
-We stopped it, so that nobody can spend your credit with it. Requests with it are refused and cost nothing. What was spent before that is not returned. The key could never pass its cap; a cap for a day, a week or a month counts for each period.
+We stopped it, so that nobody can spend your credit with it. Requests with it are refused and cost nothing. What was spent before that is not returned. {% if cap_period == 'total' %}The key could never spend more than its cap.{% elif cap_period == 'day' %}The key could never spend more than its cap in a day.{% elif cap_period == 'week' %}The key could never spend more than its cap in a week.{% else %}The key could never spend more than its cap in a month.{% endif %}
 
 What to do now:
 1. Create a new key and put it into your program: {{ site }}/app/keys/new

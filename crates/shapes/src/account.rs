@@ -43,19 +43,6 @@ pub struct DeviceRef {
     pub key_id: Option<Id<Key>>,
 }
 
-/// `GET /api/v1/devices`
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Device {
-    pub id: Id<Dev>,
-    /// `blance-cli` or `blance-desktop`
-    pub client: String,
-    pub name: String,
-    pub created_at: Ms,
-    pub last_seen_at: Ms,
-    /// The device that asks.
-    pub current: bool,
-}
-
 /// `GET /api/v1/balance`
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Balance {

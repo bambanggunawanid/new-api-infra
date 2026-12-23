@@ -5,7 +5,7 @@ Sebuah program dihubungkan ke akun {{ brand }} milikmu.
 Nama: {{ name }}
 Kapan: {{ at | date }}, {{ at | time }}
 Di mana: {{ place }}
-Batasnya: {{ allowance_idr_micro | rupiah }} untuk periode yang kamu pilih
+Batasnya: {{ allowance_idr_micro | rupiah }}{% if allowance_period == 'day' %} per hari{% elif allowance_period == 'week' %} per minggu{% elif allowance_period == 'month' %} per bulan{% else %} seluruhnya{% endif %}
 
 Jika ini kamu, kamu tidak perlu melakukan apa-apa.
 

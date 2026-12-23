@@ -5,7 +5,7 @@ A program was connected to your {{ brand }} account.
 Name: {{ name }}
 When: {{ at | date }}, {{ at | time }}
 Where: {{ place }}
-Its cap: {{ allowance_idr_micro | rupiah }} for the period you chose
+Its cap: {{ allowance_idr_micro | rupiah }}{% if allowance_period == 'day' %} a day{% elif allowance_period == 'week' %} a week{% elif allowance_period == 'month' %} a month{% else %} in total{% endif %}
 
 If this was you, you do not have to do anything.
 
