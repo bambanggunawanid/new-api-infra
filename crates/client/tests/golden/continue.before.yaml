@@ -1,0 +1,10 @@
+name: Budi
+version: 0.0.1
+schema: v1
+models:
+  # runs here
+  - name: Local
+    provider: ollama
+    model: qwen
+context:
+  - provider: code

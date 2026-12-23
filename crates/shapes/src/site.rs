@@ -12,6 +12,9 @@ pub struct SiteInfo {
     /// `None` when there is no bot.
     #[serde(default)]
     pub telegram_bot: Option<String>,
+    /// The folder with `stable.json` and its signature, for `blance update`. `None`: there are no downloads yet.
+    #[serde(default)]
+    pub downloads: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

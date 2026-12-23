@@ -1,0 +1,61 @@
+// Zed settings
+//
+// For information on how to configure Zed, see the documentation.
+{
+  "ui_font_size": 16,
+  "language_models": {
+    "ollama": { "api_url": "http://localhost:11434" },
+    "anthropic_compatible": {
+      "BlanceAI": {
+        "api_url": "https://api.example.com",
+        "available_models": [
+          {
+            "name": "claude-opus-5-6",
+            "display_name": "Model claude-opus-5-6",
+            "max_tokens": 200000,
+            "max_output_tokens": 32000,
+            "capabilities": {
+              "tools": true,
+              "images": true
+            }
+          },
+          {
+            "name": "claude-sonnet-5-6",
+            "display_name": "Model claude-sonnet-5-6",
+            "max_tokens": 200000,
+            "max_output_tokens": 32000,
+            "capabilities": {
+              "tools": true,
+              "images": true
+            }
+          },
+          {
+            "name": "claude-haiku-4-5",
+            "display_name": "Model claude-haiku-4-5",
+            "max_tokens": 200000,
+            "max_output_tokens": 32000,
+            "capabilities": {
+              "tools": true,
+              "images": true
+            }
+          },
+          {
+            "name": "gpt-6",
+            "display_name": "Model gpt-6",
+            "max_tokens": 200000,
+            "max_output_tokens": 32000,
+            "capabilities": {
+              "tools": true,
+              "images": true
+            }
+          }
+        ]
+      }
+    }
+  },
+  "theme": {
+    "mode": "system",
+    "light": "One Light",
+    "dark": "One Dark",
+  },
+}

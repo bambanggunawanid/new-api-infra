@@ -260,3 +260,13 @@ fn answers_with_secrets_do_not_print_them() {
     };
     assert!(!format!("{created:?}{token:?}{start:?}").contains("hunter2"));
 }
+
+#[test]
+fn a_site_of_an_older_server_is_still_understood() {
+    let text = r#"{"api_base":"https://api.example.com","site":"https://example.com","name":"X",
+        "oauth":{"authorize":"/authorize","token":"/oauth/token","device_code":"/oauth/device/code","revoke":"/oauth/revoke"},
+        "clients":{"cli":{"latest":"1.0.0","minimum":"0.9.0"}}}"#;
+    let info: SiteInfo = serde_json::from_str(text).unwrap();
+    assert_eq!((&info.telegram_bot, &info.downloads), (&None, &None));
+    assert_eq!((info.oauth, info.clients.desktop), (OAuthPaths::default(), None));
+}
