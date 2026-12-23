@@ -105,12 +105,12 @@ settings! {
         packs_idr: Vec<i64> = vec![50_000, 100_000, 250_000, 500_000], "pay.packs_idr", amounts;
         min_idr: i64 = 20_000, "pay.min_idr", amount;
         max_idr: i64 = 5_000_000, "pay.max_idr", amount;
-        /// The most one customer can pay in a day in Jakarta.
+        /// The most one customer can pay in any 24 hours.
         daily_idr: i64 = 10_000_000, "pay.daily_idr", amount;
         crypto_min_idr: i64 = 50_000, "pay.crypto_min_idr", amount;
         /// Payments one customer can have open at once.
         open_orders: u32 = 3, "pay.open_orders", above_zero;
-        /// How long a payment page stays valid.
+        /// How long a payment page stays valid. No provider takes less than 15 minutes (PAR-200).
         minutes: u32 = 60, "pay.minutes", minutes;
         /// Shown where credit is bought, for example who to write to. Empty: nothing is shown.
         note: String = String::new(), "pay.note", text;
@@ -233,7 +233,7 @@ fn above_zero(value: &u32) -> Result<(), &'static str> {
 }
 
 fn minutes(value: &u32) -> Result<(), &'static str> {
-    if (5..=1_440).contains(value) { Ok(()) } else { Err("write minutes from 5 to 1.440") }
+    if (15..=1_440).contains(value) { Ok(()) } else { Err("write minutes from 15 to 1.440") }
 }
 
 fn budget(value: &u32) -> Result<(), &'static str> {
@@ -489,7 +489,7 @@ mod tests {
                 "pay.packs_idr: write one to eight amounts in whole rupiah, the smallest first.",
             ),
             ("limits.running", json!(0), "limits.running: write a whole number from 1 to 1.000.000."),
-            ("pay.minutes", json!(1), "pay.minutes: write minutes from 5 to 1.440."),
+            ("pay.minutes", json!(14), "pay.minutes: write minutes from 15 to 1.440."),
             ("limits.body_budget_mb", json!(1), "limits.body_budget_mb: write megabytes from 64 to 8.192."),
             ("brand.name", json!(" "), "brand.name: write 1 to 40 characters."),
             ("brand.support_email", json!("help"), "brand.support_email: write an e-mail address, or nothing."),

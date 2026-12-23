@@ -30,6 +30,18 @@ async fn a_shop_is_open_in_a_moment_and_its_ledger_is_sound() {
 }
 
 #[tokio::test]
+async fn a_long_request_costs_what_its_tokens_say() {
+    let db = TestDb::new();
+    let rina = db.customer_with("rina", |new| new.credit = RP(100_000)).await;
+    let key = db.key_with(&rina, |new| new.cap = RP(100_000)).await;
+    let provider = db.provider("Anthropic", "https://api.example.com", "sk-ant-secret-1234").await;
+    let model = db.model("claude-sonnet-5-6", provider).await;
+    assert_eq!(db.request(&key, &model, 30_000).await.cost, RP(30_000));
+    assert_eq!(db.hold(&key, &model, 70_000).await.hold, RP(70_000), "the last rupiah, too");
+    db.is_sound().await;
+}
+
+#[tokio::test]
 async fn a_second_server_sees_everything_and_opens_the_same_secrets() {
     let db = TestDb::new();
     let provider = db.provider("Anthropic", "https://api.example.com", "sk-ant-secret-1234").await;

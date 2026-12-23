@@ -618,12 +618,15 @@ CREATE TABLE orders (
     notice_at         INTEGER,
     form_token        TEXT UNIQUE,                    -- one order per submitted form
     linked_ledger_id  INTEGER REFERENCES ledger (id), -- closed because an operator had already added the credit by hand
+    told_at           INTEGER,                        -- a signed message came, and the provider has not yet answered our question
+    told_ref          TEXT,                           -- the provider's number in that message
     CHECK (taken_back <= credited),
     CHECK ((state IN ('credited', 'reversed')) = (credited > 0))
 ) STRICT;
 CREATE UNIQUE INDEX orders_provider_ref ON orders (provider, provider_ref) WHERE provider_ref IS NOT NULL;
 CREATE INDEX orders_user ON orders (user_id, created_at);
 CREATE INDEX orders_state ON orders (state, updated_at);
+CREATE INDEX orders_told ON orders (told_at) WHERE told_at IS NOT NULL;
 
 CREATE TABLE order_events (
     id         INTEGER PRIMARY KEY,
@@ -645,6 +648,7 @@ CREATE TABLE order_payloads (
     body     TEXT NOT NULL                            -- secrets and personal data masked, at most 20 000 characters
 ) STRICT;
 CREATE INDEX order_payloads_order ON order_payloads (order_id, id);
+CREATE INDEX order_payloads_kind ON order_payloads (kind, id);
 
 CREATE TABLE topup_codes (
     id         INTEGER PRIMARY KEY,

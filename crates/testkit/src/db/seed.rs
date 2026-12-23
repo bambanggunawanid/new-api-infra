@@ -425,7 +425,7 @@ impl TestDb {
 
     /// A request that runs and holds this many rupiah.
     pub async fn hold(&self, key: &TestKey, model: &TestModel, rupiah: u64) -> Reserved {
-        let rate = i64::try_from(rupiah).unwrap_or(i64::MAX);
+        let input = i64::try_from(rupiah).unwrap_or(i64::MAX);
         let reserve = Reserve {
             id: Id::random(),
             key: key.row,
@@ -434,8 +434,9 @@ impl TestDb {
             price: model.price,
             endpoint: Endpoint::Messages,
             streamed: true,
-            // All of it stands in the input, so nothing is ever lowered.
-            ask: blance_money::Ask { input: Micros::rupiah(rate), output_rate: 1, asked: 0, floor: 0 },
+            // All of it stands in the input, so nothing is ever lowered. The limit of the output says what may be believed at
+            // the end: a finished request never has many more tokens than it asked for.
+            ask: blance_money::Ask { input: Micros::rupiah(input), output_rate: 0, asked: rupiah, floor: 0 },
             country: None,
             ip: Some("203.0.113.7".to_owned()),
             client: Some("test".to_owned()),

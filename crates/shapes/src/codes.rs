@@ -23,6 +23,8 @@ pub enum Door {
     /// `/api/v1/…`
     Account,
     Both,
+    /// Only a page of the website or of the operators: no program ever gets it, so the documentation leaves it out.
+    Pages,
 }
 
 /// What everybody needs to know about a code.
@@ -189,6 +191,109 @@ codes! {
     TooManyAttempts = "too_many_attempts", 429, "rate_limit_error", "rate_limit_error", Later, Account,
         "Too many wrong attempts. Wait a while.",
         "Wait for the time in retry-after.";
+
+    // ── Payments and top-up codes, for the customer ──
+    MethodInvalid = "method_invalid", 400, "invalid_request_error", "invalid_request_error", No, Pages,
+        "Choose how you want to pay.",
+        "Choose one of the methods on the page.";
+    MethodUnavailable = "method_unavailable", 400, "invalid_request_error", "invalid_request_error", No, Pages,
+        "This way of paying is not available. Nothing was charged.",
+        "Load the page again and choose another method.";
+    AmountInvalid = "amount_invalid", 400, "invalid_request_error", "invalid_request_error", No, Pages,
+        "Enter a whole rupiah amount.",
+        "Write the amount in digits, for example 100.000.";
+    AmountTooLow = "amount_too_low", 400, "invalid_request_error", "invalid_request_error", No, Pages,
+        "This amount is too small.",
+        "Choose a larger amount.";
+    AmountTooHigh = "amount_too_high", 400, "invalid_request_error", "invalid_request_error", No, Pages,
+        "This amount is too large.",
+        "Choose a smaller amount.";
+    DailyLimit = "daily_limit", 400, "invalid_request_error", "invalid_request_error", No, Pages,
+        "This is over the daily limit. Nothing was charged.",
+        "Choose a smaller amount, or wait until older payments are more than 24 hours old.";
+    TooManyOpenOrders = "too_many_open_orders", 409, "invalid_request_error", "invalid_request_error", No, Pages,
+        "You have too many unpaid payments. Pay or cancel one first.",
+        "Open one of the waiting payments and pay or cancel it.";
+    ChannelRequired = "channel_required", 400, "invalid_request_error", "invalid_request_error", No, Pages,
+        "Choose a bank, QRIS or an e-wallet.",
+        "Choose one of the ways to pay on the page.";
+    ChannelInvalid = "channel_invalid", 400, "invalid_request_error", "invalid_request_error", No, Pages,
+        "This way of paying is not available for this amount.",
+        "Choose another one, or another amount.";
+    EmailRequired = "email_required", 400, "invalid_request_error", "invalid_request_error", No, Pages,
+        "Enter your e-mail address.",
+        "The payment company sends the receipt there.";
+    EmailInvalid = "email_invalid", 400, "invalid_request_error", "invalid_request_error", No, Pages,
+        "Enter a valid e-mail address.",
+        "Check the address for typing errors.";
+    PhoneRequired = "phone_required", 400, "invalid_request_error", "invalid_request_error", No, Pages,
+        "Enter the phone number for this way of paying.",
+        "The request to pay goes to this number.";
+    PhoneInvalid = "phone_invalid", 400, "invalid_request_error", "invalid_request_error", No, Pages,
+        "Enter a valid phone number, digits only.",
+        "Write 7 to 15 digits, for example 0812 3456 7890.";
+    CryptoNotAllowed = "crypto_not_allowed", 403, "permission_error", "invalid_request_error", No, Pages,
+        "Crypto payment is not available in your country.",
+        "Use another way of paying.";
+    CryptoNoticeRequired = "crypto_notice_required", 400, "invalid_request_error", "invalid_request_error", No, Pages,
+        "Read and accept the crypto payment notice first.",
+        "Tick the box under the notice.";
+    PaymentUnavailable = "payment_unavailable", 503, "api_error", "server_error", Later, Pages,
+        "The payment could not be started. Nothing was charged. Try again in a few minutes.",
+        "Try again in a few minutes, or choose another way of paying.";
+    PaymentsPaused = "payments_paused", 503, "api_error", "server_error", Later, Pages,
+        "New payments are paused for a short check. Nothing was charged. Try again in a few minutes.",
+        "Try again in a few minutes. Payments that you have already made are safe.";
+    NotCancellable = "not_cancellable", 409, "invalid_request_error", "invalid_request_error", No, Pages,
+        "This payment can no longer be cancelled.",
+        "Load the page again to see how it stands.";
+    TopupCodeInvalid = "topup_code_invalid", 400, "invalid_request_error", "invalid_request_error", No, Pages,
+        "This code is not valid or was already used.",
+        "Check the code for typing errors, or ask the person who gave it to you.";
+    BalanceLimit = "balance_limit", 409, "invalid_request_error", "invalid_request_error", No, Pages,
+        "This would make the balance larger than Rp 1.000.000.000. Nothing was added.",
+        "Use some of the credit first.";
+
+    // ── Decisions about payments, for the operators ──
+    NoteRequired = "note_required", 400, "invalid_request_error", "invalid_request_error", No, Pages,
+        "Write a note that says why, with at least 3 characters.",
+        "Write the reason. It is kept in the log.";
+    StepUpRequired = "step_up_required", 403, "permission_error", "invalid_request_error", No, Pages,
+        "Type a code from your authenticator app to do this.",
+        "Type a fresh code into the form.";
+    OwnerRequired = "owner_required", 403, "permission_error", "invalid_request_error", No, Pages,
+        "Only an owner can do this.",
+        "Ask an owner.";
+    StaffDailyLimit = "staff_daily_limit", 403, "permission_error", "invalid_request_error", No, Pages,
+        "This is more credit without a confirmed payment than you may give in one day.",
+        "Ask an owner, or go on tomorrow.";
+    NotDecidable = "not_decidable", 409, "invalid_request_error", "invalid_request_error", No, Pages,
+        "Only payments that are being checked, have expired or were closed can be decided.",
+        "Load the page again to see how the payment stands.";
+    ReceivedUnknown = "received_unknown", 409, "invalid_request_error", "invalid_request_error", No, Pages,
+        "It is not known how much arrived for this payment.",
+        "Ask the provider again, or add the whole order.";
+    AccountErased = "account_erased", 409, "invalid_request_error", "invalid_request_error", No, Pages,
+        "This account was erased. The payment can only be closed.",
+        "Pay the money back at the payment provider, then close the payment.";
+    LedgerEntryInvalid = "ledger_entry_invalid", 400, "invalid_request_error", "invalid_request_error", No, Pages,
+        "This entry is not credit that was added to the same account by hand, or it belongs to another payment.",
+        "Copy the number of the entry from the customer's page.";
+    AlreadyAddedByHand = "already_added_by_hand", 409, "invalid_request_error", "invalid_request_error", No, Pages,
+        "The credit of this payment was already added by hand. Nothing was added.",
+        "If something is missing, add only that by hand.";
+    NotReversible = "not_reversible", 409, "invalid_request_error", "invalid_request_error", No, Pages,
+        "This payment has no credit that can be taken back.",
+        "Only the credit of a payment that is still there can be taken back.";
+    NothingToReverse = "nothing_to_reverse", 409, "invalid_request_error", "invalid_request_error", No, Pages,
+        "The customer has no free credit. Nothing was taken back.",
+        "Try again when no requests are running, or leave it.";
+    OrderChanged = "order_changed", 409, "invalid_request_error", "invalid_request_error", No, Pages,
+        "This payment was changed in the meantime. Nothing was done.",
+        "Load the page again and look at it once more.";
+    NoAlert = "no_alert", 409, "invalid_request_error", "invalid_request_error", No, Pages,
+        "This payment has no alert.",
+        "Load the page again.";
 }
 
 impl Code {
