@@ -205,7 +205,7 @@ fn the_floor_adds_up_or_says_by_how_much_not() {
 #[test]
 fn scopes_are_a_closed_list() {
     assert_eq!(Scope::parse_list("keys:read account:read keys:read"), Some(vec![Scope::AccountRead, Scope::KeysRead]));
-    assert_eq!(Scope::parse_list("account:read keys:reveal"), None);
+    assert_eq!(Scope::parse_list("account:read keys:reveal"), None); // names-ok: a scope that must never come back
     assert_eq!(serde_json::to_string(&Scope::KeysWrite).unwrap(), "\"keys:write\"");
     assert_eq!(serde_json::to_string(&OAuthCode::AuthorizationPending).unwrap(), "\"authorization_pending\"");
 }

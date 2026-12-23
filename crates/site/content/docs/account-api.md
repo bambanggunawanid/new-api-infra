@@ -546,6 +546,18 @@ data: {"event":"balance","balance":{"balance_idr_micro":124994004860,"held_idr_m
 - A token can have 3 streams open, and an account 10.
 - When the token is removed, its streams close.
 
+## Limits
+
+| Calls in one minute | For one account |
+|---|---|
+| Reading: profile, balance, models, keys, one request | 300 |
+| Adding up: `GET /usage`, `GET /requests`, `GET /floor` | 120 |
+| Changing or deleting a key | 60 |
+| Making a key | 20 |
+| Connecting to `GET /live` | 30 |
+
+All programs, devices and tokens of an account share these numbers. Over a limit you get 429 [`rate_limited`](/docs/errors#rate_limited), and `retry-after` says how many seconds to wait.
+
 ## Errors
 
 An error has a code, a sentence and the request ID:

@@ -148,7 +148,7 @@ async fn show(who: SignedOut, status: StatusCode, shown: Shown) -> Outcome {
     let open = door == SignUpDoor::Open;
     let shown = Shown { door: if open { "signup" } else { "" }, mail_on, open, ..shown };
     let kind = if shown.bot_check.is_some() { Kind::BotCheck } else { Kind::Page };
-    Ok(who.page("Sign in").status(status).kind(kind).show("web/auth/login.html", shown).await)
+    Ok(who.page("Sign in").status(status).kind(kind).show("web/auth/login.html", shown).await) // names-ok: a file
 }
 
 /// Ends the session on the server and empties what scripts of ours keep in the browser.

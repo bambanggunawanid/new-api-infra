@@ -111,7 +111,7 @@ async fn e36_a_code_is_typed_by_hand_and_always_asks_for_the_password() {
     let mut agent = agent(&stage).await;
     stage.db.clock.advance(Duration::from_secs(1));
     let started = start(&stage, "ID").await;
-    let page = agent.get(&format!("/device?code={}", started.user_code)).await;
+    let page = agent.get(&format!("/device?code={}", started.user_code)).await; // names-ok: a stranger's link
     assert_eq!(page.attr("#code", "value").as_deref(), Some(""), "a link alone is never enough");
     assert_eq!(page.header("referrer-policy"), "same-origin");
     let got = agent.send("/device/check", &[("code", "BCDF-GHJK")]).await;
