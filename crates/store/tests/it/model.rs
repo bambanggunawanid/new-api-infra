@@ -151,7 +151,8 @@ pub fn step() -> impl Strategy<Value = Step> {
         5 => 3_600i64..90_000,
         3 => -4_000i64..0,
         1 => -90_000i64..0,
-        2 => 500_000i64..15_000_000,
+        // Far enough that most runs pass the 400 days after which requests are purged.
+        2 => 500_000i64..25_000_000,
     ];
     prop_oneof![
         30 => (0..KEYS, prop::bool::weighted(0.2), 0i64..3_000, asked, prop::bool::weighted(0.1))
@@ -177,7 +178,7 @@ pub fn step() -> impl Strategy<Value = Step> {
         9 => seconds.prop_map(|seconds| S::Clock { seconds }),
         1 => Just(S::Crash),
         2 => Just(S::TakenForDead),
-        1 => Just(S::Purge),
+        2 => Just(S::Purge),
     ]
 }
 
