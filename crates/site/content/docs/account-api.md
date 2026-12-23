@@ -466,7 +466,7 @@ The answer has the status `201`:
 
 `PATCH /keys/{id}`
 
-Send the `version` you read last, and the fields to change. Fields you leave out stay as they are. `null` removes a limit.
+Send the `version` you read last, and the fields to change. Fields you leave out stay as they are. `null` removes a limit. Each change raises `version` by one, however many fields it touches. A field that stands twice in a body is refused.
 
 ```bash curl
 curl -X PATCH {{ site }}/api/v1/keys/key_7Kq2mZ0aBcDeFgHi \

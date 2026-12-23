@@ -238,6 +238,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_documentation_names_the_limits_that_count() {
+        let page = include_str!("../../site/content/docs/account-api.md");
+        let table = page.split_once("## Limits").unwrap().1.split_once("## Errors").unwrap().0;
+        let most = |starts: &str| {
+            let row = table.lines().find(|line| line.starts_with(&format!("| {starts}"))).unwrap();
+            row.trim_end_matches(" |").rsplit_once("| ").unwrap().1.parse::<u32>().unwrap()
+        };
+        assert_eq!(most("Reading"), LOOK.most);
+        assert_eq!(most("Adding up"), SUMS.most);
+        assert_eq!(most("Changing"), CHANGE.most);
+        assert_eq!(most("Making"), MAKE.most);
+        assert_eq!(most("Connecting"), LISTEN.most);
+    }
+
+    #[test]
     fn a_token_stands_behind_bearer_and_only_once() {
         let read = |lines: &[&str]| {
             let mut headers = HeaderMap::new();
