@@ -1,3 +1,66 @@
-//! Checks and helpers for developers: `cargo xtask <names|parity|e2e>`.
+//! Checks and helpers for developers.
+//!
+//! `cargo xtask names`: one name for one thing, everywhere.
+//! `cargo xtask parity`: everything the old product could do has a test.
+//! `cargo xtask young`: no dependency is younger than a week.
+//! `cargo xtask e2e`: the end-to-end tests.
 
-fn main() {}
+mod e2e;
+mod files;
+mod losers;
+mod names;
+mod parity;
+mod young;
+
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+const USAGE: &str = "\
+Usage: cargo xtask <command>
+
+  names [folder]   finds names that lost against another name for the same thing
+  parity           lists what the old product could do and no test names yet
+  young [days]     lists dependencies published less than 7 days ago
+  e2e              runs the end-to-end tests";
+
+/// How a command ended.
+enum Outcome {
+    /// Nothing to complain about.
+    Fine,
+    /// It has said what is wrong.
+    Found,
+}
+
+fn main() -> ExitCode {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
+    let result = match words[..] {
+        ["names"] => names::run(&root()),
+        ["names", folder] => names::run(Path::new(folder)),
+        ["parity"] => parity::run(&root()),
+        ["young"] => young::run(&root(), young::DAYS),
+        ["young", days] => match days.parse() {
+            Ok(days) => young::run(&root(), days),
+            Err(_) => Err(anyhow::anyhow!("The number of days is not a number: {days}")),
+        },
+        ["e2e"] => Ok(e2e::run()),
+        _ => {
+            eprintln!("{USAGE}");
+            return ExitCode::from(2);
+        }
+    };
+    match result {
+        Ok(Outcome::Fine) => ExitCode::SUCCESS,
+        Ok(Outcome::Found) => ExitCode::FAILURE,
+        Err(error) => {
+            eprintln!("{error:#}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// The folder of the repository.
+fn root() -> PathBuf {
+    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+    here.parent().unwrap_or(here).to_owned()
+}
