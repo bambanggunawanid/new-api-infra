@@ -148,6 +148,31 @@ fn what_is_wrong_is_said_in_plain_words_before_anything_starts() {
     assert_eq!(doctor["ok"], false);
 }
 
+/// `Operator::at_the_machine` has the rights of an owner. A door that used it would give them to every visitor.
+#[test]
+fn only_commands_and_jobs_sit_at_the_machine() {
+    fn walk(folder: &Path, found: &mut Vec<String>) {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                walk(&path, found);
+            } else if std::fs::read_to_string(&path).is_ok_and(|text| text.contains("at_the_machine(")) {
+                found.push(path.to_string_lossy().split_once("/crates/").unwrap().1.to_owned());
+            }
+        }
+    }
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(crates).unwrap() {
+        let sources = entry.unwrap().path().join("src");
+        if sources.is_dir() {
+            walk(&sources, &mut found);
+        }
+    }
+    found.retain(|file| !file.starts_with("server/src/commands/") && !file.starts_with("server/src/jobs/"));
+    assert_eq!(found, ["accounts/src/who.rs"], "only the place that makes it");
+}
+
 #[test]
 fn an_operator_at_the_machine_can_do_everything_that_the_runbook_names() {
     let mut place = Place::new();
