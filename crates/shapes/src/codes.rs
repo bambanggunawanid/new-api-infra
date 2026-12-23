@@ -77,7 +77,7 @@ codes! {
     KeyPaused = "key_paused", 403, "permission_error", "invalid_request_error", No, Models,
         "This key is paused.",
         "Resume the key on its page.";
-    KeyBlocked = "key_blocked", 403, "permission_error", "invalid_request_error", No, Models,
+    KeyBlocked = "key_blocked", 403, "permission_error", "invalid_request_error", No, Both,
         "This key was stopped by our team. Contact support.",
         "The key may have appeared in public.";
     AccountOnHold = "account_on_hold", 403, "permission_error", "invalid_request_error", No, Both,
@@ -131,10 +131,10 @@ codes! {
     InvalidRequest = "invalid_request", 400, "invalid_request_error", "invalid_request_error", No, Both,
         "The request is not in the expected form.",
         "Correct the part that the message names.";
-    RequestTooLarge = "request_too_large", 413, "request_too_large", "invalid_request_error", No, Models,
+    RequestTooLarge = "request_too_large", 413, "request_too_large", "invalid_request_error", No, Both,
         "The request is larger than 32 MB.",
         "Send less at once, for example smaller images.";
-    RequestTimeout = "request_timeout", 408, "timeout_error", "invalid_request_error", Later, Models,
+    RequestTimeout = "request_timeout", 408, "timeout_error", "invalid_request_error", Later, Both,
         "The request did not arrive completely in time.",
         "Send it again. If it happens often, the connection is slow.";
     EncodingNotSupported = "encoding_not_supported", 415, "invalid_request_error", "invalid_request_error", No, Models,

@@ -64,6 +64,11 @@ impl UsageQuery {
         let to = date(zone, zone.day_start_plus(now, 1));
         Self { from: format!("{:04}-{:02}-01", today.year, today.month), to, by }
     }
+
+    pub(crate) fn path(&self, path: &str) -> String {
+        let fields = [("from", Some(&*self.from)), ("to", Some(&*self.to)), ("group_by", Some(self.by.as_str()))];
+        with_query(path, &fields)
+    }
 }
 
 fn date(zone: &Zone, at: Ms) -> String {
@@ -131,8 +136,7 @@ impl Account {
     }
 
     pub async fn usage(&self, query: &UsageQuery) -> Result<UsageReport, Error> {
-        let fields = [("from", Some(&*query.from)), ("to", Some(&*query.to)), ("group_by", Some(query.by.as_str()))];
-        self.get(with_query("/api/v1/usage", &fields)).await
+        self.get(query.path("/api/v1/usage")).await
     }
 
     /// One part of the list of requests.

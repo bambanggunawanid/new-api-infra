@@ -93,6 +93,21 @@ async fn a_linked_telegram_user_pays_with_the_key_of_the_link() {
     assert_eq!(shop.world.db.one::<String>("SELECT client FROM requests").await, "blance-bot");
     let spent = format!("SELECT spent FROM api_keys WHERE id = {}", row.0);
     assert_eq!(shop.world.db.one::<blance_money::Micros>(spent).await, RP(30));
+    // A picture may come along, but no address to fetch and no tools.
+    let asking = |content: Value| {
+        let mut body = message("m-1", "x");
+        body["messages"][0]["content"] = json!([content, {"type": "text", "text": "apa ini?"}]);
+        bytes(&body)
+    };
+    let inline =
+        json!({"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORw0KGgo="}});
+    let (status, told) = text(relay.for_telegram(link, asking(inline)).await).await;
+    assert_eq!(status, 200, "{told}");
+    let fetched = json!({"type": "image", "source": {"type": "url", "url": "https://x.example/a.png"}});
+    assert_eq!(text(relay.for_telegram(link, asking(fetched)).await).await.0, 400);
+    let mut with_tool = message("m-1", "x");
+    with_tool["tools"] = json!([{"name": "a", "input_schema": {}}]);
+    assert_eq!(text(relay.for_telegram(link, bytes(&with_tool)).await).await.0, 400);
     // After 90 days nobody knows the country any more, and the provider wants to know it.
     shop.world.db.sql("UPDATE providers SET countries = '[\"ID\"]'").await;
     assert_eq!(text(relay.for_telegram(link, bytes(&message("m-1", "halo"))).await).await.0, 200);

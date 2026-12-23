@@ -461,18 +461,46 @@ async fn the_bot_asks_for_a_telegram_user() {
     new.on("GET /internal/telegram/users/77/usage", |_| json(200, &facts::usage("x")));
     new.on("GET /internal/telegram/users/77/keys", |_| json(200, &Page::whole(vec![facts::key("k")])));
     new.on(&pause.replace("/pause", "/resume"), |_| json(200, &facts::key("k")));
-    new.on("GET /internal/telegram/outbox", |_| json(200, &Page::<blance_shapes::Outgoing>::whole(vec![])));
+    let known = blance_shapes::Outgoing {
+        id: "out_7Kq2mZ0aBcDeFgHi".parse().unwrap(),
+        telegram_user_id: Some(77),
+        language: "id".into(),
+        notice: blance_shapes::Notice::LowBalance { balance_idr_micro: Micros::rupiah(18_400) },
+        silent: false,
+        at: blance_common::Ms::new(1),
+    };
+    let mut newer = serde_json::to_value(&known).unwrap();
+    newer["notice"]["kind"] = "of_a_newer_server".into();
+    let list = Page::whole(vec![newer, serde_json::to_value(&known).unwrap()]);
+    new.on("GET /internal/telegram/outbox", move |_| json(200, &list));
     let check = LinkCheck { code: "c".into(), telegram_user_id: 77 };
     assert_eq!(active.check_link(&check).await.unwrap(), offer);
     let claim = LinkClaim { code: "c".into(), telegram_user_id: 77, name: "Budi".into(), language: "id".into() };
     assert_eq!(active.claim_link(&claim).await.unwrap(), user);
     assert_eq!(active.user(77).await.unwrap(), user);
-    assert_eq!(active.usage(77).await.unwrap(), facts::usage("x"));
+    let query =
+        blance_client::UsageQuery { from: "2026-12-01".into(), to: "2026-12-24".into(), by: blance_client::By::Model };
+    assert_eq!(active.usage(77, &query).await.unwrap(), facts::usage("x"));
+    let asked = &new.seen("GET /internal/telegram/users/77/usage")[0].query;
+    assert_eq!(asked, "from=2026-12-01&to=2026-12-24&group_by=model");
     assert_eq!(active.keys(77).await.unwrap().len(), 1);
     active.resume_key(77, key_id()).await.unwrap();
     active.unlink(77).await.unwrap();
-    assert!(active.outbox("customer", 200, 20).await.unwrap().is_empty());
+    assert_eq!(active.outbox("customer", 200, 20).await.unwrap(), [known], "an unknown kind holds up nobody");
     assert_eq!(new.seen("GET /internal/telegram/outbox")[0].query, "bot=customer&wait=25&limit=20");
+
+    use blance_shapes::{BotFacts, BotHere, GuestChange};
+    let told = BotFacts { brand: "Toko".into(), support_email: String::new(), ops_url: "https://ops.example".into() };
+    let answer = told.clone();
+    new.on("POST /internal/telegram/bot", move |_| json(200, &answer));
+    let here = BotHere { bot: "customer".into(), username: "toko_bot".into() };
+    assert_eq!(active.hello(&here).await.unwrap(), told);
+    let changed = user.clone();
+    new.on("PATCH /internal/telegram/users/77", move |_| json(200, &changed));
+    let change = GuestChange { language: Some("en".into()), ..GuestChange::default() };
+    assert_eq!(active.change_user(77, &change).await.unwrap(), user);
+    new.on("POST /internal/telegram/users/77/back", |_| text(204, "text/plain", ""));
+    active.came_back(77).await.unwrap();
 }
 
 /// Our server never sends 502, 504 or 520 to 527 (20-relay 5.8), and its other errors carry a code or a number. So such a

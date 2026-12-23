@@ -12,6 +12,26 @@ pub struct Ready {
     pub active: bool,
 }
 
+/// `POST /internal/telegram/bot`: sent at every start. The website needs the bot's name for its links.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BotHere {
+    /// `customer` or `ops`
+    pub bot: String,
+    /// The name without the @.
+    pub username: String,
+}
+
+/// The answer: what the bot needs for its texts.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BotFacts {
+    pub brand: String,
+    /// Empty: none is set.
+    pub support_email: String,
+    /// The address of the operators' console, for links in their group.
+    pub ops_url: String,
+}
+
 /// `POST /internal/telegram/links/check`: looks at a code without using it up.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LinkCheck {
@@ -56,6 +76,16 @@ pub struct TelegramUser {
     pub notices: TelegramSettings,
 }
 
+/// `PATCH /internal/telegram/users/{telegram_user_id}`: what a guest can set in the bot. `None` stays as it is.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GuestChange {
+    /// `en` or `id`
+    pub language: Option<String>,
+    pub model: Option<String>,
+    pub notices: Option<TelegramSettings>,
+}
+
 /// Which notices come to Telegram.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -92,4 +122,6 @@ pub struct Ack {
     pub done: Vec<Id<Out>>,
     /// The person has blocked the bot: stop sending to them.
     pub gone: Vec<Id<Out>>,
+    /// Telegram did not take it this time: try again after a growing pause.
+    pub later: Vec<Id<Out>>,
 }

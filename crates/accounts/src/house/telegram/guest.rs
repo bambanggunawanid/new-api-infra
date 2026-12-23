@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use blance_common::{Country, Id, Key as KeyRef, KeyId, Ms, Tgl};
 use blance_money::Micros;
+pub use blance_shapes::GuestChange;
 use blance_shapes::{CapPeriod, Key, TelegramSettings, TelegramUser};
 use blance_store::names::{Language, LinkState, StateBy, Word};
 use blance_store::{Conn, StoreError, Tx, ledger};
@@ -35,16 +36,6 @@ pub struct Guest {
     row: i64,
 }
 
-/// What a guest can set in the bot. `None` stays as it is.
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(default)]
-pub struct GuestChange {
-    /// `en` or `id`
-    pub language: Option<String>,
-    pub model: Option<String>,
-    pub notices: Option<TelegramSettings>,
-}
-
 impl Accounts {
     /// The customer behind a Telegram user. Nothing works before the link is `linked`, or while the account is on hold.
     pub async fn telegram_guest(&self, telegram_user_id: i64) -> Result<Guest, KeyError> {
@@ -61,7 +52,7 @@ impl Accounts {
 
     /// How a Telegram user stands: linked, claimed only, or unknown (`None`).
     pub async fn telegram_user(&self, telegram_user_id: i64) -> Result<Option<TelegramUser>, StoreError> {
-        self.store().read(move |c| describe(c, telegram_user_id)).await
+        self.store().read(move |c| describe(c, telegram_user_id, None)).await
     }
 
     /// Changes language, model and which notices come to Telegram.
@@ -195,16 +186,18 @@ fn find(c: &Conn, telegram_user_id: i64) -> Result<Option<Guest>, KeyError> {
     Ok(Some(Guest { customer, link, key, country, model, row }))
 }
 
-fn describe(c: &Conn, telegram_user_id: i64) -> Result<Option<TelegramUser>, StoreError> {
+/// `only`: this link and no other. Somebody who is moving to another account has two for a while.
+pub(super) fn describe(c: &Conn, telegram_user_id: i64, only: Option<i64>) -> Result<Option<TelegramUser>, StoreError> {
     let sql = "SELECT l.public_id, l.state, u.state, l.language, u.time_zone, l.model, k.id, k.public_id, l.cap,
                       l.cap_period, u.notices
                FROM telegram_links l JOIN users u ON u.id = l.user_id
                LEFT JOIN api_keys k ON k.id = l.api_key_id AND k.state <> 'deleted'
                WHERE l.telegram_user_id = ?1 AND (l.state = 'linked' OR (l.state = 'claimed' AND l.code_expires_at > ?2))
+                     AND (?3 IS NULL OR l.id = ?3)
                ORDER BY l.state = 'linked' DESC, l.id DESC LIMIT 1";
     let found = c
         .prepare_cached(sql)?
-        .query_row((telegram_user_id, c.now()), |r| {
+        .query_row((telegram_user_id, c.now(), only), |r| {
             let (state, account): (LinkState, blance_store::names::AccountState) = (r.get(1)?, r.get(2)?);
             let notices: String = r.get(10)?;
             let user = TelegramUser {

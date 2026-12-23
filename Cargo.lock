@@ -586,14 +586,30 @@ dependencies = [
 name = "blance-api"
 version = "0.1.0"
 dependencies = [
+ "axum",
  "blance-accounts",
+ "blance-client",
  "blance-common",
  "blance-money",
- "blance-pay",
  "blance-relay",
  "blance-shapes",
  "blance-store",
+ "blance-testkit",
+ "blance-vault",
  "blance-views",
+ "blance-wire",
+ "bytes",
+ "data-encoding",
+ "futures-util",
+ "http-body-util",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tokio",
+ "tracing",
+ "url",
 ]
 
 [[package]]

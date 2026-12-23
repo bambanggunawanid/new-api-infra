@@ -1,6 +1,6 @@
 use blance_common::{Id, KeyId, Ms, Tgl, UserId, random_base62};
 use blance_money::Micros;
-use blance_shapes::{CapPeriod, KeyKind, LinkClaim, LinkOffer, Notice};
+use blance_shapes::{CapPeriod, KeyKind, LinkClaim, LinkOffer, Notice, TelegramUser};
 use blance_store::names::{Language, LinkState, Word};
 use blance_store::outbox::{self, To};
 use blance_store::{Conn, StoreError, Tx, places, settings};
@@ -8,7 +8,7 @@ use blance_vault::{Domain, Purpose};
 use rusqlite::OptionalExtension as _;
 use serde_json::{Value, json};
 
-use super::{BOT_NAME, MOST, PATIENCE, end, is_linked, links};
+use super::{BOT_NAME, MOST, PATIENCE, end, guest, is_linked, links};
 use crate::house::KeyError;
 use crate::house::events::{event, kind};
 use crate::house::keys::{CONFIRMED_FOR_SECRETS, Recipe, check_cap, make};
@@ -172,8 +172,8 @@ impl Accounts {
     }
 
     /// The person pressed Connect in the bot (step 2). Uses the code up. Nothing works yet: the customer has to press Allow
-    /// on the website.
-    pub async fn claim_telegram(&self, claim: LinkClaim) -> Result<LinkOffer, LinkError> {
+    /// on the website. Returns how this new link stands, also when the person is still linked to another account.
+    pub async fn claim_telegram(&self, claim: LinkClaim) -> Result<TelegramUser, LinkError> {
         self.store()
             .write(move |tx| {
                 let offer = Offered::find(tx, &claim.code)?;
@@ -189,7 +189,8 @@ impl Accounts {
                             code_hash = NULL, code_expires_at = ?5 WHERE id = ?1",
                 )?
                 .execute((offer.row, claim.telegram_user_id, name, language, tx.now().plus(PATIENCE)))?;
-                offer.show(tx)
+                let user = guest::describe(tx, claim.telegram_user_id, Some(offer.row))?;
+                Ok(user.ok_or(StoreError::NotFound("the link"))?)
             })
             .await
     }

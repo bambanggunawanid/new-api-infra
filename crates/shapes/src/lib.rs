@@ -27,7 +27,10 @@ pub use notice::{KeyEvent, Notice, NoticeKind, Private, Sender};
 pub use oauth::{DeviceStart, OAuthCode, OAuthError, Scope, TokenAnswer};
 pub use requests::{Endpoint, Line, LineKind, Receipt, RequestRow, RequestState, StreamReceipt};
 pub use site::{ClientVersions, OAuthPaths, SiteInfo, Versions};
-pub use telegram::{Ack, LinkCheck, LinkClaim, LinkOffer, Outgoing, Ready, TelegramSettings, TelegramUser};
+pub use telegram::{
+    Ack, BotFacts, BotHere, GuestChange, LinkCheck, LinkClaim, LinkOffer, Outgoing, Ready, TelegramSettings,
+    TelegramUser,
+};
 
 #[cfg(test)]
 mod tests;

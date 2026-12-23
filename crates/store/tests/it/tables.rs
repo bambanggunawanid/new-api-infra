@@ -447,3 +447,16 @@ async fn money_3_2_refusals_of_a_model_with_a_long_name_stop_nobody() {
     db.store.close().await.unwrap();
     assert!(closing.elapsed() < Duration::from_secs(5));
 }
+
+#[tokio::test]
+async fn a_message_to_somebody_who_was_disconnected_is_dropped_without_a_word_about_them() {
+    let db = Db::shop().await;
+    db.write(|tx| link(tx, 77)).await;
+    push(&db, low(), "a").await;
+    let id = take(&db, Channel::Telegram).await[0].id;
+    db.write(move |tx| outbox::withdraw(tx, id, "no longer connected")).await;
+    let row =
+        "SELECT state || '|' || (facts_enc IS NULL AND target_enc IS NULL) FROM outbox WHERE channel = 'telegram'";
+    assert_eq!(db.one::<String>(row).await, "failed|1");
+    assert_eq!(push(&db, low(), "b").await, 2, "mail and Telegram: the person is not counted as gone");
+}

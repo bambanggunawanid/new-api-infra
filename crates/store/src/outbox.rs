@@ -304,6 +304,17 @@ pub fn gone(tx: &Tx, id: Id<Out>, why: &str) -> Result<(), StoreError> {
     Ok(())
 }
 
+/// Nobody should get this any more: the Telegram user was disconnected while it waited. Unlike [`gone`] it says nothing about
+/// the person, who may be connected to another account by now.
+pub fn withdraw(tx: &Tx, id: Id<Out>, why: &str) -> Result<(), StoreError> {
+    tx.prepare_cached(
+        "UPDATE outbox SET state = 'failed', target_enc = NULL, facts_enc = NULL, reply = ?2
+         WHERE public_id = ?1 AND state IN ('queued', 'sending')",
+    )?
+    .execute((id, why))?;
+    Ok(())
+}
+
 /// What is still to be sent on a way.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Waiting {

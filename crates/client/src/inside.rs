@@ -1,14 +1,16 @@
-use blance_common::{Id, Key as KeyRef, Secret};
+use blance_common::{Id, Key as KeyRef, Req, Secret};
 use blance_shapes::{
-    Ack, Balance, Key, LinkCheck, LinkClaim, LinkOffer, Outgoing, Page, Ready, TelegramUser, UsageReport,
+    Ack, Balance, BotFacts, BotHere, Floor, GuestChange, Key, LinkCheck, LinkClaim, LinkOffer, Outgoing, Page, Ready,
+    Receipt, TelegramUser, UsageReport,
 };
 use reqwest::Method;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 
 use crate::ask::Models;
 use crate::http::{Again, Base, Call, Caller};
-use crate::{Error, Http};
+use crate::{Error, Http, UsageQuery};
 
 /// The internal listener of the server, for the bot. It takes the bot's service token and says for which Telegram user
 /// something is done.
@@ -51,6 +53,11 @@ impl Inside {
         self.caller.typed(&Call::json(method, path, body, Again::OnlyIfNotDone)?).await
     }
 
+    /// Tells the bot's name, and hears what its texts need.
+    pub async fn hello(&self, here: &BotHere) -> Result<BotFacts, Error> {
+        self.caller.typed(&Call::json(Method::POST, "/internal/telegram/bot", here, Again::Yes)?).await
+    }
+
     /// Looks at a link code without using it up.
     pub async fn check_link(&self, check: &LinkCheck) -> Result<LinkOffer, Error> {
         let call = Call::json(Method::POST, "/internal/telegram/links/check", check, Again::Yes)?;
@@ -66,6 +73,12 @@ impl Inside {
         self.get(&format!("/internal/telegram/users/{telegram_user}")).await
     }
 
+    /// Changes language, model or notices, and gives the user as they stand then.
+    pub async fn change_user(&self, telegram_user: i64, change: &GuestChange) -> Result<TelegramUser, Error> {
+        let path = format!("/internal/telegram/users/{telegram_user}");
+        self.caller.typed(&Call::json(Method::PATCH, path, change, Again::Yes)?).await
+    }
+
     /// Forgets a Telegram user.
     pub async fn unlink(&self, telegram_user: i64) -> Result<(), Error> {
         let mut call = Call::get(format!("/internal/telegram/users/{telegram_user}"));
@@ -73,12 +86,29 @@ impl Inside {
         self.caller.send(&call).await.map(|_| ())
     }
 
+    /// The person has let the bot write again after blocking it.
+    pub async fn came_back(&self, telegram_user: i64) -> Result<(), Error> {
+        let path = format!("/internal/telegram/users/{telegram_user}/back");
+        let call = Call::json(Method::POST, path, &serde_json::json!({}), Again::Yes)?;
+        self.caller.send(&call).await.map(|_| ())
+    }
+
     pub async fn balance(&self, telegram_user: i64) -> Result<Balance, Error> {
         self.get(&format!("/internal/telegram/users/{telegram_user}/balance")).await
     }
 
-    pub async fn usage(&self, telegram_user: i64) -> Result<UsageReport, Error> {
-        self.get(&format!("/internal/telegram/users/{telegram_user}/usage")).await
+    /// The facts behind the picture of the account.
+    pub async fn floor(&self, telegram_user: i64) -> Result<Floor, Error> {
+        self.get(&format!("/internal/telegram/users/{telegram_user}/floor")).await
+    }
+
+    pub async fn usage(&self, telegram_user: i64, query: &UsageQuery) -> Result<UsageReport, Error> {
+        self.get(&query.path(&format!("/internal/telegram/users/{telegram_user}/usage"))).await
+    }
+
+    /// One request of the bot's own key, with what it cost.
+    pub async fn receipt(&self, telegram_user: i64, request: Id<Req>) -> Result<Receipt, Error> {
+        self.get(&format!("/internal/telegram/users/{telegram_user}/requests/{request}")).await
     }
 
     pub async fn keys(&self, telegram_user: i64) -> Result<Vec<Key>, Error> {
@@ -102,11 +132,12 @@ impl Inside {
         self.caller.typed(&call).await
     }
 
-    /// Notices to send, leased for 60 seconds. `bot` is `customer` or `ops`. The server may wait up to `wait` seconds.
+    /// Notices to send, leased for 60 seconds. `bot` is `customer` or `ops`. The server may wait up to `wait` seconds. One of
+    /// a kind that this program does not know is left out: it must not hold up the others.
     pub async fn outbox(&self, bot: &str, wait: u8, limit: u8) -> Result<Vec<Outgoing>, Error> {
         let path = format!("/internal/telegram/outbox?bot={bot}&wait={}&limit={limit}", wait.min(25));
-        let page: Page<Outgoing> = self.get(&path).await?;
-        Ok(page.data)
+        let page: Page<Value> = self.get(&path).await?;
+        Ok(page.data.into_iter().filter_map(|notice| serde_json::from_value(notice).ok()).collect())
     }
 
     /// Tells which notices were sent and which people have blocked the bot.

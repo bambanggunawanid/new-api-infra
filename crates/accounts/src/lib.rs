@@ -12,6 +12,7 @@
 //! | the operators' door: their own sign-in, who may do what ([`operators::By`]) | [`operators`] |
 //! | what operators do | [`customers`], [`catalogue`], [`vaulting`], and the methods for stops and settings |
 //! | model requests | [`read_api_key`], [`key_hashes`], [`keys::network`] |
+//! | live streams, on pages and in `/api/v1/live` | [`Accounts::open_stream`], [`StreamSeat`] |
 //! | the server and its commands | [`Config`], [`Accounts::jobs`], [`Accounts::finish`], [`Accounts::after_restore`], [`import`], [`verify_audit`] |
 //!
 //! Who acts is a type: a [`Visit`], a [`programs::Grant`], a [`telegram::Guest`] or an [`OpsVisit`]. Only this crate makes
@@ -28,6 +29,7 @@ mod house;
 mod jobs;
 mod restore;
 mod staff;
+mod streams;
 mod text;
 mod token;
 mod who;
@@ -48,6 +50,7 @@ pub use people::AuthError;
 pub use people::cookie::SetCookie;
 pub use restore::Restored;
 pub use staff::{STAFF_DAILY, staff_room};
+pub use streams::{StreamError, StreamSeat};
 pub use token::{TokenKind, new_token, shown_parts};
 pub(crate) use token::{is_api_key, is_old_key, token_kind};
 pub use who::{AccountState, Customer, Language, Operator, OpsVisit, Role, SessionId, StepUp, Theme, Visit};
@@ -58,12 +61,19 @@ pub struct Accounts {
     config: Config,
     people: people::People,
     house: house::House,
+    streams: streams::Streams,
 }
 
 impl Accounts {
     /// Begins with empty counters and caches: everything that counts is in the database.
     pub fn new(store: Store, config: Config) -> Arc<Self> {
-        Arc::new(Self { store, people: people::People::new(&config), house: house::House::default(), config })
+        Arc::new(Self {
+            store,
+            people: people::People::new(&config),
+            house: house::House::default(),
+            streams: streams::Streams::default(),
+            config,
+        })
     }
 
     /// The database behind it.

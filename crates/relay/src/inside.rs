@@ -25,8 +25,18 @@ use crate::headers;
 use crate::relay::Relay;
 use crate::words::Deny;
 
-/// The page and the bot send text. More than this is not a conversation.
+/// The page sends text. More than this is not a conversation.
 const LARGEST: usize = 256 << 10;
+/// The bot sends pictures and a PDF too: 10 MB are 14 MB in base64.
+const LARGEST_WITH_FILES: usize = 20 << 20;
+
+/// What may come from inside.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Content {
+    Text,
+    /// Pictures and files that are sent along. Never an address that the provider would have to fetch.
+    WithFiles,
+}
 /// How long the country of the browser that linked a Telegram account counts.
 const COUNTRY_COUNTS: i64 = 90 * 86_400_000;
 
@@ -38,7 +48,7 @@ impl Relay {
         let (user, network) = (visit.customer.user, visit.network.clone());
         let cap = self.store.settings().playground.cap_idr;
         let key = self.store.write(move |tx| playground_key(tx, user, Micros::rupiah(cap))).await;
-        self.ask_inside(key, network, body).await
+        self.ask_inside(key, network, body, Content::Text).await
     }
 
     /// Asks a model for a linked Telegram user. The key and its cap were chosen when the account was linked, and the country
@@ -57,7 +67,7 @@ impl Relay {
             Err(error) => (Err(error), None),
         };
         let network = Network { country, user_agent: "blance-bot".to_owned(), ..Network::local() };
-        self.ask_inside(key, network, body).await
+        self.ask_inside(key, network, body, Content::WithFiles).await
     }
 
     async fn ask_inside(
@@ -65,10 +75,11 @@ impl Relay {
         key: Result<KeyId, StoreError>,
         network: Network,
         body: Bytes,
+        content: Content,
     ) -> Response<Body> {
         let (id, dialect) = (Id::random(), Dialect::Messages);
         let allowed = match key {
-            Ok(key) => only_text(&body).map(|()| key),
+            Ok(key) => is_conversation(&body, content).map(|()| key),
             Err(StoreError::NotFound(_)) => Err(Deny::plain(Code::NotFound)),
             Err(error) => Err(Deny::internal(&error)),
         };
@@ -94,13 +105,16 @@ impl Relay {
     }
 }
 
-/// Pictures, files and tools are for programs.
-fn only_text(body: &[u8]) -> Result<(), Deny> {
-    if body.len() > LARGEST {
-        return Err(Deny::with(Code::RequestTooLarge, "The conversation is longer than 256 KB. Start a new one."));
+/// Tools are for programs.
+fn is_conversation(body: &[u8], content: Content) -> Result<(), Deny> {
+    let with_files = content == Content::WithFiles;
+    if body.len() > if with_files { LARGEST_WITH_FILES } else { LARGEST } {
+        let says = if with_files { "The conversation is too long." } else { "The conversation is longer than 256 KB." };
+        return Err(Deny::with(Code::RequestTooLarge, format!("{says} Start a new one.")));
     }
     let scan = scan(Endpoint::Messages, body)?;
-    if scan.media.images > 0 || scan.media.files > 0 || scan.tools > 0 {
+    let has_files = scan.media.images > 0 || scan.media.files > 0;
+    if scan.tools > 0 || scan.media.images_by_address > 0 || (has_files && !with_files) {
         return Err(ApiError::new(Code::FeatureNotOffered, "Only text can be sent here.").at("messages").into());
     }
     Ok(())

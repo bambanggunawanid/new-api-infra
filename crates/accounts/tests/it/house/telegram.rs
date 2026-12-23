@@ -121,7 +121,11 @@ async fn one_person_has_one_account_and_one_account_has_three_people() {
     let (_, budi) = shop.buyer("budi").await;
     let (_, dewi) = shop.buyer("dewi").await;
     linked(&shop, &budi, 77).await;
-    linked(&shop, &dewi, 77).await;
+    let (id, code) = offer(&shop, &dewi).await;
+    let claimed = shop.accounts.claim_telegram(claim(&code, 77)).await.unwrap();
+    assert!(claimed.link_id == id && !claimed.linked, "the answer is about the new link, not the old one");
+    assert!(shop.accounts.telegram_user(77).await.unwrap().unwrap().linked, "until Allow the old account counts");
+    shop.accounts.allow_telegram(&dewi, id).await.unwrap();
     assert_eq!(shop.accounts.telegram_guest(77).await.unwrap().customer.id, dewi.customer.id);
     assert!(shop.accounts.telegram_links(&budi.customer).await.unwrap().is_empty());
     for person in 1..=3 {
