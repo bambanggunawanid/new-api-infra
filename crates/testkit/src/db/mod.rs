@@ -1,5 +1,8 @@
 //! A real database in a temporary folder, with a clock that stands still until the test moves it.
 
+mod large;
+mod play;
+mod sample;
 mod seed;
 
 use std::path::{Path, PathBuf};
@@ -11,6 +14,9 @@ use blance_vault::{Master, Masters};
 use rusqlite::types::FromSql;
 use tempfile::TempDir;
 
+pub use large::Large;
+pub use play::{NewRefusals, Played};
+pub use sample::Sample;
 pub use seed::{Buyer, NewCustomer, NewModel, NewOrder, NewProvider, Staff, TestKey, TestModel, TestProvider};
 
 /// A database of its own for one test. Several can run in one process; everything disappears with the last clone.

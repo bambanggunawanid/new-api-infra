@@ -10,8 +10,19 @@ publish.workspace = true
 blance-common.workspace = true
 blance-money.workspace = true
 blance-shapes.workspace = true
+blance-vault.workspace = true
 blance-store.workspace = true
 blance-accounts.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+blance-store = { workspace = true, features = ["trace"] }
+blance-testkit.workspace = true
+blance-tiles.workspace = true
+proptest.workspace = true
+tokio.workspace = true
 
 [lints]
 workspace = true

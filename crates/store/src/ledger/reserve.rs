@@ -320,7 +320,8 @@ pub fn reserve(tx: &Tx, r: &Reserve) -> Result<Admission, StoreError> {
                 near_told_at = CASE WHEN ?6 THEN NULL ELSE near_told_at END WHERE id = ?1",
     )?
     .execute((r.key, hold, account.spent, account.span.start, started_at, moment.is_new))?;
-    let request = insert(tx, r, account.user, started_at, hold, limit)?;
+    let lowered = (limit < r.ask.asked).then(|| (left, account.smaller_side() == Code::KeyCap));
+    let request = insert(tx, r, account.user, started_at, hold, limit, lowered)?;
     if tx.is_listened(account.user) {
         tx.emit(account.user, Live::Admitted { request: facts::request(tx, request)? });
         tx.emit(account.user, Live::Balance { balance: facts::balance(tx, account.user)? });
@@ -342,17 +343,27 @@ pub fn reserve(tx: &Tx, r: &Reserve) -> Result<Admission, StoreError> {
     }))
 }
 
-/// Writes the request and its hold. Both get the same time.
-fn insert(tx: &Tx, r: &Reserve, user: UserId, at: Ms, hold: Micros, limit: u64) -> Result<RequestId, StoreError> {
+/// Writes the request and its hold. Both get the same time. `lowered` is what was left when the output limit was lowered,
+/// and whether the key was the smaller side: the receipt tells it.
+fn insert(
+    tx: &Tx,
+    r: &Reserve,
+    user: UserId,
+    at: Ms,
+    hold: Micros,
+    limit: u64,
+    lowered: Option<(Micros, bool)>,
+) -> Result<RequestId, StoreError> {
     // An embedding has no output and so no limit.
     let limits = (r.ask.asked > 0).then(|| (stored(r.ask.asked), stored(limit)));
     let id = tx
         .prepare_cached(
             "INSERT INTO requests (public_id, user_id, key_id, model_id, provider_id, price_id, endpoint, streamed,
-                                   started_at, limit_asked, limit_sent, hold_first, hold_last, client, ip, country)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12, ?13, ?14, ?15)",
+                                   started_at, limit_asked, limit_sent, hold_first, hold_last, client, ip, country,
+                                   limit_left, limit_by_key)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12, ?13, ?14, ?15, ?16, ?17)",
         )?
-        .insert((
+        .insert(rusqlite::params![
             r.id,
             user,
             r.key,
@@ -368,7 +379,9 @@ fn insert(tx: &Tx, r: &Reserve, user: UserId, at: Ms, hold: Micros, limit: u64) 
             &r.client,
             &r.ip,
             r.country,
-        ))?;
+            lowered.map(|l| l.0),
+            lowered.map(|l| l.1),
+        ])?;
     tx.prepare_cached(
         "INSERT INTO holds (request_id, user_id, key_id, amount, created_at, instance) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
     )?

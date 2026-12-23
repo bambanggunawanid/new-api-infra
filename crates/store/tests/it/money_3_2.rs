@@ -184,6 +184,13 @@ async fn money_3_2_a_lowered_limit_stands_in_the_row_beside_the_asked_one() {
         .read(|c| Ok(c.query_row("SELECT limit_asked, limit_sent FROM requests", (), |r| Ok((r.get(0)?, r.get(1)?)))?))
         .await;
     assert_eq!(limits, (128_000, 16_666));
+    let why = "SELECT limit_left, limit_by_key FROM requests ORDER BY id DESC LIMIT 1";
+    let why: (Option<i64>, Option<bool>) =
+        db.read(move |c| Ok(c.query_row(why, (), |r| Ok((r.get(0)?, r.get(1)?)))?)).await;
+    assert_eq!(why, (Some(held.left.get()), Some(held.key_was_smaller)), "the receipt says what was left");
+    db.settle(used(held.request, 10)).await;
+    db.hold(output(100)).await;
+    assert_eq!(db.one::<Option<i64>>("SELECT limit_left FROM requests ORDER BY id DESC LIMIT 1").await, None);
 }
 
 #[tokio::test]
@@ -220,6 +227,22 @@ async fn money_3_2_never_twice_in_a_row_names_the_balance_when_that_is_the_small
     let db = Db::shop().await;
     db.write(|tx| ledger::set_cap(tx, KeyId(1), RP(900_000), CapPeriod::Total, tx.now())).await;
     let held = db.hold(output(128_000)).await;
+    db.settle(Settle { stop_reason: Some("length".to_owned()), ..used(held.request, 10) }).await;
+    let refusal = short(db.refusal(output(128_000)).await);
+    assert_eq!((refusal.code, refusal.cut_at), (Code::BalanceExhausted, Some(held.limit)));
+}
+
+/// Money that other keys hold is not there for this one, however much room its own cap has.
+#[tokio::test]
+async fn money_3_2_a_lowered_limit_names_the_side_that_really_has_less_left() {
+    let db = Db::shop().await;
+    // Credit of Rp 100.000, of which another key holds Rp 90.000. This one has its whole cap of Rp 50.000.
+    let other = db.write(|tx| key(tx, UserId(1), RP(95_000), CapPeriod::Total)).await;
+    let running = db.write(move |tx| ledger::reserve(tx, &ledger::Reserve { key: other, ..want(whole(90_000)) })).await;
+    assert!(matches!(running, Admission::Reserved(_)));
+    let held = db.hold(output(128_000)).await;
+    assert_eq!((held.left, held.is_lowered(), held.key_was_smaller), (RP(10_000), true, false));
+    assert!(!db.one::<bool>("SELECT limit_by_key FROM requests ORDER BY id DESC LIMIT 1").await);
     db.settle(Settle { stop_reason: Some("length".to_owned()), ..used(held.request, 10) }).await;
     let refusal = short(db.refusal(output(128_000)).await);
     assert_eq!((refusal.code, refusal.cut_at), (Code::BalanceExhausted, Some(held.limit)));

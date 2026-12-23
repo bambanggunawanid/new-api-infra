@@ -446,9 +446,9 @@ impl TestDb {
             price: model.price,
             endpoint: Endpoint::Messages,
             streamed: true,
-            // All of it stands in the input, so nothing is ever lowered. The limit of the output says what may be believed at
-            // the end: a finished request never has many more tokens than it asked for.
-            ask: blance_money::Ask { input: Micros::rupiah(input), output_rate: 0, asked: rupiah, floor: 0 },
+            // Nearly all of it stands in the input, so nothing is ever lowered. The limit is long enough for an answer that
+            // costs as much with the usual price.
+            ask: super::play::ask(Micros::rupiah(input), rupiah),
             country: None,
             ip: Some("203.0.113.7".to_owned()),
             client: Some("test".to_owned()),

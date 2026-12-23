@@ -1,6 +1,6 @@
 use std::fs::OpenOptions;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rusqlite::config::DbConfig;
 use rusqlite::{Connection, OpenFlags};
@@ -43,7 +43,7 @@ pub(crate) fn create(path: &Path) -> Result<(), StoreError> {
 /// The settings every connection needs (00-overview.md 4, rule 6). SQLite forgets most of them when it closes.
 pub(crate) fn prepare(c: &Connection, role: Role) -> Result<(), StoreError> {
     if role == Role::Writer {
-        let mode: String = c.pragma_update_and_check(None, "journal_mode", "WAL", |r| r.get(0))?;
+        let mode = write_ahead(c)?;
         if mode != "wal" {
             return Err(StoreError::Io(format!(
                 "the file system does not support this database (journal mode {mode})"
@@ -68,6 +68,18 @@ pub(crate) fn prepare(c: &Connection, role: Role) -> Result<(), StoreError> {
     }
     c.set_prepared_statement_cache_capacity(if role == Role::Writer { 256 } else { 128 });
     Ok(())
+}
+
+/// Switches a new file to write-ahead logging. When several servers do that at the same moment, SQLite answers "busy" at
+/// once instead of waiting, because the two could wait for each other; so the waiting is done here.
+fn write_ahead(c: &Connection) -> Result<String, StoreError> {
+    let start = Instant::now();
+    loop {
+        match c.pragma_update_and_check(None, "journal_mode", "WAL", |r| r.get(0)).map_err(StoreError::from) {
+            Err(StoreError::Busy) if start.elapsed() < BUSY => std::thread::sleep(Duration::from_millis(5)),
+            mode => return mode,
+        }
+    }
 }
 
 #[cfg(test)]

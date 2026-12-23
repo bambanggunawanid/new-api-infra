@@ -103,7 +103,7 @@ pub(super) fn spent(
 ) -> Result<Micros, rusqlite::Error> {
     let from = start.get() - start.get().rem_euclid(HOUR);
     let to = end(period, start).map_or(i64::MAX, Ms::get);
-    let sql = "SELECT coalesce(sum(cost), 0) FROM usage_hours
+    let sql = "SELECT coalesce(sum(cost), 0) FROM usage_hours INDEXED BY usage_hours_key
                WHERE user_id = ?1 AND hour >= ?2 AND hour < ?3 AND key_id = ?4";
     c.prepare_cached(sql)?.query_row((user, from, to, key), |r| r.get(0))
 }

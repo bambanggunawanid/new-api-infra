@@ -49,6 +49,8 @@ pub mod signals;
 mod store;
 pub mod switches;
 pub mod throttles;
+#[cfg(feature = "trace")]
+pub mod trace;
 mod watch;
 mod writer;
 

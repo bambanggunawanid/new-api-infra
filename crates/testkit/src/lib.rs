@@ -41,7 +41,10 @@ pub use blance_common::TestClock;
 pub use breach::MockBreachList;
 #[cfg(feature = "browser")]
 pub use browser::{Browser, Look, Page, Problem, chromium};
-pub use db::{Buyer, NewCustomer, NewModel, NewOrder, NewProvider, Staff, TestDb, TestKey, TestModel, TestProvider};
+pub use db::{
+    Buyer, Large, NewCustomer, NewModel, NewOrder, NewProvider, NewRefusals, Played, Sample, Staff, TestDb, TestKey,
+    TestModel, TestProvider,
+};
 pub use json::{as_set, assert_json, assert_json_includes, json_differences};
 pub use model::{
     Answer, ApiError, Ask, Block, Endpoint, Flavour, Iteration, MockModel, MockModelBuilder, OWNER_HEADERS, Stop,

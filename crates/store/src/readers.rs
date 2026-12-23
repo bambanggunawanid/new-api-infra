@@ -2,6 +2,7 @@ use std::panic::Location;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use rusqlite::Connection;
 use tokio::sync::Semaphore;
 
 use crate::connect::{Role, connect, prepare};
@@ -38,8 +39,7 @@ struct Reader {
 
 impl Reader {
     fn open(shared: &Arc<Shared>) -> Result<Self, StoreError> {
-        let mut c = connect(&shared.path, Role::Reader)?;
-        prepare(&c, Role::Reader)?;
+        let mut c = reader(shared)?;
         let until: Arc<Mutex<Option<Instant>>> = Arc::default();
         let deadline = until.clone();
         c.progress_handler(STEPS, Some(move || lock(&deadline).is_some_and(|until| Instant::now() > until)))?;
@@ -123,11 +123,18 @@ impl Readers {
     }
 }
 
-/// A connection that cannot write.
+/// A connection that cannot write, outside the pool.
 pub(crate) fn open(shared: &Arc<Shared>) -> Result<Conn, StoreError> {
-    let c = connect(&shared.path, Role::Reader)?;
+    Ok(Conn::new(reader(shared)?, shared.clone()))
+}
+
+fn reader(shared: &Shared) -> Result<Connection, StoreError> {
+    #[cfg_attr(not(feature = "trace"), expect(unused_mut, reason = "only tests that watch statements change it"))]
+    let mut c = connect(&shared.path, Role::Reader)?;
     prepare(&c, Role::Reader)?;
-    Ok(Conn::new(c, shared.clone()))
+    #[cfg(feature = "trace")]
+    crate::trace::watch(&mut c)?;
+    Ok(c)
 }
 
 /// Runs a closure in one read transaction. A panic inside it is reported as an error.

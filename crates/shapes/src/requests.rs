@@ -118,9 +118,13 @@ pub enum LineKind {
     Output,
     /// A fixed price per request.
     Request,
+    /// What parts that the provider prices one by one cost beyond the lines above. No tokens and no rate.
+    Parts,
+    /// Below zero: used, but not charged, because key and balance did not have that much left. No tokens and no rate.
+    NotCharged,
 }
 
-/// `tokens × rate = cost`
+/// `tokens × rate = cost`. All lines of a receipt together are what was charged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Line {
     pub kind: LineKind,

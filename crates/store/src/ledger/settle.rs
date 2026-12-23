@@ -6,9 +6,10 @@ use rusqlite::{OptionalExtension as _, params};
 use super::notices::{self, Cap};
 use super::period::{Moment, Span};
 use super::{key, period};
+use crate::facts::{self, BROUGHT_NOTHING};
 use crate::names::Word;
 use crate::rows::{self, PRICE, count, maybe_count, stored};
-use crate::{StoreError, Tx, facts};
+use crate::{StoreError, Tx};
 
 /// Milliseconds in an hour: hourly totals are kept per UTC hour.
 pub(super) const HOUR: i64 = 3_600_000;
@@ -418,7 +419,7 @@ fn close(tx: &Tx, s: &Settle, state: RequestState, row: &Row, hold: Option<Micro
         );
     }
     write(tx, s, state, row, &sum, (hold_last, cost, absorbed))?;
-    count_hour(tx, s.request, state)?;
+    count_hour(tx, s.request)?;
 
     if is_low {
         notices::low_balance(tx, row.user, row.user_id, balance)?;
@@ -495,21 +496,20 @@ fn write(
 }
 
 /// Adds the request to the totals of the hour in which it started, never of the one in which it was settled (3.5).
-fn count_hour(tx: &Tx, request: RequestId, state: RequestState) -> Result<(), StoreError> {
-    let failed = matches!(state, RequestState::Failed | RequestState::Lost);
-    tx.prepare_cached(
+fn count_hour(tx: &Tx, request: RequestId) -> Result<(), StoreError> {
+    tx.prepare_cached(&format!(
         "INSERT INTO usage_hours (user_id, hour, key_id, model_id, provider_id, requests, failed, tokens_in, tokens_read,
                                   tokens_out, cost, provider_cost, absorbed)
-         SELECT user_id, started_at - started_at % ?3, key_id, model_id, provider_id, 1, ?2,
+         SELECT user_id, started_at - started_at % ?2, key_id, model_id, provider_id, 1, {BROUGHT_NOTHING},
                 tokens_plain + tokens_write_5m + tokens_write_1h + tokens_read, tokens_read, tokens_out, cost,
                 provider_cost, absorbed
-         FROM requests WHERE id = ?1
+         FROM requests r WHERE id = ?1
          ON CONFLICT DO UPDATE SET requests = requests + 1, failed = failed + excluded.failed,
              tokens_in = tokens_in + excluded.tokens_in, tokens_read = tokens_read + excluded.tokens_read,
              tokens_out = tokens_out + excluded.tokens_out, cost = cost + excluded.cost,
-             provider_cost = provider_cost + excluded.provider_cost, absorbed = absorbed + excluded.absorbed",
-    )?
-    .execute((request, failed, HOUR))?;
+             provider_cost = provider_cost + excluded.provider_cost, absorbed = absorbed + excluded.absorbed"
+    ))?
+    .execute((request, HOUR))?;
     Ok(())
 }
 

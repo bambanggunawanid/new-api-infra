@@ -4,6 +4,8 @@
 //! printed must be in the database.
 
 use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use blance_common::{KeyId, UserId, random_base62, random_bytes};
@@ -114,9 +116,11 @@ async fn kill_servers(times: u32) {
     let path = folder.path().join("blance.db");
     let store = rich_shop(&path).await;
     let survivor = store.clone();
+    let enough = Arc::new(AtomicBool::new(false));
+    let stop = enough.clone();
     let working = tokio::spawn(async move {
         let mut spent = Micros::ZERO;
-        while let Some(slot) = survivor.slot() {
+        while let Some(slot) = survivor.slot().filter(|_| !stop.load(Ordering::Relaxed)) {
             let Ok(Admitted::Running(running)) = survivor.reserve(slot, want(output(100))).await else { break };
             let settle = used(running.request, 33);
             spent += running.settle(settle).await.unwrap().cost;
@@ -133,9 +137,11 @@ async fn kill_servers(times: u32) {
     }
     println!("{released} holds came back");
     assert!(released > 0);
+    // A store is closed when no request runs any more.
+    enough.store(true, Ordering::Relaxed);
+    assert!(working.await.unwrap().is_positive());
     let shared = store.clone();
     store.close().await.unwrap();
-    assert!(working.await.unwrap().is_positive());
     drop(shared);
     // A copy as after a power cut: everything is in the file and its log.
     let after = open(&path);

@@ -322,6 +322,7 @@ CREATE TABLE personal_tokens (
     last_used_at INTEGER,
     ended_at     INTEGER
 ) STRICT;
+CREATE INDEX personal_tokens_user ON personal_tokens (user_id) WHERE ended_at IS NULL;
 
 -- ── Telegram ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -345,6 +346,7 @@ CREATE TABLE telegram_links (
     linked_at        INTEGER,
     ended_at         INTEGER
 ) STRICT;
+CREATE INDEX telegram_links_user ON telegram_links (user_id);
 CREATE UNIQUE INDEX telegram_one_account ON telegram_links (telegram_user_id) WHERE state = 'linked';
 
 -- The running conversation with the bot lives in the bot's memory only.
@@ -497,6 +499,8 @@ CREATE TABLE requests (
     long_price      INTEGER NOT NULL DEFAULT 0 CHECK (long_price IN (0, 1)),
     limit_asked     INTEGER,
     limit_sent      INTEGER,
+    limit_left      INTEGER,                          -- micro-rupiah that were left when the limit was lowered; NULL: it was not
+    limit_by_key    INTEGER CHECK (limit_by_key IN (0, 1)),   -- 1: the key's cap was the smaller side, 0: the balance
     hold_first      INTEGER NOT NULL,                 -- the reservation made before sending
     hold_last       INTEGER NOT NULL,                 -- after it was adjusted to the real input
     cost            INTEGER NOT NULL DEFAULT 0 CHECK (cost >= 0),
@@ -513,6 +517,12 @@ CREATE INDEX requests_user_time ON requests (user_id, started_at);
 CREATE INDEX requests_key_time ON requests (key_id, started_at);
 CREATE INDEX requests_time ON requests (started_at);
 CREATE INDEX requests_running ON requests (user_id) WHERE state = 'running';
+-- Few requests end in another way than 'ok', so these two stay small, and a normal request never touches them. They hold
+-- everything that is added up, because the requests themselves lie far apart on the disk.
+CREATE INDEX requests_odd_user ON requests (user_id, started_at, state, key_id, model_id, provider_id, error_code,
+    tokens_plain, tokens_write_5m, tokens_write_1h, tokens_read, tokens_out, cost) WHERE state NOT IN ('running', 'ok');
+CREATE INDEX requests_odd_time ON requests (started_at, state, key_id, model_id, provider_id, error_code,
+    tokens_plain, tokens_write_5m, tokens_write_1h, tokens_read, tokens_out, cost) WHERE state NOT IN ('running', 'ok');
 
 CREATE TABLE holds (
     request_id INTEGER PRIMARY KEY REFERENCES requests (id),
@@ -533,7 +543,7 @@ CREATE TABLE usage_hours (
     model_id      INTEGER NOT NULL,
     provider_id   INTEGER NOT NULL,
     requests      INTEGER NOT NULL DEFAULT 0,
-    failed        INTEGER NOT NULL DEFAULT 0,
+    failed        INTEGER NOT NULL DEFAULT 0,         -- those that brought nothing: failed, lost, or an error code and no cost
     tokens_in     INTEGER NOT NULL DEFAULT 0,         -- all input, cache included
     tokens_read   INTEGER NOT NULL DEFAULT 0,
     tokens_out    INTEGER NOT NULL DEFAULT 0,
@@ -543,6 +553,7 @@ CREATE TABLE usage_hours (
     PRIMARY KEY (user_id, hour, key_id, model_id, provider_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX usage_hours_hour ON usage_hours (hour);
+CREATE INDEX usage_hours_key ON usage_hours (key_id, hour);   -- one key of an account that has a thousand
 
 -- Requests refused before they started: counted by cause, with the facts of the newest one.
 CREATE TABLE refusals (
@@ -562,6 +573,7 @@ CREATE TABLE refusals (
     last_left    INTEGER,                             -- micro-rupiah that were left
     PRIMARY KEY (user_id, hour, key_id, code, model)
 ) STRICT, WITHOUT ROWID;
+CREATE INDEX refusals_hour ON refusals (hour);
 
 -- ── Credit ───────────────────────────────────────────────────────────────────────────────────────────
 
@@ -588,6 +600,7 @@ CREATE TABLE ledger (
 ) STRICT;
 CREATE INDEX ledger_user ON ledger (user_id, at);
 CREATE INDEX ledger_actor ON ledger (actor, at);
+CREATE INDEX ledger_time ON ledger (at);
 
 CREATE TABLE orders (
     id                TEXT PRIMARY KEY,               -- TU-YYYYMMDD-XXXXXX
@@ -633,6 +646,8 @@ CREATE UNIQUE INDEX orders_provider_ref ON orders (provider, provider_ref) WHERE
 CREATE INDEX orders_user ON orders (user_id, created_at);
 CREATE INDEX orders_state ON orders (state, updated_at);
 CREATE INDEX orders_told ON orders (told_at) WHERE told_at IS NOT NULL;
+CREATE INDEX orders_time ON orders (created_at);
+CREATE INDEX orders_alert ON orders (created_at) WHERE alert IS NOT NULL;
 
 CREATE TABLE order_events (
     id         INTEGER PRIMARY KEY,
@@ -655,6 +670,8 @@ CREATE TABLE order_payloads (
 ) STRICT;
 CREATE INDEX order_payloads_order ON order_payloads (order_id, id);
 CREATE INDEX order_payloads_kind ON order_payloads (kind, id);
+-- Money that belongs to no order we know. Few, or none.
+CREATE INDEX order_payloads_unknown ON order_payloads (order_id, provider, id) WHERE kind = 'unknown';
 
 CREATE TABLE topup_codes (
     id         INTEGER PRIMARY KEY,
@@ -792,6 +809,7 @@ CREATE TABLE outbox (
 ) STRICT;
 CREATE INDEX outbox_due ON outbox (channel, next_at, tries, state) WHERE state IN ('queued', 'sending');
 CREATE INDEX outbox_user ON outbox (user_id, kind) WHERE user_id IS NOT NULL;
+CREATE INDEX outbox_failed ON outbox (created_at) WHERE state = 'failed';
 
 -- ── Running the service ──────────────────────────────────────────────────────────────────────────────
 

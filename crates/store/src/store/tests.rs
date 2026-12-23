@@ -16,9 +16,10 @@ async fn dead_server(db: &Db, requests: u32) -> String {
     // Dropping the store would give the lease back, as a server that stops in peace does.
     std::mem::forget(dead);
     let seen = Instant::now().checked_sub(leases::DEAD_AFTER).unwrap();
-    // As if this server had looked at them for the first time back then.
-    *lock(&db.store.shared().liveness) = leases::Liveness::default();
-    lock(&db.store.shared().liveness).look(leases, seen);
+    // On a slow machine the watcher has seen the row already, and the first time counts.
+    let mut liveness = lock(&db.store.shared().liveness);
+    *liveness = leases::Liveness::default();
+    liveness.look(leases, seen);
     name
 }
 

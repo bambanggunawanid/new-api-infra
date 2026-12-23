@@ -872,6 +872,14 @@ dependencies = [
  "blance-money",
  "blance-shapes",
  "blance-store",
+ "blance-testkit",
+ "blance-tiles",
+ "blance-vault",
+ "proptest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

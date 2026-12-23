@@ -244,6 +244,26 @@ async fn money_3_3_room_is_never_below_zero_after_the_cap_was_lowered() {
 }
 
 #[tokio::test]
+async fn an_answer_that_never_came_counts_as_failed_whatever_word_its_state_has() {
+    let db = Db::shop().await;
+    for (ending, bill, code, failed) in [
+        (Ending::Failed, Bill::Customer, Some("provider_busy"), true),
+        (Ending::Stopped, Bill::Us, Some("input_larger_than_reserved"), true),
+        (Ending::Stopped, Bill::Customer, Some("request_timeout"), false),
+        (Ending::Left, Bill::Nobody, None, false),
+        (Ending::Ok, Bill::Nobody, None, false),
+    ] {
+        let held = db.hold(output(10)).await;
+        let error_code = code.map(str::to_owned);
+        db.settle(Settle { ending, bill, error_code, ..used(held.request, 10) }).await;
+        assert!(db.one("SELECT sum(requests) = (SELECT count(*) FROM requests) FROM usage_hours").await);
+        let count = db.one::<i64>("SELECT sum(failed) FROM usage_hours").await;
+        db.sql("UPDATE usage_hours SET failed = 0").await;
+        assert_eq!(count == 1, failed, "{ending:?} {bill:?} {code:?}");
+    }
+}
+
+#[tokio::test]
 async fn money_3_3_the_strict_bound_ends_after_30_days_without_a_loss_or_by_an_operator() {
     let db = Db::shop().await;
     let held = db.hold(output(10)).await;

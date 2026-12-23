@@ -176,6 +176,12 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 
+# Tests with 100 000 requests, and those that measure a query, need the database as it really is.
+[profile.dev.package.libsqlite3-sys]
+opt-level = 3
+[profile.dev.package.rusqlite]
+opt-level = 2
+
 # Drawing pictures and hashing passwords take seconds without this.
 [profile.dev.package.resvg]
 opt-level = 3

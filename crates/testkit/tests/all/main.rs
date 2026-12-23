@@ -5,6 +5,7 @@
 #[cfg(feature = "browser")]
 mod browser;
 mod db;
+mod full;
 mod helpers;
 mod model_answers;
 mod model_checks;

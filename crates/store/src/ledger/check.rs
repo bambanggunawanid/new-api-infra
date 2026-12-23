@@ -1,8 +1,10 @@
 use std::fmt;
+use std::sync::LazyLock;
 
 use blance_common::Ms;
 use rusqlite::Connection;
 
+use crate::facts::BROUGHT_NOTHING;
 use crate::rows::stored;
 use crate::{Conn, StoreError, settings};
 
@@ -141,12 +143,14 @@ const RULES: &[(&str, &str)] = &[
 ///
 /// One question for each hour: a question for all of them would sort every request there is, and its memory would grow
 /// with the number of requests.
-const HOUR: &str = "WITH details AS (
-         SELECT user_id, key_id, model_id, provider_id, count(*) AS requests, sum(state IN ('failed', 'lost')) AS failed,
+static HOUR: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "WITH details AS (
+         SELECT user_id, key_id, model_id, provider_id, count(*) AS requests, sum({BROUGHT_NOTHING}) AS failed,
                 sum(tokens_plain + tokens_write_5m + tokens_write_1h + tokens_read) AS tokens_in,
                 sum(tokens_read) AS tokens_read, sum(tokens_out) AS tokens_out, sum(cost) AS cost,
                 sum(provider_cost) AS provider_cost, sum(absorbed) AS absorbed
-         FROM requests WHERE state <> 'running' AND started_at >= ?1 AND started_at < ?2 GROUP BY 1, 2, 3, 4),
+         FROM requests r WHERE state <> 'running' AND started_at >= ?1 AND started_at < ?2 GROUP BY 1, 2, 3, 4),
      totals AS (SELECT * FROM usage_hours WHERE hour = ?1)
      SELECT 'the totals of ' || (SELECT public_id FROM users WHERE id = coalesce(t.user_id, d.user_id)) ||
             ' for the hour ' || ?1 || ' differ from its requests'
@@ -154,7 +158,9 @@ const HOUR: &str = "WITH details AS (
           ON d.user_id = t.user_id AND d.key_id = t.key_id AND d.model_id = t.model_id AND d.provider_id = t.provider_id
      WHERE (t.requests, t.failed, t.tokens_in, t.tokens_read, t.tokens_out, t.cost, t.provider_cost, t.absorbed)
            IS NOT (d.requests, d.failed, d.tokens_in, d.tokens_read, d.tokens_out, d.cost, d.provider_cost, d.absorbed)
-     LIMIT ?3";
+     LIMIT ?3"
+    )
+});
 
 /// The first time from `?1` on at which there is a request or an hourly total.
 const NEXT: &str = "SELECT min(at) FROM (SELECT min(started_at) AS at FROM requests WHERE started_at >= ?1
@@ -162,7 +168,7 @@ const NEXT: &str = "SELECT min(at) FROM (SELECT min(started_at) AS at FROM reque
 
 /// INV-3 for every hour whose requests are still there.
 fn hours(c: &Connection, from: Ms) -> Result<Vec<String>, StoreError> {
-    let (mut next, mut hour) = (c.prepare_cached(NEXT)?, c.prepare_cached(HOUR)?);
+    let (mut next, mut hour) = (c.prepare_cached(NEXT)?, c.prepare_cached(&HOUR)?);
     let (mut lines, mut from) = (Vec::new(), from.get());
     while lines.len() < MOST {
         let Some(at) = next.query_row([from], |r| r.get::<_, Option<i64>>(0))? else { break };

@@ -6,6 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+# Tests of queries see which statements ran. Never part of a program.
+trace = ["rusqlite/trace"]
+
 [dependencies]
 blance-common = { workspace = true, features = ["sql"] }
 blance-money = { workspace = true, features = ["sql"] }

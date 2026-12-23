@@ -1,13 +1,14 @@
 //! Balance, keys, requests and payments of one customer in the shapes that clients see. The ledger puts them into live
 //! events, and pages and the account API read them here too, so that both show the same.
 
-use blance_common::{Id, Key as KeyRef, KeyId, OrderId, Req, RequestId, UserId};
+use blance_common::{Id, Key as KeyRef, KeyId, OrderId, PriceId, Req, RequestId, UserId};
+use blance_money::Price;
 use blance_shapes::{Balance, Key, OrderState, RequestRow};
 use rusqlite::{OptionalExtension as _, Row};
 
 use crate::ledger::key::{MONEY, read_money};
 use crate::names::Word;
-use crate::rows::count;
+use crate::rows::{self, PRICE, count};
 use crate::{Conn, StoreError};
 
 /// Everything a live view starts from, read in one moment.
@@ -113,12 +114,22 @@ pub fn keys(c: &Conn, user: UserId) -> Result<Vec<Key>, StoreError> {
     Ok(keys)
 }
 
-const REQUEST: &str = "SELECT r.public_id, r.started_at, k.public_id, k.name, m.slug, r.endpoint, r.streamed, r.state,
+/// Reads a row of `requests r` for [`read_request`], up to its joins. The next column of a query that adds some is 18.
+pub const REQUEST_COLUMNS: &str =
+    "r.public_id, r.started_at, k.public_id, k.name, m.slug, r.endpoint, r.streamed, r.state,
             r.http_status, r.error_code, r.tokens_plain + r.tokens_write_5m + r.tokens_write_1h + r.tokens_read,
-            r.tokens_read, r.tokens_out, r.cost, r.hold_last, r.first_byte_at, r.ended_at, r.estimated
-     FROM requests r JOIN api_keys k ON k.id = r.key_id JOIN models m ON m.id = r.model_id";
+            r.tokens_read, r.tokens_out, r.cost, r.hold_last, r.first_byte_at, r.ended_at, r.estimated";
 
-fn read_request(r: &Row<'_>) -> rusqlite::Result<RequestRow> {
+/// What [`REQUEST_COLUMNS`] needs beside `requests r`.
+pub const REQUEST_JOINS: &str = "JOIN api_keys k ON k.id = r.key_id JOIN models m ON m.id = r.model_id";
+
+/// A request of `requests r` that ended and brought nothing: it failed, was lost with a server of ours, or ended free with
+/// an error code, like an input that was larger than its hold. `usage_hours.failed` counts these.
+pub const BROUGHT_NOTHING: &str =
+    "(r.state IN ('failed', 'lost') OR (r.state <> 'ok' AND r.error_code IS NOT NULL AND r.cost = 0))";
+
+/// Reads the columns of [`REQUEST_COLUMNS`], the first of the row.
+pub fn read_request(r: &Row<'_>) -> rusqlite::Result<RequestRow> {
     let started: blance_common::Ms = r.get(1)?;
     let since = |at: Option<blance_common::Ms>| at.map(|at| (at.get() - started.get()).max(0));
     let state = r.get::<_, Word<blance_shapes::RequestState>>(7)?.0;
@@ -147,7 +158,7 @@ fn read_request(r: &Row<'_>) -> rusqlite::Result<RequestRow> {
 
 /// One request by its row number.
 pub fn request(c: &Conn, id: RequestId) -> Result<RequestRow, StoreError> {
-    c.prepare_cached(&format!("{REQUEST} WHERE r.id = ?1"))?
+    c.prepare_cached(&format!("SELECT {REQUEST_COLUMNS} FROM requests r {REQUEST_JOINS} WHERE r.id = ?1"))?
         .query_row([id], read_request)
         .optional()?
         .ok_or(StoreError::NotFound("the request"))
@@ -155,16 +166,26 @@ pub fn request(c: &Conn, id: RequestId) -> Result<RequestRow, StoreError> {
 
 /// One request of a customer by the id that people see.
 pub fn request_of(c: &Conn, user: UserId, id: Id<Req>) -> Result<Option<RequestRow>, StoreError> {
-    let sql = format!("{REQUEST} WHERE r.public_id = ?1 AND r.user_id = ?2");
+    let sql =
+        format!("SELECT {REQUEST_COLUMNS} FROM requests r {REQUEST_JOINS} WHERE r.public_id = ?1 AND r.user_id = ?2");
     Ok(c.prepare_cached(&sql)?.query_row((id, user), read_request).optional()?)
 }
 
 /// The requests that run now, newest first.
 pub fn running(c: &Conn, user: UserId) -> Result<Vec<RequestRow>, StoreError> {
-    let sql = format!("{REQUEST} WHERE r.user_id = ?1 AND r.state = 'running' ORDER BY r.id DESC");
+    let sql = format!(
+        "SELECT {REQUEST_COLUMNS} FROM requests r {REQUEST_JOINS}
+         WHERE r.user_id = ?1 AND r.state = 'running' ORDER BY r.id DESC"
+    );
     let mut statement = c.prepare_cached(&sql)?;
     let rows = statement.query_map([user], read_request)?.collect::<Result<_, _>>()?;
     Ok(rows)
+}
+
+/// A row of `prices`. Requests keep the number of the one they started with, so a receipt is always exact.
+pub fn price(c: &Conn, id: PriceId) -> Result<Price, StoreError> {
+    let sql = format!("SELECT {PRICE} FROM prices p WHERE p.id = ?1");
+    c.prepare_cached(&sql)?.query_row([id], |r| rows::price(r, 0)).optional()?.ok_or(StoreError::NotFound("the price"))
 }
 
 fn read_payment(r: &Row<'_>) -> rusqlite::Result<Payment> {
