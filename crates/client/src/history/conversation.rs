@@ -3,7 +3,7 @@ use std::fmt;
 
 use blance_common::{Id, Ms, Req};
 use blance_markdown::clean;
-use blance_money::Micros;
+use blance_money::{MAX_AMOUNT, Micros};
 
 use super::line::{Line, Parsed};
 use super::{FileRef, Meta, safe_title};
@@ -138,8 +138,12 @@ impl Conversation {
                 return;
             }
             Line::Meta(meta) => {
-                self.meta =
-                    Meta { title: safe_title(&meta.title), model: short_line(&meta.model, 100), ..meta.clone() };
+                self.meta = Meta {
+                    title: safe_title(&meta.title),
+                    model: short_line(&meta.model, 100),
+                    preset: meta.preset.as_deref().map(|preset| short_line(preset, 100)),
+                    ..*meta
+                };
                 return;
             }
             Line::User { id, at, text, files, parent } => Message {
@@ -180,7 +184,8 @@ impl Conversation {
                         stop: short_line(stop, 60),
                         input_tokens: *input,
                         output_tokens: *output,
-                        cost: *cost_idr_micro,
+                        // No request costs so much or less than nothing: the file is wrong and the cost not known.
+                        cost: cost_idr_micro.filter(|cost| (Micros::ZERO..=MAX_AMOUNT).contains(cost)),
                         millis: *millis,
                     });
                 }
@@ -227,7 +232,9 @@ impl Conversation {
 
     /// Everything it has cost so far, retries included.
     pub fn cost(&self) -> Micros {
-        self.messages.iter().filter_map(Message::end).filter_map(|end| end.cost).sum()
+        let costs = self.messages.iter().filter_map(Message::end).filter_map(|end| end.cost);
+        // A file from outside can hold any number of costs.
+        costs.fold(Micros::ZERO, Micros::saturating_add)
     }
 
     /// The last time something was said.

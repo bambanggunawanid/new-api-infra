@@ -52,6 +52,47 @@ pub(crate) fn replace(path: &Path, content: &[u8], like: Option<&fs::Permissions
     Ok(())
 }
 
+/// The file behind all links, also when the last one points to a file that is not there yet. People keep settings in a
+/// folder of their own and link to them; writing must not replace the link.
+pub(crate) fn behind_links(path: &Path) -> PathBuf {
+    /// Systems follow about as many.
+    const MOST_LINKS: usize = 40;
+    let mut place = path.to_owned();
+    for _ in 0..MOST_LINKS {
+        if let Ok(real) = fs::canonicalize(&place) {
+            return real;
+        }
+        match fs::read_link(&place) {
+            // A relative target counts from the folder of the link.
+            Ok(target) => place = place.parent().unwrap_or(Path::new("")).join(target),
+            Err(_) => return place,
+        }
+    }
+    path.to_owned()
+}
+
+/// The rights of a file as a number, where the system has them.
+pub(crate) fn mode_of(rights: &fs::Permissions) -> Option<u32> {
+    #[cfg(unix)]
+    return Some(std::os::unix::fs::PermissionsExt::mode(rights) & 0o7777);
+    #[cfg(not(unix))]
+    return {
+        let _ = rights;
+        None
+    };
+}
+
+/// The same rights with another number.
+pub(crate) fn with_mode(rights: &fs::Permissions, mode: u32) -> fs::Permissions {
+    #[cfg_attr(not(unix), allow(unused_mut, reason = "there is no such number"))]
+    let mut rights = rights.clone();
+    #[cfg(unix)]
+    std::os::unix::fs::PermissionsExt::set_mode(&mut rights, mode);
+    #[cfg(not(unix))]
+    let _ = mode;
+    rights
+}
+
 /// Makes a rename last through a power cut. Not every file system can do it, and the file itself is safe already.
 pub(crate) fn sync_folder(folder: &Path) {
     #[cfg(unix)]
@@ -113,14 +154,18 @@ impl Lock {
 
     /// Waits for the lock, ten seconds at most. For small files that nobody holds for long.
     pub fn take(path: &Path) -> io::Result<Self> {
-        let end = Instant::now() + PATIENCE;
+        Self::take_within(path, PATIENCE)?
+            .ok_or_else(|| io::Error::new(io::ErrorKind::TimedOut, "another program holds the file"))
+    }
+
+    /// Waits for the lock for this long; `None` when somebody has it all the time.
+    pub fn take_within(path: &Path, patience: Duration) -> io::Result<Option<Self>> {
+        let end = Instant::now() + patience;
         let mut pause = Duration::from_millis(1);
         loop {
-            if let Some(lock) = Self::try_take(path)? {
+            let lock = Self::try_take(path)?;
+            if lock.is_some() || Instant::now() >= end {
                 return Ok(lock);
-            }
-            if Instant::now() >= end {
-                return Err(io::Error::new(io::ErrorKind::TimedOut, "another program holds the file"));
             }
             std::thread::sleep(pause);
             pause = (pause * 2).min(Duration::from_millis(50));
@@ -178,6 +223,22 @@ mod tests {
         assert!(Lock::try_take(&path).unwrap().is_none());
         drop(first);
         assert!(Lock::take(&path).is_ok());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_is_followed_to_a_file_that_is_not_there_and_never_in_a_circle() {
+        use std::os::unix::fs::symlink;
+        let dir = tempfile::tempdir().unwrap();
+        let home = fs::canonicalize(dir.path()).unwrap();
+        symlink("two", home.join("one")).unwrap();
+        symlink("real", home.join("two")).unwrap();
+        assert_eq!(behind_links(&home.join("one")), home.join("real"));
+        fs::write(home.join("real"), "").unwrap();
+        assert_eq!(behind_links(&home.join("one")), home.join("real"));
+        symlink("circle", home.join("circle")).unwrap();
+        assert_eq!(behind_links(&home.join("circle")), home.join("circle"));
+        assert_eq!(behind_links(&home.join("nothing")), home.join("nothing"));
     }
 
     #[test]

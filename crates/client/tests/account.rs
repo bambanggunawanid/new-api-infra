@@ -274,3 +274,23 @@ async fn an_answer_cut_at_any_byte_is_never_half_read() {
         assert_eq!(raw.asked.load(Ordering::SeqCst), 3);
     }
 }
+
+#[tokio::test]
+async fn a_list_has_a_limit_for_all_its_pages_together() {
+    let (stand, (http, ..)) = (Stand::new().await, http());
+    // Every page is within its own limit and names another one.
+    let body = serde_json::to_string(&Page::whole(vec![facts::key(LONG.as_str()); 300])).unwrap();
+    let size = body.len();
+    assert!(size < 8 * 1024 * 1024);
+    let count = AtomicUsize::new(0);
+    stand.on("GET /api/v1/keys", move |_| {
+        let next = format!("\"next_cursor\":\"c{}\"", count.fetch_add(1, Ordering::SeqCst));
+        text(200, "application/json", body.replace("\"next_cursor\":null", &next))
+    });
+    let found = account(&stand, &http).keys().await.unwrap();
+    let pages = stand.seen("GET /api/v1/keys").len();
+    assert!(!found.complete && !found.keys.is_empty());
+    assert!((pages - 1) * size <= 16 * 1024 * 1024, "{pages} pages of {size} bytes were read");
+}
+
+static LONG: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| "x".repeat(12_000));

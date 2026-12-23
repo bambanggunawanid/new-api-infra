@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
@@ -13,7 +14,11 @@ use crate::files::{Lock, Temporary, make_folder, private, sync_folder};
 /// How often the text so far is written while an answer arrives.
 const PART_PAUSE: Duration = Duration::from_secs(1);
 /// Below this it is not worth writing a file again.
-const SMALL: usize = 16 * 1024;
+const SMALL: u64 = 16 * 1024;
+/// The parts of a running answer may repeat this much before the file is written again.
+const MOST_REPEATED: u64 = 1024 * 1024;
+/// Kept free for the answer when a question begins, so that no answer makes a conversation too large to be read.
+const ROOM_FOR_AN_ANSWER: u64 = LARGEST_FILE / 2;
 
 /// Writes in one conversation and keeps other programs from doing so while it lives.
 pub struct Writer {
@@ -23,11 +28,29 @@ pub struct Writer {
     length: u64,
     conversation: Conversation,
     last_part: Option<Ms>,
+    parts: Parts,
     /// The file is new and holds no question yet.
     empty: bool,
     clock: SharedClock,
     /// Given back last, after the file is closed.
     _lock: Lock,
+}
+
+/// How much of the file is needed. Every part of an answer repeats the text before it.
+#[derive(Default)]
+struct Parts {
+    /// The size of the newest part of every answer.
+    newest: HashMap<String, u64>,
+    /// All older ones together.
+    repeated: u64,
+}
+
+impl Parts {
+    fn take(&mut self, line: &Line, size: usize) {
+        if let Line::Part { id, .. } = line {
+            self.repeated += self.newest.insert(id.clone(), size as u64).unwrap_or(0);
+        }
+    }
 }
 
 /// A new question.
@@ -62,7 +85,17 @@ impl Writer {
         }
         let file = private().read(true).write(true).create_new(true).open(&path)?;
         let conversation = Conversation::build(id, &parse(&[], false));
-        let mut writer = Self { path, file, length: 0, conversation, last_part: None, empty: true, clock, _lock: lock };
+        let mut writer = Self {
+            path,
+            file,
+            length: 0,
+            conversation,
+            last_part: None,
+            parts: Parts::default(),
+            empty: true,
+            clock,
+            _lock: lock,
+        };
         let head = Line::Head { v: VERSION, id: id.to_owned(), at: writer.clock.now() };
         writer.append(&[head, Line::Meta(meta.clone())], false)?;
         Ok(writer)
@@ -93,8 +126,14 @@ impl Writer {
             file.set_len(parsed.whole as u64)?;
         }
         let conversation = Conversation::build(id, &parsed);
+        let mut parts = Parts::default();
+        for (place, line) in &parsed.lines {
+            if let Some(line) = line {
+                parts.take(line, place.len());
+            }
+        }
         let length = parsed.whole as u64;
-        Ok(Self { path, file, length, conversation, last_part: None, empty: false, clock, _lock: lock })
+        Ok(Self { path, file, length, conversation, last_part: None, parts, empty: false, clock, _lock: lock })
     }
 
     /// The conversation with everything that was written.
@@ -115,7 +154,7 @@ impl Writer {
     /// Gives the ids of the question and of the answer. `answer` is for programs that make their own ids.
     ///
     /// # Errors
-    /// The file cannot be written, or an id is wrong or taken.
+    /// The file cannot be written or has no room for another answer, or an id is wrong or taken.
     pub fn begin(&mut self, ask: Ask, answer: Option<&str>, model: &str) -> Result<(String, String), HistoryError> {
         let now = self.clock.now();
         let mut lines = Vec::with_capacity(2);
@@ -138,6 +177,9 @@ impl Writer {
         };
         let answer = self.new_message_id(answer, 'a')?;
         lines.push(Line::Started { id: answer.clone(), parent: question.clone(), model: model.to_owned(), at: now });
+        if self.length > LARGEST_FILE - ROOM_FOR_AN_ANSWER {
+            return Err(HistoryError::TooLarge);
+        }
         self.append(&lines, true)?;
         self.empty = false;
         self.last_part = None;
@@ -172,6 +214,9 @@ impl Writer {
         }
         self.last_part = Some(now);
         self.append(&[Line::Part { id: answer.to_owned(), text: text.to_owned() }], false)?;
+        // Now, and not only at the end: a crash must not leave a file that nobody can open.
+        let newest = self.parts.newest.get(answer).copied().unwrap_or(0);
+        self.shrink_above(MOST_REPEATED.max(newest));
         Ok(true)
     }
 
@@ -187,7 +232,8 @@ impl Writer {
         }
         lines.push(done_line(answer, end));
         self.append(&lines, true)?;
-        self.shrink();
+        let needed: u64 = self.parts.newest.values().sum();
+        self.shrink_above(SMALL.max(needed * 2));
         Ok(())
     }
 
@@ -201,8 +247,18 @@ impl Writer {
 
     fn append(&mut self, lines: &[Line], sync: bool) -> Result<(), HistoryError> {
         let mut raw = Vec::new();
+        let mut sizes = Vec::with_capacity(lines.len());
         for line in lines {
-            raw.extend(write(line)?);
+            let written = write(line)?;
+            sizes.push(written.len());
+            raw.extend(written);
+        }
+        let too_large = |length: u64| length + raw.len() as u64 > LARGEST_FILE;
+        if too_large(self.length) {
+            self.shrink()?;
+            if too_large(self.length) {
+                return Err(HistoryError::TooLarge);
+            }
         }
         let written = self.file.seek(SeekFrom::Start(self.length)).and_then(|_| self.file.write_all(&raw));
         let written = written.and_then(|()| if sync { self.file.sync_data() } else { Ok(()) });
@@ -212,38 +268,33 @@ impl Writer {
             return Err(error.into());
         }
         self.length += raw.len() as u64;
+        lines.iter().zip(sizes).for_each(|(line, size)| self.parts.take(line, size));
         self.conversation.take(lines);
         Ok(())
     }
 
-    /// Every part repeats the text before it. When the repetitions are more than twice the texts themselves, the file is
-    /// written again without them. All other lines stay byte for byte, also those of a newer program.
-    fn shrink(&mut self) {
-        let _ = self.try_shrink();
+    /// Writes the file again without old parts when they are more than `most` bytes. All other lines stay byte for byte,
+    /// also those of a newer program. When it does not work, the file is only longer than it needs to be.
+    fn shrink_above(&mut self, most: u64) {
+        if self.parts.repeated > most {
+            let _ = self.shrink();
+        }
     }
 
-    fn try_shrink(&mut self) -> std::io::Result<()> {
+    fn shrink(&mut self) -> std::io::Result<()> {
         let mut raw = Vec::new();
         self.file.seek(SeekFrom::Start(0))?;
         (&mut self.file).take(self.length).read_to_end(&mut raw)?;
         let parsed = parse(&raw, false);
-        let mut last = std::collections::HashMap::new();
-        let mut all = 0;
-        for (at, (place, line)) in parsed.lines.iter().enumerate() {
+        let mut newest = HashMap::new();
+        for (at, (_, line)) in parsed.lines.iter().enumerate() {
             if let Some(Line::Part { id, .. }) = line {
-                all += place.len();
-                last.insert(id.clone(), (at, place.len()));
+                newest.insert(id.as_str(), at);
             }
         }
-        let needed: usize = last.values().map(|(_, size)| size).sum();
-        if all - needed <= (needed * 2).max(SMALL) {
-            return Ok(());
-        }
-        let mut new = Vec::with_capacity(raw.len() - (all - needed));
+        let mut new = Vec::new();
         for (at, (place, line)) in parsed.lines.iter().enumerate() {
-            let old =
-                matches!(line, Some(Line::Part { id, .. }) if last.get(id).is_some_and(|(newest, _)| *newest != at));
-            if !old {
+            if !matches!(line, Some(Line::Part { id, .. }) if newest.get(id.as_str()) != Some(&at)) {
                 new.extend_from_slice(&raw[place.clone()]);
             }
         }
@@ -258,6 +309,7 @@ impl Writer {
         }
         self.file = file;
         self.length = new.len() as u64;
+        self.parts.repeated = 0;
         Ok(())
     }
 }

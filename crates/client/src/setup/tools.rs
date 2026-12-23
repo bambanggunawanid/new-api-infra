@@ -38,7 +38,7 @@ fn path(names: &[&str]) -> Vec<String> {
 pub(super) fn claude_code(facts: &Facts) -> Result<Vec<(Vec<String>, Value)>, SetupError> {
     let picks = &facts.picks;
     let mut out = vec![
-        (path(&["apiKeyHelper"]), json!(facts.token_command(Tool::ClaudeCode))),
+        (path(&["apiKeyHelper"]), json!(facts.token_command(Tool::ClaudeCode)?)),
         // Without `/v1`: the tool adds it.
         (path(&["env", "ANTHROPIC_BASE_URL"]), json!(facts.api)),
         (path(&["env", "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY"]), json!("1")),

@@ -99,12 +99,16 @@ impl Jsonc {
         let own_comma = self.comma_after(member.value.span.end);
         let mut cuts: Vec<Range<usize>> = Vec::with_capacity(2);
         let begin = self.line_start(member.start);
-        if let Some(next) = members.get(at + 1) {
+        if at + 1 < members.len() {
             let after = own_comma.map_or(member.value.span.end, |comma| comma + 1);
             let end = self.rest_of_line(after);
             match (begin, end) {
                 (Some(begin), Some(end)) => cuts.push(begin..end),
-                _ => cuts.push(member.start..next.start),
+                // Another entry or a comment stands on the same line and stays.
+                _ => {
+                    let white = self.text[after..].len() - self.text[after..].trim_start_matches([' ', '\t']).len();
+                    cuts.push(member.start..after + white);
+                }
             }
         } else {
             let end = own_comma.map_or(member.value.span.end, |comma| comma + 1);
@@ -245,12 +249,21 @@ impl Jsonc {
         (eol > 0).then_some(end + white + eol)
     }
 
-    /// Behind a comment on the same line, or the same place.
+    /// Behind the comments that end on the same line, or the same place.
     fn after_comment(&self, at: usize) -> usize {
-        let line = self.text[at..].split('\n').next().unwrap_or_default().trim_end_matches('\r');
-        let rest = line.trim_start_matches([' ', '\t']);
-        let whole = rest.starts_with("//") || (rest.starts_with("/*") && rest.trim_end().ends_with("*/"));
-        if whole { at + line.trim_end().len() } else { at }
+        let line = self.text[at..].split('\n').next().unwrap_or_default().trim_end();
+        let mut after = 0;
+        loop {
+            let rest = line[after..].trim_start_matches([' ', '\t']);
+            if rest.starts_with("//") {
+                return at + line.len();
+            }
+            // Whatever stands behind a comment is not part of it, for example another entry.
+            match rest.strip_prefix("/*").and_then(|inside| inside.find("*/")) {
+                Some(end) => after = line.len() - rest.len() + end + 4,
+                None => return at + after,
+            }
+        }
     }
 
     /// The comma that belongs to a value which ends here. Comments may stand between.

@@ -4,7 +4,7 @@ use blance_common::Ms;
 use blance_money::Micros;
 use serde::{Deserialize, Serialize};
 
-use super::{FileRef, ReadOnly};
+use super::{FileRef, ReadOnly, is_id};
 
 /// The version of the format that this program writes.
 pub(super) const VERSION: u32 = 1;
@@ -77,6 +77,18 @@ pub enum Line {
     },
 }
 
+impl Line {
+    /// Ids reach callers as they are, so they must be ids and not some other text.
+    fn has_plain_ids(&self) -> bool {
+        match self {
+            Self::Head { .. } | Self::Meta(_) => true,
+            Self::User { id, parent, .. } => is_id(id) && parent.as_deref().is_none_or(|p| p.is_empty() || is_id(p)),
+            Self::Started { id, parent, .. } => is_id(id) && is_id(parent),
+            Self::Request { id, .. } | Self::Part { id, .. } | Self::Done { id, .. } => is_id(id),
+        }
+    }
+}
+
 /// The names in [`Line`]. A line with one of them that cannot be read is damaged; any other name is from a newer program.
 const KNOWN: [&str; 7] = ["head", "meta", "user", "started", "request", "part", "done"];
 
@@ -103,9 +115,9 @@ pub(super) fn parse(raw: &[u8], skim: bool) -> Parsed {
             continue;
         }
         let line = match serde_json::from_slice::<Line>(text) {
-            Ok(line) => Some(line),
+            Ok(line) if line.has_plain_ids() => Some(line),
             Err(_) if is_newer(text) => None,
-            Err(_) => {
+            Ok(_) | Err(_) => {
                 parsed.read_only.get_or_insert(ReadOnly::Damaged { line: parsed.lines.len() + 1 });
                 None
             }
@@ -212,7 +224,8 @@ mod tests {
         file.extend(b"{\"t\":\"mood\",\"value\":[1,2]}\n\n");
         let parsed = parse(&file, false);
         assert_eq!((parsed.lines.len(), parsed.read_only), (4, None));
-        for bad in ["{\"t\":\"user\"}\n", "nonsense\n", "[]\n", "\u{0}\n"] {
+        let odd_id = "{\"t\":\"part\",\"id\":\"a b\",\"text\":\"\"}\n";
+        for bad in [odd_id, "{\"t\":\"user\"}\n", "nonsense\n", "[]\n", "\u{0}\n"] {
             let mut file = file.clone();
             file.extend(bad.as_bytes());
             assert_eq!(parse(&file, false).read_only, Some(ReadOnly::Damaged { line: 5 }), "{bad}");

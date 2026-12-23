@@ -10,13 +10,18 @@ pub(super) fn parse(text: &str) -> Result<DocumentMut, SetupError> {
         .map_err(|error: toml_edit::TomlError| SetupError::OtherSyntax(crate::text::short_line(error.message(), 200)))
 }
 
+/// The text of a changed file, with the line ends that it had.
+pub(super) fn text(all: &DocumentMut, old: &str) -> String {
+    crate::text::line_ends_like(old, &all.to_string())
+}
+
 /// The text of a TOML file with these entries.
 pub(super) fn text_with(text: &str, entries: &[(Vec<String>, Value)]) -> Result<String, SetupError> {
     let mut all = parse(text)?;
     for (path, value) in entries {
         set(&mut all, path, value)?;
     }
-    Ok(all.to_string())
+    Ok(self::text(&all, text))
 }
 
 fn item(value: &Value) -> Item {

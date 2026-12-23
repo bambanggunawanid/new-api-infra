@@ -3,6 +3,7 @@
 
 pub mod browser;
 pub mod device;
+mod neighbour;
 
 use blance_common::Secret;
 use blance_shapes::{Code, OAuthCode, Scope, TokenAnswer};

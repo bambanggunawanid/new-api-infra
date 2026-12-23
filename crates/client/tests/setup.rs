@@ -7,72 +7,20 @@ mod common;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use blance_client::Site;
-use blance_client::places::{Places, System, Vars};
-use blance_client::setup::{Facts, Picks, Plan, SetupError, Side, Steps, Tool, Undone, find, launch, plan, undo};
-use blance_common::TestClock;
-use blance_shapes::Endpoint::{Chat, Messages, Responses};
-use blance_shapes::ModelCard;
+use blance_client::places::Vars;
+use blance_client::setup::{Facts, Picks, Plan, SetupError, Side, Steps, Tool, Undone, find, launch, undo};
+use blance_shapes::Endpoint::Messages;
+use common::bench::Bench;
 use common::facts::{KEY, card};
 use common::{Stand, http, secret};
 
-fn cards() -> Vec<ModelCard> {
-    vec![
-        card("claude-opus-5-6", &[Messages, Chat], "x"),
-        card("claude-sonnet-5-6", &[Messages, Chat], "x"),
-        card("claude-haiku-4-5", &[Messages, Chat], "x"),
-        card("gpt-6", &[Responses, Messages, Chat], "x"),
-    ]
-}
-
-async fn site() -> Site {
+#[tokio::test]
+async fn the_facts_come_from_the_site() {
     let (stand, (http, ..)) = (Stand::new().await, http());
-    let mut site = stand.site(&http).await;
-    site.api = blance_common::Origin::parse("https://api.example.com").unwrap();
-    site
-}
-
-struct Bench {
-    dir: tempfile::TempDir,
-    vars: Vars,
-    places: Places,
-    facts: Facts,
-    clock: TestClock,
-}
-
-impl Bench {
-    async fn new() -> Self {
-        let dir = tempfile::tempdir().unwrap();
-        // The real path, because the library shows the file behind every link.
-        let home = fs::canonicalize(dir.path()).unwrap();
-        let vars = Vars::from_pairs([("HOME", home.to_str().unwrap()), ("PATH", home.join("bin").to_str().unwrap())]);
-        let places = Places::find(&vars, System::Linux).unwrap();
-        let picks = Picks { models: cards(), wished: None };
-        let facts = Facts::new(&site().await, "/opt/blance/blance".into(), picks, secret(KEY));
-        Self { dir, vars, places, facts, clock: TestClock::default() }
-    }
-
-    fn settings(&self, tool: Tool) -> PathBuf {
-        find(tool, &self.vars, &self.places).settings.unwrap()
-    }
-
-    fn write(&self, tool: Tool, text: &str) -> PathBuf {
-        let path = self.settings(tool);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, text).unwrap();
-        path
-    }
-
-    fn plan(&self, tool: Tool) -> Result<Plan, SetupError> {
-        plan(tool, &self.facts, &self.vars, &self.places)
-    }
-
-    fn set_up(&self, tool: Tool) -> Option<PathBuf> {
-        match self.plan(tool).unwrap() {
-            Plan::Edit(edit) => edit.apply(&self.clock).unwrap().copy,
-            other => panic!("{other:?}"),
-        }
-    }
+    let site = stand.site(&http).await;
+    let facts = Facts::new(&site, "/opt/blance/blance".into(), Picks::default(), secret(KEY));
+    assert_eq!((facts.api, facts.service), (site.api.to_string(), site.name));
+    assert!(facts.program_on_path && !facts.small_balance);
 }
 
 /// Tool, golden file, and its ending.
@@ -107,10 +55,10 @@ fn before(bench: &Bench, tool: Tool, name: &str, ending: &str) -> (PathBuf, Stri
     (bench.write(tool, &text), text)
 }
 
-#[tokio::test]
-async fn each_tool_is_set_up_as_the_golden_file_says_and_taken_back_byte_for_byte() {
+#[test]
+fn each_tool_is_set_up_as_the_golden_file_says_and_taken_back_byte_for_byte() {
     for (tool, name, ending) in FILES {
-        let bench = Bench::new().await;
+        let bench = Bench::new();
         let (path, old) = before(&bench, tool, name, ending);
         let copy = bench.set_up(tool).unwrap();
         let new = fs::read_to_string(&path).unwrap();
@@ -120,16 +68,16 @@ async fn each_tool_is_set_up_as_the_golden_file_says_and_taken_back_byte_for_byt
         assert!(find(tool, &bench.vars, &bench.places).set_up);
         assert!(matches!(bench.plan(tool).unwrap(), Plan::Nothing(same) if same == path), "{name}: a second run");
 
-        assert_eq!(undo(tool, &bench.places).unwrap(), Undone::Exactly);
+        assert_eq!(bench.undo(tool), Undone::Exactly);
         assert_eq!(fs::read_to_string(&path).unwrap(), old, "{name}");
         assert!(matches!(undo(tool, &bench.places), Err(SetupError::NotSetUp(_))));
     }
 }
 
-#[tokio::test]
-async fn without_a_file_one_is_made_and_taken_away_again() {
+#[test]
+fn without_a_file_one_is_made_and_taken_away_again() {
     for (tool, name, ending) in FILES {
-        let bench = Bench::new().await;
+        let bench = Bench::new();
         assert_eq!(bench.set_up(tool), None);
         let path = bench.settings(tool);
         check(&format!("{name}.new.{ending}"), &fs::read_to_string(&path).unwrap());
@@ -138,44 +86,44 @@ async fn without_a_file_one_is_made_and_taken_away_again() {
             use std::os::unix::fs::PermissionsExt;
             assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
         }
-        assert_eq!(undo(tool, &bench.places).unwrap(), Undone::Deleted);
+        assert_eq!(bench.undo(tool), Undone::Deleted);
         assert!(!path.exists());
     }
 }
 
-#[tokio::test]
-async fn when_somebody_changed_the_file_since_only_our_entries_go() {
+#[test]
+fn when_somebody_changed_the_file_since_only_our_entries_go() {
     for (tool, name, ending) in FILES {
-        let bench = Bench::new().await;
+        let bench = Bench::new();
         let (path, old) = before(&bench, tool, name, ending);
         bench.set_up(tool);
         // A comment at the very beginning is legal in none of the lines that we made.
         let mark = if matches!(ending, "toml" | "yaml") { "# later\n" } else { "// later\n" };
         let later = format!("{mark}{}", fs::read_to_string(&path).unwrap());
         fs::write(&path, &later).unwrap();
-        assert_eq!(undo(tool, &bench.places).unwrap(), Undone::OurEntries { left: vec![] });
+        assert_eq!(bench.undo(tool), Undone::OurEntries { left: vec![] });
         let wanted = format!("{mark}{old}");
         assert_eq!(fs::read_to_string(&path).unwrap(), wanted, "{name}");
     }
 }
 
-#[tokio::test]
-async fn an_entry_that_the_customer_changed_stays_and_is_named() {
-    let bench = Bench::new().await;
+#[test]
+fn an_entry_that_the_customer_changed_stays_and_is_named() {
+    let bench = Bench::new();
     let path = bench.write(Tool::ClaudeCode, "{\n  \"a\": 1\n}\n");
     bench.set_up(Tool::ClaudeCode);
     let text = fs::read_to_string(&path).unwrap().replace("https://api.example.com", "https://other.example");
     fs::write(&path, text).unwrap();
-    let undone = undo(Tool::ClaudeCode, &bench.places).unwrap();
+    let undone = bench.undo(Tool::ClaudeCode);
     assert_eq!(undone, Undone::OurEntries { left: vec!["env.ANTHROPIC_BASE_URL".into()] });
     let left = fs::read_to_string(&path).unwrap();
     assert_eq!(left, "{\n  \"a\": 1,\n  \"env\": {\n    \"ANTHROPIC_BASE_URL\": \"https://other.example\"\n  }\n}\n");
 }
 
-#[tokio::test]
-async fn a_second_setup_with_other_models_still_goes_back_to_the_beginning() {
+#[test]
+fn a_second_setup_with_other_models_still_goes_back_to_the_beginning() {
     for (tool, name, ending) in FILES {
-        let mut bench = Bench::new().await;
+        let mut bench = Bench::new();
         let (path, old) = before(&bench, tool, name, ending);
         bench.set_up(tool);
         bench.facts.picks.wished = Some(if tool == Tool::Codex { "gpt-6" } else { "claude-haiku-4-5" }.into());
@@ -184,28 +132,28 @@ async fn a_second_setup_with_other_models_still_goes_back_to_the_beginning() {
         bench.set_up(tool);
         let text = fs::read_to_string(&path).unwrap();
         assert!(text.contains("api2.example.com") && !text.contains("api.example.com"), "{name}");
-        assert_eq!(undo(tool, &bench.places).unwrap(), Undone::Exactly, "{name}");
+        assert_eq!(bench.undo(tool), Undone::Exactly, "{name}");
         assert_eq!(fs::read_to_string(&path).unwrap(), old, "{name}");
     }
 }
 
-#[tokio::test]
-async fn without_the_copy_or_the_file_taking_back_still_works() {
-    let bench = Bench::new().await;
+#[test]
+fn without_the_copy_or_the_file_taking_back_still_works() {
+    let bench = Bench::new();
     let (path, old) = before(&bench, Tool::Codex, "codex", "toml");
     let copy = bench.set_up(Tool::Codex).unwrap();
     fs::write(&copy, "changed").unwrap();
-    assert_eq!(undo(Tool::Codex, &bench.places).unwrap(), Undone::OurEntries { left: vec![] });
+    assert_eq!(bench.undo(Tool::Codex), Undone::OurEntries { left: vec![] });
     assert_eq!(fs::read_to_string(&path).unwrap(), old, "a changed copy is not put in place");
     let second = bench.set_up(Tool::Codex).unwrap();
     assert!(second != copy, "a copy is never written over: {second:?}");
     fs::remove_file(&path).unwrap();
-    assert_eq!(undo(Tool::Codex, &bench.places).unwrap(), Undone::Deleted);
+    assert_eq!(bench.undo(Tool::Codex), Undone::Deleted);
     assert!(!path.exists());
 }
 
-#[tokio::test]
-async fn a_file_that_cannot_be_understood_is_never_written() {
+#[test]
+fn a_file_that_cannot_be_understood_is_never_written() {
     for (tool, text) in [
         (Tool::ClaudeCode, "{ \"a\": 1,, }"),
         (Tool::ClaudeCode, "{ \"env\": [] }"),
@@ -214,22 +162,22 @@ async fn a_file_that_cannot_be_understood_is_never_written() {
         (Tool::Continue, "models: [{name: a}]\n"),
         (Tool::Zed, "[]"),
     ] {
-        let bench = Bench::new().await;
+        let bench = Bench::new();
         let path = bench.write(tool, text);
         let error = bench.plan(tool).unwrap_err().to_string();
         assert!(error.contains("Nothing was changed"), "{error}");
         assert_eq!(fs::read_to_string(&path).unwrap(), text);
         assert_eq!(fs::read_dir(path.parent().unwrap()).unwrap().count(), 1);
     }
-    let bench = Bench::new().await;
+    let bench = Bench::new();
     let path = bench.write(Tool::Codex, "");
     fs::write(&path, [0xff, 0xfe, 0]).unwrap();
     assert!(matches!(bench.plan(Tool::Codex), Err(SetupError::NotReadable(_))));
 }
 
-#[tokio::test]
-async fn a_change_between_looking_and_writing_is_noticed() {
-    let bench = Bench::new().await;
+#[test]
+fn a_change_between_looking_and_writing_is_noticed() {
+    let bench = Bench::new();
     let path = bench.write(Tool::Codex, "a = 1\n");
     let Plan::Edit(edit) = bench.plan(Tool::Codex).unwrap() else { panic!() };
     fs::write(&path, "a = 2\n").unwrap();
@@ -239,10 +187,10 @@ async fn a_change_between_looking_and_writing_is_noticed() {
 }
 
 #[cfg(unix)]
-#[tokio::test]
-async fn a_link_stays_a_link_and_rights_stay_as_they_are() {
+#[test]
+fn a_link_stays_a_link_and_rights_stay_as_they_are() {
     use std::os::unix::fs::{PermissionsExt, symlink};
-    let bench = Bench::new().await;
+    let bench = Bench::new();
     let real = bench.places.home.join("dotfiles.json");
     fs::write(&real, "{}\n").unwrap();
     fs::set_permissions(&real, fs::Permissions::from_mode(0o640)).unwrap();
@@ -253,13 +201,13 @@ async fn a_link_stays_a_link_and_rights_stay_as_they_are() {
     assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
     assert!(fs::read_to_string(&real).unwrap().contains("apiKeyHelper"));
     assert_eq!(fs::metadata(&real).unwrap().permissions().mode() & 0o777, 0o640);
-    assert_eq!(undo(Tool::ClaudeCode, &bench.places).unwrap(), Undone::Exactly);
+    assert_eq!(bench.undo(Tool::ClaudeCode), Undone::Exactly);
     assert_eq!(fs::read_to_string(&link).unwrap(), "{}\n");
 }
 
-#[tokio::test]
-async fn the_change_is_shown_without_the_key_and_other_keys_are_warned_about() {
-    let mut bench = Bench::new().await;
+#[test]
+fn the_change_is_shown_without_the_key_and_other_keys_are_warned_about() {
+    let mut bench = Bench::new();
     bench.write(Tool::Continue, "models:\n");
     let Plan::Edit(edit) = bench.plan(Tool::Continue).unwrap() else { panic!() };
     let shown: Vec<String> = edit.diff().into_iter().filter(|l| l.side == Side::Added).map(|l| l.text).collect();
@@ -274,9 +222,9 @@ async fn the_change_is_shown_without_the_key_and_other_keys_are_warned_about() {
     assert!(edit.warnings[1].contains("ANTHROPIC_AUTH_TOKEN stands in this file"));
 }
 
-#[tokio::test]
-async fn a_tool_gets_only_models_that_work_there() {
-    let mut bench = Bench::new().await;
+#[test]
+fn a_tool_gets_only_models_that_work_there() {
+    let mut bench = Bench::new();
     bench.facts.picks.models = vec![card("claude-haiku-4-5", &[Messages], "x")];
     assert!(matches!(bench.plan(Tool::Codex), Err(SetupError::NoModel("Codex"))));
     bench.facts.picks.wished = Some("no-such-model".into());
@@ -285,9 +233,9 @@ async fn a_tool_gets_only_models_that_work_there() {
     }
 }
 
-#[tokio::test]
-async fn other_tools_get_steps_without_the_key() {
-    let bench = Bench::new().await;
+#[test]
+fn other_tools_get_steps_without_the_key() {
+    let bench = Bench::new();
     let mut all = String::new();
     for tool in Tool::ALL.into_iter().filter(|t| !t.has_file()) {
         let Plan::Steps(Steps { steps, lines, key, .. }) = bench.plan(tool).unwrap() else { panic!("{tool:?}") };
@@ -304,10 +252,10 @@ async fn other_tools_get_steps_without_the_key() {
 }
 
 #[cfg(unix)]
-#[tokio::test]
-async fn a_tool_can_be_started_with_our_settings_and_no_file_of_the_customer_changes() {
+#[test]
+fn a_tool_can_be_started_with_our_settings_and_no_file_of_the_customer_changes() {
     use std::os::unix::fs::PermissionsExt;
-    let bench = Bench::new().await;
+    let bench = Bench::new();
     let bin = bench.places.home.join("bin");
     fs::create_dir_all(&bin).unwrap();
     for name in ["claude", "codex", "aider", "zed"] {

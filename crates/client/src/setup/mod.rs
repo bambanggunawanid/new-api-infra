@@ -9,6 +9,8 @@ mod facts;
 mod files;
 mod jsonc;
 mod launch;
+mod note;
+mod shell;
 mod steps;
 mod toml;
 mod tools;
@@ -17,7 +19,7 @@ mod yaml;
 use std::path::PathBuf;
 
 pub use diff::{DiffLine, Side};
-pub use edit::{Applied, Edit, Undone, undo};
+pub use edit::{Applied, Edit, TakenBack, Undone, undo};
 pub use facts::{Facts, Picks};
 pub use files::{Found, find, find_program};
 pub use launch::{Launch, launch};
@@ -133,6 +135,8 @@ pub enum SetupError {
     ChangedMeanwhile(String),
     #[error("{path} cannot be written: {why}.")]
     Files { path: String, why: String },
+    #[error("The folder {0} has a character that a command line would read as a command. Move the program first.")]
+    OddFolder(String),
     #[error("{0} was not set up here, so there is nothing to take back.")]
     NotSetUp(&'static str),
     #[error("No model that is offered to you works with {0}.")]

@@ -1,8 +1,10 @@
 //! A stand-in for our server, written with the shared shapes, and the small things every test needs.
 #![allow(dead_code, reason = "each test file uses a part of it")]
 
+pub mod bench;
 pub mod facts;
 pub mod raw;
+pub mod talk;
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};

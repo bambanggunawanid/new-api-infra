@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::io::{Seek, Write};
 
 use blance_common::{Ms, Zone};
@@ -6,7 +7,8 @@ use blance_money::text::price;
 use serde::{Deserialize, Serialize};
 use zip::write::SimpleFileOptions;
 
-use super::{Ask, Conversation, End, FileRef, History, HistoryError, Message, Meta, NewQuestion, Said, stop};
+use super::line::Line;
+use super::{Conversation, End, FileRef, History, HistoryError, Message, Meta, Said, is_id, stop};
 
 /// The JSON form of a conversation: every message with the one it follows, so nothing of a retry is lost.
 #[derive(Serialize, Deserialize)]
@@ -116,49 +118,67 @@ pub fn to_json(conversation: &Conversation) -> String {
     serde_json::to_string_pretty(&all).unwrap_or_default()
 }
 
-/// Takes in a conversation that was exported as JSON and gives its new id.
+/// Takes in a conversation that was exported as JSON and gives its new id. A file that is not taken in leaves nothing
+/// behind.
 ///
 /// # Errors
-/// [`HistoryError::NotAnExport`], or the folder cannot be written.
+/// [`HistoryError::NotAnExport`], [`HistoryError::TooLarge`], or the folder cannot be written.
 pub fn from_json(history: &History, text: &str) -> Result<String, HistoryError> {
-    let not = |_| HistoryError::NotAnExport;
-    let all: Exported = serde_json::from_str(text).map_err(not)?;
-    if all.format != FORMAT || all.messages.len() > MOST_MESSAGES {
+    let all: Exported = serde_json::from_str(text).map_err(|_| HistoryError::NotAnExport)?;
+    if all.format != FORMAT || all.messages.is_empty() || all.messages.len() > MOST_MESSAGES {
         return Err(HistoryError::NotAnExport);
     }
-    let mut writer = history.create(None, &Meta { title: all.title, model: all.model, ..Meta::default() })?;
-    let mut waiting: Option<ExportedMessage> = None;
-    let questions: std::collections::HashSet<String> =
-        all.messages.iter().filter(|m| m.role == "user").map(|m| m.id.clone()).collect();
+    let mut roles = HashMap::with_capacity(all.messages.len());
+    let mut lines = Vec::with_capacity(all.messages.len() * 2);
     for message in all.messages {
-        if message.role == "user" {
-            // Two questions in a row: the first one got no answer.
-            waiting = Some(message);
-            continue;
+        let role = Role::of(&message).ok_or(HistoryError::NotAnExport)?;
+        let answers_a_question = || roles.get(message.parent.as_deref().unwrap_or_default()) == Some(&Role::Question);
+        let good = is_id(&message.id)
+            && message.parent.as_deref().is_none_or(is_id)
+            && (role == Role::Question || answers_a_question());
+        if !good || roles.insert(message.id.clone(), role).is_some() {
+            return Err(HistoryError::NotAnExport);
         }
-        let model = message.model.clone().unwrap_or_default();
-        let asked = message.parent.clone().unwrap_or_default();
-        let ask = match waiting.take() {
-            Some(q) if q.id == asked => {
-                Ask::Question(NewQuestion { id: Some(q.id), parent: q.parent, text: q.text, files: q.files })
-            }
-            _ if questions.contains(&asked) => Ask::Again(asked),
-            _ => return Err(HistoryError::NotAnExport),
-        };
-        let (_, answer) = writer.begin(ask, Some(&message.id), &model)?;
-        let end = End {
-            stop: message.stop.unwrap_or_else(|| stop::CUT_OFF.to_owned()),
-            input_tokens: message.input_tokens.unwrap_or(0),
-            output_tokens: message.output_tokens.unwrap_or(0),
-            cost: message.cost_idr_micro,
+        message.write_to(role, &mut lines);
+    }
+    history.add(all.at, Meta { title: all.title, model: all.model, ..Meta::default() }, &lines)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Role {
+    Question,
+    Answer,
+}
+
+impl Role {
+    fn of(message: &ExportedMessage) -> Option<Self> {
+        match message.role.as_str() {
+            "user" => Some(Self::Question),
+            "assistant" => Some(Self::Answer),
+            _ => None,
+        }
+    }
+}
+
+impl ExportedMessage {
+    fn write_to(self, role: Role, lines: &mut Vec<Line>) {
+        let (id, at, parent) = (self.id, self.at, self.parent.unwrap_or_default());
+        if role == Role::Question {
+            lines.push(Line::User { id, at, text: self.text, files: self.files, parent: Some(parent) });
+            return;
+        }
+        lines.push(Line::Started { id: id.clone(), parent, model: self.model.unwrap_or_default(), at });
+        lines.push(Line::Part { id: id.clone(), text: self.text });
+        lines.push(Line::Done {
+            id,
+            stop: self.stop.unwrap_or_else(|| stop::CUT_OFF.to_owned()),
+            input: self.input_tokens.unwrap_or(0),
+            output: self.output_tokens.unwrap_or(0),
+            cost_idr_micro: self.cost_idr_micro,
+            request: None,
             millis: None,
-        };
-        writer.done(&answer, &message.text, &end)?;
+        });
     }
-    if writer.conversation().messages.is_empty() {
-        return Err(HistoryError::NotAnExport);
-    }
-    Ok(writer.conversation().id.clone())
 }
 
 /// Every conversation as Markdown and JSON in one ZIP file, with the files that went along. Gives their number.

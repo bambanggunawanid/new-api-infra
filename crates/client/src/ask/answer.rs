@@ -122,9 +122,6 @@ impl Answer {
     pub(super) fn new(response: Response, caller: Caller, limits: Limits, question: &Question, sent_at: Ms) -> Self {
         let headers = response.headers();
         let request = request_id(headers);
-        if let Some(request) = request {
-            caller.http.saw(request);
-        }
         let lowered_to = header(headers, "x-blance-max-tokens").and_then(|v| v.parse().ok());
         let lowered_to = lowered_to.filter(|sent: &u64| *sent < question.longest);
         Self {

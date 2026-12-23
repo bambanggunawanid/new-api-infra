@@ -35,7 +35,7 @@ pub enum HistoryError {
     Busy,
     #[error("{0}")]
     ReadOnly(ReadOnly),
-    #[error("This conversation is too large to be opened.")]
+    #[error("This conversation is too large. Begin a new one.")]
     TooLarge,
     #[error("This is not a conversation that was exported here.")]
     NotAnExport,

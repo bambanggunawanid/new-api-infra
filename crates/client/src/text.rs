@@ -31,6 +31,12 @@ pub(crate) fn short_line(text: &str, most: usize) -> String {
     }
 }
 
+/// A text with the line ends that most lines of another one have. The TOML library writes only the short ones.
+pub(crate) fn line_ends_like(old: &str, new: &str) -> String {
+    let short = new.replace("\r\n", "\n");
+    if old.matches("\r\n").count() * 2 > old.matches('\n').count() { short.replace('\n', "\r\n") } else { short }
+}
+
 /// Makes every text inside a JSON value safe, however deep it lies. The parser has limited the depth.
 pub(crate) fn clean_value(value: &mut Value) {
     match value {
@@ -64,6 +70,13 @@ mod tests {
         assert_eq!(short_line("satu dua tiga", 9), "satu dua…");
         assert_eq!(short_line("satu dua", 8), "satu dua");
         assert_eq!(short_line("🙂🙂🙂", 2), "🙂…");
+    }
+
+    #[test]
+    fn line_ends_follow_the_old_text() {
+        assert_eq!(line_ends_like("a\r\nb\r\n", "x\ny\r\n"), "x\r\ny\r\n");
+        assert_eq!(line_ends_like("a\nb\r\nc\n", "x\r\n"), "x\n");
+        assert_eq!(line_ends_like("", "x\n"), "x\n");
     }
 
     #[test]

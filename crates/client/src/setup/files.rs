@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use super::Tool;
-use super::edit::note_of;
+use super::note;
+use crate::files::behind_links;
 use crate::places::{Places, System, Vars};
 
 /// What is known about a tool on this computer.
@@ -12,7 +13,7 @@ pub struct Found {
     pub installed: bool,
     /// The file that `blance setup` would change.
     pub settings: Option<PathBuf>,
-    /// We have changed it, and nobody has taken that back.
+    /// We have changed this file, and nobody has taken that back.
     pub set_up: bool,
 }
 
@@ -21,7 +22,8 @@ pub fn find(tool: Tool, vars: &Vars, places: &Places) -> Found {
     let settings = settings_file(tool, vars, &places.home, System::this());
     let folder = settings.as_ref().and_then(|path| path.parent()).is_some_and(Path::is_dir);
     let program = program_name(tool).is_some_and(|name| find_program(name, vars).is_some());
-    Found { tool, installed: folder || program, settings, set_up: note_of(tool, places).is_some() }
+    let set_up = settings.as_ref().is_some_and(|path| note::of(tool, &behind_links(path), places).is_some());
+    Found { tool, installed: folder || program, settings, set_up }
 }
 
 pub(super) const fn program_name(tool: Tool) -> Option<&'static str> {

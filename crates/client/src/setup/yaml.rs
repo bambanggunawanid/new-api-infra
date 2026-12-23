@@ -30,6 +30,9 @@ pub(super) fn add(text: &str, fields: &[(&'static str, String)]) -> Result<(Stri
         let block = format!("name: Local Config\nversion: 1.0.0\nschema: v1\nmodels:\n{}", item(fields, "  "));
         return Ok((format!("{text}{block}"), block));
     }
+    if !is_plain(text) {
+        return Err(SetupError::OtherForm("models".to_owned()));
+    }
     if text.contains('\t') && text.lines().any(|line| line.trim_start_matches(' ').starts_with('\t')) {
         return Err(SetupError::OtherSyntax("a line begins with a tab".to_owned()));
     }
@@ -59,6 +62,23 @@ pub(super) fn add(text: &str, fields: &[(&'static str, String)]) -> Result<(Stri
         }
         _ => Err(SetupError::Twice("models".to_owned())),
     }
+}
+
+/// Whether every line at the left edge is a plain name, an item of a list or a comment, in one document. In any other form,
+/// such as JSON or names in quotes, our lines could land in a wrong place.
+fn is_plain(text: &str) -> bool {
+    let mut begun = false;
+    text.lines().filter(|line| !line.trim().is_empty() && !line.starts_with([' ', '\t', '#'])).all(|line| {
+        if line.trim_end() == "---" {
+            return !std::mem::replace(&mut begun, true);
+        }
+        begun = true;
+        let name = line.trim_start_matches(|c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'));
+        let is_name = name.len() < line.len() && !line.starts_with('-');
+        let after = name.trim_start_matches(' ').strip_prefix(':');
+        let entry = is_name && after.is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', '\t']));
+        entry || line.starts_with("- ") || line.trim_end() == "-"
+    })
 }
 
 /// The indentation of the first item, two spaces for an empty list; `None` when something else follows.
@@ -119,15 +139,28 @@ mod tests {
             "name: x\r\nmodels:\r\n",
             "name: x\r\nmodels:\r\n  - name: Sonnet 5.6\r\n    apiBase: https://api.example.com/v1\r\n",
         );
+        both_ways("---\nmodels:\n", "---\nmodels:\n  - name: Sonnet 5.6\n    apiBase: https://api.example.com/v1\n");
         let (new, _) = add("", &fields()).unwrap();
         assert!(new.starts_with("name: Local Config\nversion: 1.0.0\nschema: v1\nmodels:\n  - name: Sonnet"));
     }
 
     #[test]
     fn other_forms_are_left_alone() {
-        for text in
-            ["models: []\n", "models: [{a: 1}]\n", "models:\n  a: 1\n", "models:\nmodels:\n", "a:\n\tb: 1\n", "models:"]
-        {
+        for text in [
+            "\"models\":\n  - a: 1\n",
+            "'models':\n",
+            "{\"name\": \"x\"}\n",
+            "a: 1\n...\n",
+            "a: 1\n---\nb: 1\n",
+            "a: {\n}\n",
+            "%YAML 1.2\n---\na: 1\n",
+            "models: []\n",
+            "models: [{a: 1}]\n",
+            "models:\n  a: 1\n",
+            "models:\nmodels:\n",
+            "a:\n\tb: 1\n",
+            "models:",
+        ] {
             assert!(add(text, &fields()).is_err(), "{text}");
         }
         assert_eq!(remove("x\n", "y\n"), None);

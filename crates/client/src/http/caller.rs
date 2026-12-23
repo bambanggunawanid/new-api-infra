@@ -130,7 +130,7 @@ impl Caller {
             (Error::Refused(_), Again::OnlyIfNotSent) => None,
             (Error::Refused(refused), again) => {
                 // A 500 can come after the work was done; the others are said before it begins.
-                let safe = again == Again::Yes || matches!(refused.status, 429 | 503);
+                let safe = again == Again::Yes || (matches!(refused.status, 429 | 503) && refused.nothing_was_done());
                 if !safe || !refused.can_retry() {
                     return None;
                 }

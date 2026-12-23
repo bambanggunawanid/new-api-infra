@@ -2,7 +2,8 @@ use blance_common::Secret;
 use blance_shapes::Endpoint;
 use serde_json::json;
 
-use super::{Facts, SetupError, Tool};
+use super::{Facts, SetupError, Tool, shell};
+use crate::places::System;
 
 /// What the customer does by hand.
 #[derive(Clone, Debug)]
@@ -62,7 +63,7 @@ pub(super) fn steps(tool: Tool, facts: &Facts) -> Result<Steps, SetupError> {
             vec![
                 export("OPENAI_API_BASE", &v1),
                 export("OPENAI_API_KEY", KEY),
-                format!("aider --model openai/{}", chat()?.id),
+                format!("aider --model {}", word(&format!("openai/{}", chat()?.id))),
             ],
         ),
         Tool::Llm => (
@@ -70,7 +71,7 @@ pub(super) fn steps(tool: Tool, facts: &Facts) -> Result<Steps, SetupError> {
             vec![
                 // It asks for the key, so the key does not get into the shell's history.
                 "llm keys set blance".to_owned(),
-                format!("llm openai endpoint add {v1} -m {} --key blance", chat()?.id),
+                format!("llm openai endpoint add {} -m {} --key blance", word(&v1), word(&chat()?.id)),
             ],
         ),
         Tool::OpenAiSdk => (
@@ -88,6 +89,12 @@ pub(super) fn steps(tool: Tool, facts: &Facts) -> Result<Steps, SetupError> {
     Ok(Steps { tool, steps, lines, key: facts.key.clone() })
 }
 
+/// One value in a line for the shell. Names of models come from the server.
+fn word(text: &str) -> String {
+    shell::word(text, System::this())
+}
+
 fn export(name: &str, value: &str) -> String {
-    if cfg!(windows) { format!("$env:{name} = \"{value}\"") } else { format!("export {name}=\"{value}\"") }
+    let value = if shell::is_plain(value) { format!("\"{value}\"") } else { word(value) };
+    if cfg!(windows) { format!("$env:{name} = {value}") } else { format!("export {name}={value}") }
 }

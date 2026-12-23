@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::Path;
 
@@ -10,8 +10,8 @@ use crate::files::{Lock, read_at_most, write_private};
 
 const LARGEST: u64 = 1024 * 1024;
 
-/// `credentials.json`: entries where there is no keychain, and the names of tool keys, because a keychain cannot list
-/// what it holds.
+/// `credentials.json`: entries where there is no keychain, and names of what the keychain holds, because it cannot list
+/// that itself and says nothing while it is locked.
 pub(super) struct CredentialFile<'a> {
     pub path: &'a Path,
     pub shown: &'a str,
@@ -25,6 +25,9 @@ struct Content {
     /// Accounts of tool keys. Not secret.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     names: Vec<String>,
+    /// Accounts whose entry is in the keychain. Not secret.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    in_keychain: BTreeSet<String>,
 }
 
 impl CredentialFile<'_> {
@@ -32,17 +35,35 @@ impl CredentialFile<'_> {
         Ok(self.read()?.entries.remove(account).map(Secret::new))
     }
 
-    /// Sets or removes one entry. Two programs can do this at the same time.
-    pub fn change(&self, account: &str, entry: Option<&Secret<String>>) -> Result<(), StoreError> {
-        if entry.is_none() && !self.path.exists() {
+    /// Keeps an entry here, because the keychain did not take it. Two programs can do this at the same time.
+    pub fn keep(&self, account: &str, entry: &Secret<String>) -> Result<(), StoreError> {
+        self.edit(|content| {
+            content.entries.insert(account.to_owned(), entry.expose().clone()).as_ref() != Some(entry.expose())
+        })
+    }
+
+    /// The keychain has the newest entry now: none may stay here.
+    pub fn moved_to_keychain(&self, account: &str) -> Result<(), StoreError> {
+        self.edit(|content| {
+            let had = content.entries.remove(account).is_some();
+            content.in_keychain.insert(account.to_owned()) || had
+        })
+    }
+
+    /// Removes an entry. `also_keychain`: the keychain has none any more either.
+    pub fn remove(&self, account: &str, also_keychain: bool) -> Result<(), StoreError> {
+        if !self.path.exists() {
             return Ok(());
         }
-        self.edit(|content| match entry {
-            Some(entry) => {
-                content.entries.insert(account.to_owned(), entry.expose().clone()).as_ref() != Some(entry.expose())
-            }
-            None => content.entries.remove(account).is_some(),
+        self.edit(|content| {
+            let had = content.entries.remove(account).is_some();
+            (also_keychain && content.in_keychain.remove(account)) || had
         })
+    }
+
+    /// Whether the keychain was given an entry that nobody has removed since.
+    pub fn is_in_keychain(&self, account: &str) -> Result<bool, StoreError> {
+        Ok(self.read()?.in_keychain.contains(account))
     }
 
     pub fn remembered(&self) -> Result<Vec<String>, StoreError> {

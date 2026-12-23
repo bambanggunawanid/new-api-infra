@@ -1,13 +1,11 @@
 use std::fmt;
 use std::time::Duration;
 
-use blance_common::{Id, Key, Ms, Req};
-use blance_shapes::{Code, Receipt, RequestRow, RequestState};
+use blance_common::{Id, Ms, Req};
+use blance_shapes::{Code, Receipt, RequestState};
 
-use crate::{Account, Error, Kind, Refused, RequestQuery};
+use crate::{Account, Error, Kind, Refused};
 
-/// How far the clocks of this computer and the server may differ when a request is looked for by its time.
-const CLOCKS: Duration = Duration::from_secs(5 * 60);
 /// Waits between two questions for a receipt. The server settles within a second after a connection ends, and within a
 /// minute when it still has to hear the maker's numbers.
 const WAITS: [u64; 7] = [1, 1, 2, 4, 8, 16, 30];
@@ -109,59 +107,36 @@ pub enum Cost {
     Nothing,
     /// It is still running after a minute. The page Requests will show it.
     StillRunning,
-    /// It cannot be told which of several requests it was, or the server knows none. The page Requests shows all.
+    /// The connection broke before the server had told the number of the request. The page Requests shows all of them.
     Unknown,
 }
 
 /// Asks what a lost question cost. It waits until the server has settled it, a minute at most.
 ///
-/// `key` is the key that paid. It is needed when the connection broke before the server had told the number of the request:
-/// then the request is recognised by key, model and time, and only when exactly one fits. Requests that this [`crate::Http`]
-/// knows are left out, so `account` should share it with the [`super::Models`] that asked.
+/// Only the number of the request proves which one it was. Key, model and time do not: several copies of a program share
+/// one key, and another one's request would be shown as the cost of this question.
 ///
 /// # Errors
 /// The account cannot be read, for example without a connection. Ask again later with the same values.
-pub async fn cost_of(account: &Account, lost: &Lost, key: Option<Id<Key>>) -> Result<Cost, Error> {
+pub async fn cost_of(account: &Account, lost: &Lost) -> Result<Cost, Error> {
     if !lost.may_be_charged() {
         return Ok(Cost::Nothing);
     }
-    let mut request = lost.request;
+    let Some(request) = lost.request_id() else { return Ok(Cost::Unknown) };
     for wait in WAITS.iter().copied().map(Some).chain([None]) {
-        if request.is_none() {
-            request = match key {
-                Some(key) => search(account, lost, key).await?,
-                None => return Ok(Cost::Unknown),
-            };
-        }
-        if let Some(id) = request {
-            match account.receipt(id).await {
-                Ok(receipt) if receipt.request.state != RequestState::Running => {
-                    return Ok(Cost::Known(Box::new(receipt)));
-                }
-                // It may not be visible yet, during a deploy for example.
-                Ok(_) => {}
-                Err(error) if error.is(Code::NotFound) => {}
-                Err(error) => return Err(error),
+        match account.receipt(request).await {
+            Ok(receipt) if receipt.request.state != RequestState::Running => {
+                return Ok(Cost::Known(Box::new(receipt)));
             }
+            // It may not be visible yet, during a deploy for example.
+            Ok(_) => {}
+            Err(error) if error.is(Code::NotFound) => {}
+            Err(error) => return Err(error),
         }
         match wait {
             Some(seconds) => account.pause(Duration::from_secs(seconds)).await,
             None => break,
         }
     }
-    Ok(if request.is_some() { Cost::StillRunning } else { Cost::Unknown })
-}
-
-async fn search(account: &Account, lost: &Lost, key: Id<Key>) -> Result<Option<Id<Req>>, Error> {
-    let page = account.requests(&RequestQuery { limit: Some(50), ..RequestQuery::default() }).await?;
-    let unknown: Vec<RequestRow> = page.data.into_iter().filter(|row| !account.has_seen(row.id)).collect();
-    Ok(only_match(&unknown, lost, key))
-}
-
-/// The one request that fits. With two, saying either would be a guess about money.
-fn only_match(rows: &[RequestRow], lost: &Lost, key: Id<Key>) -> Option<Id<Req>> {
-    let (from, to) = (lost.sent_at.minus(CLOCKS), lost.sent_at.plus(CLOCKS));
-    let mut fitting = rows.iter().filter(|r| r.key_id == key && r.model == lost.model && r.at >= from && r.at <= to);
-    let first = fitting.next()?;
-    fitting.next().is_none().then_some(first.id)
+    Ok(Cost::StillRunning)
 }

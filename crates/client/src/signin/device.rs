@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use blance_common::Ms;
 use blance_shapes::{Code, DeviceStart, OAuthCode};
+use tokio::time::Instant;
 
 use super::{SignInError, Wish, caller, complete, form, oauth_code};
 use crate::credentials::Credential;
@@ -75,10 +76,13 @@ impl Pending {
         ];
         let call = form(&self.site.oauth.token, &fields, Again::OnlyIfNotSent);
         let mut interval = self.interval;
-        // Counted from the waits, so that it ends also when the clock of this computer is changed.
+        // Counted from the waits and the questions, so that it ends also when the clock of this computer is changed.
         let mut left = self.until.since(self.http.now());
-        loop {
-            self.http.pause(interval).await;
+        while !left.is_zero() {
+            let wait = interval.min(left);
+            self.http.pause(wait).await;
+            left -= wait;
+            let began = Instant::now();
             let error = match self.caller.send(&call).await {
                 Ok(body) => return complete(&self.http, &self.site, &body).await,
                 Err(error) => error,
@@ -101,10 +105,8 @@ impl Pending {
                     _ => return Err(error.into()),
                 },
             }
-            left = left.saturating_sub(interval);
-            if left.is_zero() {
-                return Err(SignInError::Expired);
-            }
+            left = left.saturating_sub(began.elapsed());
         }
+        Err(SignInError::Expired)
     }
 }

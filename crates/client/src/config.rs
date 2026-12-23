@@ -9,8 +9,9 @@ use blance_common::{Origin, Secret};
 use serde::Deserialize;
 use toml_edit::{DocumentMut, Item, value};
 
-use crate::files::{Lock, read_at_most, replace};
+use crate::files::{Lock, behind_links, read_at_most, replace};
 use crate::places::{Places, Vars};
+use crate::text::line_ends_like;
 
 const LARGEST: u64 = 256 * 1024;
 
@@ -176,10 +177,12 @@ impl Config {
                 document.remove(name);
             }
         }
-        let new = document.to_string();
+        let new = line_ends_like(&old, &document.to_string());
         let settings = parse(&new, &self.shown)?;
-        let like = std::fs::metadata(&self.path).ok().map(|m| m.permissions());
-        replace(&self.path, new.as_bytes(), like.as_ref()).map_err(|e| trouble(&e))?;
+        // People keep this file in a folder of their own and link to it.
+        let place = behind_links(&self.path);
+        let like = std::fs::metadata(&place).ok().map(|m| m.permissions());
+        replace(&place, new.as_bytes(), like.as_ref()).map_err(|e| trouble(&e))?;
         self.settings = settings;
         Ok(())
     }

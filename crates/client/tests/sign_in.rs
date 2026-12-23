@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use blance_client::signin::browser::{self, Opener};
 use blance_client::signin::{SignInError, Wish, device, sign_out, with_key};
-use blance_client::{Error, Http, Kind, Site};
+use blance_client::{Error, Http, Kind, Limits, Site};
 use blance_shapes::{ApiError, Code, DeviceStart, OAuthCode, OAuthError};
 use common::facts::{self, KEY, TOKEN};
 use common::{Stand, cut, error, http, json, text};
@@ -108,7 +108,8 @@ async fn visitors_without_our_state_change_nothing() {
         for request in &wrong {
             assert!(knock(own, request).await.starts_with("HTTP/1.1 404"), "{request}");
         }
-        assert_eq!(knock(own, &format!("GET /{} HTTP/1.1\r\n", "x".repeat(20_000))).await, "");
+        let long = knock(own, &format!("GET /{} HTTP/1.1\r\n\r\n", "x".repeat(100_000))).await;
+        assert!(long.starts_with("HTTP/1.1 431") && long.contains("too many cookies"), "{long}");
         // Somebody who says nothing does not block the others.
         let _silent = tokio::net::TcpStream::connect(("127.0.0.1", own)).await.unwrap();
         come_back(&address, "code=good").await
@@ -277,4 +278,142 @@ async fn a_stored_sign_in_notices_that_the_api_has_moved() {
 #[test]
 fn only_a_page_is_opened_in_the_browser() {
     assert!(!browser::SystemBrowser.open("file:///etc/passwd"));
+}
+
+/// Cookies do not know ports: what any other program on 127.0.0.1 has set comes along to our listener.
+#[tokio::test]
+async fn a_browser_with_many_local_cookies_can_sign_in() {
+    let (stand, http, site, _) = ready().await;
+    let port = stand.port;
+    stand.on(EXCHANGE, move |_| json(200, &facts::token_answer(port)));
+    let pending = browser::begin(&http, &site, &Wish::everything("x")).await.unwrap();
+    let sent = query(&pending.address);
+    let own = port_of(&pending.address);
+    // Three cookies of 3 KB: allowed by every browser (4 KB each).
+    let cookies: Vec<String> = (0..3).map(|n| format!("dev{n}={}", "a".repeat(3000))).collect();
+    let request = format!(
+        "GET /callback?state={}&code=good HTTP/1.1\r\nHost: 127.0.0.1:{own}\r\nCookie: {}\r\n\r\n",
+        sent["state"],
+        cookies.join("; ")
+    );
+    let finish = tokio::spawn(pending.finish());
+    let page = knock(own, &request).await;
+    let done = tokio::time::timeout(Duration::from_secs(3), finish).await;
+    assert!(done.is_ok(), "still waiting after 3 s; the browser got {:?}", page.lines().next());
+}
+
+/// 16 silent connections, made again when they are dropped, are enough for any local program or web page.
+#[tokio::test]
+async fn silent_local_connections_do_not_keep_the_browser_out() {
+    let (stand, http, site, _) = ready().await;
+    let port = stand.port;
+    stand.on(EXCHANGE, move |_| json(200, &facts::token_answer(port)));
+    let pending = browser::begin(&http, &site, &Wish::everything("x")).await.unwrap();
+    let sent = query(&pending.address);
+    let own = port_of(&pending.address);
+    let finish = tokio::spawn(pending.finish());
+    let mut held = Vec::new();
+    for _ in 0..48 {
+        held.push(tokio::net::TcpStream::connect(("127.0.0.1", own)).await.unwrap());
+    }
+    let begin = std::time::Instant::now();
+    let request = format!("GET /callback?state={}&code=good HTTP/1.1\r\nHost: 127.0.0.1:{own}\r\n\r\n", sent["state"]);
+    knock(own, &request).await;
+    let took = begin.elapsed();
+    finish.await.unwrap().unwrap();
+    assert!(took < Duration::from_secs(4), "48 silent connections held the browser back for {took:?}");
+}
+
+/// Opens the browser in a process of its own, as a real program does, with a browser that only sleeps.
+struct InAnotherProcess {
+    browser: std::path::PathBuf,
+    child: std::sync::Mutex<Option<std::process::Child>>,
+}
+
+const ADDRESS: &str = "BLANCE_TEST_ADDRESS";
+
+impl Opener for InAnotherProcess {
+    fn open(&self, address: &str) -> bool {
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "another_process_opens_the_browser"])
+            .env(ADDRESS, address)
+            .env("BROWSER", &self.browser)
+            .stdout(std::process::Stdio::null())
+            .spawn();
+        *self.child.lock().unwrap() = child.ok();
+        true
+    }
+}
+
+#[test]
+fn another_process_opens_the_browser() {
+    let Ok(address) = std::env::var(ADDRESS) else { return };
+    assert!(browser::SystemBrowser.open(&address));
+    // Until the test has read the list of processes and ends this one.
+    std::thread::sleep(Duration::from_secs(20));
+}
+
+/// Every user of a computer can read the list of processes. Whoever knows state and challenge could finish the sign-in
+/// with a code of an own account, and the customer would work in the account of somebody else.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn the_list_of_processes_shows_nothing_of_the_sign_in() {
+    use std::os::unix::fs::PermissionsExt;
+    let (stand, http, site, _) = ready().await;
+    let port = stand.port;
+    stand.on(EXCHANGE, move |_| json(200, &facts::token_answer(port)));
+    let dir = tempfile::tempdir().unwrap();
+    let sleepy = dir.path().join("browser");
+    std::fs::write(&sleepy, "#!/bin/sh\nsleep 20\n").unwrap();
+    std::fs::set_permissions(&sleepy, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let opener = InAnotherProcess { browser: sleepy, child: std::sync::Mutex::default() };
+    let pending = browser::begin(&http, &site, &Wish::everything("x")).await.unwrap();
+    let (address, own) = (pending.address.clone(), port_of(&pending.address));
+    assert!(pending.open(&opener));
+
+    let begin = format!("http://127.0.0.1:{own}/open/");
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    let link = loop {
+        assert!(std::time::Instant::now() < until, "the browser must be started");
+        let lines: Vec<String> = std::fs::read_dir("/proc")
+            .unwrap()
+            .flatten()
+            .filter_map(|entry| std::fs::read(entry.path().join("cmdline")).ok())
+            .map(|line| String::from_utf8_lossy(&line).into_owned())
+            .collect();
+        assert!(!lines.iter().any(|line| line.contains(&query(&address)["state"])));
+        if let Some(line) = lines.iter().find(|line| line.contains(&begin)) {
+            break line[line.find(&begin).unwrap()..].trim_end_matches('\0').to_owned();
+        }
+        tokio::task::yield_now().await;
+    };
+    if let Some(mut child) = opener.child.lock().unwrap().take() {
+        child.kill().unwrap();
+        child.wait().unwrap();
+    }
+    let path = link.strip_prefix(&format!("http://127.0.0.1:{own}")).unwrap().to_owned();
+    let follow = async {
+        let request = format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{own}\r\n\r\n");
+        let first = knock(own, &request).await;
+        assert!(first.starts_with("HTTP/1.1 303") && first.contains(&format!("location: {address}\r\n")), "{first}");
+        assert!(knock(own, &request).await.starts_with("HTTP/1.1 404"), "the link works once");
+        come_back(&address, "code=good").await
+    };
+    let (end, _) = tokio::join!(pending.finish(), follow);
+    end.unwrap();
+}
+
+#[tokio::test]
+async fn waiting_for_a_code_ends_with_the_code_also_when_the_server_is_slow() {
+    let limits = Limits { answer: Duration::from_millis(700), ..common::limits() };
+    let (stand, (http, pause, _)) = (Stand::new().await, common::http_with(limits));
+    let site = stand.site(&http).await;
+    let begin = DeviceStart { expires_in: 8, interval: 1, ..start(&stand) };
+    stand.on("POST /oauth/device/code", move |_| json(200, &begin));
+    stand.on(EXCHANGE, |_| common::hang("application/json", "{"));
+    let pending = device::begin(&http, &site, &Wish::everything("x")).await.unwrap();
+    assert!(matches!(pending.finish().await, Err(SignInError::Expired)));
+    // One and six seconds of waiting, and each question took 0,7 of the eight.
+    let waits: Vec<u64> = pause.taken().iter().map(Duration::as_secs).collect();
+    assert_eq!((waits.as_slice(), stand.seen(EXCHANGE).len()), ([1, 6].as_slice(), 2));
 }

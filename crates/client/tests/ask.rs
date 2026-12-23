@@ -4,11 +4,11 @@
 mod common;
 
 use std::sync::atomic::Ordering;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use blance_client::ask::{Answer, Cost, Finished, Lost, Models, Part, Question, Stop, Turn, Why, cost_of};
 use blance_client::{Account, Error, Http, Kind, Limits};
-use blance_common::{Clock, Ms, Origin};
+use blance_common::Origin;
 use blance_money::Micros;
 use blance_shapes::{ApiError, Code, Endpoint, Page, RequestState};
 use blance_wire::Dialect;
@@ -358,46 +358,15 @@ async fn a_lost_answer_is_looked_up_until_it_is_settled() {
     stand.once(&receipt, |_| common::error(&ApiError::new(Code::NotFound)));
     stand.once(&receipt, |_| json(200, &facts::receipt(REQUEST, RequestState::Running)));
     stand.once(&receipt, |_| json(200, &facts::receipt(REQUEST, RequestState::Left)));
-    let Cost::Known(found) = cost_of(&account(&stand, &http), &lost, None).await.unwrap() else { panic!() };
+    let Cost::Known(found) = cost_of(&account(&stand, &http), &lost).await.unwrap() else { panic!() };
     assert_eq!(found.request.cost_idr_micro, Micros::new(5_995_140));
     assert_eq!(pause.taken().len(), 2);
     assert_eq!(stand.seen(ASK).len(), 1, "the question itself was not sent again");
 
     stand.on(&receipt, |_| json(200, &facts::receipt(REQUEST, RequestState::Running)));
-    assert_eq!(cost_of(&account(&stand, &http), &lost, None).await.unwrap(), Cost::StillRunning);
+    assert_eq!(cost_of(&account(&stand, &http), &lost).await.unwrap(), Cost::StillRunning);
     let waited: Duration = pause.taken().iter().sum();
     assert!(waited < Duration::from_secs(70));
-}
-
-#[tokio::test]
-async fn without_a_number_only_the_one_request_that_fits_is_taken() {
-    let (stand, (http, _, clock)) = (Stand::new().await, http());
-    // An answer before it, whose number is known.
-    stand.once(ASK, |_| streamed(answer_stream()));
-    all(models(&stand, &http).ask(&question()).await.unwrap()).await.1.unwrap();
-    let lost = lost_after(&stand, &http, false).await;
-    assert_eq!(lost.request, None);
-    let account = account(&stand, &http);
-    let now = clock.now();
-    let rows = move |ids: &[(&str, i64)]| {
-        let rows = ids.iter().map(|(id, seconds)| {
-            let mut row = facts::row(id, RequestState::Left, "k");
-            row.at = Ms::new(now.get() + seconds * 1000);
-            row
-        });
-        Page::whole(rows.collect())
-    };
-    let ours = "req_1111111111111111";
-    let page = rows(&[(ours, 1), (REQUEST, 0), ("req_2222222222222222", -3600)]);
-    stand.once("GET /api/v1/requests", move |_| json(200, &page));
-    stand.on(&format!("GET /api/v1/requests/{ours}"), move |_| json(200, &facts::receipt(ours, RequestState::Left)));
-    let Cost::Known(found) = cost_of(&account, &lost, Some(key_id())).await.unwrap() else { panic!() };
-    assert_eq!(found.request.id.to_string(), ours);
-
-    let page = rows(&[(ours, 1), ("req_3333333333333333", 2)]);
-    stand.on("GET /api/v1/requests", move |_| json(200, &page));
-    assert_eq!(cost_of(&account, &lost, Some(key_id())).await.unwrap(), Cost::Unknown, "two fit: no guess about money");
-    assert_eq!(cost_of(&account, &lost, None).await.unwrap(), Cost::Unknown);
 }
 
 #[tokio::test]
@@ -504,4 +473,57 @@ async fn the_bot_asks_for_a_telegram_user() {
     active.unlink(77).await.unwrap();
     assert!(active.outbox("customer", 200, 20).await.unwrap().is_empty());
     assert_eq!(new.seen("GET /internal/telegram/outbox")[0].query, "bot=customer&wait=25&limit=20");
+}
+
+/// Our server never sends 502, 504 or 520 to 527 (20-relay 5.8), and its other errors carry a code or a number. So such a
+/// page comes from something between, which may have passed the question on.
+#[tokio::test]
+async fn a_page_of_a_proxy_may_have_been_charged_and_is_not_sent_again() {
+    let (stand, (http, pause, _)) = (Stand::new().await, http());
+    for status in [500, 502, 503, 504, 524] {
+        let before = stand.seen(ASK).len();
+        stand.on(ASK, move |_| text(status, "text/html", "<html>gateway</html>"));
+        let lost = models(&stand, &http).ask(&question()).await.err().unwrap();
+        assert_eq!(stand.seen(ASK).len() - before, 1, "{status}");
+        assert!(lost.may_be_charged() && matches!(lost.why, Why::Broken(Error::Refused(_))), "{status}");
+        assert_eq!(cost_of(&account(&stand, &http), &lost).await.unwrap(), Cost::Unknown, "{status}");
+        assert_eq!(lost.kind(), Kind::Network);
+    }
+    // The same status with our number on it is an error of ours, which costs nothing.
+    stand.on(ASK, |_| {
+        let mut response = text(503, "text/plain", "");
+        response.headers_mut().insert("x-request-id", REQUEST.parse().unwrap());
+        response
+    });
+    let lost = models(&stand, &http).ask(&question()).await.err().unwrap();
+    assert!(!lost.may_be_charged());
+    assert_eq!(pause.taken().len(), 2, "and is tried again");
+}
+
+/// Several copies of a program share one key. A request with the same key, model and time can belong to another one.
+#[tokio::test]
+async fn without_its_number_no_request_is_taken_for_ours() {
+    let (stand, (http, ..)) = (Stand::new().await, http());
+    let lost = lost_after(&stand, &http, false).await;
+    assert_eq!(lost.request, None);
+    stand.on("GET /api/v1/requests", |_| json(200, &Page::whole(vec![facts::row(REQUEST, RequestState::Left, "k")])));
+    assert_eq!(cost_of(&account(&stand, &http), &lost).await.unwrap(), Cost::Unknown);
+}
+
+/// The answer is complete, and then the server floods instead of sending the receipt.
+#[tokio::test]
+async fn a_flood_after_the_end_does_not_hold_the_answer_back() {
+    let (stand, (http, ..)) = (Stand::new().await, http());
+    stand.on(ASK, |_| {
+        use futures_util::StreamExt;
+        let begin = answer_stream().split("event: blance_receipt").next().unwrap().to_owned();
+        let first = futures_util::stream::iter([Ok::<_, std::io::Error>(axum::body::Bytes::from(begin))]);
+        let flood = axum::body::Bytes::from(": x\n".repeat(16 * 1024));
+        text(200, EVENTS, axum::body::Body::from_stream(first.chain(futures_util::stream::repeat(flood).map(Ok))))
+    });
+    let begin = Instant::now();
+    let whole = models(&stand, &http).ask(&question()).await.unwrap().whole().await;
+    let took = begin.elapsed();
+    assert!(whole.is_ok());
+    assert!(took < Duration::from_millis(1500), "the limit for the receipt is 300 ms, it took {took:?}");
 }

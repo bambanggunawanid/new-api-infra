@@ -105,8 +105,11 @@ impl Models {
             // Nobody knows how far it came.
             Err(_) => return Err(Why::Broken(Error::Timeout(base.host().to_owned()))),
         };
-        // An error status means that the request was not charged (20-relay 5.7).
-        let response = self.caller.good(response, until).await.map_err(Why::Refused)?;
+        // An error of our server means that the request was not charged (20-relay 5.7); a page of a proxy does not.
+        let response = self.caller.good(response, until).await.map_err(|error| match error.refused() {
+            Some(refused) if !refused.nothing_was_done() => Why::Broken(error),
+            _ => Why::Refused(error),
+        })?;
         if !is_event_stream(&response) {
             // For example the sign-in page of a hotel. Our server never answers a stream with anything else.
             let error = Error::Unexpected { host: base.host().to_owned(), what: "it is not a model's answer" };

@@ -79,6 +79,9 @@ pub enum StoreError {
     File { path: String, why: String },
     #[error("The stored sign-in is damaged. Sign in again with `blance login`.")]
     Damaged,
+    /// What is asked for lies in the keychain, and the keychain does not answer.
+    #[error("The system keychain is locked. Unlock it and try again.")]
+    Locked,
     #[error("A name for a key may have letters, digits, - and _, 40 at most.")]
     WrongName,
 }
@@ -143,7 +146,7 @@ impl Credentials {
     /// The sign-in for a site.
     ///
     /// # Errors
-    /// What is stored cannot be read or belongs to another site.
+    /// What is stored cannot be read or belongs to another site. [`StoreError::Locked`] does not mean "not signed in".
     pub fn load(&self, site: &Origin) -> Result<Option<Credential>, StoreError> {
         let Some(entry) = self.take(&self.account(site), site)? else { return Ok(None) };
         let api = entry.api.as_deref().and_then(|api| trusted_api(site, api).ok()).ok_or(StoreError::Damaged)?;
@@ -202,7 +205,7 @@ impl Credentials {
     /// Forgets the key of a tool.
     ///
     /// # Errors
-    /// The file cannot be written.
+    /// The file cannot be written, or [`StoreError::Locked`]: the key is still in the keychain.
     pub fn forget_tool(&self, site: &Origin, name: &str) -> Result<(), StoreError> {
         let account = Self::tool_account(site, name)?;
         self.remove(&account)?;
@@ -213,7 +216,7 @@ impl Credentials {
     /// sign-in on the server is [`crate::signin::sign_out`].
     ///
     /// # Errors
-    /// The file cannot be written.
+    /// The file cannot be written, or [`StoreError::Locked`]: the sign-in is still in the keychain.
     pub fn forget(&self, site: &Origin) -> Result<(), StoreError> {
         for tool in self.tools(site)? {
             self.forget_tool(site, &tool)?;
@@ -242,10 +245,10 @@ impl Credentials {
         let kept = self.keychain.set(account, &text).is_ok()
             && matches!(self.keychain.get(account), Ok(Some(back)) if back.expose() == text.expose());
         if kept {
-            self.file().change(account, None)?;
+            self.file().moved_to_keychain(account)?;
             return Ok(Kept::Keychain);
         }
-        self.file().change(account, Some(&text))?;
+        self.file().keep(account, &text)?;
         Ok(Kept::File(self.shown.clone()))
     }
 
@@ -256,7 +259,10 @@ impl Credentials {
             Some(text) => text,
             None => match self.keychain.get(account) {
                 Ok(Some(text)) => text,
-                Ok(None) | Err(_) => return Ok(None),
+                Ok(None) => return Ok(None),
+                // Without this a locked keychain would look like no sign-in at all.
+                Err(_) if self.file().is_in_keychain(account)? => return Err(StoreError::Locked),
+                Err(_) => return Ok(None),
             },
         };
         let entry: Entry = serde_json::from_str(text.expose()).map_err(|_| StoreError::Damaged)?;
@@ -268,9 +274,10 @@ impl Credentials {
     }
 
     fn remove(&self, account: &str) -> Result<(), StoreError> {
-        // No keychain, or no entry: both mean that nothing is left there.
-        let _ = self.keychain.delete(account);
-        self.file().change(account, None)
+        // A keychain that fails and was never given anything is none: nothing is left there.
+        let gone = self.keychain.delete(account).is_ok() || !self.file().is_in_keychain(account)?;
+        self.file().remove(account, gone)?;
+        if gone { Ok(()) } else { Err(StoreError::Locked) }
     }
 }
 

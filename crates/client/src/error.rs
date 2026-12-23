@@ -100,6 +100,16 @@ impl Refused {
         })
     }
 
+    /// The server certainly did nothing: the request was refused before it began, or it failed and cost nothing.
+    ///
+    /// A page of a proxy in front of our server proves nothing: the request may have been passed on before the proxy gave
+    /// up. Our server never sends 502, 504 or 520 to 527 (20-relay 5.8), and its other errors carry a code or a number.
+    pub(crate) fn nothing_was_done(&self) -> bool {
+        let of_a_proxy = matches!(self.status, 502 | 504 | 520..=527);
+        let ours = self.known().is_some() || self.request_id.is_some() || self.should_retry.is_some();
+        self.status < 500 || (ours && !of_a_proxy)
+    }
+
     pub(crate) fn kind(&self) -> Kind {
         match (self.known(), self.status) {
             (Some(Code::KeyCap | Code::BalanceExhausted | Code::InputLarger | Code::CreditReserved), _) => Kind::Money,
@@ -262,6 +272,17 @@ mod tests {
             assert_eq!((refused.kind(), refused.can_retry(), refused.known()), (kind, again, None), "{status}");
         }
         assert_eq!(refused(429, "credit_reserved").kind(), Kind::Money);
+        for (status, code, sure) in [
+            (429, "http_429", true),
+            (503, "busy", true),
+            (503, "http_503", false),
+            (500, "http_500", false),
+            (502, "busy", false),
+            (524, "http_524", false),
+        ] {
+            assert_eq!(refused(status, code).nothing_was_done(), sure, "{status} {code}");
+        }
+        assert!(Refused { should_retry: Some(true), ..refused(503, "http_503") }.nothing_was_done());
         assert!(!refused(503, "service_paused").can_retry(), "a pause without an end is not waited out");
         let told = Refused { should_retry: Some(true), ..refused(400, "something_new") };
         assert!(told.can_retry());

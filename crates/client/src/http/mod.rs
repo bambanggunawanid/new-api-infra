@@ -3,11 +3,10 @@
 mod answer;
 mod caller;
 
-use std::collections::VecDeque;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 use std::time::Duration;
 
-use blance_common::{Clock, Id, Ms, Origin, Req, SharedClock, SystemClock};
+use blance_common::{Clock, Ms, Origin, SharedClock, SystemClock};
 use reqwest::redirect::Policy;
 
 pub(crate) use answer::{decode, read_all, refusal};
@@ -65,12 +64,7 @@ struct Inner {
     pause: Arc<dyn Pause>,
     program: Program,
     version: String,
-    /// The newest requests whose number the server has told us.
-    seen: Mutex<VecDeque<Id<Req>>>,
 }
-
-/// As many as can fall into the time in which a lost request is looked for.
-const REMEMBERED: usize = 256;
 
 /// Makes an [`Http`] with other time limits, clock or waiting.
 pub struct HttpBuilder {
@@ -130,7 +124,6 @@ impl HttpBuilder {
             pause: self.pause,
             program: self.program,
             version: self.version,
-            seen: Mutex::default(),
         })))
     }
 }
@@ -172,19 +165,6 @@ impl Http {
 
     pub(crate) async fn pause(&self, time: Duration) {
         self.0.pause.wait(time).await;
-    }
-
-    /// Remembers a request whose number is known, so that a lost one is not mistaken for it.
-    pub(crate) fn saw(&self, request: Id<Req>) {
-        let mut seen = self.0.seen.lock().unwrap_or_else(PoisonError::into_inner);
-        if seen.len() == REMEMBERED {
-            seen.pop_front();
-        }
-        seen.push_back(request);
-    }
-
-    pub(crate) fn has_seen(&self, request: Id<Req>) -> bool {
-        self.0.seen.lock().unwrap_or_else(PoisonError::into_inner).contains(&request)
     }
 
     pub(crate) fn connections(&self, base: &Base) -> &reqwest::Client {

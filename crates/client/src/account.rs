@@ -7,13 +7,15 @@ use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use reqwest::Method;
 use serde::de::DeserializeOwned;
 
-use crate::http::{Again, Base, Call, Caller};
+use crate::http::{Again, Base, Call, Caller, decode};
 use crate::{Error, Http, LiveStream};
 
 /// Everything but the characters that never need it.
 const QUERY: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'_').remove(b'.').remove(b'~');
 /// Lists are read to their end, but a server that never ends one is not followed for ever.
 const MOST_PAGES: usize = 50;
+/// All pages of one list together. A few thousand keys with all their limits fit.
+const LARGEST_LIST: usize = 16 * 1024 * 1024;
 
 /// The account of whoever signed in: `/api/v1` of the site.
 #[derive(Clone)]
@@ -210,18 +212,19 @@ impl Account {
         LiveStream::new(self.caller.clone())
     }
 
-    pub(crate) fn has_seen(&self, request: Id<Req>) -> bool {
-        self.caller.http.has_seen(request)
-    }
-
     pub(crate) async fn pause(&self, time: std::time::Duration) {
         self.caller.http.pause(time).await;
     }
 
     async fn all<T: DeserializeOwned>(&self, path: &str) -> Result<(Vec<T>, bool), Error> {
-        let (mut all, mut cursor) = (Vec::new(), None::<String>);
+        let (mut all, mut cursor, mut bytes) = (Vec::new(), None::<String>, 0);
         for _ in 0..MOST_PAGES {
-            let page: Page<T> = self.get(with_query(path, &[("cursor", cursor.as_deref())])).await?;
+            let body = self.caller.send(&Call::get(with_query(path, &[("cursor", cursor.as_deref())]))).await?;
+            bytes += body.len();
+            if bytes > LARGEST_LIST {
+                break;
+            }
+            let page: Page<T> = decode(&body, &self.caller.base)?;
             let nothing = page.data.is_empty();
             all.extend(page.data);
             if page.next_cursor.is_none() || nothing || page.next_cursor == cursor {

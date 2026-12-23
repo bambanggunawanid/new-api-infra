@@ -1,4 +1,7 @@
+use std::sync::LazyLock;
+
 use blance_markdown::clean;
+use regex::{Captures, Regex};
 
 /// Lines around a change that are shown with it.
 const CONTEXT: usize = 2;
@@ -22,8 +25,9 @@ pub struct DiffLine {
     pub text: String,
 }
 
-/// The difference between two texts, with a little of what stands around it. `secret` is shown as `sk-blc-7Kq2…`.
-pub(super) fn diff(old: &str, new: &str, secret: &str) -> Vec<DiffLine> {
+/// The difference between two texts, with a little of what stands around it. Every key is shown as `sk-blc-7Kq2…`, also
+/// keys of others that stand in the file.
+pub(super) fn diff(old: &str, new: &str) -> Vec<DiffLine> {
     let (old, new): (Vec<&str>, Vec<&str>) = (old.lines().collect(), new.lines().collect());
     let start = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
     let end = old[start..].iter().rev().zip(new[start..].iter().rev()).take_while(|(a, b)| a == b).count();
@@ -42,7 +46,7 @@ pub(super) fn diff(old: &str, new: &str, secret: &str) -> Vec<DiffLine> {
     let mut out: Vec<DiffLine> = Vec::new();
     for (at, (side, text)) in all.iter().enumerate() {
         if near(at) {
-            out.push(DiffLine { side: *side, text: shown(text, secret) });
+            out.push(DiffLine { side: *side, text: masked(&clean(text)) });
         } else if out.last().is_some_and(|last| last.side != Side::Gap) {
             out.push(DiffLine { side: Side::Gap, text: String::new() });
         }
@@ -53,13 +57,23 @@ pub(super) fn diff(old: &str, new: &str, secret: &str) -> Vec<DiffLine> {
     out
 }
 
-fn shown(line: &str, secret: &str) -> String {
-    let line = if secret.len() > 11 {
-        line.replace(secret, &format!("{}…", secret.chars().take(11).collect::<String>()))
-    } else {
-        line.to_owned()
-    };
-    clean(&line)
+/// The value of an entry whose name says that it is secret: `apiKey: x`, `"SOME_TOKEN": "x"`, `password = 'x'`.
+static SECRET_ENTRY: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    let name = r#"(?:api[_-]?key|token|secret|password|authorization)["']?[ \t]*[:=][ \t]*"#;
+    Regex::new(&format!(r#"(?i)({name})("[^"]*"|'[^']*'|[^ \t"'#,](?:[^,#]*[^ \t,#])?)"#)).ok()
+});
+/// A key wherever it stands.
+static KEY: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"(?:sk-|blc_)[A-Za-z0-9_-]{8,}").ok());
+
+/// A line without the secrets in it.
+fn masked(line: &str) -> String {
+    let (Some(entry), Some(key)) = (&*SECRET_ENTRY, &*KEY) else { return "…".to_owned() };
+    let line = entry.replace_all(line, |found: &Captures<'_>| {
+        // A key of a known form is masked below and keeps its beginning.
+        let value = if key.is_match(&found[2]) { &found[2] } else { "…" };
+        format!("{}{value}", &found[1])
+    });
+    key.replace_all(&line, |found: &Captures<'_>| format!("{}…", &found[0][..11])).into_owned()
 }
 
 /// The longest common lines, for the small part that differs.
@@ -118,16 +132,28 @@ mod tests {
     fn a_change_is_shown_with_two_lines_around_it() {
         let old = "1\n2\n3\n4\n5\n6\n7\n8\n9\n";
         let new = "1\n2\n3\nx\n5\n6\n7\n8\n9\nend\n";
-        assert_eq!(text(&diff(old, new, "")), " 2\n 3\n-4\n+x\n 5\n 6\n~\n 8\n 9\n+end\n");
-        assert!(diff(old, old, "").is_empty());
-        assert_eq!(text(&diff("", "a\n", "")), "+a\n");
+        assert_eq!(text(&diff(old, new)), " 2\n 3\n-4\n+x\n 5\n 6\n~\n 8\n 9\n+end\n");
+        assert!(diff(old, old).is_empty());
+        assert_eq!(text(&diff("", "a\n")), "+a\n");
     }
 
     #[test]
     fn a_key_is_never_shown_whole() {
-        let key = "sk-blc-7Kq2abcdefghijklmnop";
-        let shown = text(&diff("", &format!("apiKey: {key}\u{1b}[2J\n"), key));
-        assert_eq!(shown, "+apiKey: sk-blc-7Kq2…\n");
+        for (line, wanted) in [
+            ("apiKey: sk-blc-7Kq2abcdefghijklmnop\u{1b}[2J", "apiKey: sk-blc-7Kq2…"),
+            ("x sk-ant-api03-abcdef y", "x sk-ant-api0… y"),
+            ("  \"OPENAI_API_KEY\": \"abc\", \"b\": 1", "  \"OPENAI_API_KEY\": …, \"b\": 1"),
+            ("password = 'a b' # mine", "password = … # mine"),
+            ("Authorization: Bearer abc def", "Authorization: …"),
+            ("api_key: abc # mine", "api_key: … # mine"),
+        ] {
+            assert_eq!(masked(&clean(line)), wanted);
+        }
+        for harmless in
+            ["\"max_tokens\": 16000", "\"apiKeyHelper\": \"blance token codex\"", "args = [\"token\", \"x\"]"]
+        {
+            assert_eq!(masked(harmless), harmless);
+        }
     }
 
     proptest! {

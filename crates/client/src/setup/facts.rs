@@ -3,8 +3,9 @@ use std::path::PathBuf;
 use blance_common::Secret;
 use blance_shapes::{Endpoint, ModelCard};
 
-use super::{SetupError, Tool};
+use super::{SetupError, Tool, shell};
 use crate::Site;
+use crate::places::System;
 
 /// What goes into the settings of a tool.
 #[derive(Clone, Debug)]
@@ -47,14 +48,10 @@ impl Facts {
     }
 
     /// The command that prints the key of a tool.
-    pub(super) fn token_command(&self, tool: Tool) -> String {
-        if self.program_on_path {
-            return format!("blance token {}", tool.id());
-        }
-        let path = self.program.display().to_string();
-        let plain = path.bytes().all(|b| b.is_ascii_alphanumeric() || b"/\\._-:".contains(&b));
-        let path = if plain { path } else { format!("\"{}\"", path.replace('"', "\\\"")) };
-        format!("{path} token {}", tool.id())
+    pub(super) fn token_command(&self, tool: Tool) -> Result<String, SetupError> {
+        let program =
+            if self.program_on_path { "blance".to_owned() } else { shell::program(&self.program, System::this())? };
+        Ok(format!("{program} token {}", tool.id()))
     }
 }
 

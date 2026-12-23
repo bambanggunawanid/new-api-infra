@@ -1,22 +1,24 @@
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use blance_common::{Ms, SharedClock, random_base62};
 use blance_money::Micros;
 
 use super::blobs::Blobs;
-use super::line::{Line, parse};
+use super::line::{Line, VERSION, parse, write};
 use super::writer::Writer;
 use super::{Conversation, FileRef, HistoryError, Meta, ReadOnly, Said, is_id};
 use crate::ask::Turn;
 use crate::attach::Attachment;
-use crate::files::{Lock, read_at_most};
+use crate::files::{Lock, read_at_most, write_private};
 use crate::places::Places;
 
 /// Years of talk in one conversation. A larger file is not ours.
 pub(super) const LARGEST_FILE: u64 = 128 * 1024 * 1024;
+/// How long a lock is waited for: [`History::is_busy`] of another program takes it for a moment.
+const MOMENT: Duration = Duration::from_millis(100);
 /// More files than this are not looked at.
 const MOST_FILES: usize = 50_000;
 
@@ -65,6 +67,10 @@ impl History {
         }
     }
 
+    fn lock(&self, id: &str) -> Result<Lock, HistoryError> {
+        Lock::take_within(&self.lock_path(id), MOMENT)?.ok_or(HistoryError::Busy)
+    }
+
     fn lock_path(&self, id: &str) -> PathBuf {
         self.folder.join("locks").join(format!("{id}.lock"))
     }
@@ -78,8 +84,23 @@ impl History {
         let now = self.now();
         let id = id.map_or_else(|| new_id(now), str::to_owned);
         let path = self.path(&id)?;
-        let lock = Lock::try_take(&self.lock_path(&id))?.ok_or(HistoryError::Busy)?;
+        let lock = self.lock(&id)?;
         Writer::create(path, lock, &id, meta, self.clock.clone())
+    }
+
+    /// Adds a whole conversation in one step, so that nothing half taken in is ever in the list. Gives its new id.
+    pub(super) fn add(&self, at: Ms, meta: Meta, messages: &[Line]) -> Result<String, HistoryError> {
+        let id = new_id(self.now());
+        let begin = [Line::Head { v: VERSION, id: id.clone(), at }, Line::Meta(meta)];
+        let mut raw = Vec::new();
+        for line in begin.iter().chain(messages) {
+            raw.extend(write(line)?);
+            if raw.len() as u64 > LARGEST_FILE {
+                return Err(HistoryError::TooLarge);
+            }
+        }
+        write_private(&self.path(&id)?, &raw)?;
+        Ok(id)
     }
 
     /// Opens a conversation for writing. While the writer lives, no other program can write in it.
@@ -91,7 +112,7 @@ impl History {
         if !path.exists() {
             return Err(HistoryError::Missing(id.to_owned()));
         }
-        let lock = Lock::try_take(&self.lock_path(id))?.ok_or(HistoryError::Busy)?;
+        let lock = self.lock(id)?;
         Writer::open(path, lock, id, self.clock.clone())
     }
 
@@ -169,7 +190,7 @@ impl History {
     /// [`HistoryError::Busy`] while an answer is written in it.
     pub fn delete(&self, id: &str) -> Result<(), HistoryError> {
         let path = self.path(id)?;
-        let lock = Lock::try_take(&self.lock_path(id))?.ok_or(HistoryError::Busy)?;
+        let lock = self.lock(id)?;
         let own = match read_file(&path, id) {
             Ok(raw) => files_in(&raw),
             Err(HistoryError::TooLarge) => HashSet::new(),
@@ -190,14 +211,14 @@ impl History {
     pub fn delete_all(&self) -> Result<usize, HistoryError> {
         let mut stayed = 0;
         for (id, path, _) in self.files()? {
-            match Lock::try_take(&self.lock_path(&id)) {
-                Ok(Some(_lock)) => {
+            match self.lock(&id) {
+                Ok(_lock) => {
                     if fs::remove_file(&path).is_err() {
                         stayed += 1;
                     }
                     let _ = fs::remove_file(self.lock_path(&id));
                 }
-                _ => stayed += 1,
+                Err(_) => stayed += 1,
             }
         }
         let every = fs::read_dir(self.folder.join("files")).into_iter().flatten().flatten();
