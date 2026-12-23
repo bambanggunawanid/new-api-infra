@@ -1,6 +1,6 @@
 [package]
 name = "xtask"
-description = "Checks and helpers for developers: cargo xtask <names|parity|young|e2e>."
+description = "Checks and helpers for developers: cargo xtask <names|parity|young|e2e|sealed>."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

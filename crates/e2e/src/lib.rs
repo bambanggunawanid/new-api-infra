@@ -1,1 +1,44 @@
-//! End-to-end tests with the finished programs.
+//! End-to-end tests: the finished programs as their own processes, and stand-ins for everything outside.
+//!
+//! ```text
+//! browser, SDK, visitor ──► edge (does what nginx does) ──► blance-server ──► stand-ins of blance-testkit
+//!                                                             │ database, journal, settings in a temporary folder
+//!                                      test ──► TestDb ───────┘ the same database, for seeds and for looking
+//! ```
+//!
+//! `cargo xtask e2e` builds the programs, says where they are in `BLANCE_BIN_DIR` and runs `crates/e2e/tests`. Without it the
+//! tests end with that sentence: programs older than their sources prove nothing.
+//!
+//! ```no_run
+//! # async fn demo() {
+//! use blance_e2e::Stack;
+//!
+//! let stack = Stack::start().await;
+//! let rina = stack.customer("rina").await;
+//! let mut visitor = stack.visitor();
+//! visitor.sign_in(&rina).await;
+//! assert_eq!(visitor.get("/device").await.status, 200);
+//! stack.advance(std::time::Duration::from_secs(3600)).await;
+//! # }
+//! ```
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::print_stderr,
+    reason = "this crate runs only inside tests: when it cannot do its work, the test must end with the reason"
+)]
+
+mod edge;
+mod outside;
+mod people;
+mod programs;
+mod stack;
+mod visitor;
+
+pub use edge::Edge;
+pub use outside::Outside;
+pub use people::{OPERATOR_PASSWORD, PASSWORD, Person};
+pub use programs::{Output, Program};
+pub use stack::{Plan, Slot, Stack};
+pub use visitor::{Got, Visitor};

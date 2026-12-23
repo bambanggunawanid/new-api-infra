@@ -222,6 +222,17 @@ async fn e31_a_code_counts_for_one_action_and_wrong_ones_are_counted_although_no
 }
 
 #[tokio::test]
+async fn an_invitation_with_a_wrong_name_can_be_taken_back_before_the_first_owner_has_come() {
+    let shop = Shop::new();
+    for name in ["sari", "diann"] {
+        shop.accounts.invite_operator(By::host("host"), name.to_owned(), Role::Owner).await.unwrap();
+    }
+    shop.accounts.switch_operator_off(By::host("host"), "diann".to_owned()).await.unwrap();
+    let states: Vec<OperatorState> = shop.accounts.operators().await.unwrap().into_iter().map(|o| o.state).collect();
+    assert_eq!(states, [OperatorState::Off, OperatorState::Invited]);
+}
+
+#[tokio::test]
 async fn e30_there_is_always_an_owner_and_whoever_is_off_can_do_nothing() {
     let shop = Shop::new();
     let ayu = shop.boss("ayu", Role::Owner).await;

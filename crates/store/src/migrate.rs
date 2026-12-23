@@ -58,6 +58,16 @@ fn look_as(c: &Connection, app: &str, known: &[Migration]) -> Result<Need, Store
     Ok(if missing { Need::Upgrade } else { Need::Nothing })
 }
 
+/// The steps that [`run`] would take. Refuses what [`look`] refuses.
+pub(crate) fn waiting(c: &Connection) -> Result<Vec<i64>, StoreError> {
+    if look(c)? == Need::Everything {
+        return Ok(ALL.iter().map(|step| step.version).collect());
+    }
+    let mut statement = c.prepare("SELECT version FROM schema_info")?;
+    let applied: Vec<i64> = statement.query_map((), |r| r.get(0))?.collect::<Result<_, _>>()?;
+    Ok(ALL.iter().map(|step| step.version).filter(|version| !applied.contains(version)).collect())
+}
+
 /// Brings the schema up to date and makes the first data keys, all in one transaction. Two servers that start together
 /// take turns at the write lock, and the second one finds nothing left to do.
 pub(crate) fn run(c: &Connection, masters: &Masters, now: Ms) -> Result<(), StoreError> {

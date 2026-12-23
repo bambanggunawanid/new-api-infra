@@ -112,6 +112,12 @@ impl Operator {
         Ok(statement.query_row([row], |r| Ok(Self { row, name: r.get(0)?, role: r.get(1)? })).optional()?)
     }
 
+    /// Whoever sits at the machine, for the commands of the server and its own jobs, like [`By::host`](crate::operators::By::host).
+    /// It only reads: every change by an operator needs an [`OpsVisit`]. Never make one for a request.
+    pub fn at_the_machine() -> Self {
+        Self { row: OperatorId(0), name: "host".to_owned(), role: Role::Owner }
+    }
+
     /// How the ledger and the audit log name them.
     pub fn actor(&self) -> String {
         format!("operator:{}", self.name)

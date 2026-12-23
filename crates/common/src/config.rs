@@ -77,6 +77,13 @@ impl Env {
         if problems.is_empty() { Ok(Self { values, used: RefCell::default() }) } else { Err(problems) }
     }
 
+    /// Adds settings from somewhere else, such as the variables that Compose sets. They win over those of the file.
+    #[must_use]
+    pub fn and<K: Into<String>, V: Into<String>>(mut self, more: impl IntoIterator<Item = (K, V)>) -> Self {
+        self.values.extend(more.into_iter().map(|(name, value)| (name.into(), Secret::new(value.into()))));
+        self
+    }
+
     pub fn reader(&self) -> Reader<'_> {
         Reader { env: self, problems: Vec::new() }
     }
@@ -259,6 +266,14 @@ impl<T: FromEnv> FromEnv for Vec<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_compose_sets_wins_over_the_file() {
+        let env = Env::parse("TZ=UTC\nSITE_URL=https://example.com").unwrap().and([("TZ", "Asia/Jakarta")]);
+        let mut read = env.reader();
+        assert_eq!(read.need::<String>("TZ").as_deref(), Some("Asia/Jakarta"));
+        assert!(env.has("SITE_URL"));
+    }
 
     #[test]
     fn a_settings_file_is_read_like_compose_reads_it() {

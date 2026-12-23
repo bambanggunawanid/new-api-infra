@@ -4,12 +4,14 @@
 //! `cargo xtask parity`: everything the old product could do has a test.
 //! `cargo xtask young`: no dependency is younger than a week.
 //! `cargo xtask e2e`: the end-to-end tests.
+//! `cargo xtask sealed`: a program for customers is not a test build.
 
 mod e2e;
 mod files;
 mod losers;
 mod names;
 mod parity;
+mod sealed;
 mod young;
 
 use std::path::{Path, PathBuf};
@@ -21,7 +23,8 @@ Usage: cargo xtask <command>
   names [folder]   finds names that lost against another name for the same thing
   parity           lists what the old product could do and no test names yet
   young [days]     lists dependencies published less than 7 days ago
-  e2e              runs the end-to-end tests";
+  e2e [filter]     builds the programs and runs the end-to-end tests
+  sealed <program> finds programs that were built for tests and must not be released";
 
 /// How a command ended.
 enum Outcome {
@@ -43,7 +46,8 @@ fn main() -> ExitCode {
             Ok(days) => young::run(&root(), days),
             Err(_) => Err(anyhow::anyhow!("The number of days is not a number: {days}")),
         },
-        ["e2e"] => Ok(e2e::run()),
+        ["e2e", ref filter @ ..] => e2e::run(&root(), filter),
+        ["sealed", ref programs @ ..] if !programs.is_empty() => sealed::run(programs),
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::from(2);

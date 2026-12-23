@@ -37,9 +37,11 @@ fn find(tx: &Tx, name: &str) -> Result<Row, OpsError> {
     tx.prepare_cached(sql)?.query_row([name], read).optional()?.ok_or(OpsError::NotFound("The operator"))
 }
 
-/// Somebody must always be able to do what only owners can.
+/// Somebody must always be able to do what only owners can. Whoever cannot do it now, such as staff or an owner who was only
+/// invited, is not missed.
 fn keep_an_owner(tx: &Tx, without: OperatorId) -> Result<(), OpsError> {
-    let sql = "SELECT EXISTS (SELECT 1 FROM operators WHERE role = 'owner' AND state = 'active' AND id <> ?1)";
+    let sql = "SELECT EXISTS (SELECT 1 FROM operators WHERE role = 'owner' AND state = 'active' AND id <> ?1)
+                   OR NOT EXISTS (SELECT 1 FROM operators WHERE role = 'owner' AND state = 'active' AND id = ?1)";
     if tx.prepare_cached(sql)?.query_row([without], |r| r.get(0))? {
         return Ok(());
     }

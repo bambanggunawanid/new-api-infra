@@ -96,6 +96,22 @@ impl Store {
         Self::start(path, options, false)
     }
 
+    /// Looks at a database without changing it: does the master key fit, can this program work with it. Returns the
+    /// versions of the steps that [`Store::open`] would take first.
+    pub fn preview(path: impl AsRef<Path>, masters: &Masters) -> Result<Vec<i64>, StoreError> {
+        let path = path.as_ref();
+        if std::fs::metadata(path).map_or(0, |file| file.len()) == 0 {
+            return Err(StoreError::Missing(path.display().to_string()));
+        }
+        let c = connect(path, Role::Reader)?;
+        let waiting = migrate::waiting(&c)?;
+        let keys = if waiting.contains(&1) { Vec::new() } else { ring::rows(&c)? };
+        if !keys.is_empty() {
+            Vault::open(&keys, masters)?;
+        }
+        Ok(waiting)
+    }
+
     fn start(path: &Path, options: Options, may_upgrade: bool) -> Result<Self, StoreError> {
         let Options { masters, clock, instance } = options;
         let is_name = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';

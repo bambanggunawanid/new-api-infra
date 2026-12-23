@@ -289,3 +289,15 @@ async fn the_store_can_be_shown_in_a_log() {
     let shown = format!("{:?}", db.store);
     assert!(shown.contains("blance.db") && shown.contains(db.store.instance()) && !shown.contains("Master"));
 }
+
+#[tokio::test]
+async fn rule_80_3_a_look_at_a_database_says_whether_the_key_fits_and_changes_nothing() {
+    let db = Db::shop().await;
+    db.store.close().await.unwrap();
+    let before = std::fs::read(&db.path).unwrap();
+    assert_eq!(Store::preview(&db.path, &masters()).unwrap(), Vec::<i64>::new());
+    let other = Masters::new(Master::new(1, [9; 32]), Vec::new());
+    assert!(matches!(Store::preview(&db.path, &other), Err(StoreError::Vault(_))));
+    assert!(matches!(Store::preview(db.folder.path().join("none.db"), &masters()), Err(StoreError::Missing(_))));
+    assert!(before == std::fs::read(&db.path).unwrap(), "the file is as it was");
+}
