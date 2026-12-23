@@ -103,7 +103,7 @@ notices! {
     KeysChanged = "keys_changed", CustomerMail, 72 { events: Vec<KeyEvent> }
     KeyBlocked = "key_blocked", CustomerMail, 72 { key_id: Id<KeyRef>, key_name: String, reason: String }
     /// The key was found in public.
-    KeyLeaked = "key_leaked", CustomerMail, 72 { key_id: Id<KeyRef>, key_name: String, place: String }
+    KeyLeaked = "key_leaked", CustomerMail, 72 { key_id: Id<KeyRef>, key_name: String, place: String, cap_period: CapPeriod }
     TelegramLinked = "telegram_linked", CustomerMail, 72 { at: Ms, cap_idr_micro: Micros, cap_period: CapPeriod }
     PaymentProblem = "payment_problem", CustomerMail, 72 { order_id: OrderId, amount_idr: i64 }
     CreditTakenBack = "credit_taken_back", CustomerMail, 72 { amount_idr_micro: Micros, balance_idr_micro: Micros, reason: String }
@@ -113,11 +113,12 @@ notices! {
     AccountErased = "account_erased", CustomerMail, 72 {}
     PrivacyAnswer = "privacy_answer", CustomerMail, 72 { answer: String }
     BreachNotice = "breach_notice", CustomerMail, 72 { text: String }
-    TermsChanged = "terms_changed", CustomerMail, 240 { from: Ms, summary: String }
+    /// Terms or privacy policy: `page` is `terms` or `privacy`.
+    TermsChanged = "terms_changed", CustomerMail, 240 { page: String, from: Ms, summary: String }
 
     // ── To the customer, always ──
     NewSignIn = "new_sign_in", CustomerAlways, 24 { at: Ms, place: String, browser: String }
-    NewDevice = "new_device", CustomerAlways, 24 { at: Ms, name: String, place: String, allowance_idr_micro: Micros }
+    NewDevice = "new_device", CustomerAlways, 24 { at: Ms, name: String, place: String, allowance_idr_micro: Micros, allowance_period: CapPeriod }
 
     // ── To the customer, as they chose ──
     LowBalance = "low_balance", CustomerChoice, 24 { balance_idr_micro: Micros }
