@@ -46,7 +46,7 @@ tracing = "0.1"                                                     # structured
 tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "fmt", "json"] }
 
 # Async and HTTP
-tokio = { version = "1.55", features = ["rt-multi-thread", "macros", "net", "time", "sync", "signal", "io-util"] }
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "net", "time", "sync", "signal", "io-util"] }
 tokio-util = { version = "0.7", features = ["rt", "io"] }           # stop tokens and task trackers
 tokio-stream = { version = "0.1", features = ["sync", "net"] }
 futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
@@ -71,7 +71,13 @@ flate2 = "1"                                                        # gzip reque
 arc-swap = "1"                                                      # catalogue snapshots
 smallvec = "1"
 
-# Database. SQLite is compiled in.
+# Watching the program
+metrics = "0.25"
+metrics-exporter-prometheus = { version = "0.19", default-features = false } # text for /metrics on the operator door
+tikv-jemallocator = { version = "0.8", features = ["background_threads"] }    # lowest memory after load in our measurements …
+tikv-jemalloc-ctl = { version = "0.8", features = ["stats"] }                 # … and it can say how many bytes are alive: the leak test asks
+
+# Database. SQLite is compiled in: at least 3.51.3, older versions can lose data when two programs share a file.
 rusqlite = { version = "0.44", features = ["bundled", "backup", "blob", "functions", "limits", "hooks"] }
 
 # Secrets
@@ -171,3 +177,5 @@ lto = "fat"
 strip = "symbols"
 # Money must never wrap around. An overflow ends the one request, it does not corrupt an amount.
 overflow-checks = true
+# Not "abort": a panic must end one request, and that request's guard must still settle it.
+panic = "unwind"
