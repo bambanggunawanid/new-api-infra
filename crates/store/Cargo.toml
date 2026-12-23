@@ -1,0 +1,16 @@
+[package]
+name = "blance-store"
+description = "The database: one writer, readers, ledger, catalogue, settings, notices, live events."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+blance-common.workspace = true
+blance-money.workspace = true
+blance-vault.workspace = true
+blance-shapes.workspace = true
+
+[lints]
+workspace = true

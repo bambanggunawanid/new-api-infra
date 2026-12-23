@@ -1,0 +1,18 @@
+[package]
+name = "blance-client"
+description = "What the command line, the desktop app and the bot share."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+blance-common.workspace = true
+blance-money.workspace = true
+blance-shapes.workspace = true
+blance-wire.workspace = true
+blance-tiles.workspace = true
+blance-markdown.workspace = true
+
+[lints]
+workspace = true

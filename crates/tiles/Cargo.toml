@@ -1,0 +1,16 @@
+[package]
+name = "blance-tiles"
+description = "The floor of tiles: geometry of money, patterns and colours; as SVG, terminal cells and pictures. No I/O."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+png = []
+
+[dependencies]
+blance-money.workspace = true
+
+[lints]
+workspace = true

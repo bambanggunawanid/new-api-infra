@@ -1,0 +1,15 @@
+[package]
+name = "blance-ui"
+description = "Templates, page shells, forms, components, styles, fonts, scripts, headers. No I/O."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+blance-common.workspace = true
+blance-money.workspace = true
+blance-tiles.workspace = true
+
+[lints]
+workspace = true

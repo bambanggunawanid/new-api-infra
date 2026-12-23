@@ -1,0 +1,17 @@
+[package]
+name = "blance-pay"
+description = "Orders, payment providers, top-up codes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+blance-common.workspace = true
+blance-money.workspace = true
+blance-shapes.workspace = true
+blance-store.workspace = true
+blance-accounts.workspace = true
+
+[lints]
+workspace = true

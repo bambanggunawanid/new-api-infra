@@ -1,0 +1,30 @@
+[package]
+name = "blance-server"
+description = "The server program: settings, listeners, jobs, commands."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "blance-server"
+path = "src/main.rs"
+
+[dependencies]
+blance-common.workspace = true
+blance-money.workspace = true
+blance-vault.workspace = true
+blance-shapes.workspace = true
+blance-store.workspace = true
+blance-ui.workspace = true
+blance-accounts.workspace = true
+blance-relay.workspace = true
+blance-pay.workspace = true
+blance-views.workspace = true
+blance-web.workspace = true
+blance-site.workspace = true
+blance-ops.workspace = true
+blance-api.workspace = true
+
+[lints]
+workspace = true

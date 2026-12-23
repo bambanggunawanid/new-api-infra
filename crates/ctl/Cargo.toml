@@ -1,0 +1,20 @@
+[package]
+name = "blance-ctl"
+description = "The host tool `blancectl`: deploy, back up, restore, verify, watch."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "blancectl"
+path = "src/main.rs"
+
+[dependencies]
+blance-common.workspace = true
+blance-money.workspace = true
+blance-shapes.workspace = true
+blance-store.workspace = true
+
+[lints]
+workspace = true

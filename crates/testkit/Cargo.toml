@@ -1,0 +1,19 @@
+[package]
+name = "blance-testkit"
+description = "Stand-ins for the outside world and a ready database, for tests."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+blance-common.workspace = true
+blance-money.workspace = true
+blance-vault.workspace = true
+blance-shapes.workspace = true
+blance-wire.workspace = true
+blance-store.workspace = true
+blance-accounts.workspace = true
+
+[lints]
+workspace = true

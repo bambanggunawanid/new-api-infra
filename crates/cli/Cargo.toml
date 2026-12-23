@@ -1,0 +1,22 @@
+[package]
+name = "blance-cli"
+description = "The command line program `blance`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "blance"
+path = "src/main.rs"
+
+[dependencies]
+blance-common.workspace = true
+blance-money.workspace = true
+blance-shapes.workspace = true
+blance-client.workspace = true
+blance-tiles.workspace = true
+blance-markdown.workspace = true
+
+[lints]
+workspace = true

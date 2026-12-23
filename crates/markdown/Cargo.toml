@@ -1,0 +1,13 @@
+[package]
+name = "blance-markdown"
+description = "Markdown to one tree, and text made safe for terminals. No I/O."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+blance-common.workspace = true
+
+[lints]
+workspace = true

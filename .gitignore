@@ -23,3 +23,9 @@ rclone.conf
 
 # Bytecode caches from running the billing tests or CLI without PYTHONDONTWRITEBYTECODE.
 __pycache__/
+
+# Rust
+/target/
+**/*.rs.bk
+**/*.snap.new
+**/*.pending-snap

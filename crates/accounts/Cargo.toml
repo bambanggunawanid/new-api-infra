@@ -1,0 +1,18 @@
+[package]
+name = "blance-accounts"
+description = "Customers and operators: sign-in, sessions, API keys, devices, audit, mail."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+blance-common.workspace = true
+blance-money.workspace = true
+blance-vault.workspace = true
+blance-shapes.workspace = true
+blance-store.workspace = true
+blance-ui.workspace = true
+
+[lints]
+workspace = true

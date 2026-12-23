@@ -1,0 +1,22 @@
+[package]
+name = "blance-ops"
+description = "The operator's console."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+blance-common.workspace = true
+blance-money.workspace = true
+blance-shapes.workspace = true
+blance-store.workspace = true
+blance-ui.workspace = true
+blance-accounts.workspace = true
+blance-relay.workspace = true
+blance-pay.workspace = true
+blance-views.workspace = true
+blance-tiles.workspace = true
+
+[lints]
+workspace = true
