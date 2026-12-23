@@ -98,7 +98,7 @@ async fn a_known_address_at_sign_up_shows_the_same_page_and_only_the_mail_differ
         let mut said =
             vec![shape(&browser).into_iter().map(|(name, length)| format!("{name} {length}")).collect::<String>()];
         said.push(format!("{:?} {} {:?}", before.letter, before.tries_left, before.code_until));
-        said.push(format!("{:?} {} {:?} {}", after.letter, after.tries_left, after.send_again_at, after.masked_email));
+        said.push(format!("{:?} {} {:?}", after.letter, after.tries_left, after.send_again_at));
         for _ in 0..5 {
             let error = finish(&shop, &mut browser, "abcdef").await.unwrap_err();
             said.push(error.to_string());

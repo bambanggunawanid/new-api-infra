@@ -1,0 +1,9 @@
+{# The one place for a message: under the headline. What this page has to say, or else what the last one left for it. #}
+{% import "ui/parts/state.html" as show %}
+{% macro line(says=none, wrong=true) %}
+{% set text = says or (page.flash and page.flash.text) %}
+{% set ok = not wrong if says else page.flash and page.flash.ok %}
+{% if text %}
+<p class="notice auth-says{% if not ok %} state is-stop{% endif %}" role="{{ "status" if ok else "alert" }}">{{ show.shape("done" if ok else "stopped") }}<span>{{ text }}</span></p>
+{% endif %}
+{% endmacro %}

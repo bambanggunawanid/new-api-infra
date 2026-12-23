@@ -46,7 +46,7 @@ async fn an_address_changes_with_a_code_and_the_old_one_can_bring_it_back() {
 
     shop.db.clock.advance(days(6));
     let mut owner = Browser::new("198.51.100.9");
-    follow(&shop, &mut owner, Begun::Undo, &link);
+    follow(&shop, &mut owner, Begun::Undo, &link).await;
     assert_eq!(shop.accounts.undo_page(&owner.stranger()).await.unwrap().as_deref(), Some("b…@example.com"));
     let cookies = shop.accounts.undo_email(&owner.stranger(), &owner.net).await.unwrap();
     owner.take(&cookies);
@@ -65,7 +65,7 @@ async fn an_address_changes_with_a_code_and_the_old_one_can_bring_it_back() {
     // The thief's own way back is closed too.
     let theirs = shop.smtp.mails_to("thief@example.org").last().unwrap().links();
     let theirs = theirs.iter().find(|link| link.contains("/email/undo?t=")).unwrap();
-    follow(&shop, &mut thief, Begun::Undo, theirs);
+    follow(&shop, &mut thief, Begun::Undo, theirs).await;
     assert!(matches!(shop.accounts.undo_email(&thief.stranger(), &thief.net).await, Err(EmailError::DeadLink)));
     assert_eq!(shop.events(budi.user).await.iter().filter(|kind| *kind == "email_restored").count(), 1);
 }
@@ -81,7 +81,7 @@ async fn the_way_back_closes_after_seven_days() {
     let link = links.iter().find(|link| link.contains("/email/undo?t=")).unwrap();
     shop.db.clock.advance(days(7));
     let mut owner = Browser::new("198.51.100.9");
-    follow(&shop, &mut owner, Begun::Undo, link);
+    follow(&shop, &mut owner, Begun::Undo, link).await;
     assert!(shop.accounts.undo_page(&owner.stranger()).await.unwrap().is_none());
     assert!(matches!(shop.accounts.undo_email(&owner.stranger(), &owner.net).await, Err(EmailError::DeadLink)));
 }

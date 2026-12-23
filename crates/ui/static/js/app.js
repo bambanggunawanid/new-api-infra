@@ -36,6 +36,7 @@ const start = part => {
   for (const button of all("[data-copy],[data-show]", part)) button.hidden = false;
   for (const button of all("[data-hide]", part)) button.hidden = true;
   for (const floor of all("[data-floor]", part)) floor.tabIndex = 0;
+  for (const late of all("[data-after]", part)) setTimeout(() => { late.hidden = false; late.previousElementSibling.remove(); }, late.dataset.after);
   if (part.dataset && part.dataset.goneAfter) setTimeout(() => part.remove(), part.dataset.goneAfter);
 };
 

@@ -52,7 +52,7 @@ pub enum NameProblem {
 /// Why a password is not accepted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum PasswordProblem {
-    #[error("Use at least 12 characters.")]
+    #[error("Use at least 12 characters. A sentence is easy to remember.")]
     TooShort,
     #[error("Use at least 15 characters.")]
     TooShortForOperator,

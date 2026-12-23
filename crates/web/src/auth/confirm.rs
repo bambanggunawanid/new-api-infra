@@ -4,6 +4,7 @@ use axum::extract::Query;
 use blance_accounts::people::return_to;
 use serde::{Deserialize, Serialize};
 
+use super::side::Side;
 use crate::base::{Outcome, Proof, Sent, SignedIn, Who as _};
 
 const MINUTES: u64 = 15;
@@ -17,6 +18,7 @@ pub(super) struct Next {
 #[derive(Serialize)]
 struct Shown {
     door: &'static str,
+    side: Side,
     username: String,
     next: String,
     proof: Proof,
@@ -27,7 +29,7 @@ pub(super) async fn page(who: SignedIn, Query(asked): Query<Next>) -> Outcome {
     match who.proof_if_older(MINUTES).await? {
         None => Ok(who.go(&next)),
         Some(proof) => {
-            let shown = Shown { door: "out", username: who.customer().username.clone(), next, proof };
+            let shown = Shown { door: "out", side: Side::Own, username: who.customer().username.clone(), next, proof };
             Ok(who.page("Confirm that it is you").step().show("web/auth/confirm.html", shown).await)
         }
     }
@@ -40,6 +42,6 @@ pub(super) async fn send(form: Sent<SignedIn, Next>) -> Outcome {
     if proof.error.is_none() {
         proof.error = Some(if proof.with == "code" { "Enter a code." } else { "Enter your password." }.to_owned());
     }
-    let shown = Shown { door: "out", username: who.customer().username.clone(), next, proof };
+    let shown = Shown { door: "out", side: Side::Own, username: who.customer().username.clone(), next, proof };
     Ok(who.page("Confirm that it is you").step().wrong("web/auth/confirm.html", shown).await)
 }

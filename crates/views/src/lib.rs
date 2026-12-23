@@ -41,7 +41,7 @@ pub use keys::{KeyCounts, KeyFilter, KeyOrder, KeyPage, KeyRow, Keys, ModelShare
 pub use log::{Cause, RefusedGroup, StateFilter};
 pub use pace::Raise;
 pub use payments::{Payment, payment, payments};
-pub use prices::{Estimate, answers, answers_with, estimate, estimate_with, models, shown_price};
+pub use prices::{Choice, Estimate, answers, answers_with, choice, estimate, estimate_with, models, shown_price};
 pub use receipt::{Lowered, RefusedDetail, RequestDetail, RequestPage, receipt, request};
 pub use requests::{
     Bar, DayGroup, DaySum, Entry, RequestFilter, RequestLine, Requests, Totals, request_rows, requests,

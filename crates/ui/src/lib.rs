@@ -38,11 +38,12 @@ mod filters;
 pub mod headers;
 mod letter;
 mod page;
+mod side;
 
 pub use assets::{Asset, Assets, StaticFile, minify_css, minify_js};
 pub use engine::{Engine, Mail, Source, TemplateSet};
 pub use error::RenderError;
-pub use letter::{Letter, letter};
+pub use letter::{Amount, Letter, letter};
 pub use page::{Banner, Buy, Flash, Money, Page, Person, Section, Site, SpentBy, ThemeChoice};
 
 /// The layouts, components and message pages of this crate. Every [`Engine`] has them.

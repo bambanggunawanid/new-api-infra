@@ -67,7 +67,6 @@ pub struct Shell {
     section: Section,
     live: Option<String>,
     kind: headers::Kind,
-    is_secret: bool,
     is_step: bool,
     status: StatusCode,
 }
@@ -80,9 +79,7 @@ impl Shell {
 
     pub(super) fn of_visitor(front: Front, csrf: String, title: &str) -> Self {
         // Its forms are worth something only together with this cookie.
-        if let Some(cookie) = front.stranger.set_cookie() {
-            front.set_cookies(&[cookie]);
-        }
+        front.set_cookies(&[front.stranger.set_cookie()]);
         Self::new(front, csrf, None, title)
     }
 
@@ -95,7 +92,6 @@ impl Shell {
             section: Section::None,
             live: None,
             kind: headers::Kind::Page,
-            is_secret: false,
             is_step: false,
             status: StatusCode::OK,
         }
@@ -116,12 +112,7 @@ impl Shell {
         Self { kind, ..self }
     }
 
-    /// The address of this page, or of the one before it, held something secret: it is never told to anybody.
-    pub fn secret_address(self) -> Self {
-        Self { is_secret: true, ..self }
-    }
-
-    /// A step before the console, for somebody who is signed in: no navigation, no balance.
+    /// A step before the console, for somebody who is signed in: no navigation. The balance is there for the template.
     pub fn step(self) -> Self {
         Self { is_step: true, ..self }
     }
@@ -140,7 +131,7 @@ impl Shell {
             Err(error) => return error.into(),
         };
         let mut response = Answer::html(self.status, html).into_response();
-        for (name, value) in headers::for_page(self.kind, self.is_secret, true) {
+        for (name, value) in headers::for_page(self.kind, true) {
             response.headers_mut().insert(HeaderName::from_static(name), HeaderValue::from_static(value));
         }
         response.into()
@@ -189,6 +180,11 @@ impl Shell {
         page.zone = customer.zone.name().to_owned();
         page.theme = self.theme_of(customer.theme);
         if self.is_step {
+            let who = customer.clone();
+            match web.store.read(move |c| blance_views::frame(c, &who)).await {
+                Ok(frame) => page.money = Some(money(&frame)),
+                Err(error) => tracing::error!(%error, "the balance beside a step could not be read"),
+            }
             return;
         }
         let shown = if customer.display_name.is_empty() { &customer.username } else { &customer.display_name };
@@ -211,15 +207,7 @@ impl Shell {
         };
         page.keys_stopped = u32::try_from(frame.keys_stopped).unwrap_or(u32::MAX);
         page.banner = frame.low.map(banner);
-        page.money = Some(Money {
-            balance_idr_micro: frame.balance.balance_idr_micro,
-            held_idr_micro: frame.balance.held_idr_micro,
-            spent: frame
-                .strip
-                .iter()
-                .map(|part| SpentBy { tile: part.tile, amount_idr_micro: part.amount_idr_micro })
-                .collect(),
-        });
+        page.money = Some(money(&frame));
     }
 
     /// The account decides. The cookie follows it, because pages without a session know only the cookie.
@@ -234,6 +222,15 @@ impl Shell {
             self.front.set(&format!("theme={word}; Max-Age={age}; Path=/; Secure; HttpOnly; SameSite=Lax"));
         }
         choice
+    }
+}
+
+fn money(frame: &blance_views::Frame) -> Money {
+    let spent = |part: &blance_views::StripPart| SpentBy { tile: part.tile, amount_idr_micro: part.amount_idr_micro };
+    Money {
+        balance_idr_micro: frame.balance.balance_idr_micro,
+        held_idr_micro: frame.balance.held_idr_micro,
+        spent: frame.strip.iter().map(spent).collect(),
     }
 }
 

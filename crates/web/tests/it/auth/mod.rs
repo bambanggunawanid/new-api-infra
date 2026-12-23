@@ -2,10 +2,14 @@
 
 mod first;
 mod look;
+mod mails;
 mod password;
 mod programs;
 mod sign_in;
 mod sign_up;
+mod states;
+mod takeover;
+mod walls;
 
 use crate::stage::{Agent, Got, Stage};
 

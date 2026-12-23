@@ -23,7 +23,7 @@ use super::sign_in::SignedIn;
 use super::stranger::{Begun, Stranger};
 use super::throttle;
 use crate::Accounts;
-use crate::text::minutes;
+use crate::text::{minutes, tries};
 
 /// How long the page for the code waits, and how many codes may be tried on it.
 const VALID: Duration = Duration::from_secs(5 * 60);
@@ -32,11 +32,17 @@ const TRIES: u32 = 5;
 /// Why the code did not let anybody in.
 #[derive(Debug, thiserror::Error)]
 pub enum CodeError {
-    /// Too late, too many tries, or another browser: back to the password.
+    /// Too late, or another browser: back to the password.
     #[error("This sign-in has expired. Enter your password again.")]
     Over,
-    #[error("That code is not right. Wait for the next one in your app, or use a recovery code.")]
-    Wrong,
+    #[error("That code is not right. Wait for the next one in your app, or use a recovery code. {} left.", tries(*.left))]
+    Wrong { left: u32 },
+    /// That was the last try: back to the password.
+    #[error(
+        "Five codes were wrong. Enter your password again. If the codes keep failing, check that the clock of your phone \
+         is right, or use a recovery code."
+    )]
+    NoneLeft,
     #[error("Too many wrong codes. Try again in {}, or use a recovery code.", minutes(*.0))]
     Wait(Duration),
     #[error("Codes from the app no longer work here, because too many were wrong. Use a recovery code.")]
@@ -134,7 +140,10 @@ fn try_code(tx: &Tx, secret: &Secret<String>, typed: &Secret<String>, sender: Se
             if known.is_none() && this_hour == throttle::CODES_TOLD {
                 warn_owner(tx, user, &sender.net, this_hour)?;
             }
-            if challenge.tries + 1 < TRIES { CodeError::Wrong } else { CodeError::Over }
+            match TRIES.saturating_sub(challenge.tries + 1) {
+                0 => CodeError::NoneLeft,
+                left => CodeError::Wrong { left },
+            }
         }
     };
     tx.prepare_cached("UPDATE sign_in_challenges SET tries = tries + 1 WHERE secret_hash = ?1")?

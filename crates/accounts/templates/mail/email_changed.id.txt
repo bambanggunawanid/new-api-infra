@@ -4,11 +4,9 @@ Alamat e-mail akun {{ brand }} milikmu sekarang {{ new_masked }}. Mulai sekarang
 
 Jika kamu yang menggantinya, kamu tidak perlu melakukan apa-apa.
 
-Jika bukan kamu, buka halaman ini dan konfirmasi di sana. Tautan berlaku 7 hari:
+Jika bukan kamu, kembalikan alamat ini: {{ undo_link }}
 
-{{ undo_link }}
-
-Setelah itu alamat ini berlaku lagi, dan kami mengakhiri semua sesi masuk dan memintamu membuat kata sandi baru. Kunci-kuncimu tetap berfungsi. Periksa kunci-kuncimu dan jeda kunci yang tidak kamu percaya.
+Tautan berlaku 7 hari. Halaman itu memintamu mengonfirmasi. Setelah itu alamat ini berlaku lagi, dan kami mengakhiri semua sesi masuk dan memintamu membuat kata sandi baru. Kunci-kuncimu tetap berfungsi. Periksa kunci-kuncimu dan jeda kunci yang tidak kamu percaya.
 
 {{ brand }}
 {{ site }}

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use blance_common::{Ms, Network, Secret};
 use blance_store::StoreError;
-use blance_store::names::SignInMethod;
+use blance_store::names::{AccountKind, SignInMethod};
 use blance_store::switches::Target;
 use http::HeaderMap;
 
@@ -23,6 +23,7 @@ use super::turnstile::{Action, Check};
 use super::waiting::{Row, Wish, code_hash, is_name_taken};
 use super::{mail_code, throttle};
 use crate::Accounts;
+use crate::text::tries;
 
 /// How long the row waits.
 pub(super) const ROW: Duration = Duration::from_secs(30 * 60);
@@ -122,16 +123,15 @@ impl From<rusqlite::Error> for SignUpCodeError {
     }
 }
 
-fn tries(left: u32) -> String {
-    if left == 1 { "1 try".to_owned() } else { format!("{left} tries") }
-}
-
 /// What the page that waits for the code shows.
 #[derive(Clone, Debug)]
 pub struct SignUpWaiting {
     pub username: String,
-    /// `a…@example.com`
-    pub masked_email: String,
+    /// As it was typed in this browser, so that a mistake is seen. The page is the same for an address with an account.
+    pub email: Secret<String>,
+    pub country: String,
+    pub account_kind: AccountKind,
+    pub restricted_owner: bool,
     pub letter: LetterState,
     pub tries_left: u32,
     pub code_until: Ms,
@@ -212,12 +212,15 @@ impl Accounts {
             .read(move |c| {
                 let Some(row) = Row::find(c, &secret)? else { return Ok(None) };
                 Ok(Some(SignUpWaiting {
-                    masked_email: rules::masked(row.email.expose()),
                     letter: letter_state(c, &row.dedupe(), row.code_sent_at)?,
                     tries_left: mail_code::TRIES.saturating_sub(row.tries),
                     code_until: row.code_until().min(row.expires_at),
                     send_again_at: (row.sends < SENDS).then(|| mail_code::again_at(row.code_sent_at)),
                     username: row.username,
+                    email: row.email,
+                    country: row.country,
+                    account_kind: row.account_kind,
+                    restricted_owner: row.restricted_owner,
                 }))
             })
             .await

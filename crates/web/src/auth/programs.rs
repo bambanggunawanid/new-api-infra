@@ -6,7 +6,7 @@ use blance_accounts::programs::{Allow, Authorize, AuthorizeProblem, CodeAsk, Cod
 use blance_accounts::{KeyError, countries};
 use blance_common::Ms;
 use blance_money::Micros;
-use blance_money::text::{ParseAmountError, parse_rupiah, rupiah};
+use blance_money::text::{parse_rupiah, rupiah};
 use blance_shapes::{CapPeriod, Scope};
 use blance_store::names::ClientProgram;
 use blance_ui::headers::Kind;
@@ -14,7 +14,8 @@ use serde::{Deserialize, Serialize};
 
 use super::say::{Act, Say};
 use super::second::{CodePage, Says};
-use crate::base::{Console, F, Outcome, Proof, Sent, Who as _, ticked};
+use super::side::Side;
+use crate::base::{Console, F, Outcome, Proof, Sent, Who as _, amount, ticked};
 
 /// How young the confirmation has to be: a program gets a key.
 const MINUTES: u64 = 15;
@@ -80,7 +81,7 @@ struct AllowPage {
     same_person: F<bool>,
     presets: Vec<Amount>,
     own: Own,
-    periods: Vec<Period>,
+    own_amount: Option<Drawn>,
     period: &'static str,
     proof: Option<Proof>,
 }
@@ -106,16 +107,18 @@ struct Own {
     chosen: bool,
 }
 
+/// The amount that was typed, once it can be drawn beside the form.
 #[derive(Serialize)]
-struct Period {
-    value: &'static str,
-    name: &'static str,
+struct Drawn {
+    value: i64,
+    name: String,
 }
 
 /// The part of the approval page that belongs to the money.
 struct Money {
     presets: Vec<Amount>,
     own: Own,
+    own_amount: Option<Drawn>,
     period: CapPeriod,
 }
 
@@ -125,8 +128,8 @@ impl Chosen {
         CapPeriod::ALL.into_iter().find(|period| period.as_str() == self.period).unwrap_or(CapPeriod::Month)
     }
 
-    fn allow(&self) -> Result<Allow, ParseAmountError> {
-        let cap = parse_rupiah(if self.cap == "own" { &self.own } else { &self.cap })?;
+    fn allow(&self) -> Result<Allow, &'static str> {
+        let cap = amount(if self.cap == "own" { &self.own } else { &self.cap })?;
         let (keys_write, same_person) = (self.keys_write, self.same_person);
         Ok(Allow { cap, period: self.period(), keys_write, same_person })
     }
@@ -146,16 +149,18 @@ impl Chosen {
             note: "",
             chosen: !is_own && if is_known { wish == Some(Micros::rupiah(value)) } else { value == usual },
         });
-        let error = is_own.then(|| self.allow().err()).flatten().map(|error| error.to_string());
+        let typed = is_own.then(|| amount(&self.own));
+        let own_amount = typed.and_then(Result::ok).map(|cap| Drawn { value: cap.whole_rupiah(), name: rupiah(cap) });
+        let error = typed.and_then(Result::err).map(str::to_owned);
         let own = Own { value: self.own.clone(), error, chosen: is_own };
-        Money { presets: presets.collect(), own, period: self.period() }
+        Money { presets: presets.collect(), own, own_amount, period: self.period() }
     }
 }
 
 const fn program(client: ClientProgram) -> &'static str {
     match client {
-        ClientProgram::Cli => "the command line",
-        ClientProgram::Desktop => "the desktop app",
+        ClientProgram::Cli => "command line",
+        ClientProgram::Desktop => "desktop app",
     }
 }
 
@@ -165,16 +170,6 @@ const fn may(scope: Scope) -> &'static str {
         Scope::KeysRead => "See the list of your keys, but never a key itself",
         Scope::KeysWrite => "Make keys within the amount below, and pause or delete any of your keys",
     }
-}
-
-fn periods() -> Vec<Period> {
-    let name = |period| match period {
-        CapPeriod::Total => "everything it ever spends",
-        CapPeriod::Day => "per day",
-        CapPeriod::Week => "per week",
-        CapPeriod::Month => "per month",
-    };
-    CapPeriod::ALL.into_iter().map(|period| Period { value: period.as_str(), name: name(period) }).collect()
 }
 
 /// `GET /authorize`: a program on this computer opened the browser. Opening it changes nothing.
@@ -212,6 +207,7 @@ async fn show_ask(who: Console, ask: Authorize, chosen: &Chosen, wrong: Option<S
             let say = Say {
                 door: "out",
                 head: "This program cannot sign in",
+                side: Side::Stopped,
                 says: vec![says.to_owned(), "Nothing was allowed.".to_owned()],
                 act: Some(Act::new("/app", "Go to the console")),
                 ..Say::default()
@@ -219,7 +215,7 @@ async fn show_ask(who: Console, ask: Authorize, chosen: &Chosen, wrong: Option<S
             return Ok(say.show(page.status(StatusCode::BAD_REQUEST)).await);
         }
     };
-    let Money { presets, own, period } = chosen.money(&who);
+    let Money { presets, own, own_amount, period } = chosen.money(&who);
     let hidden = vec![
         ("client_id", ask.client_id),
         ("redirect_uri", ask.redirect_uri),
@@ -248,7 +244,7 @@ async fn show_ask(who: Console, ask: Authorize, chosen: &Chosen, wrong: Option<S
         same_person: F::default(),
         presets,
         own,
-        periods: periods(),
+        own_amount,
         period: period.as_str(),
         proof: who.proof_if_older(MINUTES).await?,
     };
@@ -270,7 +266,8 @@ async fn show_device(who: Console, code: F) -> Outcome {
     let is_wrong = code.error.is_some();
     let shown = CodePage {
         door: "out",
-        head: "Sign in a program",
+        side: Side::Own,
+        head: "Sign in a program".to_owned(),
         says: Says {
             words: "Type the code that your own terminal shows. If somebody sent you a code, do not use it.".to_owned(),
             ..Says::default()
@@ -279,11 +276,11 @@ async fn show_device(who: Console, code: F) -> Outcome {
         label: "Code",
         kind: "letters",
         code,
-        button: "Look it up",
+        button: "Check the code",
         other: Some(Act::new("/app", "Go to the console")),
         ..CodePage::default()
     };
-    let page = who.page("Sign in a program").step().secret_address();
+    let page = who.page("Sign in a program").step();
     let template = "web/auth/code.html";
     Ok(if is_wrong { page.wrong(template, shown).await } else { page.show(template, shown).await })
 }
@@ -316,7 +313,7 @@ async fn show_check(who: Console, code: String, chosen: &Chosen, says: Option<St
         }
         (_, ticked) => F::new(ticked),
     };
-    let Money { presets, own, period } = chosen.money(&who);
+    let Money { presets, own, own_amount, period } = chosen.money(&who);
     let shown = AllowPage {
         door: "out",
         action: "/device/done",
@@ -335,11 +332,11 @@ async fn show_check(who: Console, code: String, chosen: &Chosen, says: Option<St
         same_person,
         presets,
         own,
-        periods: periods(),
+        own_amount,
         period: period.as_str(),
         proof,
     };
-    let page = who.page("Sign in a program").step().secret_address();
+    let page = who.page("Sign in a program").step();
     let template = "web/auth/allow.html";
     Ok(if was_answered { page.wrong(template, shown).await } else { page.show(template, shown).await })
 }
@@ -392,10 +389,11 @@ pub(super) async fn done_page(who: Console) -> Outcome {
     let say = Say {
         door: "out",
         head,
+        side: if was_denied { Side::Stopped } else { Side::done() },
         says: says.map(str::to_owned).to_vec(),
         act: Some(Act::new("/app", "Go to the console")),
         other: (!was_denied).then(|| Act::new("/app/account/devices", "Your devices")),
         ..Say::default()
     };
-    Ok(say.show(who.page(head).step().secret_address()).await)
+    Ok(say.show(who.page(head).step()).await)
 }

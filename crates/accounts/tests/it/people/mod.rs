@@ -241,7 +241,7 @@ impl Browser {
     /// The visitor as the server sees them, whose cookie is kept from now on.
     pub fn stranger(&mut self) -> Stranger {
         let stranger = Stranger::read(&self.headers());
-        self.take(stranger.set_cookie().as_slice());
+        self.take(&[stranger.set_cookie()]);
         stranger
     }
 }

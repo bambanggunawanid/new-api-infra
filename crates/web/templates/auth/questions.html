@@ -1,13 +1,15 @@
 {% extends "web/auth/frame.html" %}
 {# For a customer whose account was made by us, or who came from the old website. #}
 {% import "ui/parts/form.html" as form %}
+{% import "web/auth/says.html" as say %}
 {% import "web/auth/about.html" as about %}
 {% block form %}
 <h1>Tell us who this account is for</h1>
+{{ say.line() }}
 <p class="lead quiet">We have to know this before you use the console. Your keys go on working meanwhile.</p>
 <form class="form" method="post" action="/app/email/answers">
   {{ form.hidden() }}{% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
   {{ about.questions(fields, countries) }}
-  <p><button class="button is-wide">Save and go on</button></p>
+  <p><button class="button is-wide">Save answers</button></p>
 </form>
 {% endblock %}

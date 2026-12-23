@@ -1,35 +1,59 @@
 {% extends "web/auth/frame.html" %}
-{# One code to type. kind: digits, recovery or letters. says: {words, wrong} above the form. hidden: {name: value} for both forms.
-   username: only when the name was taken in the meantime. resend: {action, words}. refresh: the mail is on its way. #}
+{# One code to type. kind: digits, recovery or letters. says: words, and an address in the pieces between which it may break.
+   hidden: {name: value} for every form. username: only when the name was taken in the meantime; the code is right then.
+   repair: the code cannot work any more, so there is no field, only what helps: {again: a new code} or {act: {href, words}}.
+   resend: {action, from, after, hint}; from: the time until which nothing can be sent. note: what the answers mean.
+   refresh: the page looks again by itself after so many seconds. #}
 {% import "ui/parts/form.html" as form %}
-{% import "ui/parts/state.html" as show %}
+{% import "web/auth/says.html" as say %}
 {% block scripts %}{% if refresh %}
-<meta http-equiv="refresh" content="3">
+<meta http-equiv="refresh" content="{{ refresh }}">
 {% endif %}{% endblock %}
 {% macro more() %}{% for name, value in hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}{% endmacro %}
-{% macro said() %}{{ says.words }}{% if says.to %} <span class="mailbox">{{ says.to }}</span>{{ says.rest }}{% endif %}{% endmacro %}
 {% block form %}
 <h1>{{ head }}</h1>
-{% if says.wrong %}
-<p class="notice auth-says state is-stop" role="status">{{ show.shape("stopped") }}<span>{{ said() }}</span></p>
-{% else %}
-<p class="lead quiet" role="status">{{ said() }}</p>
+{{ say.line() }}
+<p class="lead quiet" role="status">{{ says.words }}</p>
+{% if says.to %}
+<p class="mailbox">{% for piece in says.to %}{{ piece }}<wbr>{% endfor %}</p>
 {% endif %}
+{% if note %}
+<p class="slab">{{ note }}</p>
+{% endif %}
+{% if repair and repair.act %}
+<p><a class="button is-wide" href="{{ repair.act.href }}">{{ repair.act.words }}</a></p>
+{% elif repair and resend.from %}
+<p>You can send a new code from {{ resend.from }}.</p>
+{% elif repair %}
+<form class="form" method="post" action="{{ resend.action }}">{{ form.hidden() }}{{ more() }}<p><button class="button is-wide">Send a new code</button></p></form>
+{% else %}
 <form class="form" method="post" action="{{ action }}">
   {{ form.hidden() }}{{ more() }}
 {% if username %}
   {{ form.field("username", "Another username", username, autocomplete="username", maxlength=20, hint="3 to 20 letters, digits, - or _.", focus=true) }}
-{% endif %}
+  <input type="hidden" name="code" value="{{ code.value }}">
+{% else %}
   <div class="field">
     <label for="code">{{ label }}</label>
-    <input class="input code-field is-{{ kind }}" id="code" name="code" {% if kind == "digits" %}inputmode="numeric" autocomplete="one-time-code" maxlength="12"{% elif kind == "recovery" %}autocomplete="off" maxlength="24"{% else %}autocomplete="off" maxlength="12" autocapitalize="characters"{% endif %} spellcheck="false" value="{{ code.value }}" required{% if not username %} autofocus{% endif %}{% if code.error %} aria-invalid="true" aria-describedby="code-error"{% endif %}>
+    <input class="input code-field is-{{ kind }}" id="code" name="code" {% if kind == "digits" %}inputmode="numeric" autocomplete="one-time-code" maxlength="12"{% elif kind == "recovery" %}autocomplete="off" maxlength="24"{% else %}autocomplete="off" maxlength="12" autocapitalize="characters"{% endif %} spellcheck="false" value="{{ code.value }}" required{% if not (proof and proof.error) %} autofocus{% endif %}{% if code.error %} aria-invalid="true" aria-describedby="code-error"{% endif %}>
     {{ form.error_line("code", code.error) }}
   </div>
+{% endif %}
   {{ form.proof(proof) }}
   <p><button class="button is-wide">{{ button }}</button></p>
 </form>
 {% if resend %}
-<form class="actions" method="post" action="{{ resend.action }}">{{ form.hidden() }}{{ more() }}<button class="link">Send a new code</button><span class="quiet small">{{ resend.words }}</span></form>
+<form class="resend" method="post" action="{{ resend.action }}">{{ form.hidden() }}{{ more() }}
+{% if resend.hint %}
+  <p class="quiet">{{ resend.hint }}</p>
+{% endif %}
+{% if resend.from %}
+  <p class="quiet">You can send a new code from {{ resend.from }}.<noscript> Reload the page then.</noscript></p><button class="link" data-after="{{ resend.after }}" hidden>Send a new code</button>
+{% else %}
+  <button class="link">Send a new code</button>
+{% endif %}
+</form>
+{% endif %}
 {% endif %}
 {% if other %}
 <p class="actions"><a href="{{ other.href }}">{{ other.words }}</a></p>

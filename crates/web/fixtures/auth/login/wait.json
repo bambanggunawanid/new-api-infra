@@ -1,0 +1,35 @@
+{
+ "door": "signup",
+ "says": "Too many attempts. Try again at 17:10 WIB, or choose a new password now.",
+ "wrong": true,
+ "return_to": null,
+ "fields": {
+  "login": {
+   "value": "rina",
+   "error": null
+  },
+  "password": {
+   "value": "",
+   "error": null
+  }
+ },
+ "mail_on": true,
+ "open": true,
+ "bot_check": null,
+ "page": {
+  "title": "Sign in",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ },
+ "side": {
+  "is": "example"
+ },
+ "waits": true,
+ "repair": {
+  "href": "/forgot",
+  "words": "Reset your password"
+ }
+}

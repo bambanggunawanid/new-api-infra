@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 
+use super::side::Side;
 use super::support;
 use crate::base::{Answer, Front, Shell};
 
@@ -10,6 +11,7 @@ use crate::base::{Answer, Front, Shell};
 pub(super) struct Say {
     pub door: &'static str,
     pub head: &'static str,
+    pub side: Side,
     pub says: Vec<String>,
     pub post: Option<Post>,
     pub act: Option<Act>,
@@ -21,6 +23,8 @@ pub(super) struct Say {
 pub(super) struct Post {
     pub action: &'static str,
     pub words: &'static str,
+    /// Names the link from the mail that the form belongs to.
+    pub link: String,
 }
 
 /// A link.
@@ -52,6 +56,7 @@ pub(super) fn dead_link(front: &Front, mail_on: bool) -> Say {
     Say {
         door: "login",
         head: "This link no longer works",
+        side: Side::dead_link(),
         says: vec!["Each link works once and only for a while, and a newer one replaces it.".to_owned()],
         act: if mail_on {
             Some(Act::new("/forgot", "Get a new link"))

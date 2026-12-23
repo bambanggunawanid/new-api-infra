@@ -6,20 +6,24 @@
 
 mod confirm;
 mod first;
+mod letter;
 mod login;
 mod password;
 mod programs;
 mod say;
 mod second;
+mod side;
 mod signup;
 
+use std::time::Duration;
+
 use blance_accounts::countries::COUNTRIES;
-use blance_accounts::people::MailState;
-use blance_common::Country;
+use blance_accounts::people::{Begun, MailState};
+use blance_common::{Country, Ms, Zone};
 use blance_store::StoreError;
 use serde::{Deserialize, Serialize};
 
-use crate::base::{F, Front, Pages};
+use crate::base::{Answer, Anybody, F, Front, Pages};
 
 /// Every address before the console (50-web.md 2).
 pub(crate) fn pages() -> Pages {
@@ -64,11 +68,59 @@ struct Link {
     t: String,
 }
 
+/// A form behind a link from a mail: which link it was opened with.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Marked {
+    link: String,
+}
+
+/// What is said when another link was opened after the form: its cookie belongs to that one now.
+const OTHER_LINK: &str = "Another link was opened in this browser in the meantime, so nothing was changed. Look at what \
+                          this page says now, or open your own link again.";
+
+/// The way back for a form that belongs to another link than the one in the cookie. `None`: it is the same.
+fn other_link(who: &Anybody, kind: Begun, form: &Marked) -> Option<Answer> {
+    let page = match kind {
+        Begun::Undo => "/email/undo",
+        Begun::KeepCode => "/login/keep-codes",
+        _ => "/reset",
+    };
+    if !who.stranger.has_begun(kind) {
+        return Some(who.go(&format!("{page}?dead")));
+    }
+    let is_same = who.web().accounts.is_same_link(kind, &who.stranger, &form.link);
+    (!is_same).then(|| who.sorry(page, OTHER_LINK))
+}
+
 /// `?return_to=…`
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct Way {
     return_to: String,
+}
+
+/// `14:15 WIB`: for visitors, whose zone is not known. A time that is not reached yet is never said too early.
+fn clock(at: Ms) -> String {
+    let zone = Zone::jakarta();
+    let (clock, label) = (zone.civil(at.plus(Duration::from_millis(59_999))), zone.label(at));
+    format!("{:02}:{:02}\u{a0}{label}", clock.hour, clock.minute)
+}
+
+/// Says to somebody whose answers close some models to them that it is so, before anything is paid. `None`: nothing is
+/// closed.
+async fn closed_models(
+    front: &Front,
+    country: Option<Country>,
+    restricted: bool,
+) -> Result<Option<String>, StoreError> {
+    let choice =
+        front.web().store.read(move |c| Ok::<_, StoreError>(blance_views::choice(c, country, restricted))).await?;
+    Ok(match (choice.open, choice.all) {
+        (open, all) if open >= all => None,
+        (0, all) => Some(format!("Because of your answers you can use none of our {all} models at the moment.")),
+        (open, all) => Some(format!("Because of your answers you can use {open} of our {all} models.")),
+    })
 }
 
 /// The key for the bot check of a page, when there is one.

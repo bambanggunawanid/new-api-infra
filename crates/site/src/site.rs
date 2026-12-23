@@ -387,7 +387,7 @@ pub(crate) fn html_response(status: StatusCode, html: String) -> Response {
     let mut response = Response::new(Body::from(html));
     *response.status_mut() = status;
     let out = response.headers_mut();
-    for (name, value) in headers::for_page(headers::Kind::Page, false, false) {
+    for (name, value) in headers::for_page(headers::Kind::Page, false) {
         out.insert(name, HeaderValue::from_static(value));
     }
     out.insert(header::CONTENT_TYPE, HeaderValue::from_static("text/html; charset=utf-8"));

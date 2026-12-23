@@ -21,7 +21,8 @@ pub fn models(c: &Conn, who: &Customer, visitor: Option<Country>) -> Result<Vec<
              FROM users u JOIN wallets w ON w.user_id = u.id WHERE u.id = ?1",
         )?
         .query_row([who.user], |r| Ok((r.get(0)?, r.get(1)?)))?;
-    let buyer = Buyer { who, visitor, may_have_countries: restricted == Some(false) };
+    let buyer =
+        Buyer { internal: who.internal, home: who.country, visitor, may_have_countries: restricted == Some(false) };
     let catalogue = c.catalogue();
     let now = c.now();
     let stopped = |target: Target| catalogue.switch(&target, now).is_some();
@@ -54,23 +55,50 @@ pub fn models(c: &Conn, who: &Customer, visitor: Option<Country>) -> Result<Vec<
     Ok(cards)
 }
 
-struct Buyer<'a> {
-    who: &'a Customer,
+/// How many models the answers of a customer leave open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Choice {
+    pub open: usize,
+    pub all: usize,
+}
+
+/// What somebody could use who lives in `country`, of everything that is offered: said before they pay.
+pub fn choice(c: &Conn, country: Option<Country>, restricted_owner: bool) -> Choice {
+    let catalogue = c.catalogue();
+    let now = c.now();
+    let buyer = Buyer { internal: false, home: country, visitor: country, may_have_countries: !restricted_owner };
+    let (mut open, mut all) = (0, 0);
+    for model in catalogue.models.iter().filter(|m| m.state == ModelState::On && m.price_at(now).is_some()) {
+        let routes = model.routes.iter().filter(|route| route.enabled);
+        let providers: Vec<&Provider> = routes.filter_map(|route| catalogue.provider(route.provider)).collect();
+        all += usize::from(providers.iter().any(|provider| buyer.is_offered_by(provider)));
+        open += usize::from(providers.iter().any(|provider| buyer.is_served_by(provider)));
+    }
+    Choice { open, all }
+}
+
+struct Buyer {
+    internal: bool,
+    home: Option<Country>,
     visitor: Option<Country>,
     /// The owner said that they are not in a restricted country. Without an answer it is not known.
     may_have_countries: bool,
 }
 
-impl Buyer<'_> {
+impl Buyer {
+    /// Whether this provider serves customers in some country.
+    fn is_offered_by(&self, provider: &Provider) -> bool {
+        let connected = matches!(provider.state, ProviderState::On | ProviderState::Tripped);
+        connected && (self.internal || provider.approval_ref.is_some())
+    }
+
     /// Whether this provider would serve them when everything works.
     fn is_served_by(&self, provider: &Provider) -> bool {
-        let connected = matches!(provider.state, ProviderState::On | ProviderState::Tripped);
-        let allowed = self.who.internal || provider.approval_ref.is_some();
         let country = provider.countries == Countries::Everywhere
             || (self.may_have_countries
-                && provider.countries.serve(self.who.country)
+                && provider.countries.serve(self.home)
                 && provider.countries.serve(self.visitor));
-        connected && allowed && country
+        self.is_offered_by(provider) && country
     }
 }
 

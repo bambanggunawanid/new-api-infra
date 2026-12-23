@@ -6,6 +6,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use blance_common::{Ms, UserId, Zone};
+use blance_money::Micros;
 use blance_shapes::Notice;
 use blance_store::names::Channel;
 use blance_store::outbox::{self, Message, To};
@@ -71,7 +72,7 @@ impl Accounts {
         Ok(())
     }
 
-    async fn send_one(&self, message: Message, readers: &HashMap<UserId, (Language, Zone)>) -> (Message, Fate) {
+    async fn send_one(&self, message: Message, readers: &HashMap<UserId, Reader>) -> (Message, Fate) {
         let settings = self.store.settings();
         let config = &self.config;
         let to = match &message.target {
@@ -79,7 +80,7 @@ impl Accounts {
             None => config.ops_email.as_ref().map(|to| to.email.to_string()).unwrap_or_default(),
         };
         let reader = message.user.and_then(|user| readers.get(&user)).cloned();
-        let (language, zone) = reader.unwrap_or_else(|| (Language::default(), Zone::jakarta()));
+        let Reader { language, zone, low_below } = reader.unwrap_or_default();
         let site = config.site.to_string();
         let support = match (settings.brand.support_email.as_str(), &config.mail) {
             ("", MailWay::Smtp { from, .. } | MailWay::Http { from, .. }) => {
@@ -97,6 +98,7 @@ impl Accounts {
             ops: &config.ops.to_string(),
             language,
             zone: &zone,
+            low_below,
         };
         let fate = match text::letter(message.id, &to, &message.notice, &around) {
             Ok(letter) => self.people.mailing.post.send(&letter, self.store.now()).await,
@@ -172,15 +174,34 @@ fn is_due(c: &Conn, channel: Channel, only_old: bool) -> Result<bool, StoreError
     Ok(c.prepare_cached(sql)?.query_row((channel, c.now(), only_old), |r| r.get(0))?)
 }
 
-/// Language and time zone of the people who are written to.
-fn readers(c: &Conn, users: &[UserId]) -> Result<HashMap<UserId, (Language, Zone)>, StoreError> {
+/// What a text needs to know about the person who is written to.
+#[derive(Clone, Debug)]
+struct Reader {
+    language: Language,
+    zone: Zone,
+    /// Below which balance they want to be told.
+    low_below: Micros,
+}
+
+impl Default for Reader {
+    fn default() -> Self {
+        Self { language: Language::default(), zone: Zone::jakarta(), low_below: Micros::ZERO }
+    }
+}
+
+fn readers(c: &Conn, users: &[UserId]) -> Result<HashMap<UserId, Reader>, StoreError> {
     let mut readers = HashMap::new();
-    let mut statement = c.prepare_cached("SELECT language, time_zone FROM users WHERE id = ?1")?;
+    let mut statement = c.prepare_cached(
+        "SELECT u.language, u.time_zone, coalesce(w.low_below, 0) FROM users u LEFT JOIN wallets w ON w.user_id = u.id
+         WHERE u.id = ?1",
+    )?;
     for user in users {
-        let row: Option<(Language, String)> = statement.query_row([user], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
-        if let Some((language, zone)) = row {
-            let zone = Zone::parse(&zone).unwrap_or_else(|_| Zone::jakarta());
-            readers.insert(*user, (language, zone));
+        let read = |r: &rusqlite::Row<'_>| {
+            let zone = Zone::parse(&r.get::<_, String>(1)?).unwrap_or_else(|_| Zone::jakarta());
+            Ok(Reader { language: r.get(0)?, zone, low_below: r.get(2)? })
+        };
+        if let Some(reader) = statement.query_row([user], read).optional()? {
+            readers.insert(*user, reader);
         }
     }
     Ok(readers)

@@ -1,16 +1,14 @@
 {% extends "web/auth/frame.html" %}
 {# The first address of a customer who has none. #}
 {% import "ui/parts/form.html" as form %}
-{% import "ui/parts/state.html" as show %}
+{% import "web/auth/says.html" as say %}
 {% block form %}
-<h1>Add your <span class="mailbox">e-mail</span> address</h1>
+<h1>Add your e&#8209;mail address</h1>
+{{ say.line(says) }}
 <p class="lead quiet">We send notices about your account there, and a link when you forget your password. Your keys go on working meanwhile.</p>
-{% if says %}
-<p class="notice auth-says state is-stop" role="alert">{{ show.shape("stopped") }}<span>{{ says }}</span></p>
-{% endif %}
 <form class="form" method="post" action="/app/email">
   {{ form.hidden() }}{% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
-  {{ form.field("email", "E-mail", email, type="email", inputmode="email", autocomplete="email", placeholder="name@example.com", maxlength=254, focus=not proof) }}
+  {{ form.field("email", "E-mail", email, type="email", inputmode="email", autocomplete="email", placeholder="name@example.com", maxlength=254, focus=not (proof and proof.error)) }}
   {{ form.proof(proof) }}
   <p><button class="button is-wide">Send a code</button></p>
 </form>

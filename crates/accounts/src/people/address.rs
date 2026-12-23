@@ -205,6 +205,7 @@ impl Accounts {
                 Ok::<_, EmailError>(make_link(tx, user, ResetPurpose::Reset, &net.ip.to_string(), valid)?)
             })
             .await?;
+        let stranger = stranger.without(Begun::Undo);
         Ok(vec![stranger.begin(Begun::Reset, reset), cookie::clear(cookie::SESSION)])
     }
 }
@@ -263,6 +264,11 @@ impl Proof {
     fn dedupe(&self) -> String {
         format!("email_code:{}", self.id)
     }
+}
+
+/// Whether this link would still bring an address back.
+pub(super) fn undo_works(c: &Conn, secret: &Secret<String>) -> Result<bool, StoreError> {
+    Ok(Proof::undo(c, secret)?.is_some())
 }
 
 fn code_text(id: &str, code: &Secret<String>) -> Secret<String> {

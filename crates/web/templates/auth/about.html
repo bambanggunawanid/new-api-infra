@@ -7,13 +7,13 @@
   <label class="choice"><b>A company</b><input class="is-company" type="radio" name="account_kind" value="company"{% if fields.account_kind.value == "company" %} checked{% endif %}></label>
 </div>{{ form.error_line("account_kind", fields.account_kind.error) }}</fieldset>
 <fieldset class="field owner"><legend>Is the company owned 50% or more by people or companies from a country that a model maker does not serve?</legend>
-<p class="hint">China, Iran, North Korea and Russia are among them. The <a href="/terms">Terms</a> say what follows from it.</p>
+<p class="hint">China, Iran, North Korea and Russia are among them. Then some models are not available to you.</p>
 <div class="choices">
   <label class="choice"><b>No</b><input type="radio" name="restricted_owner" value="no"{% if fields.restricted_owner.value == "no" %} checked{% elif fields.restricted_owner.error %} autofocus{% endif %}></label>
   <label class="choice"><b>Yes</b><input type="radio" name="restricted_owner" value="yes"{% if fields.restricted_owner.value == "yes" %} checked{% endif %}></label>
 </div>{{ form.error_line("restricted_owner", fields.restricted_owner.error) }}</fieldset>
 <div class="field">
-  <label class="check"><input type="checkbox" name="terms" value="yes"{% if fields.terms.value %} checked{% endif %}{% if fields.terms.error %} autofocus aria-invalid="true" aria-describedby="terms-error"{% endif %}><span>I accept the <a href="/terms">Terms</a> and have read the <a href="/privacy">Privacy notice</a>.</span></label>
+  <label class="check"><input type="checkbox" name="terms" value="yes"{% if fields.terms.value %} checked{% endif %}{% if fields.terms.error %} autofocus aria-invalid="true" aria-describedby="terms-error"{% endif %}><span>I accept the <a href="/terms">Terms</a> and have read the <a href="/privacy">Privacy policy</a>.</span></label>
   {{ form.error_line("terms", fields.terms.error) }}
 </div>
 {% endmacro %}

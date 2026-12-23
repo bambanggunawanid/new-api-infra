@@ -3,7 +3,7 @@ Subject: Kamu sudah punya akun di {{ brand }}
 Seseorang mencoba mendaftar di {{ brand }} dengan alamat e-mail ini. Alamat ini sudah punya akun, jadi tidak ada akun baru yang dibuat.
 
 Jika itu kamu, silakan masuk: {{ site }}/login
-Jika kamu lupa kata sandi: {{ site }}/forgot
+Jika kamu lupa kata sandi, buat yang baru: {{ site }}/forgot
 
 Jika itu bukan kamu, kamu tidak perlu melakukan apa-apa. Akunmu tidak berubah.
 

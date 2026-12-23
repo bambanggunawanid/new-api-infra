@@ -53,7 +53,7 @@ async fn nothing_that_people_type_is_written_to_the_log() {
     shop.settle().await;
     let link = shop.smtp.mails_to("zulkarnaen@example.com").last().unwrap().links()[0].clone();
     let mut other = Browser::new("198.51.100.9");
-    follow(&shop, &mut other, Begun::Reset, &link);
+    follow(&shop, &mut other, Begun::Reset, &link).await;
     let stranger = other.stranger();
     println!("{stranger:?} {:?}", shop.accounts.sign_up_waiting(&stranger).await);
     let new = "Zebra-Quokka-Second";

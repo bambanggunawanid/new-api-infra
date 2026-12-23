@@ -41,6 +41,8 @@ pub static TEMPLATES: TemplateSet = blance_ui::templates!("web":
     "auth/questions.html",
     "auth/reset.html",
     "auth/say.html",
+    "auth/says.html",
+    "auth/side.html",
     "auth/signup.html",
     "build/connect.html",
     "build/first_call.html",

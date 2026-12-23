@@ -1,11 +1,9 @@
 {
  "door": "login",
- "head": "That username is taken",
+ "head": "budi is taken",
  "says": {
-  "words": "We sent a 6-digit code to",
-  "to": "a…@example.com",
-  "rest": ". It works until 17:09 WIB.",
-  "wrong": false
+  "words": "Your code is right. Choose another username to finish.",
+  "to": []
  },
  "action": "/signup/verify",
  "hidden": [],
@@ -16,20 +14,17 @@
   "error": null
  },
  "username": {
-  "value": "rina",
-  "error": "That username is taken."
+  "value": "budi",
+  "error": null
  },
  "proof": null,
  "button": "Create account",
- "resend": {
-  "action": "/signup/resend",
-  "words": "Look into your spam folder first. The newest code counts."
- },
+ "resend": null,
  "other": {
   "href": "/signup",
   "words": "Use another address"
  },
- "refresh": false,
+ "refresh": null,
  "page": {
   "title": "Enter the code",
   "section": "none",
@@ -37,5 +32,25 @@
   "once": "7KQ2MX9VT4BRNW8A3CDE22",
   "now": "2026-12-23T16:54:30+07:00",
   "zone": "Asia/Jakarta"
+ },
+ "repair": null,
+ "note": null,
+ "side": {
+  "is": "steps",
+  "tile": 0,
+  "steps": [
+   {
+    "words": "Your details",
+    "how": "laid"
+   },
+   {
+    "words": "The code",
+    "how": "now"
+   },
+   {
+    "words": "Your first key",
+    "how": "bare"
+   }
+  ]
  }
 }

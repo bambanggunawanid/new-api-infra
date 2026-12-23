@@ -226,3 +226,10 @@ textarea.input { min-height: 6.5em; padding-block: var(--s2); line-height: 1.45;
   .bed-days li { padding-inline: var(--s1); text-align: center; white-space: normal; line-height: 1.25; }
   .bed-floor .tile-icon { top: calc(100cqw / 14); left: calc(9 * 100cqw / 14); width: calc(4 * 100cqw / 14); }
 }
+
+/* How often an amount starts again, and the words that belong to each choice. */
+.is-periods .choice { flex: 1 0 calc(25% - var(--s2)); min-width: 88px; }
+@media (width < 900px) { .is-periods .choice { flex-basis: calc(50% - var(--s2)); } }
+.every-total, .every-day, .every-week, .every-month { display: none; }
+form:has(.is-periods [value="total"]:checked) .every-total, form:has(.is-periods [value="day"]:checked) .every-day,
+form:has(.is-periods [value="week"]:checked) .every-week, form:has(.is-periods [value="month"]:checked) .every-month { display: revert; }

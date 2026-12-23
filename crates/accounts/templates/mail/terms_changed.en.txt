@@ -4,7 +4,7 @@ The {% if page == 'privacy' %}privacy policy of {{ brand }} changes{% else %}ter
 
 {{ summary }}
 
-{% if page == 'privacy' %}Privacy policy: {{ site }}/privacy{% else %}Terms: {{ site }}/terms{% endif %}
+{% if page == 'privacy' %}Read the privacy policy: {{ site }}/privacy{% else %}Read the terms: {{ site }}/terms{% endif %}
 
 If you agree, you do not have to do anything. If you do not agree, you can close your account before that day: {{ site }}/app/account/close
 Questions: {{ support }}

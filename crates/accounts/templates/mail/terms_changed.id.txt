@@ -4,7 +4,7 @@ Subject: {% if page == 'privacy' %}Kebijakan privasi{% else %}Ketentuan{% endif 
 
 {{ summary }}
 
-{% if page == 'privacy' %}Kebijakan privasi: {{ site }}/privacy{% else %}Ketentuan: {{ site }}/terms{% endif %}
+{% if page == 'privacy' %}Baca kebijakan privasi: {{ site }}/privacy{% else %}Baca ketentuan: {{ site }}/terms{% endif %}
 
 Jika kamu setuju, kamu tidak perlu melakukan apa-apa. Jika kamu tidak setuju, kamu bisa menutup akunmu sebelum tanggal itu: {{ site }}/app/account/close
 Pertanyaan: {{ support }}

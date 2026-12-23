@@ -4,10 +4,7 @@ Our support team was asked to remove two-factor sign-in from your {{ brand }} ac
 
 If you asked for this, wait until then.
 
-If you did not ask for this, open this page and stop it there:
-
-{{ stop_link }}
-
+If you did not ask for this, stop the removal: {{ stop_link }}
 Then choose a new password: {{ site }}/forgot
 
 {{ brand }}

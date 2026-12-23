@@ -11,9 +11,8 @@ pub enum Kind {
     Authorize,
 }
 
-/// Names and values. `secret_in_address` is for pages whose address carried a token; `private` is for everything behind a
-/// sign-in and forbids storing the page.
-pub fn for_page(kind: Kind, secret_in_address: bool, private: bool) -> Vec<(&'static str, &'static str)> {
+/// Names and values. `private` is for everything behind a sign-in and forbids storing the page.
+pub fn for_page(kind: Kind, private: bool) -> Vec<(&'static str, &'static str)> {
     let policy = match kind {
         Kind::Page => {
             "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; \
@@ -31,12 +30,10 @@ pub fn for_page(kind: Kind, secret_in_address: bool, private: bool) -> Vec<(&'st
              require-trusted-types-for 'script'; trusted-types blance"
         }
     };
-    // Not "no-referrer": with it browsers send `Origin: null` with a form of the page, and the check of its source fails.
-    let referrer =
-        if secret_in_address || kind == Kind::Authorize { "same-origin" } else { "strict-origin-when-cross-origin" };
     let mut out = vec![
         ("content-security-policy", policy),
-        ("referrer-policy", referrer),
+        // Not "no-referrer": with it browsers send `Origin: null` with a form of the page, and the check of its source fails.
+        ("referrer-policy", "same-origin"),
         ("x-content-type-options", "nosniff"),
         ("x-frame-options", "DENY"),
         ("cross-origin-opener-policy", "same-origin"),
@@ -59,11 +56,11 @@ mod tests {
 
     #[test]
     fn only_the_bot_check_opens_the_policy() {
-        let page = for_page(Kind::Page, false, true);
+        let page = for_page(Kind::Page, true);
         let policy = value(&page, "content-security-policy").unwrap();
         assert!(policy.contains("trusted-types blance") && !policy.contains("https://") && !policy.contains("unsafe"));
         assert_eq!(value(&page, "cache-control"), Some("no-store"));
-        let check = for_page(Kind::BotCheck, false, false);
+        let check = for_page(Kind::BotCheck, false);
         let policy = value(&check, "content-security-policy").unwrap();
         assert!(policy.matches("https://challenges.cloudflare.com").count() == 2 && !policy.contains("trusted-types"));
         assert_eq!(value(&check, "cache-control"), None);
@@ -71,7 +68,7 @@ mod tests {
 
     #[test]
     fn an_address_with_a_token_is_never_told_to_another_website() {
-        assert_eq!(value(&for_page(Kind::Page, true, true), "referrer-policy"), Some("same-origin"));
-        assert_eq!(value(&for_page(Kind::Authorize, false, true), "referrer-policy"), Some("same-origin"));
+        assert_eq!(value(&for_page(Kind::Page, false), "referrer-policy"), Some("same-origin"));
+        assert_eq!(value(&for_page(Kind::Authorize, true), "referrer-policy"), Some("same-origin"));
     }
 }

@@ -8,7 +8,7 @@ use blance_common::{Ms, Origin, Secret, UserId};
 use blance_shapes::{Notice, Private};
 use blance_store::names::Subject;
 use blance_store::outbox::{self, To};
-use blance_store::{StoreError, Tx};
+use blance_store::{Conn, StoreError, Tx};
 use blance_vault::{Domain, same};
 use data_encoding::BASE64URL_NOPAD;
 use rusqlite::OptionalExtension as _;
@@ -65,17 +65,20 @@ pub(crate) fn stop_code_removal(tx: &Tx, user: UserId) -> Result<bool, StoreErro
     Ok(is_stopped)
 }
 
+/// The customer whose second factor this link keeps, while its removal is running.
+pub(super) fn keeps(c: &Conn, secret: &Secret<String>) -> Result<Option<UserId>, StoreError> {
+    let sql = "SELECT subject_id FROM totp WHERE reset_stop_hash = ?1 AND subject = 'user'";
+    let mut look = c.prepare_cached(sql)?;
+    For::KeepCodes.find(c, secret, |hash| Ok(look.query_row([hash], |r| r.get(0)).optional()?))
+}
+
 impl Accounts {
     /// The customer opened the link in one of those mails and pressed the button: the second factor stays.
     pub async fn keep_codes(&self, stranger: &Stranger) -> Result<(), FactorError> {
         let secret = stranger.secret(Begun::KeepCode).cloned().ok_or(FactorError::DeadLink)?;
         self.store
             .write(move |tx| {
-                let sql = "SELECT subject_id FROM totp WHERE reset_stop_hash = ?1 AND subject = 'user'";
-                let mut look = tx.prepare_cached(sql)?;
-                let user: Option<UserId> =
-                    For::KeepCodes.find(tx, &secret, |hash| Ok(look.query_row([hash], |r| r.get(0)).optional()?))?;
-                stop_code_removal(tx, user.ok_or(FactorError::DeadLink)?)?;
+                stop_code_removal(tx, keeps(tx, &secret)?.ok_or(FactorError::DeadLink)?)?;
                 Ok(())
             })
             .await

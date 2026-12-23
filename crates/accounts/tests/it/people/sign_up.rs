@@ -42,8 +42,8 @@ async fn a_code_by_mail_makes_the_account_and_signs_it_in() {
     begin(&shop, &mut browser, SignUp { username: " Budi ".to_owned(), ..sign_up_form("budi") }).await.unwrap();
     let waiting = shop.accounts.sign_up_waiting(&browser.stranger()).await.unwrap().unwrap();
     assert_eq!(
-        (waiting.masked_email.as_str(), waiting.letter, waiting.tries_left),
-        ("b…@example.com", LetterState::Sending, 5)
+        (waiting.email.expose().as_str(), waiting.letter, waiting.tries_left),
+        ("budi@example.com", LetterState::Sending, 5)
     );
     assert_eq!(shop.db.one::<i64>("SELECT count(*) FROM users").await, 0, "nothing exists before the code is right");
     shop.settle().await;

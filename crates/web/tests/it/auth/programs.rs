@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use blance_accounts::programs::TokenForm;
 use blance_common::{Country, Network};
+use blance_testkit::{Browser, Look};
 
 use crate::stage::{Agent, PASSWORD, Stage};
 
@@ -36,12 +37,12 @@ async fn e36_the_command_line_signs_in_through_the_browser_with_a_cap() {
     let mut agent = agent(&stage).await;
     let page = agent.get(&authorize("rina-laptop")).await;
     assert_eq!(page.status, 200);
-    assert_eq!(page.text("h1"), "Let the command line sign in?");
+    assert_eq!(page.text("h1"), "Let the BlanceAI command line use your account?");
     assert!(page.words().contains("rina-laptop") && page.words().contains("never a key itself"));
     assert!(page.header("content-security-policy").contains("form-action 'self' http://127.0.0.1:*"));
     assert_eq!(page.header("referrer-policy"), "same-origin");
     assert_eq!(page.attr("[name=cap][checked]", "value").as_deref(), Some("50000"));
-    assert_eq!(page.attr("#period option[selected]", "value").as_deref(), Some("month"));
+    assert_eq!(page.attr("[name=period][checked]", "value").as_deref(), Some("month"));
     let got = agent.send("/authorize", &[("cap", "own"), ("own", ""), ("answer", "allow")]).await;
     assert_eq!((got.status, got.error("own").is_empty()), (422, false), "PAR-342: no program without a cap");
     let got = agent.send("/authorize", &[("own", "75.000"), ("period", "day"), ("answer", "allow")]).await;
@@ -93,7 +94,7 @@ async fn whoever_has_to_sign_in_first_comes_back_to_the_program() {
     let page = agent.open(&authorize("rina-laptop")).await;
     assert_eq!(page.text("h1"), "Sign in");
     let got = agent.send("/login", &[("login", "rina"), ("password", PASSWORD)]).await;
-    assert_eq!(agent.follow(got).await.text("h1"), "Let the command line sign in?");
+    assert_eq!(agent.follow(got).await.text("h1"), "Let the BlanceAI command line use your account?");
     stage.db.clock.advance(Duration::from_secs(16 * 60));
     agent.get(&authorize("rina-laptop")).await;
     let got = agent.send("/authorize", &[("answer", "allow"), ("cap", "100000")]).await;
@@ -166,4 +167,83 @@ async fn too_many_wrong_codes_have_to_wait() {
         got = agent.send("/device/check", &[("code", "BCDF-GHJK")]).await;
     }
     assert!(got.error("code").starts_with("Too many attempts. Try again in"), "{}", got.error("code"));
+}
+
+/// PAR-347: a mistake says what to write, and the amount beside the form is the one that was typed.
+#[tokio::test]
+async fn an_amount_of_ones_own_is_answered_in_sentences_and_drawn() {
+    let stage = Stage::open().await;
+    let mut agent = agent(&stage).await;
+    for (own, says) in [
+        ("", "Write an amount, such as 75.000."),
+        ("0", "The amount has to be above Rp\u{a0}0."),
+        ("abc", "Write whole rupiah, such as 75.000."),
+        ("2.000.000.000", "Write at most Rp\u{a0}1.000.000.000."),
+    ] {
+        agent.get(&authorize("a")).await;
+        let got = agent.send("/authorize", &[("cap", "own"), ("own", own), ("answer", "allow")]).await;
+        assert_eq!((got.status, got.error("own").as_str()), (422, says), "{own:?}");
+    }
+    stage.db.clock.advance(Duration::from_secs(3_600));
+    agent.get(&authorize("a")).await;
+    let got = agent.send("/authorize", &[("cap", "own"), ("own", "75.000"), ("answer", "allow")]).await;
+    assert_eq!(got.status, 422, "the password is missing");
+    let side = got.text("aside p.for-5").replace('\u{a0}', " ");
+    assert!(side.starts_with("Rp 75.000") && side.ends_with("is the most it may spend"), "{side}");
+}
+
+/// The words beside the form are true for every amount and every period.
+#[tokio::test]
+async fn the_largest_words_name_the_amount_with_its_period() {
+    let Some(browser) = Browser::start().await else { return };
+    let stage = Stage::open().await;
+    stage.customer("rina").await;
+    let page = stage.page(&browser, Look::desktop(), Some("rina")).await;
+    page.goto(&format!("{}{}", stage.url, authorize("rina-laptop"))).await;
+    let said = async || {
+        let words = page.run("document.querySelector('.auth-left').innerText").await;
+        words.as_str().unwrap().replace(['\n', '\u{a0}'], " ").replace("  ", " ")
+    };
+    assert_eq!(said().await, "Rp 50.000 a month is the most it may spend One tile is Rp 1.000.");
+    page.click("label:has([name=period][value=total])").await;
+    page.click("label:has([name=cap][value='250000'])").await;
+    assert_eq!(said().await, "Rp 250.000 in total is the most it may spend One tile is Rp 1.000.");
+    page.click("label:has([name=period][value=day])").await;
+    assert!(said().await.starts_with("Rp 250.000 a day is"));
+    page.click("label:has([name=cap][value=own])").await;
+    assert!(said().await.starts_with("Another amount Write the most it may spend."));
+}
+
+/// What somebody approves is read before the password: a page that opens at its end hides the warning.
+#[tokio::test]
+async fn an_approval_page_opens_at_its_headline() {
+    let Some(browser) = Browser::start().await else { return };
+    let stage = Stage::open().await;
+    stage.customer("rina").await;
+    let page = stage.page(&browser, Look::desktop(), Some("rina")).await;
+    let seen = async |selector: &str| {
+        let script = format!(
+            "(() => {{ const at = document.querySelector('{selector}').getBoundingClientRect(); \
+             return scrollY === 0 && at.top >= 0 && at.bottom <= innerHeight; }})()"
+        );
+        page.run(&script).await == true
+    };
+    for look in [Look::phone(), Look::size(768, 1_024), Look::size(1_360, 860)] {
+        page.look(&look).await;
+        stage.db.clock.advance(Duration::from_secs(1));
+        let started = start(&stage, "SG").await;
+        stage.db.clock.advance(Duration::from_secs(100));
+        page.goto(&format!("{}/device", stage.url)).await;
+        page.fill("#code", &started.user_code).await;
+        page.click(".form button.is-wide").await;
+        page.wait_for(".allow [name=_proof]").await;
+        assert!(seen("h1").await && seen(".warns").await, "{look:?}");
+    }
+    stage.db.clock.advance(Duration::from_secs(3_600));
+    for look in [Look::phone(), Look::size(1_360, 860)] {
+        page.look(&look).await;
+        page.goto(&format!("{}{}", stage.url, authorize("rina-laptop"))).await;
+        page.wait_for(".allow [name=_proof]").await;
+        assert!(seen("h1").await && seen(".facts").await, "{look:?}");
+    }
 }

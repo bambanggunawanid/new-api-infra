@@ -1,7 +1,15 @@
 {% extends "ui/layouts/mail.html" %}
 {# A text as HTML; `parts` is made of it by crates/ui/src/letter.rs. #}
 {% macro pieces(all) %}{% for p in all %}{% if p.link %}<a href="{{ p.text }}">{{ p.text }}</a>{% else %}{{ p.text }}{% endif %}{% endfor %}{% endmacro %}
+{% macro linked(l) %}{{ l.before }}<a href="{{ l.address }}">{{ l.words }}</a>{% endmacro %}
 {% block body %}
+{% if amount %}
+    <p class="amount{% if amount.number|length > 11 %} is-long{% endif %}">{{ amount.number }}</p>
+    <p class="amount-words">{{ amount.words }}</p>
+{% if amount.left is not none %}
+    <table class="bar" role="presentation"><tr>{% for n in range(10) %}<td class="{{ "is-left" if n >= 10 - amount.left else "is-spent" }}">&nbsp;</td>{% endfor %}</tr></table>
+{% endif %}
+{% endif %}
 {% for p in parts %}
 {% if p.is == "text" %}
     <p>{% for l in p.lines %}{{ pieces(l) }}{% if not loop.last %}<br>
@@ -16,14 +24,20 @@
     </table>
 {% elif p.is == "list" %}
     <ul>{% for i in p["items"] %}<li>{{ pieces(i) }}</li>{% endfor %}</ul>
-{% elif p.is == "links" %}
-    <p>{% for words, address in p.links %}<a href="{{ address }}">{{ words }}</a>{% if not loop.last %}<br>
-    {% endif %}{% endfor %}</p>
+{% elif p.is == "steps" %}
+    <ol>{% for s in p.steps %}<li>{% if s.link %}{{ linked(s.link) }}{% else %}{{ pieces(s.text) }}{% endif %}</li>{% endfor %}</ol>
+{% elif p.is == "button" %}
+{% if p.lead %}
+    <p>{{ p.lead }}</p>
+{% endif %}
+    <p class="act"><a class="button" href="{{ p.address }}">{{ p.words }}</a></p>
+{% elif p.is == "link" %}
+    <p>{{ linked(p.link) }}</p>
 {% elif p.is == "address" %}
     <p class="address"><a href="{{ p.address }}">{{ p.address }}</a></p>
 {% endif %}
 {% endfor %}
 {% endblock %}
 {% block foot %}
-  <p class="foot"><a href="{{ site.url }}">{{ site.name }}</a>{% if company %}<br>{{ company }}{% endif %}</p>
+  <p class="foot">{% if choice %}{{ linked(choice) }}<br>{% endif %}<a href="{{ site.url }}">{{ site.name }}</a>{% if company %}<br>{{ company }}{% endif %}</p>
 {% endblock %}

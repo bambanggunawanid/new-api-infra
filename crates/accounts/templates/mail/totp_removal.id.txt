@@ -4,10 +4,7 @@ Tim dukungan kami diminta mematikan verifikasi dua langkah pada akun {{ brand }}
 
 Jika kamu yang memintanya, tunggu sampai waktu itu.
 
-Jika kamu tidak memintanya, buka halaman ini dan hentikan di sana:
-
-{{ stop_link }}
-
+Jika kamu tidak memintanya, hentikan sekarang: {{ stop_link }}
 Lalu buat kata sandi baru: {{ site }}/forgot
 
 {{ brand }}

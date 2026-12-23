@@ -2,16 +2,19 @@
 
 use axum::http::StatusCode;
 use blance_accounts::people::{
-    LetterState, SignUp, SignUpCodeError, SignUpDoor, SignUpError, SignUpField, SignUpWaiting,
+    NameProblem, SignUp, SignUpCodeError, SignUpDoor, SignUpError, SignUpField, SignUpWaiting,
 };
-use blance_common::{Ms, Secret, Zone};
+use blance_common::{Country, Secret};
+use blance_store::names::AccountKind;
 use blance_ui::headers::Kind;
 use serde::{Deserialize, Serialize};
 
+use super::letter::{Letter, MailCode};
 use super::say::{Act, Say};
-use super::second::{CodePage, Resend, Says};
-use super::{About, Choice, bot_check, countries, owner};
-use crate::base::{F, Front, Outcome, Sent, SignedOut, Who as _, ticked};
+use super::second::{CodePage, Says};
+use super::side::Side;
+use super::{About, Choice, bot_check, closed_models, countries, owner};
+use crate::base::{F, Outcome, Sent, SignedOut, Who as _, ticked};
 
 #[derive(Default, Deserialize)]
 #[serde(default)]
@@ -31,6 +34,9 @@ pub(super) struct Typed {
 #[derive(Serialize)]
 struct Shown {
     door: &'static str,
+    side: Side,
+    /// Back from the page for the code, to correct something.
+    again: bool,
     says: Option<String>,
     fields: Fields,
     countries: Vec<Choice>,
@@ -52,8 +58,24 @@ pub(super) async fn page(who: SignedOut) -> Outcome {
     if door != SignUpDoor::Open {
         return closed(who, door).await;
     }
-    let fields = Fields { about: About::from(who.network().country), ..Fields::default() };
-    show(who, StatusCode::OK, None, fields).await
+    // Whoever comes back to correct a letter finds everything but the password, and accepts the terms again.
+    let waiting = who.web().accounts.sign_up_waiting(&who.stranger).await?;
+    let again = waiting.is_some();
+    let fields = match waiting {
+        Some(SignUpWaiting { username, email, country, account_kind, restricted_owner, .. }) => {
+            let owner = if restricted_owner { "yes" } else { "no" };
+            let is_company = account_kind == AccountKind::Company;
+            let about = About {
+                country: F::new(country),
+                account_kind: F::new(account_kind.as_str()),
+                restricted_owner: F::new(if is_company { owner } else { "" }),
+                ..About::default()
+            };
+            Fields { username: F::new(username), email: F::new(email.expose().as_str()), about, ..Fields::default() }
+        }
+        None => Fields { about: About::from(who.network().country), ..Fields::default() },
+    };
+    show(who, StatusCode::OK, None, fields, again).await
 }
 
 pub(super) async fn send(form: Sent<SignedOut, Typed>) -> Outcome {
@@ -95,7 +117,7 @@ pub(super) async fn send(form: Sent<SignedOut, Typed>) -> Outcome {
         }
         _ => (StatusCode::SERVICE_UNAVAILABLE, Some(error.to_string())),
     };
-    show(who, status, says, fields).await
+    show(who, status, says, fields, false).await
 }
 
 fn mark(fields: &mut Fields, wrong: &[(SignUpField, String)]) {
@@ -130,10 +152,10 @@ impl About {
     }
 }
 
-async fn show(who: SignedOut, status: StatusCode, says: Option<String>, fields: Fields) -> Outcome {
+async fn show(who: SignedOut, status: StatusCode, says: Option<String>, fields: Fields, again: bool) -> Outcome {
     let bot_check = bot_check(&who);
     let kind = if bot_check.is_some() { Kind::BotCheck } else { Kind::Page };
-    let shown = Shown { door: "login", says, fields, countries: countries(), bot_check };
+    let shown = Shown { door: "login", side: Side::Example, again, says, fields, countries: countries(), bot_check };
     Ok(who.page("Create an account").status(status).kind(kind).show("web/auth/signup.html", shown).await)
 }
 
@@ -156,6 +178,7 @@ async fn closed(who: SignedOut, door: SignUpDoor) -> Outcome {
     let say = Say {
         door: "login",
         head,
+        side: Side::Stopped,
         says: vec![says.to_owned()],
         act,
         other: Some(Act::new("/login", "I have an account")),
@@ -179,28 +202,33 @@ pub(super) async fn code_page(who: SignedOut) -> Outcome {
 pub(super) async fn finish(form: Sent<SignedOut, Code>) -> Outcome {
     let (who, typed) = (form.who, form.fields);
     let accounts = &who.web().accounts;
+    let Some(waiting) = accounts.sign_up_waiting(&who.stranger).await? else { return over(&who) };
+    let wish = if typed.username.is_empty() { waiting.username } else { typed.username.clone() };
     if !typed.username.is_empty()
         && let Err(error) = accounts.sign_up_name(&who.stranger, &typed.username).await
     {
         return match error {
             SignUpCodeError::Store(error) => Err(error.into()),
             SignUpCodeError::Over => over(&who),
-            error => {
-                let name = F::wrong(typed.username, error.to_string());
-                code_with(who, F::new(typed.code), Some(name)).await
+            SignUpCodeError::Name(NameProblem::Taken) => {
+                code_with(who, F::new(typed.code), Some(Name::taken(wish))).await
             }
+            error => code_with(who, F::new(typed.code), Some(Name::wrong(wish, &error.to_string()))).await,
         };
     }
     match accounts.finish_sign_up(&typed.code, &who.stranger, who.headers(), who.network()).await {
         Ok(signed_in) => {
             who.set_cookies(&signed_in.set_cookies);
-            Ok(who.go(&signed_in.to))
+            Ok(match closed_models(&who, Country::parse(&waiting.country), waiting.restricted_owner).await? {
+                Some(says) => {
+                    who.done(&signed_in.to, &format!("Your account is ready. {says} The page Prices lists them."))
+                }
+                None => who.go(&signed_in.to),
+            })
         }
         Err(SignUpCodeError::Store(error)) => Err(error.into()),
         Err(SignUpCodeError::Over) => over(&who),
-        Err(error @ SignUpCodeError::NameTaken) => {
-            code_with(who, F::new(typed.code), Some(F::wrong(typed.username, error.to_string()))).await
-        }
+        Err(SignUpCodeError::NameTaken) => code_with(who, F::new(typed.code), Some(Name::taken(wish))).await,
         Err(error) => code_with(who, F::wrong(typed.code, error.to_string()), None).await,
     }
 }
@@ -220,52 +248,61 @@ fn over(who: &SignedOut) -> Outcome {
     Ok(who.sorry("/signup", &SignUpCodeError::Over.to_string()))
 }
 
-async fn code_with(who: SignedOut, code: F, username: Option<F>) -> Outcome {
+/// Another name is needed, because somebody took the first one while the code was on its way.
+struct Name {
+    head: String,
+    field: F,
+}
+
+impl Name {
+    /// The headline says it, so the field does not say it again.
+    fn taken(name: String) -> Self {
+        Self { head: format!("{name} is taken"), field: F::new(name) }
+    }
+
+    fn wrong(name: String, says: &str) -> Self {
+        Self { head: "Choose another username".to_owned(), field: F::wrong(name, says) }
+    }
+}
+
+async fn code_with(who: SignedOut, code: F, name: Option<Name>) -> Outcome {
     let Some(waiting) = who.web().accounts.sign_up_waiting(&who.stranger).await? else { return over(&who) };
-    let is_wrong = code.error.is_some() || username.is_some();
-    let SignUpWaiting { masked_email, letter, code_until, send_again_at, .. } = waiting;
-    let head = if username.is_some() { "That username is taken" } else { "Enter the code" };
+    let was_sent = code.error.is_some() || name.is_some();
+    let note = closed_models(&who, Country::parse(&waiting.country), waiting.restricted_owner).await?;
+    let letter = Letter {
+        to: &waiting.email,
+        state: MailCode {
+            letter: waiting.letter,
+            tries_left: waiting.tries_left,
+            until: waiting.code_until,
+            again_at: waiting.send_again_at,
+        },
+        resend: "/signup/resend",
+        other: "/signup",
+    };
     let shown = CodePage {
         door: "login",
-        head,
-        says: letter_says(&who, letter, &masked_email, code_until),
+        side: Side::sign_up(letter.works(&who)),
+        head: "Enter the code".to_owned(),
         action: "/signup/verify",
         label: "Code",
         kind: "digits",
-        refresh: letter == LetterState::Sending && !is_wrong,
-        code,
-        username,
         button: "Create account",
-        resend: send_again_at.map(|_| Resend {
-            action: "/signup/resend",
-            words: "Look into your spam folder first. The newest code counts.".to_owned(),
-        }),
-        other: Some(Act::new("/signup", "Use another address")),
+        note,
+        code,
         ..CodePage::default()
     };
-    let page = who.page("Enter the code");
-    Ok(if is_wrong {
-        page.wrong("web/auth/code.html", shown).await
-    } else {
-        page.show("web/auth/code.html", shown).await
-    })
-}
-
-/// How far the mail has come. "Sent" is only said when the mail server has accepted it.
-pub(super) fn letter_says(front: &Front, letter: LetterState, to: &str, until: Ms) -> Says {
-    if until <= front.web().store.now() {
-        return Says { words: "This code is too old. Send a new one.".to_owned(), wrong: true, ..Says::default() };
-    }
-    let (words, rest) = match letter {
-        LetterState::Sending => ("Sending a 6-digit code to", ".".to_owned()),
-        LetterState::Sent => {
-            let zone = Zone::jakarta();
-            let (clock, label) = (zone.civil(until), zone.label(until));
-            let time = format!("{:02}:{:02}\u{a0}{label}", clock.hour, clock.minute);
-            ("We sent a 6-digit code to", format!(". It works until {time}."))
-        }
-        LetterState::Waiting => ("The mail to", " has not gone out yet. We are still trying.".to_owned()),
-        LetterState::Refused => ("The mail server does not take mail for", ". Use another address.".to_owned()),
+    let shown = match name {
+        // The code was right, so nothing about it is left to say.
+        Some(name) if letter.works(&who) => CodePage {
+            head: name.head,
+            says: Says { words: "Your code is right. Choose another username to finish.".to_owned(), to: Vec::new() },
+            username: Some(name.field),
+            ..shown
+        },
+        _ => letter.onto(&who, shown, !was_sent),
     };
-    Says { words: words.to_owned(), to: Some(to.to_owned()), rest, wrong: letter == LetterState::Refused }
+    let page = who.page("Enter the code");
+    let template = "web/auth/code.html";
+    Ok(if was_sent { page.wrong(template, shown).await } else { page.show(template, shown).await })
 }

@@ -1,15 +1,16 @@
 {% extends "web/auth/frame.html" %}
-{# A program of ours wants to sign in. by_code: the customer typed a code, so everything it says about itself is a claim. #}
+{# A program of ours wants to use the account. by_code: the customer typed a code, so everything it says about itself is a
+   claim. own_amount: {name, value} when an amount of one's own was typed that can be drawn. #}
 {% import "ui/parts/form.html" as form %}
 {% import "ui/parts/state.html" as show %}
+{% import "web/auth/says.html" as say %}
+{% macro how_often() %}<span class="every-day">a day</span> <span class="every-week">a week</span> <span class="every-month">a month</span> <span class="every-total">in total</span>{% endmacro %}
 {% block main %}
 <form class="auth allow" method="post" action="{{ action }}">
   <div class="auth-form form">
     {{ form.hidden() }}{% for name, value in hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-    <h1>Let {{ program }} sign in?</h1>
-{% if says %}
-    <p class="notice auth-says state is-stop" role="alert">{{ show.shape("stopped") }}<span>{{ says }}</span></p>
-{% endif %}
+    <h1>Let the {{ site.name }} {{ program }} use your account?</h1>
+    {{ say.line(says) }}
 {% if by_code %}
     <div class="slab warns"><p><b>Did you just start this yourself?</b> Only continue if you ran <code>blance login --device</code> on a machine you control. We never send codes by chat, mail or phone.</p></div>
 {% endif %}
@@ -35,14 +36,29 @@
       <legend>It may spend at most</legend>
       <p class="hint">It gets a key of its own with this cap. You see it in your list and can pause it at any time.</p>
       {{ form.amounts("cap", presets, own, own_name="Another amount", own_label="The most it may spend") }}
+      {{ form.periods("period", period) }}
+      <p class="hint">A day, a week and a month start again at 00:00 WIB.</p>
     </fieldset>
-    {{ form.select("period", "The amount counts", periods, period, hint="A daily, weekly or monthly amount starts again at 00:00 WIB.") }}
     {{ form.proof(proof) }}
     <p class="actions"><button class="button" name="answer" value="allow">Allow</button><button class="button is-line" name="answer" value="deny" formnovalidate>{{ "This was not me" if by_code else "Deny" }}</button></p>
   </div>
-{% set drawn = runner({"tile": 0, "cap_idr_micro": 100000000000, "spent_idr_micro": 0, "held_idr_micro": 0}, 10, 100, true) %}
-  <aside class="auth-example is-gold" aria-label="The amount">{{ drawn.svg }}
-    <div class="auth-left"><p>{% for o in presets %}<span class="for-{{ loop.index }}"><b>{{ o.value|idr }}</b> is the most it may spend</span>{% endfor %}<span class="for-5"><b>Your amount</b> is the most it may spend</span></p></div>
+{% set largest = presets|map(attribute="value")|max %}
+  <aside class="auth-side is-cap has-amount" aria-label="The amount">
+    <div class="auth-floor">
+{% for o in presets %}
+{% set drawn = cap_floor(o.value, largest) %}
+      <div class="for-{{ loop.index }}">{{ drawn.svg }}</div>
+{% endfor %}
+{% set drawn = cap_floor(own_amount.value if own_amount else 0, largest) %}
+      <div class="for-5">{{ drawn.svg }}</div>
+    </div>
+    <div class="auth-left">
+{% for o in presets %}
+      <p class="for-{{ loop.index }}"><b{% if o.name|length > 10 %} class="is-long"{% endif %}>{{ o.name }}</b> {{ how_often() }} is the most it may spend</p>
+{% endfor %}
+      <p class="for-5">{% if own_amount %}<b{% if own_amount.name|length > 10 %} class="is-long"{% endif %}>{{ own_amount.name }}</b> {{ how_often() }} is the most it may spend{% else %}<b class="is-long">Another amount</b> Write the most it may spend.{% endif %}</p>
+      <p class="auth-about">{% for o in presets %}<span class="for-{{ loop.index }}">One tile is {{ cap_floor(largest, largest).unit|rupiah }}.</span>{% endfor %}<span class="for-5">One tile is {{ drawn.unit|rupiah }}.</span></p>
+    </div>
   </aside>
 </form>
 {% endblock %}

@@ -25,7 +25,7 @@ mod web;
 mod who;
 
 pub use answer::{Answer, Outcome};
-pub use form::{Sent, SentByScript, TakesForm, many, ticked};
+pub use form::{Sent, SentByScript, TakesForm, amount, many, ticked};
 pub use front::Front;
 pub(crate) use front::with_return;
 pub use limits::Limit;

@@ -3,6 +3,8 @@
 use axum::extract::{FromRequest, Request};
 use axum::http::{HeaderMap, StatusCode, header};
 use blance_common::Secret;
+use blance_money::text::{ParseAmountError, parse_rupiah};
+use blance_money::{AmountError, Micros};
 use bytes::Bytes;
 use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer};
@@ -58,11 +60,11 @@ where
 
     async fn from_request(request: Request, _: &S) -> Result<Self, Answer> {
         let (front, headers, body) = open(request, MOST).await?;
-        let mut who = W::enter(front).await?;
-        if !is_kind(&headers, "application/x-www-form-urlencoded") {
-            return Err(out_of_date());
-        }
-        let mut fields = read(&body).ok_or_else(out_of_date)?;
+        let is_form = is_kind(&headers, "application/x-www-form-urlencoded");
+        let fields = is_form.then(|| read(&body)).flatten();
+        let back = fields.as_ref().and_then(|fields| fields.get("return_to")).and_then(Value::as_str);
+        let mut who = W::enter_to(front, back.unwrap_or_default()).await?;
+        let mut fields = fields.ok_or_else(out_of_date)?;
         let mut take = |name: &str| match fields.remove(name) {
             Some(Value::String(text)) => Some(text),
             _ => None,
@@ -143,6 +145,16 @@ fn read(body: &[u8]) -> Option<Map<String, Value>> {
     Some(out)
 }
 
+/// An amount in rupiah as people type it, or the sentence that stands at its field.
+pub fn amount(typed: &str) -> Result<Micros, &'static str> {
+    parse_rupiah(typed).map_err(|error| match error {
+        ParseAmountError::Empty => "Write an amount, such as 75.000.",
+        ParseAmountError::NotAnAmount => "Write whole rupiah, such as 75.000.",
+        ParseAmountError::Amount(AmountError::NotPositive) => "The amount has to be above Rp\u{a0}0.",
+        ParseAmountError::Amount(AmountError::TooLarge) => "Write at most Rp\u{a0}1.000.000.000.",
+    })
+}
+
 /// `#[serde(deserialize_with = "many")]` for a field that can come any number of times: boxes with one name.
 pub fn many<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<String>, D::Error> {
     match Value::deserialize(from)? {
@@ -188,6 +200,21 @@ mod tests {
         assert_eq!(form.models, ["x", "y"]);
         assert_eq!(fields("models=x").unwrap().models, ["x"]);
         assert_eq!(fields(""), Some(Fields::default()));
+    }
+
+    #[test]
+    fn a_wrong_amount_is_answered_with_what_to_write() {
+        for (typed, says) in [
+            ("", "Write an amount, such as 75.000."),
+            ("0", "The amount has to be above Rp\u{a0}0."),
+            ("abc", "Write whole rupiah, such as 75.000."),
+            ("-5", "Write whole rupiah, such as 75.000."),
+            ("2.000.000.000", "Write at most Rp\u{a0}1.000.000.000."),
+            ("999.999.999.999.999.999.999", "Write at most Rp\u{a0}1.000.000.000."),
+        ] {
+            assert_eq!(amount(typed), Err(says), "{typed}");
+        }
+        assert_eq!(amount("Rp 75.000"), Ok(Micros::rupiah(75_000)));
     }
 
     #[test]

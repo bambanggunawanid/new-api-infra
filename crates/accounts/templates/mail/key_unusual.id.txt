@@ -9,7 +9,8 @@ Kunci "{{ key_name }}" di akun {{ brand }} milikmu dipakai dengan cara yang berb
 {% endif %}
 Jika ini programmu sendiri, atau kamu sedang bepergian, kamu tidak perlu melakukan apa-apa. Kami tidak menghentikan kunci ini.
 
-Jika kamu tidak tahu sebabnya, mungkin ada orang lain yang memegang kunci ini. Jeda sekarang: {{ site }}/app/keys/{{ key_id }}
+Jika kamu tidak tahu sebabnya, mungkin ada orang lain yang memegang kunci ini.
+Jeda kunci ini sekarang: {{ site }}/app/keys/{{ key_id }}
 Periksa permintaannya: {{ site }}/app/requests?key={{ key_id }}
 
 Pemakaian dengan kunci ini memotong kreditmu sampai kamu menjedanya, paling banyak sebesar batasnya.

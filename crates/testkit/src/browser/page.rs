@@ -7,12 +7,16 @@ use chromiumoxide::cdp::browser_protocol::emulation::{
     MediaFeature, SetDeviceMetricsOverrideParams, SetEmulatedMediaParams, SetScriptExecutionDisabledParams,
     SetTouchEmulationEnabledParams, SetUserAgentOverrideParams,
 };
-use chromiumoxide::cdp::browser_protocol::input::{DispatchKeyEventParams, DispatchKeyEventType, InsertTextParams};
+use chromiumoxide::cdp::browser_protocol::input::{
+    DispatchKeyEventParams, DispatchKeyEventType, DispatchMouseEventParams, DispatchMouseEventType, InsertTextParams,
+    MouseButton,
+};
 use chromiumoxide::cdp::browser_protocol::network;
 use chromiumoxide::cdp::browser_protocol::page::CaptureScreenshotFormat;
 use chromiumoxide::cdp::browser_protocol::target::CreateTargetParams;
 use chromiumoxide::cdp::js_protocol::runtime::EvaluateParams;
 use chromiumoxide::element::Element;
+use chromiumoxide::layout::Point;
 use chromiumoxide::page::ScreenshotParams;
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
@@ -200,19 +204,41 @@ impl Page {
     // Doing.
 
     /// Clicks the middle of the first element that fits, with a real mouse, after scrolling to it.
+    ///
+    /// Chromium loses a press on a page that is not quite drawn yet, and styles that arrive late move everything. So the
+    /// button of the mouse is let go only over the element that felt it; otherwise it is tried again.
     pub async fn click(&self, selector: &str) {
-        let point = self
-            .until(&format!("{selector} cannot be clicked"), || async move {
-                let element = self.page.find_element(selector).await.ok()?;
-                let scroll = ScrollIntoViewIfNeededParams {
-                    backend_node_id: Some(element.backend_node_id),
-                    ..ScrollIntoViewIfNeededParams::default()
-                };
-                self.page.execute(scroll).await.ok()?;
-                element.clickable_point().await.ok()
-            })
-            .await;
-        self.page.click(point).await.expect("Chromium takes the click");
+        self.until(&format!("{selector} cannot be clicked"), || async move {
+            let element = self.page.find_element(selector).await.ok()?;
+            let scroll = ScrollIntoViewIfNeededParams {
+                backend_node_id: Some(element.backend_node_id),
+                ..ScrollIntoViewIfNeededParams::default()
+            };
+            self.page.execute(scroll).await.ok()?;
+            let point = element.clickable_point().await.ok()?;
+            self.mouse(DispatchMouseEventType::MouseMoved, point).await?;
+            self.mouse(DispatchMouseEventType::MousePressed, point).await?;
+            let is_felt = format!("!!document.querySelector({})?.matches(':active')", Value::from(selector));
+            let answer = self.page.execute(EvaluateParams::new(is_felt)).await.ok()?;
+            let is_felt = answer.result.result.value == Some(Value::Bool(true));
+            if !is_felt {
+                // Let go where nothing is, so that nothing else is clicked.
+                self.mouse(DispatchMouseEventType::MouseMoved, Point::new(0.0, 0.0)).await?;
+            }
+            self.mouse(DispatchMouseEventType::MouseReleased, if is_felt { point } else { Point::new(0.0, 0.0) })
+                .await?;
+            is_felt.then_some(())
+        })
+        .await;
+    }
+
+    async fn mouse(&self, what: DispatchMouseEventType, at: Point) -> Option<()> {
+        let is_button = what != DispatchMouseEventType::MouseMoved;
+        let mut event = DispatchMouseEventParams::new(what, at.x, at.y);
+        if is_button {
+            (event.button, event.click_count) = (Some(MouseButton::Left), Some(1));
+        }
+        self.page.execute(event).await.ok().map(drop)
     }
 
     async fn focus(&self, selector: &str) {

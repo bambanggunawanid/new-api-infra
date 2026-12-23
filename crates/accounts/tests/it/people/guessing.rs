@@ -240,7 +240,7 @@ async fn wrong_codes_of_a_stranger_warn_the_owner_and_do_not_keep_them_out() {
     enter_code(&shop, &mut home, &phone.code(&shop)).await.unwrap();
     let link = reset_link(&shop, &budi.email).await;
     let mut new = Browser::new("198.51.100.9");
-    follow(&shop, &mut new, people::Begun::Reset, &link);
+    follow(&shop, &mut new, people::Begun::Reset, &link).await;
     reset(&shop, &mut new, NEW).await.unwrap();
     next_step(&shop);
     shop.sign_in(&mut new, "budi", NEW).await.unwrap();

@@ -119,7 +119,7 @@ fn answer(engine: &Engine, assets: &Assets, mut stream: TcpStream) -> std::io::R
         return send("404 Not Found", &[], b"no such page");
     };
     sample.page.theme = query.strip_prefix("theme=").and_then(ThemeChoice::parse).or(sample.page.theme);
-    let mut with = headers::for_page(headers::Kind::Page, false, true);
+    let mut with = headers::for_page(headers::Kind::Page, true);
     with.push(("content-type", "text/html; charset=utf-8"));
     match sample.render(engine) {
         Ok(html) => send("200 OK", &with, html.as_bytes()),

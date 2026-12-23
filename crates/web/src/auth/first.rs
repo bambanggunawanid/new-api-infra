@@ -2,12 +2,15 @@
 //! it; keys keep working.
 
 use axum::extract::Query;
-use blance_accounts::people::{EmailError, LetterState, MailState, Questions, SignUpError, return_to};
+use blance_accounts::people::{EmailError, MailState, Questions, SignUpError, return_to};
+use blance_common::Country;
+use blance_money::text::plural;
 use serde::{Deserialize, Serialize};
 
-use super::second::{CodePage, Resend, Says};
-use super::signup::letter_says;
-use super::{About, Choice, Way, countries, owner};
+use super::letter::{Letter, MailCode};
+use super::second::CodePage;
+use super::side::Side;
+use super::{About, Choice, Way, closed_models, countries, owner};
 use crate::base::{F, Outcome, Proof, Sent, SignedIn, Who as _, ticked};
 
 /// How young the confirmation has to be for a new address.
@@ -41,6 +44,7 @@ pub(super) struct Answers {
 #[derive(Serialize)]
 struct AddressPage {
     door: &'static str,
+    side: Side,
     says: Option<String>,
     email: F,
     proof: Option<Proof>,
@@ -50,6 +54,7 @@ struct AddressPage {
 #[derive(Serialize)]
 struct QuestionsPage {
     door: &'static str,
+    side: Side,
     fields: About,
     countries: Vec<Choice>,
     return_to: Option<String>,
@@ -103,7 +108,7 @@ pub(super) async fn address(form: Sent<SignedIn, Address>) -> Outcome {
 
 async fn ask_address(who: SignedIn, says: Option<String>, email: F, back: &str, was_sent: bool) -> Outcome {
     let proof = who.proof_if_older(MINUTES).await?;
-    let shown = AddressPage { door: "out", says, email, proof, return_to: return_to(back) };
+    let shown = AddressPage { door: "out", side: Side::Own, says, email, proof, return_to: return_to(back) };
     let page = who.page("Add your e-mail address").step();
     let template = "web/auth/address.html";
     Ok(if was_sent { page.wrong(template, shown).await } else { page.show(template, shown).await })
@@ -126,29 +131,40 @@ async fn ask_code(who: SignedIn, code: F, back: &str) -> Outcome {
     };
     let proof = who.proof_if_older(MINUTES).await?;
     let was_sent = !code.value.is_empty() || code.error.is_some();
-    let address = waiting.email.expose().clone();
-    let says: Says = letter_says(&who, waiting.letter, &address, waiting.code_until);
-    let mut hidden = vec![("email", address)];
+    // How many tries are left is known only now.
+    let code = match code.error {
+        Some(error) if waiting.tries_left > 0 => {
+            F::wrong(code.value, format!("{error} {} left.", plural(u64::from(waiting.tries_left), "try", "tries")))
+        }
+        error => F { error, ..code },
+    };
+    let mut hidden = vec![("email", waiting.email.expose().clone())];
     hidden.extend(return_to(back).map(|back| ("return_to", back)));
     let shown = CodePage {
         door: "out",
-        head: "Enter the code",
-        says,
+        side: Side::Own,
+        head: "Enter the code".to_owned(),
         action: "/app/email/code",
         hidden,
         label: "Code",
         kind: "digits",
-        refresh: waiting.letter == LetterState::Sending && !was_sent,
         code,
         proof,
         button: "Confirm address",
-        resend: Some(Resend {
-            action: "/app/email",
-            words: "Look into your spam folder first. The newest code counts.".to_owned(),
-        }),
-        other: Some(super::say::Act::new("/app/email?another", "Use another address")),
         ..CodePage::default()
     };
+    let letter = Letter {
+        to: &waiting.email,
+        state: MailCode {
+            letter: waiting.letter,
+            tries_left: waiting.tries_left,
+            until: waiting.code_until,
+            again_at: Some(waiting.send_again_at),
+        },
+        resend: "/app/email",
+        other: "/app/email?another",
+    };
+    let shown = letter.onto(&who, shown, !was_sent);
     let page = who.page("Enter the code").step();
     let template = "web/auth/code.html";
     Ok(if was_sent { page.wrong(template, shown).await } else { page.show(template, shown).await })
@@ -164,7 +180,13 @@ pub(super) async fn answers(form: Sent<SignedIn, Answers>) -> Outcome {
         accepts: typed.terms,
     };
     match who.web().accounts.answer_questions(who.customer(), &ask).await {
-        Ok(()) => Ok(who.go(&here(&typed.return_to))),
+        Ok(()) => {
+            let restricted = ask.restricted_owner == "yes";
+            Ok(match closed_models(&who, Country::parse(&ask.country), restricted).await? {
+                Some(says) => who.done(&here(&typed.return_to), &format!("{says} The page Prices lists them.")),
+                None => who.go(&here(&typed.return_to)),
+            })
+        }
         Err(SignUpError::Fields(wrong)) => {
             let mut fields = About {
                 country: F::new(typed.country),
@@ -181,7 +203,8 @@ pub(super) async fn answers(form: Sent<SignedIn, Answers>) -> Outcome {
 }
 
 async fn ask_questions(who: SignedIn, fields: About, back: &str, is_wrong: bool) -> Outcome {
-    let shown = QuestionsPage { door: "out", fields, countries: countries(), return_to: return_to(back) };
+    let shown =
+        QuestionsPage { door: "out", side: Side::Own, fields, countries: countries(), return_to: return_to(back) };
     let page = who.page("Who this account is for").step();
     let template = "web/auth/questions.html";
     Ok(if is_wrong { page.wrong(template, shown).await } else { page.show(template, shown).await })

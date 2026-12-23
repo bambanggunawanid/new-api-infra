@@ -1,8 +1,10 @@
 {% extends "web/auth/frame.html" %}
 {% import "ui/parts/form.html" as form %}
+{% import "web/auth/says.html" as say %}
 {% block form %}
 <h1>Confirm that it is you</h1>
-<p class="lead quiet">You are signed in as <b>{{ username }}</b>. What comes next asks for it once more. It counts for 15 minutes.</p>
+{{ say.line() }}
+<p class="lead quiet">You are signed in as <b>{{ username }}</b>. {% if proof.with == "code" %}Enter a code from your authenticator app to go on.{% else %}Enter your password to go on.{% endif %} We do not ask again for 15 minutes.</p>
 <form class="form" method="post" action="/confirm">
   {{ form.hidden() }}<input type="hidden" name="next" value="{{ next }}">
 {% if proof.with == "code" %}
@@ -11,6 +13,6 @@
   <input type="text" name="username" value="{{ username }}" autocomplete="username" aria-label="Username" hidden readonly>
   {{ form.password("_proof", "Your password", {"value": "", "error": proof.error}, focus=true) }}
 {% endif %}
-  <p><button class="button is-wide">Go on</button></p>
+  <p><button class="button is-wide">Confirm</button></p>
 </form>
 {% endblock %}

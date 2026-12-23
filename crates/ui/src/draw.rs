@@ -84,7 +84,7 @@ fn note(state: &mut State, fills: impl IntoIterator<Item = Fill>) {
 }
 
 /// Notes the patterns of a strip. A few tiles of a key have its plain colour and need none.
-fn note_strip(state: &mut State, strip: &Strip) {
+pub(crate) fn note_strip(state: &mut State, strip: &Strip) {
     let flat = |p: &&Part| p.area.tiles < 4 && matches!(p.fill, Fill::Key(_) | Fill::Other);
     note(state, strip.parts.iter().filter(|p| !flat(p)).map(|p| svg::strip_fill(p.fill)));
 }

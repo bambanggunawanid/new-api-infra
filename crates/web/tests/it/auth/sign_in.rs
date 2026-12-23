@@ -62,7 +62,9 @@ async fn the_links_follow_what_works_now() {
     assert_eq!((page.count("main a[href='/forgot']"), page.count("main a[href='/signup']")), (1, 1));
     stage.set("signup.open", serde_json::json!(false)).await;
     let page = stage.agent().get("/login").await;
-    assert_eq!((page.count("main a[href='/forgot']"), page.count("main a[href='/signup']")), (1, 0));
+    assert_eq!((page.count("main a[href='/forgot']"), page.count("a[href='/signup']")), (1, 0), "nor in the header");
+    let page = Plan { mail: false, ..Plan::default() }.open().await.agent().get("/login").await;
+    assert_eq!(page.count("a[href='/signup']") + page.count("a[href='/forgot']"), 0, "nothing works without mail");
 }
 
 #[tokio::test]
@@ -75,7 +77,10 @@ async fn an_account_on_hold_is_named_only_after_the_right_password() {
     let wrong = agent.send("/login", &[("login", "rina"), ("password", "wrong")]).await;
     assert_eq!(wrong.text(".auth-says"), "The username or password is wrong.");
     let right = agent.send("/login", &[("login", "rina"), ("password", PASSWORD)]).await;
-    assert_eq!((right.status, right.text(".auth-says")), (403, "This account is on hold. Contact support.".to_owned()));
+    assert_eq!((right.status, right.text("h1").as_str()), (403, "Your account is on hold"));
+    assert!(right.words().contains("Your balance stays as it is."), "{}", right.words());
+    assert_eq!(right.attr("main a.button", "href").as_deref(), Some("mailto:help@example.com"));
+    assert_eq!(right.count("[name=password]"), 0, "the password was right, so it is not asked again");
 }
 
 #[tokio::test]
@@ -93,7 +98,9 @@ async fn after_some_wrong_passwords_the_bot_check_comes_with_its_own_policy_and_
     assert_eq!(got.text(".auth-says"), "Confirm that you are a person, then sign in.");
     assert!(got.header("content-security-policy").contains("frame-src https://challenges.cloudflare.com"));
     assert_eq!(got.attr(".cf-turnstile", "data-action").as_deref(), Some("login"));
-    assert!(got.text("noscript").contains("needs JavaScript") || got.body.contains("needs JavaScript once"));
+    let (before, form) = got.body.split_once("<form class=\"form\"").unwrap();
+    assert!(before.contains("Turn on JavaScript for this page."), "said before anything is filled in");
+    assert!(!form.contains("<noscript"));
     let token = stage.turnstile.token("login");
     let fields = [("login", "rina"), ("password", PASSWORD), ("cf-turnstile-response", token.as_str())];
     assert_eq!(agent.send("/login", &fields).await.leads_to(), "/app");
@@ -106,7 +113,10 @@ async fn after_some_wrong_passwords_the_bot_check_comes_with_its_own_policy_and_
         got = other.send("/login", &fields).await;
     }
     assert_eq!(got.status, 429);
-    assert!(got.text(".auth-says").starts_with("Too many attempts. Try again in"), "{}", got.text(".auth-says"));
+    let says = got.text(".auth-says");
+    assert_eq!(says, "Too many attempts. Try again at 14:15\u{a0}WIB, or choose a new password now.");
+    assert_eq!(got.attr("main p > a.button", "href").as_deref(), Some("/forgot"), "the way out stands right below");
+    assert_eq!(got.count("[autofocus]"), 0, "nobody is asked to type what is refused");
 }
 
 #[tokio::test]
@@ -194,7 +204,7 @@ async fn confirm_asks_once_and_goes_on() {
 }
 
 #[tokio::test]
-async fn signing_out_ends_the_session_and_empties_the_browser() {
+async fn signing_out_ends_the_session() {
     let stage = Stage::open().await;
     stage.customer("rina").await;
     let mut agent = stage.agent_of("rina").await;
@@ -202,11 +212,49 @@ async fn signing_out_ends_the_session_and_empties_the_browser() {
     agent.get("/confirm").await;
     let old = agent.clone();
     let got = agent.send("/logout", &[]).await;
-    assert_eq!((got.leads_to(), got.header("clear-site-data")), ("/login?ended=out", "\"cookies\", \"storage\""));
+    assert_eq!((got.leads_to(), got.header("clear-site-data")), ("/login?ended=out", "\"storage\""));
     assert!(agent.follow(got).await.words().contains("You are signed out."));
     assert_eq!(
         old.clone().get("/confirm").await.leads_to(),
         "/login?ended=1&return_to=/confirm",
         "the old cookie opens nothing"
     );
+}
+
+/// Without mail there is no link for a new password, so nothing speaks of one.
+#[tokio::test]
+async fn while_mail_is_off_a_wait_leads_to_support() {
+    let stage = Plan { mail: false, ..Plan::default() }.open().await;
+    stage.customer("rina").await;
+    let mut agent = stage.agent();
+    let mut got = agent.get("/login").await;
+    for _ in 0..40 {
+        got = agent.send("/login", &[("login", "rina"), ("password", "wrong")]).await;
+        if got.status == 429 {
+            break;
+        }
+    }
+    let says = got.text(".auth-says");
+    assert!(says.ends_with("WIB, or write to support.") && !says.contains("password"), "{says}");
+    assert_eq!(got.attr("main p > a.button", "href").as_deref(), Some("mailto:help@example.com"));
+}
+
+#[tokio::test]
+async fn five_wrong_codes_are_counted_and_named_as_what_they_are() {
+    let stage = Stage::open().await;
+    stage.customer("rina").await;
+    second_factor(&stage, &mut stage.agent_of("rina").await).await;
+    let mut agent = stage.agent();
+    agent.get("/login").await;
+    let got = agent.send("/login", &[("login", "rina"), ("password", PASSWORD)]).await;
+    let page = agent.follow(got).await;
+    assert_eq!(page.count("header a[href='/signup']"), 0, "nobody creates an account at this step");
+    for left in ["4 tries left.", "3 tries left.", "2 tries left.", "1 try left."] {
+        let got = agent.send("/login/code", &[("code", "000000")]).await;
+        assert!(got.error("code").ends_with(left), "{}", got.error("code"));
+    }
+    let got = agent.send("/login/code", &[("code", "000000")]).await;
+    assert_eq!(got.leads_to(), "/login");
+    let says = agent.follow(got).await.text(".auth-says");
+    assert!(says.starts_with("Five codes were wrong.") && !says.contains("expired"), "{says}");
 }

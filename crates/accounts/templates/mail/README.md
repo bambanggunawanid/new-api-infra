@@ -7,6 +7,7 @@ operators. The first line is the subject. After the blank line comes the text. T
 |---|---|
 | `brand`, `site`, `support` | as in `crates/site/content/names.toml` |
 | `ops` | `OPS_URL`, only in `.ops.txt` |
+| `level` | micro-rupiah: below which balance this customer is told, only in `low_balance` |
 
 | Filter | Takes | Prints |
 |---|---|---|
@@ -18,3 +19,6 @@ operators. The first line is the subject. After the blank line comes the text. T
 - `reason`, `answer`, `text` and `summary` are shown as the operator typed them. The form must say in which language the
   customer reads.
 - The bot does not use these files. Some of them link to the page Money, and nothing in Telegram may lead to a payment.
+- A line that ends with `: ` and an address of ours becomes a link in the HTML: the words before the colon, from the last
+  comma or full stop on. The first of them becomes the button, so it is the most important one, on a line of its own, and
+  says what to do: `To go on now, raise the cap: {{ site }}/app/keys/…`.

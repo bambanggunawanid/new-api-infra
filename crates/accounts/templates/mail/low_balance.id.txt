@@ -1,8 +1,14 @@
-Subject: Saldomu {{ balance_idr_micro | rupiah }}
+Subject: {% if balance_idr_micro > 0 %}Saldomu {{ balance_idr_micro | rupiah }}{% else %}Kreditmu habis{% endif %}
 
-Saldo {{ brand }} milikmu {{ balance_idr_micro | rupiah }}. Ini di bawah angka untuk pemberitahuan ini.
+{% if balance_idr_micro > 0 -%}
+Saldo {{ brand }} milikmu {{ balance_idr_micro | rupiah }}{% if level > balance_idr_micro %}, di bawah batas {{ level | rupiah }} untuk pemberitahuan ini{% endif %}.
 
-Permintaan ditolak jika saldo tidak cukup. Permintaan yang ditolak tidak dikenai biaya, dan saldo tidak bisa kurang dari nol.
+Permintaan yang biayanya lebih besar dari saldomu ditolak sampai kamu menambah kredit. Permintaan yang ditolak tidak dikenai biaya.
+{%- else -%}
+Permintaan yang berbayar ditolak sampai kamu menambah kredit ke akun {{ brand }} milikmu. Permintaan itu tidak dikenai biaya.
+
+Saldomu {{ balance_idr_micro | rupiah }}. Saldo tidak bisa kurang dari nol.
+{%- endif %}
 
 Tambah kredit: {{ site }}/app/money
 Pemberitahuan ini bisa diubah atau dimatikan: {{ site }}/app/account/notices

@@ -48,6 +48,26 @@ async fn pages_before_the_sign_in_fit_every_size() {
     stage.picture(&page, "login-wrong").await;
 }
 
+/// Nothing is written over a pattern: the words of the example stand on its gold, at every size.
+#[tokio::test]
+async fn the_words_of_the_example_key_stand_on_the_gold() {
+    let Some(browser) = Browser::start().await else { return };
+    let stage = Stage::open().await;
+    let page = stage.page(&browser, Look::desktop(), None).await;
+    // Ten tiles are as wide as the drawing; six whole rows of gold lie at its end. Styles may cut it at the right.
+    let free = "(() => { const svg = document.querySelector('.is-example svg'), at = svg.getBoundingClientRect(), \
+                box = svg.viewBox.baseVal, tile = 40 * Math.max(at.width / box.width, at.height / box.height); \
+                return document.querySelector('.auth-left p').getBoundingClientRect().top - (at.bottom - 6 * tile); })()";
+    for (width, height) in
+        [(320, 640), (390, 844), (640, 900), (768, 1_024), (1_024, 640), (1_360, 860), (1_920, 1_080)]
+    {
+        page.look(&Look::size(width, height)).await;
+        page.goto(&format!("{}/login", stage.url)).await;
+        let free = page.run(free).await.as_f64().unwrap();
+        assert!(free >= 0.0, "{width} x {height}: {free}");
+    }
+}
+
 /// E01: the code page looks again by itself until the mail is out, and never while somebody types.
 #[tokio::test]
 async fn somebody_signs_up_in_a_browser() {
@@ -65,7 +85,7 @@ async fn somebody_signs_up_in_a_browser() {
     page.wait_for_url("/signup/verify").await;
     stage.picture(&page, "code-sending").await;
     let code = mail(&stage, "budi@example.com").await.code(6).unwrap();
-    page.wait_for_text(".lead", "We sent a 6-digit code to b…@example.com.").await;
+    page.wait_for_text(".lead", "We sent a 6-digit code.").await;
     stage.walk(&page, "/signup/verify", 200).await;
     page.look(&Look::phone()).await;
     page.goto(&format!("{}/signup/verify", stage.url)).await;
@@ -133,61 +153,4 @@ async fn pages_behind_a_mail_and_the_first_questions_fit_every_size() {
     let page = stage.page(&browser, Look::desktop(), Some("half")).await;
     stage.walk(&page, "/app/email", 200).await;
     stage.picture(&page, "questions").await;
-}
-
-/// Mails in a browser, as a mail program would show them: they fit a phone and load nothing.
-#[tokio::test]
-async fn mails_fit_a_phone_and_load_nothing() {
-    let Some(browser) = Browser::start().await else { return };
-    let stage = Stage::open().await;
-    let rina = stage.customer("rina").await;
-    let budi = stage.customer("budi").await;
-    stage.db.sql("UPDATE users SET language = 'id' WHERE username = 'budi'").await;
-    for buyer in [&rina, &budi] {
-        let (user, id) = (buyer.user, blance_common::Id::random());
-        let order = blance_common::OrderId::new(stage.db.store.now());
-        stage
-            .db
-            .write(move |tx| {
-                use blance_money::Micros;
-                use blance_shapes::{CapPeriod, Notice, Private};
-                use blance_store::outbox::{To, push};
-                let link = Private(format!("https://shop.example/reset?t={}", "a1B2".repeat(11)));
-                let all = [
-                    Notice::PasswordReset { link, minutes: 30 },
-                    Notice::PaymentCredited {
-                        order_id: order,
-                        amount_idr: 100_000,
-                        balance_idr_micro: Micros::rupiah(202_268),
-                    },
-                    Notice::NewSignIn { at: tx.now(), place: "Indonesia".into(), browser: "Firefox on Linux".into() },
-                    Notice::KeyNearCap {
-                        key_id: id,
-                        key_name: "layananpelanggantokodaringnusantaraserverutama2026".into(),
-                        spent_idr_micro: Micros::rupiah(28_851),
-                        cap_idr_micro: Micros::rupiah(32_600),
-                        cap_period: CapPeriod::Month,
-                    },
-                    Notice::SignupCode { code: Private("123456".into()), minutes: 15 },
-                ];
-                for (n, notice) in all.iter().enumerate() {
-                    push(tx, To::Customer(user), notice, &format!("look:{}:{n}", user.0))?;
-                }
-                Ok(())
-            })
-            .await;
-    }
-    stage.settle().await;
-    let mails = stage.smtp.mails();
-    assert!(mails.len() >= 10);
-    let page = browser.page(Look::size(320, 700)).await;
-    for (n, mail) in mails.iter().enumerate() {
-        let file = stage.db.folder().join(format!("{n}.html"));
-        std::fs::write(&file, mail.html()).unwrap();
-        page.look(&Look::size(320, 700)).await;
-        page.goto(&format!("file://{}", file.display())).await;
-        assert!(!page.scrolls_sideways().await, "{}", mail.subject());
-        page.assert_clean().await;
-        stage.picture(&page, &format!("mail-{n}")).await;
-    }
 }

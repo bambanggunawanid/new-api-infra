@@ -11,7 +11,7 @@
    "WDJB-MJHT"
   ]
  ],
- "program": "the command line",
+ "program": "command line",
  "username": "rina",
  "device": "build-server-01",
  "says": null,
@@ -63,24 +63,6 @@
   "error": null,
   "chosen": false
  },
- "periods": [
-  {
-   "value": "total",
-   "name": "everything it ever spends"
-  },
-  {
-   "value": "day",
-   "name": "per day"
-  },
-  {
-   "value": "week",
-   "name": "per week"
-  },
-  {
-   "value": "month",
-   "name": "per month"
-  }
- ],
  "period": "month",
  "proof": {
   "with": "password",
@@ -92,6 +74,32 @@
   "csrf": "preSessionToken",
   "once": "7KQ2MX9VT4BRNW8A3CDE22",
   "now": "2026-12-23T16:54:30+07:00",
-  "zone": "Asia/Jakarta"
- }
+  "zone": "Asia/Jakarta",
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 78.120"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 41.300"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 12.400"
+    },
+    {
+     "tile": 5,
+     "amount_idr_micro": "Rp 3.900"
+    }
+   ]
+  }
+ },
+ "side": {
+  "is": "own"
+ },
+ "own_amount": null
 }

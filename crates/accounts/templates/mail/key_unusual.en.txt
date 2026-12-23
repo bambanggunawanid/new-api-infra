@@ -9,7 +9,8 @@ The key "{{ key_name }}" of your {{ brand }} account is used differently than be
 {% endif %}
 If this is your own program, or you are travelling, you do not have to do anything. We did not stop the key.
 
-If you do not know why, somebody else may have the key. Pause it now: {{ site }}/app/keys/{{ key_id }}
+If you do not know why, somebody else may have the key.
+Pause it now: {{ site }}/app/keys/{{ key_id }}
 Look at its requests: {{ site }}/app/requests?key={{ key_id }}
 
 What is spent with a key is charged to your credit until you pause it, up to its cap.

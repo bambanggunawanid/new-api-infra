@@ -4,7 +4,9 @@ Kami menarik kembali kredit sebesar {{ amount_idr_micro | rupiah }} dari akun {{
 
 Alasan: {{ reason }}
 
-Saldomu sekarang {{ balance_idr_micro | rupiah }}. Catatannya ada di riwayat kreditmu: {{ site }}/app/money
+Saldomu sekarang {{ balance_idr_micro | rupiah }}.
+
+Lihat riwayat kredit: {{ site }}/app/money
 
 Jika menurutmu ini keliru, kirim e-mail ke {{ support }}.
 

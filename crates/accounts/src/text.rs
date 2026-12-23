@@ -28,6 +28,11 @@ pub(crate) fn minutes(wait: Duration) -> String {
     blance_money::text::plural(count, "minute", "minutes")
 }
 
+/// `1 try`, `3 tries`.
+pub(crate) fn tries(left: u32) -> String {
+    blance_money::text::plural(u64::from(left), "try", "tries")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

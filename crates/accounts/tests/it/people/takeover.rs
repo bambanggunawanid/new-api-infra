@@ -23,7 +23,7 @@ async fn undo_link(shop: &Shop, email: &str) -> String {
 async fn sign_in_during_a_reset(shop: &Arc<Shop>, email: &str) -> Vec<Browser> {
     let link = reset_link(shop, email).await;
     let mut owner = Browser::new("198.51.100.9");
-    follow(shop, &mut owner, Begun::Reset, &link);
+    follow(shop, &mut owner, Begun::Reset, &link).await;
     let is_over = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let thieves: Vec<_> = (0..3)
         .map(|number| {
@@ -84,7 +84,7 @@ async fn a_half_finished_sign_in_dies_with_the_password_it_began_with() {
     assert_eq!(shop.sign_in(&mut thief, "budi", PASSWORD).await.unwrap().to, "/login/code");
     let link = reset_link(&shop, &budi.email).await;
     let mut owner = Browser::new("198.51.100.9");
-    follow(&shop, &mut owner, Begun::Reset, &link);
+    follow(&shop, &mut owner, Begun::Reset, &link).await;
     reset(&shop, &mut owner, NEW).await.unwrap();
     for code in [phone.code(&shop), codes.0[0].expose().clone()] {
         assert!(matches!(enter_code(&shop, &mut thief, &code).await, Err(people::CodeError::Over)));
@@ -168,10 +168,10 @@ async fn links_and_waiting_steps_outlive_a_change_of_our_keys() {
     let code = shop.smtp.mails_to("citra@example.com")[0].code(6).unwrap();
     finish(&shop, &mut newcomer, &code).await.unwrap();
     let mut owner = Browser::new("198.51.100.9");
-    follow(&shop, &mut owner, Begun::Undo, &undo);
+    follow(&shop, &mut owner, Begun::Undo, &undo).await;
     let stranger = owner.stranger();
     owner.take(&shop.accounts.undo_email(&stranger, &owner.net).await.unwrap());
-    follow(&shop, &mut owner, Begun::Reset, &reset_of_dewi);
+    follow(&shop, &mut owner, Begun::Reset, &reset_of_dewi).await;
     reset(&shop, &mut owner, NEW).await.unwrap();
 
     // The second mail repeats the link of the first one, and it works.
@@ -182,7 +182,7 @@ async fn links_and_waiting_steps_outlive_a_change_of_our_keys() {
     let mails = shop.smtp.mails_to("dewi@example.com");
     let links: Vec<_> = mails.iter().flat_map(|m| m.links()).filter(|link| link.contains("keep-codes")).collect();
     assert!(links.len() == 2 && links[0] == links[1], "{links:?}");
-    follow(&shop, &mut owner, Begun::KeepCode, &links[0]);
+    follow(&shop, &mut owner, Begun::KeepCode, &links[0]).await;
     shop.accounts.keep_codes(&owner.stranger()).await.unwrap();
 }
 
@@ -215,7 +215,7 @@ async fn the_way_back_to_an_address_leaves_the_second_factor_on() {
     turn_on(&shop, &mut thief).await;
     let link = undo_link(&shop, &budi.email).await;
     let mut owner = Browser::new("198.51.100.9");
-    follow(&shop, &mut owner, Begun::Undo, &link);
+    follow(&shop, &mut owner, Begun::Undo, &link).await;
     let stranger = owner.stranger();
     owner.take(&shop.accounts.undo_email(&stranger, &owner.net).await.unwrap());
     reset(&shop, &mut owner, NEW).await.unwrap();
@@ -258,7 +258,7 @@ async fn links_and_codes_work_once_on_two_servers_and_only_for_what_they_are() {
     }
     let link = reset_link(&shop, &budi.email).await;
     let mut browser = Browser::new("198.51.100.9");
-    follow(&shop, &mut browser, Begun::Reset, &link);
+    follow(&shop, &mut browser, Begun::Reset, &link).await;
     let (stranger, new) = (browser.stranger(), secret(NEW));
     let both = tokio::join!(
         shop.accounts.reset_password(&stranger, &new, &browser.net),
@@ -266,13 +266,10 @@ async fn links_and_codes_work_once_on_two_servers_and_only_for_what_they_are() {
     );
     assert!(both.0.is_ok() != both.1.is_ok());
     let link = reset_link(&shop, &budi.email).await;
+    let secret = link.split("?t=").nth(1).unwrap();
     for kind in [Begun::Undo, Begun::KeepCode, Begun::SignUp, Begun::SignIn] {
-        let mut other = Browser::new("198.51.100.9");
-        follow(&shop, &mut other, kind, &link);
-        let stranger = other.stranger();
-        assert!(shop.accounts.undo_email(&stranger, &other.net).await.is_err());
-        assert!(shop.accounts.keep_codes(&stranger).await.is_err());
-        assert!(shop.accounts.reset_password(&stranger, &new, &other.net).await.is_err());
+        let other = Browser::new("198.51.100.9").stranger();
+        assert!(shop.accounts.open_link(kind, &other, secret).await.unwrap().is_none(), "{kind:?}");
     }
 }
 

@@ -85,7 +85,7 @@ async fn with_codes_on_the_password_alone_opens_nothing() {
 
     next_step(&shop);
     let mut new = halfway(&shop).await;
-    assert!(matches!(enter_code(&shop, &mut new, &phone.wrong(&shop)).await, Err(CodeError::Wrong)));
+    assert!(matches!(enter_code(&shop, &mut new, &phone.wrong(&shop)).await, Err(CodeError::Wrong { left: 4 })));
     assert!(matches!(
         enter_code(&shop, &mut Browser::new("198.51.100.9"), &phone.code(&shop)).await,
         Err(CodeError::Over)
@@ -106,7 +106,7 @@ async fn one_code_lets_one_browser_in() {
     let (phone, _) = turn_on(&shop, &mut shop.browser_of("budi").await).await;
     let mut late = halfway(&shop).await;
     assert!(
-        matches!(enter_code(&shop, &mut late, &phone.code(&shop)).await, Err(CodeError::Wrong)),
+        matches!(enter_code(&shop, &mut late, &phone.code(&shop)).await, Err(CodeError::Wrong { .. })),
         "used to turn it on"
     );
     next_step(&shop);
@@ -126,9 +126,9 @@ async fn five_wrong_codes_ask_for_the_password_again_and_ten_have_to_wait() {
     for _ in 0..2 {
         let mut browser = halfway(&shop).await;
         for _ in 0..4 {
-            assert!(matches!(enter_code(&shop, &mut browser, &phone.wrong(&shop)).await, Err(CodeError::Wrong)));
+            assert!(matches!(enter_code(&shop, &mut browser, &phone.wrong(&shop)).await, Err(CodeError::Wrong { .. })));
         }
-        assert!(matches!(enter_code(&shop, &mut browser, &phone.wrong(&shop)).await, Err(CodeError::Over)));
+        assert!(matches!(enter_code(&shop, &mut browser, &phone.wrong(&shop)).await, Err(CodeError::NoneLeft)));
         assert!(matches!(enter_code(&shop, &mut browser, &phone.code(&shop)).await, Err(CodeError::Over)));
     }
     let mut browser = halfway(&shop).await;
@@ -168,7 +168,7 @@ async fn a_recovery_code_works_once_and_its_use_is_told() {
     let (_, codes) = turn_on(&shop, &mut home).await;
     let code = codes.0[0].expose().to_lowercase().replace('-', " ");
     enter_code(&shop, &mut halfway(&shop).await, &code).await.unwrap();
-    assert!(matches!(enter_code(&shop, &mut halfway(&shop).await, &code).await, Err(CodeError::Wrong)));
+    assert!(matches!(enter_code(&shop, &mut halfway(&shop).await, &code).await, Err(CodeError::Wrong { .. })));
     shop.settle().await;
     let mails = shop.smtp.mails_to(&budi.email);
     let mail = mails.iter().find(|mail| mail.subject() == "A recovery code was used to sign in").unwrap();
@@ -260,7 +260,7 @@ async fn the_link_or_the_phone_stops_the_removal() {
     let mut browser = Browser::new("198.51.100.8");
     assert!(matches!(shop.accounts.keep_codes(&browser.stranger()).await, Err(FactorError::DeadLink)));
     let secret = link.split("?t=").nth(1).unwrap();
-    let cookie = shop.accounts.open_link(people::Begun::KeepCode, &browser.stranger(), secret).unwrap();
+    let cookie = shop.accounts.open_link(people::Begun::KeepCode, &browser.stranger(), secret).await.unwrap().unwrap();
     browser.take(&[cookie]);
     shop.accounts.keep_codes(&browser.stranger()).await.unwrap();
     assert!(matches!(shop.accounts.keep_codes(&browser.stranger()).await, Err(FactorError::DeadLink)));

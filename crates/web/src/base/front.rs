@@ -209,7 +209,7 @@ pub(super) async fn around(State(web): State<Arc<Web>>, mut request: Request, ne
 /// Nothing here may be stored, found by a search engine or framed, and no handler can forget it.
 fn complete(mut response: Response, request_id: &str, cookies: Vec<HeaderValue>) -> Response {
     let out = response.headers_mut();
-    for (name, value) in headers::for_page(headers::Kind::Page, false, true) {
+    for (name, value) in headers::for_page(headers::Kind::Page, true) {
         let name = header::HeaderName::from_static(name);
         out.entry(name).or_insert(HeaderValue::from_static(value));
     }

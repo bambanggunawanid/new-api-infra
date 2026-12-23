@@ -7,6 +7,7 @@ use axum::http::request::Parts;
 use blance_accounts::people::{ConfirmError, ConfirmWith, FormError, MailState, Stranger, return_to};
 use blance_accounts::{Customer, Visit};
 use blance_common::Secret;
+use blance_store::StoreError;
 use serde::Serialize;
 
 use super::answer::Answer;
@@ -17,6 +18,11 @@ use super::shell::Shell;
 pub trait Who: Sized + Send + Sync {
     /// Lets them in, or sends them where they have to go first.
     fn enter(front: Front) -> impl Future<Output = Result<Self, Answer>> + Send;
+
+    /// The same for a form, which carries its way back in `return_to` and not in its address.
+    fn enter_to(front: Front, _return_to: &str) -> impl Future<Output = Result<Self, Answer>> + Send {
+        Self::enter(front)
+    }
 
     /// The token of their forms.
     fn token(&self) -> String;
@@ -118,6 +124,17 @@ impl SignedIn {
     }
 }
 
+impl Anybody {
+    /// Ends the session of this browser, whoever it belongs to. A link from a mail can be opened by somebody who is signed
+    /// in to another account: when the browser forgets that session, nobody else may go on with it.
+    pub async fn end_session(&self) -> Result<(), StoreError> {
+        if let Standing::In(visit) = &self.front.standing {
+            self.front.web().accounts.sign_out(visit).await?;
+        }
+        Ok(())
+    }
+}
+
 impl Who for SignedIn {
     async fn enter(front: Front) -> Result<Self, Answer> {
         match &front.standing {
@@ -210,10 +227,16 @@ impl Who for Anybody {
 
 impl Who for SignedOut {
     async fn enter(front: Front) -> Result<Self, Answer> {
+        let query = front.address().split_once('?').map_or("", |(_, query)| query);
+        let wish = url::form_urlencoded::parse(query.as_bytes()).find(|(name, _)| name == "return_to");
+        let wish = wish.map(|(_, to)| to.into_owned()).unwrap_or_default();
+        Self::enter_to(front, &wish).await
+    }
+
+    /// Whoever has signed in in another tab meanwhile goes where this one was going.
+    async fn enter_to(front: Front, wish: &str) -> Result<Self, Answer> {
         if let Standing::In(_) = &front.standing {
-            let query = front.address().split_once('?').map_or("", |(_, query)| query);
-            let wish = url::form_urlencoded::parse(query.as_bytes()).find(|(name, _)| name == "return_to");
-            return Err(front.go(wish.and_then(|(_, to)| return_to(&to)).as_deref().unwrap_or("/app")));
+            return Err(front.go(return_to(wish).as_deref().unwrap_or("/app")));
         }
         Ok(Self { stranger: front.stranger.clone(), front })
     }

@@ -1,8 +1,14 @@
-Subject: Your balance is {{ balance_idr_micro | rupiah }}
+Subject: {% if balance_idr_micro > 0 %}Your balance is {{ balance_idr_micro | rupiah }}{% else %}Your credit is used up{% endif %}
 
-Your {{ brand }} balance is {{ balance_idr_micro | rupiah }}. This is below the level for this notice.
+{% if balance_idr_micro > 0 -%}
+Your {{ brand }} balance is {{ balance_idr_micro | rupiah }}{% if level > balance_idr_micro %}, below the {{ level | rupiah }} set for this notice{% endif %}.
 
-Requests are refused when the balance cannot cover them. A refused request costs nothing, and the balance cannot go below zero.
+Requests that cost more than your balance are refused until you add credit. A refused request costs nothing.
+{%- else -%}
+Requests that cost money are refused until you add credit to your {{ brand }} account. They cost nothing.
+
+Your balance is {{ balance_idr_micro | rupiah }}. It cannot go below zero.
+{%- endif %}
 
 Add credit: {{ site }}/app/money
 You can change or turn off this notice: {{ site }}/app/account/notices

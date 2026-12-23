@@ -28,6 +28,7 @@ use super::stranger::{self, Begun, Stranger};
 use super::throttle::{self, Throttles};
 use super::turnstile::{Action, Check};
 use super::visit::session_cookie;
+use super::{address, forms, lost_codes};
 use crate::house::programs;
 use crate::{Accounts, Visit};
 
@@ -179,9 +180,53 @@ impl Accounts {
 
     /// The browser opened a link with `?t=`. The secret moves into the cookie, and the answer sends the browser to the
     /// same page without it: it must not stay in the address, in the history or in a log. Opening uses nothing up.
-    pub fn open_link(&self, kind: Begun, stranger: &Stranger, secret: &str) -> Option<SetCookie> {
-        let fits = secret.len() == stranger::SECRET && secret.bytes().all(|b| b.is_ascii_alphanumeric());
-        fits.then(|| stranger.begin(kind, Secret::new(secret.to_owned())))
+    /// `None`: this link does nothing any more, or never did. The browser keeps what it has begun.
+    pub async fn open_link(
+        &self,
+        kind: Begun,
+        stranger: &Stranger,
+        secret: &str,
+    ) -> Result<Option<SetCookie>, StoreError> {
+        if secret.len() != stranger::SECRET || !secret.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            return Ok(None);
+        }
+        let secret = Secret::new(secret.to_owned());
+        let works = self.link_works(kind, secret.clone()).await?;
+        Ok(works.then(|| stranger.begin(kind, secret)))
+    }
+
+    /// Whether the link that this browser has opened still does something.
+    pub async fn has_link(&self, kind: Begun, stranger: &Stranger) -> Result<bool, StoreError> {
+        match stranger.secret(kind).cloned() {
+            Some(secret) => self.link_works(kind, secret).await,
+            None => Ok(false),
+        }
+    }
+
+    async fn link_works(&self, kind: Begun, secret: Secret<String>) -> Result<bool, StoreError> {
+        self.store
+            .read(move |c| {
+                Ok(match kind {
+                    Begun::Reset => read_link(c, &secret)?.is_some(),
+                    Begun::Undo => address::undo_works(c, &secret)?,
+                    Begun::KeepCode => lost_codes::keeps(c, &secret)?.is_some(),
+                    // These begin with a form, never with a link.
+                    Begun::SignUp | Begun::SignIn => false,
+                })
+            })
+            .await
+    }
+
+    /// Names the opened link inside the form of its page, without giving the secret away. The cookie follows the newest
+    /// link, and a link on any website can open another one meanwhile: such a form must not act for another account.
+    pub fn link_mark(&self, kind: Begun, stranger: &Stranger) -> String {
+        stranger.secret(kind).map_or_else(String::new, |secret| forms::token(&self.store.vault(), &marked(secret)))
+    }
+
+    /// Whether the form belongs to the link that this browser opened last.
+    pub fn is_same_link(&self, kind: Begun, stranger: &Stranger, mark: &str) -> bool {
+        let is_right = |secret| forms::check_token(&self.store.vault(), &marked(secret), mark).is_ok();
+        stranger.secret(kind).is_some_and(is_right)
     }
 
     /// What the reset page shows. `None`: the link no longer works.
@@ -219,8 +264,13 @@ impl Accounts {
             })
             .await?;
         self.forget_attempts(&ended);
-        Ok(vec![cookie::clear(cookie::STRANGER), cookie::clear(cookie::SESSION)])
+        Ok(vec![stranger.end(Begun::Reset), cookie::clear(cookie::SESSION)])
     }
+}
+
+/// Never the name of a session or of a visitor, whose tokens are made in the same way.
+fn marked(secret: &Secret<String>) -> String {
+    format!("link|{}", secret.expose())
 }
 
 fn minutes(minutes: u32) -> Duration {

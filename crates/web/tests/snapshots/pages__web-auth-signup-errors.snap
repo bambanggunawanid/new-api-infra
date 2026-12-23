@@ -11,14 +11,12 @@ You pay first, so there is never a bill later. Every key has a cap it cannot pas
 Username
 [text: ri]
 Use 3 to 20 letters, digits, - or _.
-3 to 20 letters, digits, - or _. You can sign in with it.
 E-mail
 [email: rina@example]
 Enter a full e-mail address, such as name@example.com.
 Password
 [password:] <Show>
 This password appears in known data leaks. Choose another one.
-At least 12 characters. A sentence is easy to remember.
 Country where you live, or where your company is registered
 [choice of 4: Choose your country]
 Choose your country.
@@ -26,17 +24,18 @@ This account is for
 A person ()
 A company (x)
 Is the company owned 50% or more by people or companies from a country that a model maker does not serve?
-China, Iran, North Korea and Russia are among them. The [Terms](/terms) say what follows from it.
+China, Iran, North Korea and Russia are among them. Then some models are not available to you.
 No ()
 Yes ()
 Answer this question.
-() I accept the [Terms](/terms) and have read the [Privacy notice](/privacy).
+() I accept the [Terms](/terms) and have read the [Privacy policy](/privacy).
 Accept the terms to continue.
 The check did not finish. Try again.
 <Create account>
 [I have an account](/login)
 [picture: Rp 88.000 of its cap of Rp 160.000 spent]
+Example key
 Rp 72.000 left of its Rp 160.000 cap
-An example key. One tile is Rp 1.000. A key never spends more than its cap.
+One tile is Rp 1.000. A key never spends more than its cap.
 [BlanceAI](/)
 [Docs](/docs/) [Support](mailto:support@blance.example) [Terms](/terms) [Privacy](/privacy)

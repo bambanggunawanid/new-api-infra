@@ -50,6 +50,11 @@ impl Stage {
     pub async fn picture(&self, page: &Page, name: &str) {
         let Some(folder) = std::env::var_os("BLANCE_LOOK").map(PathBuf::from) else { return };
         std::fs::create_dir_all(&folder).unwrap();
+        // What is seen at once.
+        for (width, height) in [(1_360, 860), (768, 1_024)] {
+            page.look(&Look::size(width, height)).await;
+            std::fs::write(folder.join(format!("{name}-{width}-view.png")), page.screenshot().await).unwrap();
+        }
         for (size, look) in [("1360", Look::desktop()), ("390", Look::phone())] {
             for (theme, look) in [("light", look.clone()), ("dark", look.dark())] {
                 page.look(&look).await;

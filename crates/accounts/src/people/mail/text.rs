@@ -4,7 +4,8 @@ use std::sync::OnceLock;
 
 use blance_common::{Id, Ms, Out, Zone, month_name};
 use blance_money::{Micros, text};
-use blance_shapes::{Notice, NoticeKind, Sender};
+use blance_shapes::{CapPeriod, Notice, NoticeKind, Sender};
+use blance_ui::Amount;
 use minijinja::value::Serde;
 use minijinja::{AutoEscape, Environment, Error, ErrorKind, State, UndefinedBehavior, Value, context};
 
@@ -46,6 +47,8 @@ pub(crate) struct Around<'a> {
     pub company: &'a str,
     pub language: Language,
     pub zone: &'a Zone,
+    /// Below which balance this customer is told.
+    pub low_below: Micros,
 }
 
 fn templates() -> &'static Environment<'static> {
@@ -111,6 +114,7 @@ pub(crate) fn letter(id: Id<Out>, to: &str, notice: &Notice, around: &Around<'_>
         ops => around.ops,
         own_zone => around.zone.name(),
         own_language => around.language.as_str(),
+        level => around.low_below.get(),
         ..facts
     })?;
     let broken = || Error::new(ErrorKind::InvalidOperation, "a text begins with \"Subject: \" and an empty line");
@@ -127,10 +131,51 @@ pub(crate) fn letter(id: Id<Out>, to: &str, notice: &Notice, around: &Around<'_>
         home: around.site,
         own: &own,
         company: around.company,
+        amount: amount(notice, around),
     });
     let html = html.map_err(|error| Error::new(ErrorKind::BadInclude, error.to_string()))?;
     let company = if around.company.is_empty() { String::new() } else { format!("\n{}", around.company) };
     Ok(Letter { id, to: to.to_owned(), html, subject, text: format!("{text}{company}") })
+}
+
+/// The number that a mail about money is about, with a bar of ten pieces: gold is what is left.
+fn amount(notice: &Notice, around: &Around<'_>) -> Option<Amount> {
+    let say = |english: String, indonesian: String| match around.language {
+        Language::Indonesian => indonesian,
+        Language::English => english,
+    };
+    let every = |period: CapPeriod| match period {
+        CapPeriod::Total => ("", ""),
+        CapPeriod::Day => (" a day", " per hari"),
+        CapPeriod::Week => (" a week", " per minggu"),
+        CapPeriod::Month => (" a month", " per bulan"),
+    };
+    let balance = || say("left on your account".to_owned(), "tersisa di akunmu".to_owned());
+    Some(match *notice {
+        Notice::LowBalance { balance_idr_micro } => {
+            Amount::new(balance_idr_micro, balance(), Some((balance_idr_micro, around.low_below)))
+        }
+        Notice::PaymentCredited { balance_idr_micro, .. } => {
+            Amount::new(balance_idr_micro, balance(), Some((balance_idr_micro, balance_idr_micro)))
+        }
+        Notice::CreditTakenBack { balance_idr_micro, .. } => Amount::new(balance_idr_micro, balance(), None),
+        Notice::KeyNearCap { spent_idr_micro, cap_idr_micro, cap_period, .. } => {
+            let (left, cap, every) =
+                (cap_idr_micro.minus_or_zero(spent_idr_micro), text::rupiah(cap_idr_micro), every(cap_period));
+            let words =
+                say(format!("left of its cap of {cap}{}", every.0), format!("tersisa dari batas {cap}{}", every.1));
+            Amount::new(left, words, Some((left, cap_idr_micro)))
+        }
+        Notice::KeyAtCap { cap_idr_micro, cap_period, .. } => {
+            let every = every(cap_period);
+            let words = say(
+                format!("{} is its cap, and it has stopped there", every.0),
+                format!("{} adalah batasnya, dan kunci ini berhenti di situ", every.1),
+            );
+            Amount::new(cap_idr_micro, words.trim_start().to_owned(), Some((Micros::ZERO, cap_idr_micro)))
+        }
+        _ => return None,
+    })
 }
 
 /// Whether every notice has its texts. The server checks this before it starts.
@@ -145,7 +190,7 @@ pub(crate) fn missing() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use blance_common::OrderId;
-    use blance_shapes::{CapPeriod, KeyEvent, Private};
+    use blance_shapes::{KeyEvent, Private};
 
     use super::*;
 
@@ -272,6 +317,7 @@ mod tests {
             company: "PT Contoh, Jakarta",
             language,
             zone: &Zone::jakarta(),
+            low_below: Micros::rupiah(200_000),
         };
         letter(Id::random(), "budi@example.com", notice, &around).unwrap_or_else(|e| panic!("{notice:?}: {e}"))
     }
@@ -352,7 +398,11 @@ mod tests {
             &Notice::PasswordReset { link: Private("https://example.com/reset?t=a&b".to_owned()), minutes: 30 },
             Language::English,
         );
-        assert!(letter.html.contains("<a href=\"https:&#x2f;&#x2f;example.com&#x2f;reset?t=a&amp;b\">"));
+        assert!(
+            letter
+                .html
+                .contains("href=\"https:&#x2f;&#x2f;example.com&#x2f;reset?t=a&amp;b\">Choose a new password</a>")
+        );
         assert!(!letter.html.contains("<img") && !letter.html.contains("src=") && !letter.html.contains("<script"));
         let code = write(&Notice::SignupCode { code: Private("123456".to_owned()), minutes: 15 }, Language::English);
         assert!(code.html.contains("<p class=\"code\">123456</p>"));
@@ -373,5 +423,32 @@ mod tests {
             cap_period: CapPeriod::Day,
         };
         assert!(!write(&notice, Language::English).subject.contains(['\r', '\n']));
+    }
+
+    /// 50-web.md 6: one large object that says what the mail is about.
+    #[test]
+    fn a_mail_about_money_shows_its_number_large_and_says_what_an_empty_balance_means() {
+        let low = |balance| Notice::LowBalance { balance_idr_micro: Micros::rupiah(balance) };
+        let some = write(&low(9_400), Language::English);
+        assert_eq!(some.subject, "Your balance is Rp 9.400");
+        assert!(some.text.contains("Rp 9.400, below the Rp 200.000 set for this notice."), "{}", some.text);
+        assert!(some.html.contains("<p class=\"amount\">Rp\u{a0}9.400</p>"), "{}", some.html);
+        assert_eq!(some.html.matches("class=\"is-left\"").count(), 1);
+        let none = write(&low(0), Language::English);
+        assert_eq!(none.subject, "Your credit is used up");
+        assert!(none.text.contains("Requests that cost money are refused until you add credit"), "{}", none.text);
+        assert_eq!(none.html.matches("class=\"is-spent\"").count(), 10);
+        assert_eq!(write(&low(0), Language::Indonesian).subject, "Kreditmu habis");
+        let near = Notice::KeyNearCap {
+            key_id: Id::random(),
+            key_name: "shop".to_owned(),
+            spent_idr_micro: Micros::rupiah(80_000),
+            cap_idr_micro: Micros::rupiah(100_000),
+            cap_period: CapPeriod::Month,
+        };
+        let near = write(&near, Language::English).html;
+        assert!(near.contains(">Rp\u{a0}20.000</p>") && near.contains("left of its cap of Rp\u{a0}100.000 a month"));
+        assert_eq!(near.matches("class=\"is-left\"").count(), 2);
+        assert!(!write(&Notice::SignupHaveAccount {}, Language::English).html.contains("class=\"amount\""));
     }
 }

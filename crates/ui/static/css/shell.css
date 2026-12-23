@@ -109,3 +109,8 @@ dialog::backdrop { background: #0a1322b0; }
   .top .button { padding-inline: var(--s3); }
   .top .credit .tile-icon { display: none; }
 }
+/* The longest button beside all links still fits the smallest phone. */
+@media (width < 350px) {
+  .places.is-site a { padding-inline: var(--s1); }
+  .top .button { padding-inline: var(--s2); }
+}

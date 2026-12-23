@@ -13,5 +13,23 @@
   "once": "7KQ2MX9VT4BRNW8A3CDE22",
   "now": "2026-12-23T16:54:30+07:00",
   "zone": "Asia/Jakarta"
+ },
+ "side": {
+  "is": "steps",
+  "tile": 1,
+  "steps": [
+   {
+    "words": "Your address",
+    "how": "now"
+   },
+   {
+    "words": "The link",
+    "how": "bare"
+   },
+   {
+    "words": "A new password",
+    "how": "bare"
+   }
+  ]
  }
 }

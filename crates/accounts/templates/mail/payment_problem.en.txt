@@ -2,8 +2,9 @@ Subject: We are checking your payment {{ order_id }}
 
 Your payment {{ order_id }} of {{ (amount_idr * 1000000) | rupiah }} needs a check by our team. No credit has been added so far.
 
-You do not have to pay again. When the check is done, the page of the payment shows the result:
-{{ site }}/app/money/{{ order_id }}
+You do not have to pay again. When the check is done, the page of the payment shows the result.
+
+See the payment: {{ site }}/app/money/{{ order_id }}
 
 If you have a question, write to {{ support }} and give the order number {{ order_id }}.
 
