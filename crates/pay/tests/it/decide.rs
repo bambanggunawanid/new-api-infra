@@ -73,7 +73,7 @@ async fn e23_a_review_is_decided_three_ways() {
         shop.one::<i64>("SELECT count(*) FROM audit_log WHERE action LIKE 'order.%' AND note_id IS NOT NULL").await,
         4
     );
-    assert_eq!(shop.read(verify_audit).await.0, None);
+    assert_eq!(shop.read(|c| verify_audit(c, None)).await.0, None);
     let file = shop.pay.file(closed, &rina.visit).await.unwrap();
     assert_eq!(file.events.last().unwrap().actor, "operator:rina");
     assert!(file.events.last().unwrap().note.contains(WHY) && !file.messages.is_empty());
