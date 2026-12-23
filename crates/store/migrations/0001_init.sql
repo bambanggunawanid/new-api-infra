@@ -305,7 +305,7 @@ CREATE TABLE devices (
     ended_at     INTEGER,
     end_reason   TEXT
 ) STRICT;
-CREATE INDEX devices_user ON devices (user_id) WHERE ended_at IS NULL;
+CREATE INDEX devices_user ON devices (user_id);     -- also ended ones: they are listed for 90 days
 
 CREATE TABLE personal_tokens (
     id           INTEGER PRIMARY KEY,
@@ -322,7 +322,7 @@ CREATE TABLE personal_tokens (
     last_used_at INTEGER,
     ended_at     INTEGER
 ) STRICT;
-CREATE INDEX personal_tokens_user ON personal_tokens (user_id) WHERE ended_at IS NULL;
+CREATE INDEX personal_tokens_user ON personal_tokens (user_id);
 
 -- ── Telegram ─────────────────────────────────────────────────────────────────────────────────────────
 

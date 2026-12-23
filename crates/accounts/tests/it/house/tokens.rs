@@ -1,7 +1,7 @@
 //! What a token can do (35-security.md 5): it never widens spending.
 
-use blance_accounts::house::KeyError;
-use blance_accounts::house::programs::NewToken;
+use blance_accounts::KeyError;
+use blance_accounts::programs::NewToken;
 use blance_common::{Ms, Network, wib};
 use blance_money::{Micros, Usage};
 use blance_shapes::{CapPeriod, KeyChange, KeyState, KeySwitch, Notice, Scope};

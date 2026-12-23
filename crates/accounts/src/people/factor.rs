@@ -42,10 +42,7 @@ pub(crate) fn is_on(c: &Conn, subject: Subject, id: i64) -> Result<bool, StoreEr
     Ok(c.prepare_cached(sql)?.query_row((subject, id), |r| r.get(0))?)
 }
 
-/// Checks a code of the app or a recovery code, and uses it up. Two forms with the same code at the same time: one wins.
-///
-/// `from` names a browser that is known or signed in. It has an hourly count of its own, so that strangers who know the
-/// password cannot use up the tries of the owner. The count of a hundred in a row is one for all.
+/// Checks a code of the app or a recovery code, and uses it up; `from` as in [`check_app`].
 pub(crate) fn check(
     tx: &Tx,
     subject: Subject,
@@ -53,13 +50,25 @@ pub(crate) fn check(
     typed: &str,
     from: Option<&str>,
 ) -> Result<Checked, StoreError> {
-    if let Some(code) = read_recovery_code(typed) {
-        return Ok(if use_recovery_code(tx, subject, id, &code)? {
-            Checked::Right(SignInMethod::PasswordRecovery)
-        } else {
-            Checked::Wrong { this_hour: 0 }
-        });
-    }
+    let Some(code) = read_recovery_code(typed) else { return check_app(tx, subject, id, typed, from) };
+    Ok(if use_recovery_code(tx, subject, id, &code)? {
+        Checked::Right(SignInMethod::PasswordRecovery)
+    } else {
+        Checked::Wrong { this_hour: 0 }
+    })
+}
+
+/// Checks a code of the app and uses it up. Two forms with the same code at the same time: one wins.
+///
+/// `from` names a browser that is known or signed in. It has an hourly count of its own, so that strangers who know the
+/// password cannot use up the tries of the owner. The count of a hundred in a row is one for all.
+pub(crate) fn check_app(
+    tx: &Tx,
+    subject: Subject,
+    id: i64,
+    typed: &str,
+    from: Option<&str>,
+) -> Result<Checked, StoreError> {
     let hour = format!("{}{}", hour_bucket(subject, id), from.unwrap_or_default());
     let row = format!("code:{subject}:{id}:row");
     let is_blocked = |bucket: &str| Ok::<_, StoreError>(throttles::get(tx, bucket)?.and_then(|t| t.wait(tx.now())));
@@ -171,13 +180,23 @@ pub(crate) fn make_recovery_codes(tx: &Tx, subject: Subject, id: i64) -> Result<
 #[derive(Clone, Debug)]
 pub struct RecoveryCodes(pub Vec<Secret<String>>);
 
-/// What a customer needs to add the account to an app.
+/// What a person needs to add the account to an app.
 #[derive(Clone, Debug)]
 pub struct CodeSetup {
     /// To type by hand: groups of four letters.
     pub secret: Secret<String>,
     /// The content of the QR code.
     pub address: Secret<String>,
+}
+
+impl CodeSetup {
+    /// `issuer` and `name` are what the app shows.
+    pub(crate) fn new(secret: &Secret<Vec<u8>>, issuer: &str, name: &str) -> Self {
+        Self {
+            secret: Secret::new(totp::secret_text(secret.expose())),
+            address: Secret::new(totp::address(secret.expose(), issuer, name)),
+        }
+    }
 }
 
 /// Why the second factor was not changed.
@@ -225,20 +244,14 @@ impl Accounts {
     pub async fn start_codes(&self, visit: &Visit) -> Result<CodeSetup, FactorError> {
         self.just_confirmed(visit)?;
         let (user, session) = (visit.customer.user, visit.session.clone());
-        let secret = Secret::new(totp::new_secret().to_vec());
-        let plain = secret.clone();
-        self.store
+        let secret = self
+            .store
             .write(move |tx| {
                 session::must_run(tx, &session)?;
                 if is_on(tx, Subject::User, user.0)? {
                     return Err(FactorError::AlreadyOn);
                 }
-                let place = places::totp_secret(Subject::User, user.0);
-                tx.prepare_cached(
-                    "INSERT OR REPLACE INTO totp (subject, subject_id, secret_enc, created_at) VALUES ('user', ?1, ?2, ?3)",
-                )?
-                .execute((user, tx.seal(Purpose::Customer, &place, plain.expose())?, tx.now()))?;
-                Ok(())
+                Ok(begin(tx, Subject::User, user.0)?)
             })
             .await?;
         Ok(self.code_setup(&secret, visit))
@@ -248,16 +261,12 @@ impl Accounts {
     pub async fn unfinished_codes(&self, visit: &Visit) -> Result<Option<CodeSetup>, FactorError> {
         self.just_confirmed(visit)?;
         let user = visit.customer.user;
-        let secret = self.store.read(move |c| unfinished(c, user)).await?;
+        let secret = self.store.read(move |c| unfinished(c, Subject::User, user.0)).await?;
         Ok(secret.map(|secret| self.code_setup(&secret, visit)))
     }
 
     fn code_setup(&self, secret: &Secret<Vec<u8>>, visit: &Visit) -> CodeSetup {
-        let brand = &self.store.settings().brand.name;
-        CodeSetup {
-            secret: Secret::new(totp::secret_text(secret.expose())),
-            address: Secret::new(totp::address(secret.expose(), brand, &visit.customer.username)),
-        }
+        CodeSetup::new(secret, &self.store.settings().brand.name, &visit.customer.username)
     }
 
     /// Turns the second factor on with the first code from the app. All other browsers are signed out.
@@ -267,14 +276,7 @@ impl Accounts {
         self.store
             .write(move |tx| {
                 let user = visit.customer.user;
-                let secret = unfinished(tx, user)?.ok_or(FactorError::NotOn)?;
-                let step = totp::matching_step(secret.expose(), typed.expose(), tx.now(), 0);
-                let step = step.ok_or(FactorError::WrongCode)?;
-                tx.prepare_cached(
-                    "UPDATE totp SET confirmed_at = ?2, last_step = ?3 WHERE subject = 'user' AND subject_id = ?1",
-                )?
-                .execute((user, tx.now(), step))?;
-                let codes = make_recovery_codes(tx, Subject::User, user.0)?;
+                let codes = finish(tx, Subject::User, user.0, typed.expose())?;
                 let set_cookies = tell_and_renew(tx, &visit, kind::TOTP_ON, &Notice::TotpOn { at: tx.now() })?;
                 Ok(Renewed { value: codes, set_cookies })
             })
@@ -313,21 +315,41 @@ impl Accounts {
     }
 }
 
-fn unfinished(c: &Conn, user: UserId) -> Result<Option<Secret<Vec<u8>>>, StoreError> {
-    let sql = "SELECT secret_enc FROM totp WHERE subject = 'user' AND subject_id = ?1 AND confirmed_at IS NULL";
-    let sealed: Option<Vec<u8>> = c.prepare_cached(sql)?.query_row([user], |r| r.get(0)).optional()?;
-    let place = places::totp_secret(Subject::User, user.0);
+/// Makes a new secret for an app. It counts only after [`finish`].
+pub(crate) fn begin(tx: &Tx, subject: Subject, id: i64) -> Result<Secret<Vec<u8>>, StoreError> {
+    let secret = Secret::new(totp::new_secret().to_vec());
+    let sealed = tx.seal(Purpose::Customer, &places::totp_secret(subject, id), secret.expose())?;
+    tx.prepare_cached(
+        "INSERT OR REPLACE INTO totp (subject, subject_id, secret_enc, created_at) VALUES (?1, ?2, ?3, ?4)",
+    )?
+    .execute((subject, id, sealed, tx.now()))?;
+    Ok(secret)
+}
+
+/// The first right code turns the second factor on and gives the recovery codes.
+pub(crate) fn finish(tx: &Tx, subject: Subject, id: i64, typed: &str) -> Result<RecoveryCodes, FactorError> {
+    let secret = unfinished(tx, subject, id)?.ok_or(FactorError::NotOn)?;
+    let step = totp::matching_step(secret.expose(), typed, tx.now(), 0).ok_or(FactorError::WrongCode)?;
+    tx.prepare_cached("UPDATE totp SET confirmed_at = ?3, last_step = ?4 WHERE subject = ?1 AND subject_id = ?2")?
+        .execute((subject, id, tx.now(), step))?;
+    Ok(make_recovery_codes(tx, subject, id)?)
+}
+
+/// The secret that was made and not confirmed yet.
+pub(crate) fn unfinished(c: &Conn, subject: Subject, id: i64) -> Result<Option<Secret<Vec<u8>>>, StoreError> {
+    let sql = "SELECT secret_enc FROM totp WHERE subject = ?1 AND subject_id = ?2 AND confirmed_at IS NULL";
+    let sealed: Option<Vec<u8>> = c.prepare_cached(sql)?.query_row((subject, id), |r| r.get(0)).optional()?;
+    let place = places::totp_secret(subject, id);
     sealed.map(|sealed| c.open_sealed(Purpose::Customer, &place, &sealed)).transpose()
 }
 
-/// Removes the second factor with its recovery codes. `false`: there was none.
+/// Removes the second factor with its recovery codes, also one that is not finished. `false`: none was on.
 pub(crate) fn remove(tx: &Tx, subject: Subject, id: i64) -> Result<bool, StoreError> {
-    let gone = tx
-        .prepare_cached("DELETE FROM totp WHERE subject = ?1 AND subject_id = ?2 AND confirmed_at IS NOT NULL")?
-        .execute((subject, id))?;
+    let was_on = is_on(tx, subject, id)?;
+    tx.prepare_cached("DELETE FROM totp WHERE subject = ?1 AND subject_id = ?2")?.execute((subject, id))?;
     tx.prepare_cached("DELETE FROM recovery_codes WHERE subject = ?1 AND subject_id = ?2")?.execute((subject, id))?;
     throttles::clear(tx, &format!("code:{subject}:{id}:"))?;
-    Ok(gone == 1)
+    Ok(was_on)
 }
 
 /// Event, mail, the end of all other sessions, and a new secret for this one.

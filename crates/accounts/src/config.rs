@@ -5,15 +5,22 @@ use blance_common::{Env, Origin, Problem, Reader, Secret};
 use lettre::message::Mailbox;
 use url::{Host, Url};
 
-use super::{breach, outgoing, turnstile};
+use crate::outgoing;
+use crate::people::{breach, turnstile};
 
-/// Settings of this half: the site's address, mail, checks of new passwords and visitors.
+/// Settings: the addresses of our doors, the rules of the operators' network, mail, checks of new passwords and visitors.
 #[derive(Clone, Debug)]
 pub struct Config {
-    /// `SITE_URL`: every link in a mail begins with it, and forms are accepted only from there.
+    /// `SITE_URL`: pages for customers. Every link that leaves the house begins with it, never with a request's `Host`, and
+    /// forms are accepted only from there.
     pub site: Origin,
-    /// `OPS_URL`: for links in mails to operators.
-    pub ops: Option<Origin>,
+    /// `API_URL`: told to programs that sign in.
+    pub api: Origin,
+    /// `OPS_URL`: the operators' door.
+    pub ops: Origin,
+    /// `OPS_ALLOW_TAGGED_DEVICES`: an operator whose tailnet login is fixed may also come from a device that has a tag
+    /// instead of a login.
+    pub allow_tagged: bool,
     pub mail: MailWay,
     /// `OPS_EMAIL`, when no bot tells the operators: their notices go there.
     pub ops_email: Option<Mailbox>,
@@ -22,14 +29,16 @@ pub struct Config {
     pub breach_list: Option<String>,
     /// A wrong password is answered no earlier than this, so that no difference in the work behind it can be measured.
     pub answer_after: Duration,
-    /// Only for builds that test: services may be on this machine, and certificates may be signed by these roots (DER).
+    /// Only for builds that test.
     pub testing: Testing,
 }
 
 /// What a real server never does. [`Config::from_env`] leaves it empty.
 #[derive(Clone, Debug, Default)]
 pub struct Testing {
+    /// Mail servers, checks and model providers may be on this machine, over plain http.
     pub may_be_local: bool,
+    /// Certificates may be signed by these roots (DER).
     pub roots: Vec<Vec<u8>>,
 }
 
@@ -87,11 +96,13 @@ pub struct TurnstileKeys {
 }
 
 impl Config {
-    /// A site without mail and without checks.
-    pub const fn new(site: Origin) -> Self {
+    /// The three doors, without mail and without checks.
+    pub const fn new(site: Origin, api: Origin, ops: Origin) -> Self {
         Self {
             site,
-            ops: None,
+            api,
+            ops,
+            allow_tagged: false,
             mail: MailWay::Off,
             ops_email: None,
             turnstile: None,
@@ -101,7 +112,7 @@ impl Config {
         }
     }
 
-    /// Reads the settings of this half, or says everything that is wrong with them.
+    /// Reads the settings of the server, or says everything that is wrong with them.
     pub fn from_env(env: &Env) -> Result<Self, Vec<Problem>> {
         Self::from_env_with(env, Testing::default())
     }
@@ -110,8 +121,8 @@ impl Config {
     /// and spoken to without encryption.
     pub fn from_env_with(env: &Env, testing: Testing) -> Result<Self, Vec<Problem>> {
         let mut read = env.reader();
-        let site = read.need::<Origin>("SITE_URL");
-        let ops = read.maybe::<Origin>("OPS_URL");
+        let (site, api, ops) = (read.need("SITE_URL"), read.need("API_URL"), read.need("OPS_URL"));
+        let allow_tagged = read.or("OPS_ALLOW_TAGGED_DEVICES", false);
         let mail = mail_way(&mut read, env, testing.may_be_local);
         let ops_email = mailbox(&mut read, "OPS_EMAIL");
         let has_bot = read.maybe::<i64>("TG_OPS_CHAT_ID").is_some();
@@ -131,7 +142,8 @@ impl Config {
                 address: turnstile::ADDRESS.to_owned(),
             });
             let ops_email = ops_email.filter(|_| !has_bot);
-            Some(Self { ops, mail: mail?, ops_email, turnstile, breach_list, testing, ..Self::new(site?) })
+            let doors = Self::new(site?, api?, ops?);
+            Some(Self { allow_tagged, mail: mail?, ops_email, turnstile, breach_list, testing, ..doors })
         })
     }
 
@@ -223,9 +235,14 @@ fn mailbox(read: &mut Reader<'_>, name: &'static str) -> Option<Mailbox> {
 mod tests {
     use super::*;
 
+    const DOORS: [(&str, &str); 3] = [
+        ("SITE_URL", "https://example.com"),
+        ("API_URL", "https://api.example.com"),
+        ("OPS_URL", "https://ops.example.ts.net:8443"),
+    ];
+
     fn read(list: &[(&str, &str)]) -> Result<Config, Vec<String>> {
-        let site = ("SITE_URL", "https://example.com");
-        let env = Env::from_pairs(std::iter::once(site).chain(list.iter().copied()));
+        let env = Env::from_pairs(DOORS.into_iter().chain(list.iter().copied()));
         let config = Config::from_env(&env);
         assert_eq!(env.unused(), Vec::<&str>::new());
         config.map_err(|problems| problems.iter().map(ToString::to_string).collect())
@@ -237,9 +254,16 @@ mod tests {
         assert!(!config.has_mail() && config.turnstile.is_none() && !config.testing.may_be_local);
         assert_eq!(config.breach_list.as_deref(), Some(breach::ADDRESS));
         assert!(read(&[("BREACH_LIST", "off")]).unwrap().breach_list.is_none());
-        assert!(
-            Config::from_env(&Env::from_pairs([("MAIL_MODE", "off")])).unwrap_err()[0].to_string().contains("SITE_URL")
-        );
+    }
+
+    #[test]
+    fn the_three_addresses_are_needed_and_every_missing_one_is_named() {
+        let config = read(&[("OPS_ALLOW_TAGGED_DEVICES", "true")]).unwrap();
+        assert!(config.allow_tagged && !read(&[]).unwrap().allow_tagged);
+        assert_eq!(config.site.at("/app"), "https://example.com/app");
+        let problems = Config::from_env(&Env::from_pairs([("API_URL", "https://api.example.com")])).unwrap_err();
+        let names: Vec<&str> = problems.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["SITE_URL", "OPS_URL"]);
     }
 
     #[test]
@@ -263,6 +287,8 @@ mod tests {
     fn a_test_build_may_talk_to_this_machine() {
         let env = Env::from_pairs([
             ("SITE_URL", "http://localhost:4000"),
+            DOORS[1],
+            DOORS[2],
             ("MAIL_MODE", "smtp"),
             ("MAIL_FROM", "a@example.com"),
             ("SMTP_HOST", "127.0.0.1"),

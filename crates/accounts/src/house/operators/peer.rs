@@ -3,7 +3,7 @@ use std::net::IpAddr;
 use blance_common::NotOurProxy;
 use http::HeaderMap;
 
-use crate::house::text::one_line;
+use crate::text::one_line;
 
 /// Who knocks at the operators' door, as the proxy inside the private network reports it (accounts.md 7.2).
 #[derive(Clone, Debug, PartialEq, Eq)]

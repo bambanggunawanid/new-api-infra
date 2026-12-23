@@ -7,7 +7,7 @@ use data_encoding::HEXUPPER;
 use sha1::{Digest as _, Sha1};
 
 use super::hashing::Typed;
-use super::outgoing;
+use crate::outgoing;
 
 const PATIENCE: Duration = Duration::from_millis(1_500);
 /// About 1,000 lines of 40 characters, twice over.

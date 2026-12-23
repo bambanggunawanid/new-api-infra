@@ -1,3 +1,5 @@
+use blance_accounts::OpsError;
+use blance_accounts::operators::By;
 use std::collections::BTreeMap;
 use std::io::{Cursor, Read as _};
 
@@ -80,9 +82,12 @@ async fn an_export_holds_everything_of_one_customer_and_nothing_of_another() {
 
     // The same file for an operator who answers a request.
     let ops = shop.db.operator("rina", Role::Staff).await;
-    let theirs = unpack(shop.accounts.export_for(&ops.visit, budi.id).await.unwrap().unwrap()).await;
+    let note = || "answers his letter".to_owned();
+    let theirs = unpack(shop.accounts.export_for(By::host("root"), budi.id, note()).await.unwrap()).await;
     assert_eq!(theirs["requests.csv"], files["requests.csv"]);
-    assert!(shop.accounts.export_for(&ops.visit, blance_common::Id::random()).await.unwrap().is_none());
+    let without = shop.accounts.export_for(By::operator(&ops.visit), budi.id, note()).await.map(drop);
+    assert!(matches!(without, Err(OpsError::CodeNeeded)));
+    assert!(shop.accounts.export_for(By::host("root"), blance_common::Id::random(), note()).await.is_err());
 }
 
 #[tokio::test]

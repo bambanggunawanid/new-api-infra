@@ -157,8 +157,7 @@ async fn links_and_waiting_steps_outlive_a_change_of_our_keys() {
         shop.sign_in(&mut browser, "dewi", PASSWORD).await.unwrap();
         turn_on(&shop, &mut browser).await
     };
-    let accounts = shop.accounts.clone();
-    shop.db.write(move |tx| Ok(accounts.begin_code_removal(tx, user, "ayu").unwrap())).await;
+    super::codes::begin_removal(&shop, user).await;
     let mut half = Browser::new("198.51.100.21");
     shop.sign_in(&mut half, "dewi", PASSWORD).await.unwrap();
     let reset_of_dewi = reset_link(&shop, "dewi@example.com").await;
@@ -177,7 +176,7 @@ async fn links_and_waiting_steps_outlive_a_change_of_our_keys() {
 
     // The second mail repeats the link of the first one, and it works.
     shop.db.clock.advance(minutes(48 * 60));
-    let job = shop.accounts.people_jobs().into_iter().find(|job| job.name == "lost_codes").unwrap();
+    let job = shop.accounts.jobs().into_iter().find(|job| job.name == "lost_codes").unwrap();
     (job.run)(shop.db.store.now()).await.unwrap();
     shop.settle().await;
     let mails = shop.smtp.mails_to("dewi@example.com");

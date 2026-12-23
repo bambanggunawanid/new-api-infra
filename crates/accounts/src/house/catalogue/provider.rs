@@ -165,7 +165,7 @@ impl Accounts {
         new: NewProvider,
         keys: Vec<NewProviderKey>,
     ) -> Result<ProviderId, OpsError> {
-        let loopback = self.house.config.loopback_providers;
+        let loopback = self.config.testing.may_be_local;
         self.act(by, move |tx, acting| {
             acting.owner()?;
             let mut wrong = Vec::new();
@@ -278,7 +278,7 @@ impl Accounts {
         base_url: String,
         key: NewProviderKey,
     ) -> Result<bool, OpsError> {
-        let loopback = self.house.config.loopback_providers;
+        let loopback = self.config.testing.may_be_local;
         self.act(by, move |tx, acting| {
             acting.owner()?;
             let row = Row::find(tx, id)?.seen(seen)?;

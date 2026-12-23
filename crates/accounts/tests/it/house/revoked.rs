@@ -3,8 +3,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use blance_accounts::house::KeyError;
-use blance_accounts::house::programs::{Allow, NewToken, TokenForm};
+use blance_accounts::KeyError;
+use blance_accounts::programs::{Allow, NewToken, TokenForm};
 use blance_common::{Id, KeyId, Network};
 use blance_money::Micros;
 use blance_shapes::{CapPeriod, KeyChange, KeyState, KeySwitch, Notice, Scope};
@@ -14,7 +14,7 @@ use super::common::{Shop, hours, minutes, network};
 use super::market::{grant, made, market, new_token, wish};
 
 async fn run(shop: &Shop, name: &str) {
-    let job = shop.accounts.house_jobs().into_iter().find(|job| job.name == name).unwrap();
+    let job = shop.accounts.jobs().into_iter().find(|job| job.name == name).unwrap();
     (job.run)(shop.db.store.now()).await.unwrap();
 }
 
@@ -119,46 +119,78 @@ async fn a_page_whose_session_has_ended_opens_nothing() {
     }
 }
 
-/// Keys go with the token that made them also when its time is over; otherwise one would go on for ever, and nobody could
-/// see where it comes from.
+/// What ends by time is the token. Nobody has asked for it, so nobody's program stops overnight.
 #[tokio::test]
-async fn security_5_keys_stop_when_the_time_of_their_token_is_over_and_the_customer_is_told_before() {
+async fn security_5_keys_go_on_when_the_time_of_their_token_is_over_until_the_customer_stops_them() {
     let (shop, budi, visit, _) = market().await;
     let token = grant(&shop, &visit, new_token(100_000)).await;
     let key = made(&shop, &budi, &token, wish("ci", 50_000, CapPeriod::Month)).await;
-    let short = grant(&shop, &visit, NewToken { name: "short".to_owned(), days: 7, ..new_token(1_000) }).await;
-    made(&shop, &budi, &short, wish("for a week", 1_000, CapPeriod::Month)).await;
-    let told = |notice: Option<Notice>| match notice {
-        Some(Notice::KeysChanged { events }) => {
-            events.into_iter().map(|e| (e.key_name, e.what, e.by.unwrap())).collect()
-        }
-        other => panic!("{other:?}"),
-    };
-    let line = |key: &str, what: &str, by: &str| (key.to_owned(), what.to_owned(), by.to_owned());
+    grant(&shop, &visit, NewToken { name: "short".to_owned(), days: 7, ..new_token(1_000) }).await;
     let quiet = async || {
         run(&shop, "programs_end").await;
-        run(&shop, "key_mails").await;
-        shop.mails().await
+        run(&shop, "programs_end").await;
+        let mails = shop.mails().await;
+        assert!(mails.iter().all(|mail| !matches!(mail, Notice::KeyBlocked { .. })));
+        mails.into_iter().filter(|mail| !matches!(mail, Notice::KeysChanged { .. })).collect::<Vec<_>>()
     };
-    quiet().await;
+    assert_eq!(quiet().await, []);
     shop.db.later(hours(24 * 7));
-    let events: Vec<_> = told(quiet().await.pop());
-    assert_eq!(events, [line("for a week", "stopped", "short")], "nobody warns of a week that was chosen");
+    let ended = |name: &str, keys| Notice::ProgramEnded { name: name.to_owned(), is_device: false, keys };
+    assert_eq!(quiet().await, [ended("short", 0)], "nobody warns of a week that was chosen");
     shop.db.later(hours(24 * 76));
-    let events: Vec<_> = told(quiet().await.pop());
-    assert_eq!(events, [line("ci", "stops within 7 days", "deploy")]);
+    let on = shop.db.store.now().plus(hours(24 * 7));
+    let soon = Notice::ProgramEndsSoon { name: "deploy".to_owned(), is_device: false, on, keys: 1 };
+    assert_eq!(quiet().await, [soon]);
     shop.db.later(hours(24));
-    assert!(quiet().await.is_empty(), "once");
-    assert_eq!(state(&shop, key.row).await, KeyState::Unused);
+    assert_eq!(quiet().await, [], "once");
+    let list = shop.accounts.tokens(&visit.customer).await.unwrap();
+    assert_eq!(
+        list.iter().map(|t| (t.name.as_str(), t.ended.is_some())).collect::<Vec<_>>(),
+        [("deploy", false), ("short", true)]
+    );
     shop.db.later(hours(24 * 6));
-    let events: Vec<_> = told(quiet().await.pop());
-    assert_eq!(events, [line("ci", "stopped", "deploy")]);
+    // Between the end and the next minute the list says it already, and the token opens nothing.
+    let list = shop.accounts.tokens(&visit.customer).await.unwrap();
+    assert!(list[0].name == "deploy" && list[0].ended.unwrap().by_time);
+    assert!(matches!(shop.accounts.pause_key(&token, key.id, false).await, Err(KeyError::SignedOut)));
+    assert_eq!(quiet().await, [ended("deploy", 1)]);
+    assert_eq!(state(&shop, key.row).await, KeyState::Unused, "the key goes on");
+
+    let list = shop.accounts.tokens(&visit.customer).await.unwrap();
+    assert_eq!((list[0].keys.len(), list[0].keys[0].name.as_str(), list[0].keys[0].is_own), (1, "ci", false));
+    let maker = shop.db.read(move |c| facts::key(c, key.row)).await.made_by.unwrap();
+    assert_eq!((maker.id, maker.name.as_deref()), (list[0].id.to_string(), Some("deploy")));
+    // The one button.
+    let (dewi, _) = shop.buyer("dewi").await;
+    let stranger = shop.accounts.stop_token_keys(&shop.visit(&dewi), list[0].id).await;
+    assert!(matches!(stranger, Err(KeyError::NotFound)));
+    let visit = shop.visit(&budi);
+    assert_eq!(shop.accounts.stop_token_keys(&visit, list[0].id).await.unwrap(), 1);
+    assert_eq!(shop.accounts.stop_token_keys(&visit, list[0].id).await.unwrap(), 0);
     assert_eq!(state(&shop, key.row).await, KeyState::Paused);
-    // The customer can let it go on, and then it does.
+    // And the customer can let it go on.
     let version = shop.db.read(move |c| facts::key(c, key.row)).await.version;
-    shop.accounts.update_key(&shop.visit(&budi), key.id, working(version)).await.unwrap();
-    assert!(quiet().await.iter().all(|notice| matches!(notice, Notice::KeysChanged { .. })));
+    shop.accounts.update_key(&visit, key.id, working(version)).await.unwrap();
     assert_eq!(state(&shop, key.row).await, KeyState::Unused);
+    shop.db.later(hours(24 * 90));
+    assert!(shop.accounts.tokens(&visit.customer).await.unwrap().is_empty(), "listed for 90 days");
+}
+
+/// A key of a token that ended by time goes on, but not when the account is in doubt.
+#[tokio::test]
+async fn a_new_password_after_a_theft_also_stops_the_keys_of_tokens_that_ended_before() {
+    let (shop, budi, visit, _) = market().await;
+    let token = grant(&shop, &visit, NewToken { days: 1, ..new_token(100_000) }).await;
+    let key = made(&shop, &budi, &token, wish("ci", 50_000, CapPeriod::Month)).await;
+    let own = shop.db.key(&budi).await;
+    shop.db.later(hours(24));
+    run(&shop, "programs_end").await;
+    let visit = shop.visit(&budi);
+    let boss = shop.boss("ayu", blance_accounts::Role::Owner).await;
+    assert_eq!(state(&shop, key.row).await, KeyState::Unused);
+    shop.accounts.close_customer(shop.with_code(&boss), budi.id, true, "asked by mail".to_owned()).await.unwrap();
+    assert_eq!((state(&shop, key.row).await, state(&shop, own.row).await), (KeyState::Paused, KeyState::Unused));
+    assert!(shop.accounts.tokens(&visit.customer).await.unwrap()[0].ended.unwrap().by_time);
 }
 
 fn allow(rupiah: i64) -> Allow {
@@ -195,7 +227,8 @@ async fn an_allowed_program_can_be_sent_away_before_and_after_it_has_come() {
         assert!(shop.accounts.waiting_programs(&visit.customer).await.unwrap().is_empty());
         shop.db.later(Duration::from_secs(5));
         assert!(shop.accounts.exchange(form).await.is_err());
-        assert!(shop.accounts.devices(&visit.customer).await.unwrap().is_empty());
+        let devices = shop.accounts.devices(&visit.customer).await.unwrap();
+        assert!(devices.iter().all(|device| device.ended.is_some_and(|ended| !ended.by_time)));
         if let Some(answer) = answer {
             let from = Network::local();
             assert!(shop.accounts.token(&answer.access_token, Scope::AccountRead, &from).await.is_err());
@@ -234,15 +267,20 @@ async fn clients_7_3_a_device_whose_own_key_is_used_is_not_idle() {
     shop.db.request(&key, &model, 1).await;
     shop.db.later(hours(24 * 80));
     run(&shop, "programs_end").await;
-    assert_eq!(shop.accounts.devices(&visit.customer).await.unwrap().len(), 1);
+    let is_live = async || shop.accounts.devices(&visit.customer).await.unwrap()[0].ended.is_none();
+    assert!(is_live().await);
     assert!(shop.accounts.token(&answer.access_token, Scope::AccountRead, &from).await.is_ok());
-    shop.accounts.write_last_used().await.unwrap();
+    assert!(shop.accounts.finish(minutes(1)).await);
     shop.db.later(hours(24 * 90) - minutes(1));
     run(&shop, "programs_end").await;
-    assert_eq!(shop.accounts.devices(&visit.customer).await.unwrap().len(), 1, "the token counts as well");
+    assert!(is_live().await, "the token counts as well");
     shop.db.later(hours(24 * 90));
     run(&shop, "programs_end").await;
     assert_eq!(shop.db.one::<String>("SELECT state FROM api_keys").await, "deleted");
     let ended = shop.db.one::<String>("SELECT end_reason FROM devices").await;
     assert_eq!(ended, "expired");
+    assert!(!is_live().await);
+    assert!(
+        shop.mails().await.iter().any(|mail| matches!(mail, Notice::ProgramEnded { is_device: true, keys: 0, .. }))
+    );
 }

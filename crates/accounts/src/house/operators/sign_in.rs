@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use blance_common::{OperatorId, Secret, random_base62};
+use blance_common::{OperatorId, Secret};
 use blance_shapes::Notice;
-use blance_store::names::OperatorState;
+use blance_store::names::{OperatorState, SignInMethod, Subject};
 use blance_store::outbox::{self, To};
 use blance_store::throttles::{self, Rule};
 use blance_store::{Conn, StoreError, Tx, places};
@@ -13,9 +13,14 @@ use http::HeaderMap;
 use rusqlite::OptionalExtension as _;
 
 use super::act::{Acting, Told};
-use super::totp::{self, Typed};
-use super::{OPS_COOKIE, OpsPeer, PRE_COOKIE, session};
+use super::{OpsPeer, session};
 use crate::house::OpsError;
+use crate::people::cookie::{self, SetCookie};
+use crate::people::factor::{self, Checked};
+use crate::people::hashing::{Line, Typed, Verdict};
+use crate::people::lookup::For;
+use crate::people::session::read_secret;
+use crate::people::stranger;
 use crate::{Accounts, Actor, Entry, Operator, OpsVisit, audit};
 
 /// 5 wrong passwords for one name in a quarter of an hour, then a quarter of an hour of waiting.
@@ -45,52 +50,41 @@ pub enum OpsSignIn {
 /// A new session.
 #[derive(Clone, Debug)]
 pub struct SignedIn {
-    /// The `Set-Cookie` value.
-    pub cookie: Secret<String>,
+    /// The answer must set these.
+    pub set_cookies: Vec<SetCookie>,
     /// Set when a recovery code was used: how many are left.
     pub recovery_left: Option<u32>,
 }
 
 impl Ticket {
     pub(super) fn make(tx: &Tx, operator: OperatorId, life: Duration) -> Result<Self, StoreError> {
-        let secret = Secret::new(random_base62(43));
+        let secret = stranger::new_secret();
         tx.prepare_cached(
             "INSERT INTO sign_in_challenges (secret_hash, subject, subject_id, created_at, expires_at)
              VALUES (?1, 'operator', ?2, ?3, ?4)",
         )?
-        .execute((
-            tx.vault().mac(Domain::OneTimeCode, hashed(&secret).as_bytes()),
-            operator,
-            tx.now(),
-            tx.now().plus(life),
-        ))?;
+        .execute((For::Ticket.hash(tx, &secret), operator, tx.now(), tx.now().plus(life)))?;
         Ok(Self(secret))
     }
 
-    /// The `Set-Cookie` value that keeps it in the browser.
-    pub fn cookie(&self) -> String {
-        let seconds = SETUP_LIFE.as_secs();
-        format!("{PRE_COOKIE}={}; Path=/; Max-Age={seconds}; Secure; HttpOnly; SameSite=Strict", self.0.expose())
+    /// Keeps it in the browser: the answer must set this.
+    pub fn set_cookie(&self) -> SetCookie {
+        cookie::set_strict(cookie::STRANGER, self.0.expose(), Some(SETUP_LIFE))
     }
 
     /// The ticket in a request.
     pub fn read(headers: &HeaderMap) -> Option<Self> {
-        session::cookie(headers, PRE_COOKIE).map(Self)
+        cookie::read(headers, cookie::STRANGER).and_then(read_secret).map(Self)
     }
 
     /// Whose ticket it is, while it is good.
     pub(super) fn operator(&self, c: &Conn) -> Result<Option<OperatorId>, StoreError> {
-        for hash in c.vault().macs(Domain::OneTimeCode, hashed(&self.0).as_bytes()) {
-            // An open invitation means that somebody else is to set the password first.
-            let sql = "SELECT s.subject_id FROM sign_in_challenges s JOIN operators o ON o.id = s.subject_id
-                       WHERE s.secret_hash = ?1 AND s.subject = 'operator' AND s.expires_at > ?2 AND s.tries < ?3
-                       AND o.state <> 'off' AND o.password_enc IS NOT NULL AND o.invite_hash IS NULL";
-            let found = c.prepare_cached(sql)?.query_row((hash, c.now(), TRIES), |r| r.get(0)).optional()?;
-            if found.is_some() {
-                return Ok(found);
-            }
-        }
-        Ok(None)
+        // An open invitation means that somebody else is to set the password first.
+        let sql = "SELECT s.subject_id FROM sign_in_challenges s JOIN operators o ON o.id = s.subject_id
+                   WHERE s.secret_hash = ?1 AND s.subject = 'operator' AND s.expires_at > ?2 AND s.tries < ?3
+                   AND o.state <> 'off' AND o.password_enc IS NOT NULL AND o.invite_hash IS NULL";
+        let mut statement = c.prepare_cached(sql)?;
+        For::Ticket.find(c, &self.0, |hash| Ok(statement.query_row((hash, c.now(), TRIES), |r| r.get(0)).optional()?))
     }
 
     pub(super) fn count_wrong(&self, tx: &Tx) -> Result<(), StoreError> {
@@ -102,15 +96,10 @@ impl Ticket {
     }
 
     fn each(&self, tx: &Tx, sql: &str) -> Result<(), StoreError> {
-        for hash in tx.vault().macs(Domain::OneTimeCode, hashed(&self.0).as_bytes()) {
-            tx.prepare_cached(sql)?.execute([hash])?;
-        }
+        let mut statement = tx.prepare_cached(sql)?;
+        For::Ticket.find(tx, &self.0, |hash| Ok((statement.execute([hash])? > 0).then_some(())))?;
         Ok(())
     }
-}
-
-fn hashed(ticket: &Secret<String>) -> String {
-    format!("operator-ticket|{}", ticket.expose())
 }
 
 /// What the table says about a name.
@@ -143,10 +132,11 @@ impl Accounts {
         if let Some(wait) = wait {
             return Ok(OpsSignIn::Wait(wait));
         }
-        let stored = known.as_ref().and_then(|k| k.password.clone()).filter(|_| password.expose().len() <= 1_024);
-        let is_right = self.house.hashing.is_right(password, stored).await?;
-        let known = known.filter(|k| is_right && k.state != OperatorState::Off);
-        let (peer, allow_tagged) = (peer.clone(), self.house.config.allow_tagged);
+        let stored = known.as_ref().and_then(|k| k.password.clone());
+        let typed = Typed::new(password.expose());
+        let verdict = self.people.hashing.check(Line::Operators, stored, typed).await?;
+        let known = known.filter(|k| verdict != Verdict::Wrong && k.state != OperatorState::Off);
+        let (peer, allow_tagged) = (peer.clone(), self.config.allow_tagged);
         self.store()
             .write(move |tx| {
                 let Some(known) = known else {
@@ -161,7 +151,7 @@ impl Accounts {
                     audit(tx, &entry)?;
                     return Ok(Err(OpsError::refused("This device belongs to another user of the private network.")));
                 }
-                Ok(Ok(if totp::is_set_up(tx, known.row)? {
+                Ok(Ok(if factor::is_on(tx, Subject::Operator, known.row.0)? {
                     OpsSignIn::Code(Ticket::make(tx, known.row, TICKET_LIFE)?)
                 } else {
                     OpsSignIn::SetUp(Ticket::make(tx, known.row, SETUP_LIFE)?)
@@ -178,18 +168,18 @@ impl Accounts {
             .write(move |tx| {
                 let Some(row) = ticket.operator(tx)? else { return Ok(Err(OpsError::SignedOut)) };
                 let Some(operator) = Operator::load(tx, row)? else { return Ok(Err(OpsError::SignedOut)) };
-                let is_recovery = code.expose().chars().filter(char::is_ascii_alphanumeric).count() == 12;
-                let left = if is_recovery { totp::check_recovery(tx, row, code.expose())? } else { None };
-                if left.is_none() {
-                    match totp::check(tx, row, code.expose())? {
-                        Typed::Right => {}
-                        Typed::Wait(wait) => return Ok(Err(OpsError::Wait(wait))),
-                        Typed::Wrong | Typed::NotSetUp => {
-                            ticket.count_wrong(tx)?;
-                            return Ok(Err(OpsError::WrongCode));
-                        }
+                let left = match factor::check(tx, Subject::Operator, row.0, code.expose(), None)? {
+                    Checked::Right(SignInMethod::PasswordRecovery) => {
+                        Some(factor::recovery_codes_left(tx, Subject::Operator, row.0)?)
                     }
-                }
+                    Checked::Right(_) => None,
+                    Checked::Wait(wait) => return Ok(Err(OpsError::Wait(wait))),
+                    Checked::OnlyRecovery => return Ok(Err(OpsError::OnlyRecovery)),
+                    Checked::Wrong { .. } => {
+                        ticket.count_wrong(tx)?;
+                        return Ok(Err(OpsError::WrongCode));
+                    }
+                };
                 ticket.forget(tx)?;
                 let (visit, signed_in) = open_session(tx, operator, &peer)?;
                 let name = visit.operator.name.clone();
@@ -204,7 +194,7 @@ impl Accounts {
 
     /// Names are hashed, because also names that do not exist get a bucket.
     fn name_bucket(&self, name: &str) -> String {
-        let hash = self.store().vault().mac(Domain::OneTimeCode, format!("operator-name|{name}").as_bytes());
+        let hash = self.store().vault().mac(Domain::TypedName, format!("operator|{name}").as_bytes());
         format!("ops-name:{}", data_encoding::HEXLOWER.encode(&hash[..16]))
     }
 }
@@ -238,13 +228,13 @@ pub(super) fn is_own_device(fixed: Option<&str>, peer: &OpsPeer, allow_tagged: b
 
 /// Opens a session and tells the operators about it.
 pub(super) fn open_session(tx: &Tx, operator: Operator, peer: &OpsPeer) -> Result<(OpsVisit, SignedIn), StoreError> {
-    let (visit, value) = session::open(tx, operator, peer)?;
+    let (visit, cookie) = session::open(tx, operator, peer)?;
     tx.prepare_cached("UPDATE operators SET last_sign_in_at = ?2 WHERE id = ?1")?
         .execute((visit.operator.row, tx.now()))?;
     let place = peer.login.as_ref().map_or_else(|| peer.ip.clone(), |login| format!("{} ({login})", peer.ip));
     let notice = Notice::OperatorSignedIn { name: visit.operator.name.clone(), place };
     outbox::push(tx, To::Operators, &notice, &format!("operator:{}", visit.session.as_str()))?;
-    Ok((visit, SignedIn { cookie: Secret::new(session::set_cookie(OPS_COOKIE, &value)), recovery_left: None }))
+    Ok((visit, SignedIn { set_cookies: vec![cookie, cookie::clear(cookie::STRANGER)], recovery_left: None }))
 }
 
 #[cfg(test)]

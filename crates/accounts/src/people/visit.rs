@@ -93,7 +93,7 @@ impl Accounts {
 
     /// The public key for the bot check on the pages for sign-up, reset and, when asked, sign-in. `None`: there is no check.
     pub fn bot_check_key(&self) -> Option<&str> {
-        self.people.config.turnstile.as_ref().map(|keys| keys.site_key.as_str())
+        self.config.turnstile.as_ref().map(|keys| keys.site_key.as_str())
     }
 
     /// The value of the hidden field `_csrf` on every page of a signed-in customer.
@@ -103,7 +103,7 @@ impl Accounts {
 
     /// Checks a form of a signed-in customer: where it comes from, its token, and that forms do not come in masses.
     pub fn check_form(&self, visit: &Visit, headers: &HeaderMap, token: &str) -> Result<(), FormError> {
-        forms::check_source(headers, &self.people.config.site)?;
+        forms::check_source(headers, &self.config.site)?;
         forms::check_token(&self.store.vault(), &visit.session.0, token)?;
         let bucket = format!("forms:{}", visit.session.0);
         if self.people.throttles.count(&bucket, throttle::FORMS, self.store.now()).fails > throttle::FORMS.most {
@@ -119,7 +119,7 @@ impl Accounts {
 
     /// Checks a form of a visitor, for example of the sign-in page.
     pub fn check_stranger_form(&self, headers: &HeaderMap, token: &str) -> Result<Stranger, FormError> {
-        forms::check_source(headers, &self.people.config.site)?;
+        forms::check_source(headers, &self.config.site)?;
         let stranger = Stranger::read(headers);
         forms::check_token(&self.store.vault(), &stranger.owner(), token)?;
         Ok(stranger)
@@ -137,7 +137,7 @@ impl Accounts {
     }
 
     /// Writes down when sessions were last used. A job does it once a minute, and the server once more when it stops.
-    pub async fn write_seen(&self) -> Result<(), StoreError> {
+    pub(crate) async fn write_seen(&self) -> Result<(), StoreError> {
         let seen = std::mem::take(&mut *self.people.seen.lock().unwrap_or_else(PoisonError::into_inner));
         let seen: Vec<(String, Ms)> = seen.into_iter().collect();
         for part in seen.chunks(500) {
@@ -183,7 +183,7 @@ fn change(tx: &Tx, secret: &SessionSecret, net: &Network) -> Result<Changed, Sto
         Standing::Reused => {
             session::end(tx, &found.id, EndReason::TokenReuse)?;
             events::event(tx, found.user, kind::SESSION_REUSED, Some(net), &json!({}))?;
-            let notice = Notice::SessionReused { at: tx.now(), place: events::place(net) };
+            let notice = Notice::SessionReused { at: tx.now(), place: events::place(net.ip, net.country) };
             outbox::push(tx, To::Customer(found.user), &notice, &format!("session_reused:{}", found.id))?;
             Changed::Reused
         }

@@ -4,6 +4,7 @@
 use std::fmt;
 
 use blance_common::{Country, Id, Ms, Network, OperatorId, UserId, Usr, Zone};
+pub use blance_store::names::{AccountState, Language, Role, Theme};
 use blance_store::{Conn, StoreError};
 use rusqlite::OptionalExtension as _;
 
@@ -32,106 +33,30 @@ impl Customer {
     /// Reads the customer of a session, a token or a Telegram link that was just checked. It asks nobody whether the caller
     /// may: that is why it stays inside this crate.
     pub(crate) fn load(c: &Conn, user: UserId) -> Result<Option<Self>, StoreError> {
-        let unreadable = |column: &str| StoreError::Unreadable(format!("users.{column}"));
         let mut statement = c.prepare_cached(
             "SELECT public_id, username, display_name, time_zone, language, theme, country, state, internal,
                     email_key IS NOT NULL AND email_verified_at IS NOT NULL
              FROM users WHERE id = ?1",
         )?;
-        let row = statement
-            .query_row([user], |r| {
-                let words: (String, String, String, String) = (r.get(3)?, r.get(4)?, r.get(5)?, r.get(7)?);
-                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(6)?, r.get(8)?, r.get(9)?, words))
-            })
-            .optional()?;
-        let Some((id, username, display_name, country, internal, has_email, (zone, language, theme, state))) = row
-        else {
-            return Ok(None);
+        let read = |r: &rusqlite::Row<'_>| {
+            let customer = Self {
+                user,
+                id: r.get(0)?,
+                username: r.get(1)?,
+                display_name: r.get(2)?,
+                zone: Zone::jakarta(),
+                language: r.get(4)?,
+                theme: r.get(5)?,
+                country: r.get(6)?,
+                state: r.get(7)?,
+                internal: r.get(8)?,
+                has_email: r.get(9)?,
+            };
+            Ok((customer, r.get::<_, String>(3)?))
         };
-        Ok(Some(Self {
-            user,
-            id,
-            username,
-            display_name,
-            has_email,
-            zone: Zone::parse(&zone).map_err(|_| unreadable("time_zone"))?,
-            language: Language::parse(&language).ok_or_else(|| unreadable("language"))?,
-            theme: Theme::parse(&theme).ok_or_else(|| unreadable("theme"))?,
-            country,
-            state: AccountState::parse(&state).ok_or_else(|| unreadable("state"))?,
-            internal,
-        }))
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Language {
-    #[default]
-    English,
-    Indonesian,
-}
-
-impl Language {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::English => "en",
-            Self::Indonesian => "id",
-        }
-    }
-
-    pub fn parse(text: &str) -> Option<Self> {
-        match text {
-            "en" => Some(Self::English),
-            "id" => Some(Self::Indonesian),
-            _ => None,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Theme {
-    #[default]
-    System,
-    Light,
-    Dark,
-}
-
-impl Theme {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::System => "system",
-            Self::Light => "light",
-            Self::Dark => "dark",
-        }
-    }
-
-    pub fn parse(text: &str) -> Option<Self> {
-        [Self::System, Self::Light, Self::Dark].into_iter().find(|t| t.as_str() == text)
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AccountState {
-    Active,
-    /// Stopped by an operator: may look, may not spend.
-    Frozen,
-    /// Will be erased after a waiting time.
-    Closing,
-    Erased,
-}
-
-impl AccountState {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Active => "active",
-            Self::Frozen => "frozen",
-            Self::Closing => "closing",
-            Self::Erased => "erased",
-        }
-    }
-
-    pub fn parse(text: &str) -> Option<Self> {
-        [Self::Active, Self::Frozen, Self::Closing, Self::Erased].into_iter().find(|s| s.as_str() == text)
+        let Some((customer, zone)) = statement.query_row([user], read).optional()? else { return Ok(None) };
+        let zone = Zone::parse(&zone).map_err(|_| StoreError::Unreadable("users.time_zone".to_owned()))?;
+        Ok(Some(Self { zone, ..customer }))
     }
 }
 
@@ -184,10 +109,7 @@ impl Operator {
     /// Reads an operator whose session was just checked. `None` also for one who was invited only or is switched off.
     pub(crate) fn load(c: &Conn, row: OperatorId) -> Result<Option<Self>, StoreError> {
         let mut statement = c.prepare_cached("SELECT name, role FROM operators WHERE id = ?1 AND state = 'active'")?;
-        let found: Option<(String, String)> = statement.query_row([row], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
-        let Some((name, role)) = found else { return Ok(None) };
-        let role = Role::parse(&role).ok_or_else(|| StoreError::Unreadable("operators.role".to_owned()))?;
-        Ok(Some(Self { row, name, role }))
+        Ok(statement.query_row([row], |r| Ok(Self { row, name: r.get(0)?, role: r.get(1)? })).optional()?)
     }
 
     /// How the ledger and the audit log name them.
@@ -197,29 +119,6 @@ impl Operator {
 
     pub fn is_owner(&self) -> bool {
         self.role == Role::Owner
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Role {
-    Owner,
-    Staff,
-}
-
-impl Role {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Owner => "owner",
-            Self::Staff => "staff",
-        }
-    }
-
-    pub fn parse(text: &str) -> Option<Self> {
-        match text {
-            "owner" => Some(Self::Owner),
-            "staff" => Some(Self::Staff),
-            _ => None,
-        }
     }
 }
 
@@ -286,15 +185,7 @@ mod tests {
     }
 
     #[test]
-    fn words_of_the_database_read_back() {
-        for state in [AccountState::Active, AccountState::Frozen, AccountState::Closing, AccountState::Erased] {
-            assert_eq!(AccountState::parse(state.as_str()), Some(state));
-        }
-        for theme in [Theme::System, Theme::Light, Theme::Dark] {
-            assert_eq!(Theme::parse(theme.as_str()), Some(theme));
-        }
-        assert_eq!(Language::parse("id"), Some(Language::Indonesian));
-        assert_eq!((Role::parse("owner"), Role::parse("root")), (Some(Role::Owner), None));
+    fn the_ledger_names_an_operator_by_name() {
         let rina = Operator { row: OperatorId(1), name: "rina".to_owned(), role: Role::Staff };
         assert_eq!((rina.actor().as_str(), rina.is_owner()), ("operator:rina", false));
     }

@@ -21,7 +21,7 @@ pub use account::{Balance, DeviceRef, Me, ModelCard, Page, Price, Usage, UsageGr
 pub use codes::Code;
 pub use error::{ApiError, ErrorBody, ErrorDetail};
 pub use floor::{Floor, FloorCredit, FloorDay, FloorKey, FloorSpend};
-pub use keys::{CapPeriod, Key, KeyChange, KeyCreated, KeyKind, KeyState, KeySwitch, NewKey};
+pub use keys::{CapPeriod, Key, KeyChange, KeyCreated, KeyKind, KeyState, KeySwitch, MadeBy, NewKey};
 pub use live::{Live, OrderState};
 pub use notice::{KeyEvent, Notice, NoticeKind, Private, Sender};
 pub use oauth::{DeviceStart, OAuthCode, OAuthError, Scope, TokenAnswer};

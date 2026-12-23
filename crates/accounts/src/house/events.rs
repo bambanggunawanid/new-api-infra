@@ -1,4 +1,4 @@
-//! Security events of a customer: what the page Account lists, and what the mail about changed keys is made of.
+//! The mail about changed keys, made of security events that ask for one.
 
 use std::time::Duration;
 
@@ -9,50 +9,7 @@ use blance_store::{Conn, StoreError, Tx};
 use rusqlite::OptionalExtension as _;
 use serde_json::{Value, json};
 
-/// Names in `security_events.kind` that this half writes.
-pub(crate) mod kind {
-    pub const KEY_MADE: &str = "key_made";
-    pub const KEY_WIDER: &str = "key_wider";
-    pub const KEY_PAUSED: &str = "key_paused";
-    pub const KEY_DELETED: &str = "key_deleted";
-    pub const KEY_REVEALED: &str = "key_revealed";
-    pub const KEY_ENDS_SOON: &str = "key_ends_soon";
-    pub const KEY_BLOCKED: &str = "key_blocked";
-    pub const DEVICE_ADDED: &str = "device_added";
-    pub const DEVICE_REMOVED: &str = "device_removed";
-    pub const TOKEN_MADE: &str = "token_made";
-    /// A device or a token ends within a week, and keys with it.
-    pub const PROGRAM_ENDS_SOON: &str = "program_ends_soon";
-    pub const TOKEN_REMOVED: &str = "token_removed";
-    pub const TELEGRAM_LINKED: &str = "telegram_linked";
-    pub const TELEGRAM_REMOVED: &str = "telegram_removed";
-    pub const TOTP_REMOVAL_ASKED: &str = "totp_removal_asked";
-    pub const TOTP_REMOVAL_STOPPED: &str = "totp_removal_stopped";
-}
-
-/// Remembers that something happened. `from` is where the person was; `None` for operators and jobs.
-pub(crate) fn event(
-    tx: &Tx,
-    user: UserId,
-    kind: &str,
-    from: Option<&Network>,
-    detail: &Value,
-) -> Result<(), StoreError> {
-    tx.prepare_cached(
-        "INSERT INTO security_events (user_id, at, kind, ip, country, user_agent, detail)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-    )?
-    .execute((
-        user,
-        tx.now(),
-        kind,
-        from.map(|n| n.ip.to_string()),
-        from.and_then(|n| n.country),
-        from.map(|n| n.user_agent.as_str()).filter(|text| !text.is_empty()),
-        detail.to_string(),
-    ))?;
-    Ok(())
-}
+pub(crate) use crate::people::events::{event, kind};
 
 /// The mail about changed keys goes out at most this often; it lists everything since the last one.
 const PAUSE: Duration = Duration::from_secs(60 * 60);

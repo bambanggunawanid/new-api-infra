@@ -1,9 +1,9 @@
 //! Customers from the operator's side (PAR-133 to PAR-140, 35-security.md 2, 6 and 8, E31).
 
-use blance_accounts::house::OpsError;
-use blance_accounts::house::customers::{Change, Limits, NewAccount};
-use blance_accounts::house::keys::find_key;
-use blance_accounts::house::operators::By;
+use blance_accounts::OpsError;
+use blance_accounts::customers::{Change, Limits, NewAccount};
+use blance_accounts::keys::find_key;
+use blance_accounts::operators::By;
 use blance_accounts::{AccountState, Role};
 use blance_common::{Country, random_base62};
 use blance_money::Micros;
@@ -90,7 +90,8 @@ async fn e31_a_hold_ends_sessions_and_running_requests_and_can_be_taken_back() {
     assert!(shop.signals().await.is_empty());
     accounts.freeze_customer(shop.with_code(&rina), budi.id, reason(), note()).await.unwrap();
     assert_eq!(shop.db.customer_now(budi.user).await.state, AccountState::Frozen);
-    assert_eq!(shop.signals().await, [("user".to_owned(), budi.id.to_string())]);
+    let signals = [("session".to_owned(), "s1".to_owned()), ("user".to_owned(), budi.id.to_string())];
+    assert_eq!(shop.signals().await, signals);
     assert_eq!(shop.db.one::<String>("SELECT end_reason FROM sessions").await, "frozen");
     let Some(Notice::AccountFrozen { reason: told }) = shop.mails().await.pop() else { panic!() };
     assert_eq!(told, reason());
@@ -284,11 +285,46 @@ async fn devices_are_refused_during_a_hold() {
     let shop = Shop::new();
     let rina = shop.boss("rina", Role::Staff).await;
     let (budi, visit) = shop.buyer("budi").await;
-    let new = blance_accounts::house::programs::NewToken { name: "x".to_owned(), ..Default::default() };
+    let new = blance_accounts::programs::NewToken { name: "x".to_owned(), ..Default::default() };
     let token = shop.accounts.create_token(&visit, new, None).await.unwrap();
     let ask = || shop.accounts.token(token.secret.expose(), Scope::AccountRead, &visit.network);
     assert!(ask().await.is_ok());
     let reason = "We are looking into a payment.".to_owned();
     shop.accounts.freeze_customer(shop.with_code(&rina), budi.id, reason, note()).await.unwrap();
     assert!(ask().await.is_err());
+}
+
+/// `users.on_hold`: closing and opening again is no way out of a hold.
+#[tokio::test]
+async fn an_account_on_hold_that_was_closed_goes_back_to_its_hold_when_an_operator_opens_it() {
+    let shop = Shop::new();
+    let rina = shop.boss("rina", Role::Staff).await;
+    let accounts = &shop.accounts;
+    let (budi, _) = shop.buyer("budi").await;
+    let (dewi, _) = shop.buyer("dewi").await;
+    let reason = "We saw payments that were taken back.";
+    accounts.freeze_customer(shop.with_code(&rina), budi.id, reason.to_owned(), note()).await.unwrap();
+    let state = async |buyer: &blance_testkit::Buyer| shop.db.customer_now(buyer.user).await.state;
+    for buyer in [&budi, &dewi] {
+        let without = accounts.close_customer(By::operator(&rina.visit), buyer.id, false, note()).await;
+        assert!(matches!(without, Err(OpsError::CodeNeeded)));
+        let on = accounts.close_customer(shop.with_code(&rina), buyer.id, false, note()).await.unwrap();
+        // Only the answer about the credit changes, not the day.
+        let again = accounts.close_customer(shop.with_code(&rina), buyer.id, true, note()).await.unwrap();
+        assert_eq!((again, state(buyer).await), (on, AccountState::Closing));
+        let sql = format!("SELECT state_reason FROM users WHERE id = {}", buyer.user.0);
+        assert_eq!(shop.db.one::<String>(sql).await, "balance given up");
+    }
+    let open = async |id| accounts.reopen_customer(shop.with_code(&rina), id, note()).await;
+    assert_eq!(open(budi.id).await.unwrap(), AccountState::Frozen);
+    assert_eq!(open(dewi.id).await.unwrap(), AccountState::Active);
+    assert_eq!(says(open(dewi.id).await), "This account is not closing.");
+    let kept = "SELECT count(*) FROM users WHERE on_hold IS NOT NULL OR close_after IS NOT NULL";
+    assert_eq!(shop.db.one::<i64>(kept).await, 0);
+    let sql = format!("SELECT state_reason FROM users WHERE id = {}", budi.user.0);
+    assert_eq!(shop.db.one::<String>(sql).await, reason);
+    accounts.unfreeze_customer(shop.with_code(&rina), budi.id, note()).await.unwrap();
+    assert_eq!(state(&budi).await, AccountState::Active);
+    let log = shop.log().await;
+    assert_eq!(log.iter().filter(|action| *action == "customer.reopened").count(), 2);
 }

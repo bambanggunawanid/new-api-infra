@@ -4,66 +4,70 @@ use blance_common::{Country, Ms, Network, UserId};
 use blance_store::{Conn, StoreError, Tx};
 use serde_json::Value;
 
-use super::{browser, countries};
+use super::browser;
+use crate::countries;
 use crate::{Accounts, Customer};
 
-/// The events of this half. Keys, devices and Telegram write their own.
-pub(crate) mod kind {
-    pub(crate) const SIGNED_UP: &str = "signed_up";
-    pub(crate) const SIGNED_IN: &str = "signed_in";
-    pub(crate) const SIGN_IN_ATTACK: &str = "sign_in_attack";
-    pub(crate) const WRONG_CODES: &str = "wrong_codes";
-    pub(crate) const SESSION_REUSED: &str = "session_reused";
-    pub(crate) const SESSIONS_ENDED: &str = "sessions_ended";
-    pub(crate) const PASSWORD_CHANGED: &str = "password_changed";
-    pub(crate) const PASSWORD_RESET: &str = "password_reset";
-    pub(crate) const EMAIL_CHANGED: &str = "email_changed";
-    pub(crate) const EMAIL_RESTORED: &str = "email_restored";
-    pub(crate) const TOTP_ON: &str = "totp_on";
-    pub(crate) const TOTP_OFF: &str = "totp_off";
-    pub(crate) const TOTP_REMOVAL_ASKED: &str = "totp_removal_asked";
-    pub(crate) const TOTP_REMOVAL_STOPPED: &str = "totp_removal_stopped";
-    pub(crate) const RECOVERY_CODE_USED: &str = "recovery_code_used";
-    pub(crate) const RECOVERY_CODES_MADE: &str = "recovery_codes_made";
-    pub(crate) const EXPORT_MADE: &str = "export_made";
-    pub(crate) const CLOSING: &str = "account_closing";
-    pub(crate) const REOPENED: &str = "account_reopened";
-}
-
-/// What a person reads. A kind of another part of the crate, or of a newer server, is shown with its own words.
-pub fn words(kind: &str) -> String {
-    let words = match kind {
-        kind::SIGNED_UP => "Account created",
-        kind::SIGNED_IN => "Signed in",
-        kind::SIGN_IN_ATTACK => "Many wrong passwords",
-        kind::WRONG_CODES => "Right password, wrong codes",
-        kind::SESSION_REUSED => "A copied session was ended",
-        kind::SESSIONS_ENDED => "Other sessions signed out",
-        kind::PASSWORD_CHANGED => "Password changed",
-        kind::PASSWORD_RESET => "New password by a link",
-        kind::EMAIL_CHANGED => "E-mail address changed",
-        kind::EMAIL_RESTORED => "Old e-mail address restored",
-        kind::TOTP_ON => "Two-factor sign-in turned on",
-        kind::TOTP_OFF => "Two-factor sign-in turned off",
-        kind::TOTP_REMOVAL_ASKED => "Support was asked to turn off two-factor sign-in",
-        kind::TOTP_REMOVAL_STOPPED => "Two-factor sign-in stays on",
-        kind::RECOVERY_CODE_USED => "Recovery code used",
-        kind::RECOVERY_CODES_MADE => "New recovery codes made",
-        kind::EXPORT_MADE => "Data exported",
-        kind::CLOSING => "Account closed",
-        kind::REOPENED => "Account opened again",
-        other => {
-            let mut text = other.replace('_', " ");
-            if let Some(first) = text.get_mut(..1) {
-                first.make_ascii_uppercase();
-            }
-            return text;
+macro_rules! kinds {
+    ($($name:ident = $kind:literal, $words:literal)*) => {
+        /// `security_events.kind`
+        pub(crate) mod kind {
+            $(pub(crate) const $name: &str = $kind;)*
         }
+
+        const WORDS: &[(&str, &str)] = &[$((kind::$name, $words)),*];
     };
-    words.to_owned()
 }
 
-/// Writes an event in the transaction that causes it. `detail` holds ids, amounts and words, never a secret or an address.
+kinds! {
+    SIGNED_UP = "signed_up", "Account created"
+    SIGNED_IN = "signed_in", "Signed in"
+    SIGN_IN_ATTACK = "sign_in_attack", "Many wrong passwords"
+    WRONG_CODES = "wrong_codes", "Right password, wrong codes"
+    SESSION_REUSED = "session_reused", "A copied session was ended"
+    SESSIONS_ENDED = "sessions_ended", "Other sessions signed out"
+    PASSWORD_CHANGED = "password_changed", "Password changed"
+    PASSWORD_RESET = "password_reset", "New password by a link"
+    EMAIL_CHANGED = "email_changed", "E-mail address changed"
+    EMAIL_RESTORED = "email_restored", "Old e-mail address restored"
+    TOTP_ON = "totp_on", "Two-factor sign-in turned on"
+    TOTP_OFF = "totp_off", "Two-factor sign-in turned off"
+    TOTP_REMOVAL_ASKED = "totp_removal_asked", "Support was asked to turn off two-factor sign-in"
+    TOTP_REMOVAL_STOPPED = "totp_removal_stopped", "Two-factor sign-in stays on"
+    RECOVERY_CODE_USED = "recovery_code_used", "Recovery code used"
+    RECOVERY_CODES_MADE = "recovery_codes_made", "New recovery codes made"
+    EXPORT_MADE = "export_made", "Data exported"
+    CLOSING = "account_closing", "Account closed"
+    REOPENED = "account_reopened", "Account opened again"
+    KEY_MADE = "key_made", "Key created"
+    KEY_WIDER = "key_wider", "More allowed for a key"
+    KEY_PAUSED = "key_paused", "Key paused"
+    KEY_DELETED = "key_deleted", "Key deleted"
+    KEY_REVEALED = "key_revealed", "Key shown"
+    KEY_BLOCKED = "key_blocked", "Key stopped by our team"
+    KEY_UNUSUAL = "key_unusual", "Unusual use of a key"
+    DEVICE_ADDED = "device_added", "Program signed in"
+    DEVICE_REMOVED = "device_removed", "Program signed out"
+    PROGRAM_ENDS_SOON = "program_ends_soon", "A program or token ends soon"
+    TOKEN_MADE = "token_made", "Token created"
+    TOKEN_REMOVED = "token_removed", "Token ended"
+    TELEGRAM_LINKED = "telegram_linked", "Telegram connected"
+    TELEGRAM_REMOVED = "telegram_removed", "Telegram disconnected"
+}
+
+/// What a person reads. A kind of a newer server is shown with its own words.
+pub fn words(kind: &str) -> String {
+    if let Some((_, words)) = WORDS.iter().find(|(known, _)| *known == kind) {
+        return (*words).to_owned();
+    }
+    let mut text = kind.replace('_', " ");
+    if let Some(first) = text.get_mut(..1) {
+        first.make_ascii_uppercase();
+    }
+    text
+}
+
+/// Writes an event in the transaction that causes it. `net` is where the person was; `None` for operators and jobs. `detail` holds ids, amounts and words, never a secret or an address.
 pub(crate) fn event(
     tx: &Tx,
     user: UserId,
@@ -81,17 +85,17 @@ pub(crate) fn event(
         kind,
         net.map(|net| net.ip.to_string()),
         net.and_then(|net| net.country),
-        net.map(|net| net.user_agent.as_str()),
+        net.map(|net| net.user_agent.as_str()).filter(|text| !text.is_empty()),
         detail.to_string(),
     ))?;
     Ok(())
 }
 
 /// `Indonesia, 203.0.113.7`: where something came from, for mails.
-pub(crate) fn place(net: &Network) -> String {
-    match net.country {
-        Some(country) => format!("{}, {}", countries::name(country), net.ip),
-        None => net.ip.to_string(),
+pub(crate) fn place(ip: impl std::fmt::Display, country: Option<Country>) -> String {
+    match country {
+        Some(country) => format!("{}, {ip}", countries::name(country)),
+        None => ip.to_string(),
     }
 }
 
@@ -140,7 +144,7 @@ mod tests {
 
     #[test]
     fn unknown_events_are_still_readable() {
-        assert_eq!(words("signed_in"), "Signed in");
+        assert_eq!((words("signed_in"), words("key_made")), ("Signed in".to_owned(), "Key created".to_owned()));
         assert_eq!(words("key_cap_raised"), "Key cap raised");
         assert_eq!(words(""), "");
     }

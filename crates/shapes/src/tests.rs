@@ -36,6 +36,7 @@ fn key() -> Key {
         expires_at: None,
         last_used_at: Some(NOW),
         created_at: NOW,
+        made_by: Some(MadeBy { id: "dev_7Kq2mZ0aBcDeFgHi".to_owned(), name: Some("laptop".to_owned()) }),
         version: 4,
     }
 }
@@ -121,6 +122,10 @@ fn a_key_has_whole_numbers_and_plain_names() {
       "expires_at": null,
       "last_used_at": "2026-12-23T07:00:00.000Z",
       "created_at": "2026-12-23T07:00:00.000Z",
+      "made_by": {
+        "id": "dev_7Kq2mZ0aBcDeFgHi",
+        "name": "laptop"
+      },
       "version": 4
     }
     "#);

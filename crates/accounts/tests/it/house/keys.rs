@@ -2,9 +2,8 @@
 
 use std::sync::{Arc, Mutex};
 
-use blance_accounts::house::KeyError;
-use blance_accounts::house::keys::find_key;
-use blance_accounts::is_api_key;
+use blance_accounts::KeyError;
+use blance_accounts::keys::find_key;
 use blance_common::{Ms, Secret};
 use blance_money::Micros;
 use blance_shapes::{CapPeriod, KeyChange, KeyKind, KeyState, KeySwitch, NewKey, Notice};
@@ -39,7 +38,7 @@ async fn a_new_key_works_at_once_and_everything_that_is_wrong_is_said_at_once() 
     shop.db.model("sample-1", provider).await;
     let (_, visit) = shop.buyer("budi").await;
     let made = shop.accounts.create_key(&visit, wish(" my-app ", 100_000), None).await.unwrap();
-    assert!(is_api_key(made.secret.expose()) && made.is_new);
+    assert!(made.secret.expose().starts_with("sk-blc-") && made.is_new);
     assert_eq!((made.key.name.as_str(), made.key.tile, made.key.state), ("my-app", 0, KeyState::Unused));
     let text = made.secret.expose();
     assert_eq!((made.key.prefix.as_str(), made.key.last4.as_str()), (&text[..11], &text[41..]));
@@ -267,7 +266,7 @@ async fn security_6_one_mail_an_hour_lists_every_key_that_was_made_or_raised() {
     };
     let line = |name: &str, what: &str| (name.to_owned(), what.to_owned());
     assert_eq!(told(shop.mails().await), [vec![line("a", "made")]]);
-    let job = shop.accounts.house_jobs().into_iter().find(|job| job.name == "key_mails").unwrap();
+    let job = shop.accounts.jobs().into_iter().find(|job| job.name == "key_mails").unwrap();
     (job.run)(shop.db.store.now()).await.unwrap();
     assert!(shop.mails().await.is_empty(), "the hour is not over");
     shop.db.later(hours(1));

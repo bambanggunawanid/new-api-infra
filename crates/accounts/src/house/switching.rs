@@ -17,7 +17,7 @@ fn facts(switch: &Switch) -> Value {
 }
 
 /// Whether the thing exists. A stop for something that is not there would only look like one.
-fn exists(c: &Conn, target: &Target) -> Result<bool, StoreError> {
+pub(crate) fn exists(c: &Conn, target: &Target) -> Result<bool, StoreError> {
     let has = |sql: &str, id: &dyn rusqlite::ToSql| -> Result<bool, StoreError> {
         Ok(c.prepare_cached(sql)?.query_row([id], |_| Ok(())).optional()?.is_some())
     };

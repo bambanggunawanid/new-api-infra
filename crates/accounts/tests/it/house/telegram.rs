@@ -1,8 +1,8 @@
 //! Linking a Telegram user needs both sides (30-accounts.md 17, E39).
 
+use blance_accounts::KeyError;
 use blance_accounts::Visit;
-use blance_accounts::house::KeyError;
-use blance_accounts::house::telegram::{GuestChange, LinkError};
+use blance_accounts::telegram::{GuestChange, LinkError};
 use blance_common::{Id, Tgl};
 use blance_money::Micros;
 use blance_shapes::{CapPeriod, KeyKind, KeyState, LinkClaim, TelegramSettings};
@@ -96,7 +96,7 @@ async fn an_offer_waits_ten_minutes_and_a_new_one_replaces_it() {
         matches!(shop.accounts.allow_telegram(&visit, id).await, Err(KeyError::NotFound)),
         "nobody answered in time"
     );
-    let job = shop.accounts.house_jobs().into_iter().find(|job| job.name == "telegram_links").unwrap();
+    let job = shop.accounts.jobs().into_iter().find(|job| job.name == "telegram_links").unwrap();
     (job.run)(shop.db.store.now()).await.unwrap();
     let left: i64 =
         shop.db.one("SELECT count(*) FROM telegram_links WHERE state <> 'ended' OR claimed_name IS NOT NULL").await;
@@ -281,7 +281,7 @@ async fn whoever_blocks_the_bot_for_30_days_is_disconnected() {
     assert!(shop.accounts.telegram_links(&visit.customer).await.unwrap().iter().all(|link| link.is_blocked));
     shop.accounts.telegram_is_back(78).await.unwrap();
     shop.db.later(hours(24 * 30 + 1));
-    let job = shop.accounts.house_jobs().into_iter().find(|job| job.name == "telegram_links").unwrap();
+    let job = shop.accounts.jobs().into_iter().find(|job| job.name == "telegram_links").unwrap();
     (job.run)(shop.db.store.now()).await.unwrap();
     assert!(shop.accounts.telegram_guest(77).await.is_err() && shop.accounts.telegram_guest(78).await.is_ok());
 }

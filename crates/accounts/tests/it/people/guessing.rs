@@ -124,7 +124,7 @@ async fn only_the_newest_hundred_thousand_typed_names_are_kept() {
         )
         .await;
     shop.db.sql("INSERT INTO throttles (bucket, fails, window_at) VALUES ('code:user:1:row', 1, 9000000000000)").await;
-    let purge = shop.accounts.people_jobs().into_iter().find(|job| job.name == "purge").unwrap();
+    let purge = shop.accounts.jobs().into_iter().find(|job| job.name == "purge").unwrap();
     (purge.run)(shop.db.store.now()).await.unwrap();
     let left = shop.db.one::<i64>("SELECT count(*) FROM throttles WHERE bucket LIKE 'sign_in:%'").await;
     assert_eq!((left, shop.db.one::<i64>("SELECT count(*) FROM throttles").await), (300_000, 300_001));

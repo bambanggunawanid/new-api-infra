@@ -74,7 +74,7 @@ pub(crate) fn read_secret(value: &str) -> Option<SessionSecret> {
     fits.then(|| Secret::new(value.to_owned()))
 }
 
-fn new_secret() -> SessionSecret {
+pub(crate) fn new_secret() -> SessionSecret {
     Secret::new(BASE64URL_NOPAD.encode(&random_bytes::<32>()))
 }
 
@@ -248,6 +248,15 @@ pub(crate) fn end_all(tx: &Tx, user: UserId, except: Option<&SessionId>, why: En
         ended += u32::from(end(tx, id, why)?);
     }
     Ok(ended)
+}
+
+/// After a restore: signs everybody out, and ends links for passwords and sign-ins that wait for a code. Returns how many
+/// sessions ended. No server runs that would have to hear of it.
+pub(crate) fn end_for_everybody(tx: &Tx, why: &str) -> Result<usize, StoreError> {
+    tx.execute("DELETE FROM sign_in_challenges", ())?;
+    tx.execute("UPDATE password_resets SET used_at = ?1 WHERE used_at IS NULL", [tx.now()])?;
+    let sql = "UPDATE sessions SET ended_at = ?1, end_reason = ?2 WHERE ended_at IS NULL";
+    Ok(tx.execute(sql, (tx.now(), why))?)
 }
 
 /// Writes down when sessions were last used.

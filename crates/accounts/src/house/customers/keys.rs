@@ -16,8 +16,8 @@ use crate::Accounts;
 use crate::house::events::{event, kind};
 use crate::house::keys::show;
 use crate::house::operators::{By, Told, needed_note};
-use crate::house::text::one_line;
 use crate::house::{OpsError, keys};
+use crate::text::one_line;
 
 struct Row {
     row: KeyId,

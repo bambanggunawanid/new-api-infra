@@ -1,0 +1,18 @@
+Subject: Pemakaian tidak biasa pada kunci {{ key_name }}
+
+Kunci "{{ key_name }}" di akun {{ brand }} milikmu dipakai dengan cara yang berbeda dari sebelumnya:
+
+{% if new_countries %}- dari negara yang belum pernah memakainya: {{ new_countries | join(", ") }}
+{% endif %}{% if new_networks %}- dalam satu jam dari {{ new_networks }} jaringan yang belum pernah memakainya
+{% endif %}{% if countries %}- dari {{ countries }} negara dalam satu jam
+{% endif %}{% if spent_idr_micro %}- memakai {{ spent_idr_micro | rupiah }} dalam 10 menit. Biasanya sekitar {{ usual_idr_micro | rupiah }} dalam satu jam pemakaian
+{% endif %}
+Jika ini programmu sendiri, atau kamu sedang bepergian, kamu tidak perlu melakukan apa-apa. Kami tidak menghentikan kunci ini.
+
+Jika kamu tidak tahu sebabnya, mungkin ada orang lain yang memegang kunci ini. Jeda sekarang: {{ site }}/app/keys/{{ key_id }}
+Periksa permintaannya: {{ site }}/app/requests?key={{ key_id }}
+
+Pemakaian dengan kunci ini memotong kreditmu sampai kamu menjedanya, paling banyak sebesar batasnya.
+
+{{ brand }}
+{{ site }}

@@ -1,12 +1,12 @@
 //! Providers, models, prices and routes from the operator's side (PAR-144 to PAR-161, E29).
 
+use blance_accounts::OpsError;
 use blance_accounts::Role;
-use blance_accounts::house::OpsError;
-use blance_accounts::house::catalogue::{
+use blance_accounts::catalogue::{
     DollarPrice, ModelChange, NewModel, NewPrice, NewProvider, NewProviderKey, NewRoute, ProviderChange, RouteChange,
     from_dollars,
 };
-use blance_accounts::house::operators::By;
+use blance_accounts::operators::By;
 use blance_common::{ModelId, Ms, PriceId, ProviderId};
 use blance_money::{Price, Rates};
 use blance_store::names::{ModelKind, ModelState, ProviderKeyState, ProviderState, Wire};

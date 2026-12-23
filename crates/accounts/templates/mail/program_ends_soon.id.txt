@@ -1,0 +1,8 @@
+Subject: {% if is_device %}Sesi masuk {{ name }} berakhir pada {{ on | date }}{% else %}Token {{ name }} berakhir pada {{ on | date }}{% endif %}
+
+{% if is_device %}Program "{{ name }}" sedang masuk ke akun {{ brand }} milikmu. Sesi masuk itu berakhir pada {{ on | date }} pukul {{ on | time }}. Setelah itu, masuk lagi di perangkat tersebut untuk terus memakainya.{% else %}Token "{{ name }}" di akun {{ brand }} milikmu berakhir pada {{ on | date }} pukul {{ on | time }}. Skrip yang memakai token ini akan berhenti bekerja. Buat token baru sebelum itu dan pasang di skripmu: {{ site }}/app/account/tokens{% endif %}
+
+{% if keys %}{{ keys }} kunci API lain yang dibuatnya tetap bekerja. Jika sudah tidak diperlukan, kamu bisa menghentikannya di halaman ini: {{ site }}/app/account/{% if is_device %}devices{% else %}tokens{% endif %}{% endif %}
+
+{{ brand }}
+{{ site }}

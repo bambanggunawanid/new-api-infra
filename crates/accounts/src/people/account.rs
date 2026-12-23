@@ -16,7 +16,8 @@ use super::password::email_of;
 use super::session::{self, EndReason};
 use super::sign_up::SignUpError;
 use super::waiting::Answers;
-use super::{browser, grants};
+use super::{browser, rules};
+use crate::house::programs;
 use crate::{Accounts, Customer, Language, Theme, Visit};
 
 /// Everything the page shows.
@@ -52,7 +53,7 @@ pub struct AccountPage {
 /// What a sign-up asks and an import cannot know.
 #[derive(Clone, Debug, Default)]
 pub struct Questions {
-    /// Two letters from [`COUNTRIES`](super::countries::COUNTRIES).
+    /// Two letters from [`COUNTRIES`](crate::countries::COUNTRIES).
     pub country: String,
     /// `person` or `company`
     pub account_kind: String,
@@ -225,10 +226,7 @@ impl Accounts {
 
     /// Saves name, zone, language and look.
     pub async fn save_profile(&self, customer: &Customer, profile: &Profile) -> Result<(), ProfileError> {
-        let name: String = profile.display_name.trim().chars().filter(|c| !c.is_control()).collect();
-        if name.chars().count() > 60 {
-            return Err(ProfileError::DisplayName);
-        }
+        let name = rules::display_name(&profile.display_name).ok_or(ProfileError::DisplayName)?;
         let zone = Zone::parse(&profile.zone).map_err(|_| ProfileError::Zone)?;
         let (user, language, theme) = (customer.user, profile.language.as_str(), profile.theme.as_str());
         self.store
@@ -321,7 +319,7 @@ impl Accounts {
                 let user = visit.customer.user;
                 let ended = session::end_all(tx, user, Some(&visit.session), EndReason::SignedOut)?;
                 if also_programs {
-                    grants::end_all(tx, user, "signed out everywhere")?;
+                    programs::end_all(tx, user, "signed out everywhere")?;
                 }
                 events::event(tx, user, kind::SESSIONS_ENDED, Some(&visit.network), &json!({ "ended": ended }))?;
                 Ok(ended)

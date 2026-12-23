@@ -1,4 +1,4 @@
-//! The cookies of customers. All of them are `__Host-` cookies: only this host can set them, only over https, and the
+//! Our cookies. All of them are `__Host-` cookies: only this host can set them, only over https, and the
 //! address for models never sees them.
 
 use std::fmt;
@@ -13,6 +13,8 @@ pub const SESSION: &str = "__Host-session";
 pub const STRANGER: &str = "__Host-pre";
 /// "This browser has signed in to this account before". Opens nothing.
 pub const KNOWN: &str = "__Host-known";
+/// The session of an operator.
+pub const OPERATOR: &str = "__Host-ops";
 
 /// The value of a cookie in a request.
 pub fn read<'h>(headers: &'h HeaderMap, name: &str) -> Option<&'h str> {
@@ -26,11 +28,6 @@ pub fn read<'h>(headers: &'h HeaderMap, name: &str) -> Option<&'h str> {
 pub struct SetCookie(Secret<String>);
 
 impl SetCookie {
-    /// One that was written out elsewhere: the operators' cookie has stricter rules.
-    pub(crate) fn written(text: String) -> Self {
-        Self(Secret::new(text))
-    }
-
     /// The value of the header.
     pub fn value(&self) -> &str {
         self.0.expose()
@@ -61,6 +58,13 @@ pub fn set(name: &str, value: &str, max_age: Duration) -> SetCookie {
     SetCookie(Secret::new(text))
 }
 
+/// Sets a cookie of the operators' door. `Strict`: nothing leads there from another website. Without `max_age` it ends with
+/// the browser; the limits of the server count.
+pub fn set_strict(name: &str, value: &str, max_age: Option<Duration>) -> SetCookie {
+    let life = max_age.map(|life| format!(" Max-Age={};", life.as_secs())).unwrap_or_default();
+    SetCookie(Secret::new(format!("{name}={value};{life} Path=/; Secure; HttpOnly; SameSite=Strict")))
+}
+
 /// Removes a cookie.
 pub fn clear(name: &str) -> SetCookie {
     set(name, "", Duration::ZERO)
@@ -78,6 +82,8 @@ mod tests {
         assert_eq!(read(&headers, SESSION), Some("abc"));
         assert_eq!(read(&headers, STRANGER), Some("p1"));
         assert_eq!(read(&headers, "session"), None);
+        headers.append(header::COOKIE, "my__Host-ops=x".parse().unwrap());
+        assert_eq!(read(&headers, OPERATOR), None);
         assert_eq!(read(&HeaderMap::new(), SESSION), None);
     }
 
@@ -86,6 +92,10 @@ mod tests {
         let cookie = set(SESSION, "abc", Duration::from_secs(60));
         assert_eq!(cookie.value(), "__Host-session=abc; Max-Age=60; Path=/; Secure; HttpOnly; SameSite=Lax");
         assert!(clear(KNOWN).value().starts_with("__Host-known=; Max-Age=0;"));
+        let strict = "; Path=/; Secure; HttpOnly; SameSite=Strict";
+        assert_eq!(set_strict(OPERATOR, "abc", None).value(), format!("__Host-ops=abc{strict}"));
+        let ticket = set_strict(STRANGER, "abc", Some(Duration::from_secs(60)));
+        assert_eq!(ticket.value(), format!("__Host-pre=abc; Max-Age=60{strict}"));
     }
 
     #[test]

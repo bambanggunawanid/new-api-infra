@@ -16,11 +16,12 @@ use sha2::{Digest as _, Sha256};
 
 use super::device::{count, end_of_life};
 use super::end::{end, holders};
-use super::{MOST, OAuthRefusal, client_program, place, read_scopes};
+use super::{MOST, OAuthRefusal, client_program, read_scopes};
 use crate::house::KeyError;
 use crate::house::events::{event, kind};
 use crate::house::keys::{Recipe, make};
 use crate::house::standing::account_state;
+use crate::people::events::place;
 use crate::{Accounts, TokenKind, new_token, token_kind};
 
 /// What a program sends. Fields that its grant does not need are empty.
@@ -56,7 +57,7 @@ impl Accounts {
     /// transaction; a second one with the same code ends all three, because somebody else has the code too.
     pub async fn exchange(&self, form: TokenForm) -> Answer {
         let client = client_program(&form.client_id)?;
-        let api_base = self.house.config.api.at("/");
+        let api_base = self.config.api.at("/");
         // A refusal can have a consequence, so it is an answer of the closure and not its failure.
         let answer = self.store().write(move |tx| {
             let answer = match form.grant_type.as_str() {
@@ -193,7 +194,7 @@ fn with_device_code(tx: &Tx, client: ClientProgram, form: &TokenForm) -> Result<
 
 /// The same code twice: two programs have it, or an answer of ours was lost. Neither may keep the access.
 fn used_again(tx: &Tx, asked: &Asked) -> Result<Answer, StoreError> {
-    for (user, device) in holders(tx, TokenKind::Device, "id = ?1", [asked.device])? {
+    for (user, device) in holders(tx, TokenKind::Device, "ended_at IS NULL AND id = ?1", [asked.device])? {
         end(tx, user, &device, "code_used_twice", None)?;
     }
     Ok(refused(OAuthCode::InvalidGrant, SPOILED))

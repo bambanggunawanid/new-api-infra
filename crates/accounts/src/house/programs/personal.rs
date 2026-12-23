@@ -11,12 +11,12 @@ use blance_vault::Domain;
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
 
-use super::{MOST, read_scopes, write_scopes};
+use super::{Ended, LISTED, MOST, MadeKey, made_keys, read_scopes, write_scopes};
 use crate::house::events::{event, kind};
 use crate::house::keys::CONFIRMED_FOR_SECRETS;
 use crate::house::standing::may_open;
-use crate::house::text::plain;
 use crate::house::{Field, KeyError};
+use crate::text::plain;
 use crate::{Accounts, Customer, TokenKind, Visit, new_token, shown_parts};
 
 /// A token to be made.
@@ -64,6 +64,10 @@ pub struct TokenView {
     pub created_at: Ms,
     pub expires_at: Ms,
     pub last_used_at: Option<Ms>,
+    /// `None`: it works. Ended ones are listed for 90 days.
+    pub ended: Option<Ended>,
+    /// What it made and what is not deleted. [`Accounts::stop_token_keys`] pauses all of them.
+    pub keys: Vec<MadeKey>,
 }
 
 impl NewToken {
@@ -148,19 +152,24 @@ impl Accounts {
             .await
     }
 
-    /// Personal tokens that still work, newest first.
+    /// Personal tokens that still work, newest first; then those that ended in the last 90 days.
     pub async fn tokens(&self, who: &Customer) -> Result<Vec<TokenView>, KeyError> {
         let user = who.user;
         self.store()
             .read(move |c| {
                 let sql = "SELECT public_id, name, shown_last4, scopes, allowance, allowance_period, created_at,
-                                  expires_at, last_used_at
-                           FROM personal_tokens WHERE user_id = ?1 AND ended_at IS NULL AND expires_at > ?2
-                           ORDER BY id DESC";
+                                  expires_at, last_used_at, coalesce(ended_at, iif(expires_at <= ?2, expires_at, NULL)) AS ended,
+                                  id
+                           FROM personal_tokens WHERE user_id = ?1 AND (ended IS NULL OR ended > ?3)
+                           ORDER BY ended IS NOT NULL, ended DESC, id DESC LIMIT 200";
+                let mut keys = made_keys(c, user, TokenKind::Personal)?;
                 let mut statement = c.prepare_cached(sql)?;
-                let rows = statement.query_map((user, c.now()), |r| {
-                    let scopes: String = r.get(3)?;
+                let rows = statement.query_map((user, c.now(), c.now().minus(LISTED)), |r| {
+                    let (scopes, end, ended): (String, Ms, Option<Ms>) = (r.get(3)?, r.get(7)?, r.get(9)?);
                     Ok(TokenView {
+                        // Whoever ends one does it before its time.
+                        ended: ended.map(|at| Ended { at, by_time: at >= end }),
+                        keys: keys.remove(&r.get(10)?).unwrap_or_default(),
                         id: r.get(0)?,
                         name: r.get(1)?,
                         last4: r.get(2)?,

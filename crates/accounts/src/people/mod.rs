@@ -12,41 +12,36 @@
 mod account;
 mod address;
 mod attempts;
-mod breach;
+pub(crate) mod breach;
 mod browser;
 mod closing;
-mod config;
 mod confirm;
-pub mod cookie;
-pub mod countries;
+pub(crate) mod cookie;
 mod enter;
-mod events;
+pub(crate) mod events;
 mod export;
-mod factor;
-pub mod forms;
-mod grants;
+pub(crate) mod factor;
+pub(crate) mod forms;
 pub(crate) mod hashing;
-mod jobs;
 mod known;
-mod lookup;
+pub(crate) mod lookup;
 mod lost_codes;
 mod mail;
 mod mail_code;
 mod newcomer;
-pub mod outgoing;
 mod password;
 mod person;
-pub mod privacy;
+mod privacy;
 pub(crate) mod rules;
 mod seats;
-mod session;
+pub(crate) mod session;
 mod sign_in;
 mod sign_in_code;
 mod sign_up;
-mod stranger;
+pub(crate) mod stranger;
 mod throttle;
-pub(crate) mod totp;
-mod turnstile;
+mod totp;
+pub(crate) mod turnstile;
 mod visit;
 mod waiting;
 
@@ -56,35 +51,32 @@ use std::time::Duration;
 
 use blance_common::{Ms, Stop};
 
+use crate::Config;
+
 pub use account::{AccountPage, Notices, Profile, ProfileError, Questions, SessionView, Ways};
 pub use address::{EmailError, EmailWaiting};
 pub use closing::{CloseError, Closed, Waits};
-#[allow(unused_imports, reason = "for the other half of the crate")]
-pub(crate) use closing::{begin_closing, stop_everything};
-pub use config::{Config, From, MailWay, SmtpServer, SmtpTls, Testing, TurnstileKeys};
+pub(crate) use closing::{begin_closing, erase_again, reopen};
 pub use confirm::{ConfirmError, ConfirmWith};
-#[allow(unused_imports, reason = "for the other half of the crate")]
-pub(crate) use events::event;
 pub use events::{SecurityEvent, words as event_words};
 pub use export::ExportError;
 pub use factor::{CodeSetup, FactorError, RecoveryCodes, Renewed};
-pub use forms::FormError;
+pub use forms::{FormError, return_to};
 pub use lost_codes::KEEP_PATH;
+pub(crate) use lost_codes::{begin_code_removal, stop_code_removal};
 pub use mail::{LetterState, MailState};
-#[allow(unused_imports, reason = "for the other half of the crate")]
-pub(crate) use newcomer::is_email_taken;
-pub use password::{FORGOT_SAID, ForgotError, PasswordError, ResetPage};
+pub(crate) use password::first_password_link;
+pub use password::{FORGOT_SAID, ForgotError, PasswordError, PasswordLink, ResetPage};
+pub use privacy::PrivacyRequest;
 pub use rules::{NameProblem, PASSWORD_LEAST, PASSWORD_MOST, PasswordProblem};
-pub use session::EndReason;
 pub use sign_in::{SignIn, SignInError, SignedIn};
 pub use sign_in_code::CodeError;
-pub use sign_up::{Field, SignUp, SignUpCodeError, SignUpDoor, SignUpError, SignUpWaiting};
+pub use sign_up::{SignUp, SignUpCodeError, SignUpDoor, SignUpError, SignUpField, SignUpWaiting};
 pub use stranger::{Begun, Stranger};
 pub use visit::AuthError;
 
-/// What this half keeps in memory: permits for hashing, counters, clients for mail and checks.
+/// What this part keeps in memory: permits for hashing, counters, clients for mail and checks.
 pub(crate) struct People {
-    pub config: Config,
     pub hashing: hashing::Hashing,
     pub throttles: throttle::Throttles,
     /// Who has a password looked at right now.
@@ -102,7 +94,7 @@ pub(crate) struct People {
 const MOST_AFTER: usize = 256;
 
 impl People {
-    pub(crate) fn new(config: Config) -> Self {
+    pub(crate) fn new(config: &Config) -> Self {
         let local = config.testing.may_be_local;
         let turnstile = config.turnstile.as_ref();
         Self {
@@ -112,10 +104,9 @@ impl People {
             turnstile: turnstile
                 .map(|keys| turnstile::Turnstile::new(&keys.address, keys.secret.clone(), config.site.host(), local)),
             breach_list: config.breach_list.as_ref().map(|address| breach::BreachList::new(address, local)),
-            mailing: mail::Mailing::new(&config),
+            mailing: mail::Mailing::new(config),
             seen: Mutex::default(),
             after: Stop::new(),
-            config,
         }
     }
 
@@ -125,7 +116,7 @@ impl People {
     }
 
     /// Waits for what still goes on after answers.
-    async fn finish(&self, most: Duration) -> bool {
+    pub(crate) async fn finish(&self, most: Duration) -> bool {
         self.after.now();
         self.after.wait(most).await
     }

@@ -16,6 +16,7 @@ use serde_json::json;
 
 use super::text::{self, Around};
 use super::{FAILING_AFTER, FAILING_FOR, Fate, MailState, Post, REFUSED_IN_A_ROW, ROW};
+use crate::config::MailWay;
 use crate::{Accounts, Language};
 
 /// Taken together, and sent four at a time. Every one of them is done long before the lease of the outbox ends.
@@ -38,7 +39,7 @@ impl Accounts {
         let mut tried = 0;
         let mut channels = vec![Channel::Email];
         // Without a bot the notices to operators go by mail, when somebody is named.
-        channels.extend(self.people.config.ops_email.is_some().then_some(Channel::TelegramOps));
+        channels.extend(self.config.ops_email.is_some().then_some(Channel::TelegramOps));
         let is_off = matches!(self.people.mailing.post, Post::Off);
         for channel in channels {
             loop {
@@ -72,7 +73,7 @@ impl Accounts {
 
     async fn send_one(&self, message: Message, readers: &HashMap<UserId, (Language, Zone)>) -> (Message, Fate) {
         let settings = self.store.settings();
-        let config = &self.people.config;
+        let config = &self.config;
         let to = match &message.target {
             Some(target) => target.expose().clone(),
             None => config.ops_email.as_ref().map(|to| to.email.to_string()).unwrap_or_default(),
@@ -81,17 +82,16 @@ impl Accounts {
         let (language, zone) = reader.unwrap_or_else(|| (Language::default(), Zone::jakarta()));
         let site = config.site.to_string();
         let support = match (settings.brand.support_email.as_str(), &config.mail) {
-            (
-                "",
-                super::super::config::MailWay::Smtp { from, .. } | super::super::config::MailWay::Http { from, .. },
-            ) => from.reply_to.as_ref().unwrap_or(&from.from).email.to_string(),
+            ("", MailWay::Smtp { from, .. } | MailWay::Http { from, .. }) => {
+                from.reply_to.as_ref().unwrap_or(&from.from).email.to_string()
+            }
             (support, _) => support.to_owned(),
         };
         let around = Around {
             brand: &settings.brand.name,
             site: &site,
             support: &support,
-            ops: &config.ops.as_ref().map(ToString::to_string).unwrap_or_default(),
+            ops: &config.ops.to_string(),
             language,
             zone: &zone,
         };
@@ -174,10 +174,10 @@ fn readers(c: &Conn, users: &[UserId]) -> Result<HashMap<UserId, (Language, Zone
     let mut readers = HashMap::new();
     let mut statement = c.prepare_cached("SELECT language, time_zone FROM users WHERE id = ?1")?;
     for user in users {
-        let row: Option<(String, String)> = statement.query_row([user], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+        let row: Option<(Language, String)> = statement.query_row([user], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
         if let Some((language, zone)) = row {
             let zone = Zone::parse(&zone).unwrap_or_else(|_| Zone::jakarta());
-            readers.insert(*user, (Language::parse(&language).unwrap_or_default(), zone));
+            readers.insert(*user, (language, zone));
         }
     }
     Ok(readers)

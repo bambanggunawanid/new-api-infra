@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use blance_common::{Id, Ms, Network, Secret, UserId, Usr};
+use blance_common::{Ms, Network, Origin, Secret, UserId};
 use blance_shapes::{Notice, Private};
 use blance_store::names::ResetPurpose;
 use blance_store::outbox::{self, To};
@@ -18,18 +18,18 @@ use super::breach::Leak;
 use super::cookie::{self, SetCookie};
 use super::events::{self, kind};
 use super::factor::{self, CONFIRMED_MINUTES};
-use super::grants;
 use super::hashing::{Busy, Line, Typed};
 use super::lookup::For;
 use super::mail::MailState;
 use super::person::seal_password;
-use super::rules::{self, PASSWORD_LEAST, PasswordProblem};
+use super::rules::{self, OPERATOR_PASSWORD_LEAST, PASSWORD_LEAST, PasswordProblem};
 use super::session::{self, EndReason};
 use super::stranger::{self, Begun, Stranger};
 use super::throttle::{self, Throttles};
 use super::turnstile::{Action, Check};
 use super::visit::session_cookie;
-use crate::{Accounts, OpsVisit, Visit};
+use crate::house::programs;
+use crate::{Accounts, Visit};
 
 /// PAR-027: the page after "Forgot password", whether or not there is such an account.
 pub const FORGOT_SAID: &str = "If that address has an account, a reset link is on its way.";
@@ -92,20 +92,22 @@ pub struct ResetPage {
 
 impl Accounts {
     /// Checks a new password against the rules and the list of leaked ones, and hashes it.
-    pub(super) async fn new_password(
+    pub(crate) async fn new_password(
         &self,
+        line: Line,
         typed: &Secret<String>,
         username: &str,
         email: &str,
     ) -> Result<Secret<String>, PasswordError> {
         let typed = Typed::new(typed.expose());
-        rules::password(&typed, PASSWORD_LEAST, username, email, &self.store.settings().brand.name)?;
+        let least = if line == Line::Operators { OPERATOR_PASSWORD_LEAST } else { PASSWORD_LEAST };
+        rules::password(&typed, least, username, email, &self.store.settings().brand.name)?;
         if let Some(list) = &self.people.breach_list
             && list.ask(&typed).await == Leak::Known
         {
             return Err(PasswordProblem::Leaked.into());
         }
-        Ok(self.people.hashing.hash(Line::Customers, typed).await?)
+        Ok(self.people.hashing.hash(line, typed).await?)
     }
 
     /// Changes the password of a signed-in customer. All other browsers are signed out, and with `also_programs` the
@@ -122,14 +124,14 @@ impl Accounts {
         let user = visit.customer.user;
         let email = self.store.read(move |c| email_of(c, user)).await?;
         let email = email.map(|email| email.expose().clone()).unwrap_or_default();
-        let hash = self.new_password(new, &visit.customer.username, &email).await?;
+        let hash = self.new_password(Line::Customers, new, &visit.customer.username, &email).await?;
         let visit = visit.clone();
         self.store
             .write(move |tx| {
                 set_password(tx, user, &hash, kind::PASSWORD_CHANGED, Some(&visit.network))?;
                 session::end_all(tx, user, Some(&visit.session), EndReason::Password)?;
                 if also_programs {
-                    grants::end_all(tx, user, "password changed")?;
+                    programs::end_all(tx, user, "password changed")?;
                 }
                 Ok(vec![session_cookie(&session::replace(tx, &visit.session)?)])
             })
@@ -156,11 +158,11 @@ impl Accounts {
         }
         let (accounts, ip) = (self.clone(), net.ip.to_string());
         let work = async move {
-            let site = accounts.people.config.site.clone();
+            let site = accounts.config.site.clone();
             let sent = accounts.store.write(move |tx| {
                 let Some(user) = who_has(tx, &email)? else { return Ok(()) };
                 let secret = make_link(tx, user, ResetPurpose::Reset, &ip, minutes(RESET_MINUTES))?;
-                let link = Private(site.at(&format!("/reset?t={}", secret.expose())));
+                let link = Private(reset_link(&site, &secret).expose().clone());
                 let notice = Notice::PasswordReset { link, minutes: RESET_MINUTES };
                 let number = HEXLOWER.encode(&For::Reset.hash(tx, &secret)[..8]);
                 let dedupe = format!("password_reset:{}:{number}", user.0);
@@ -173,17 +175,6 @@ impl Accounts {
         };
         self.people.after(work).await;
         Ok(())
-    }
-
-    /// A link that lets a customer whom an operator has made choose the first password. It is shown once to the operator
-    /// and works for 72 hours; a newer one replaces it. Refused as soon as the account has ever been used.
-    pub fn first_password_link(&self, tx: &Tx, by: &OpsVisit, customer: Id<Usr>) -> Result<Secret<String>, StoreError> {
-        let sql = "SELECT id FROM users WHERE public_id = ?1 AND password_enc IS NULL AND last_sign_in_at IS NULL
-                   AND state = 'active'";
-        let user: Option<UserId> = tx.prepare_cached(sql)?.query_row([customer], |r| r.get(0)).optional()?;
-        let user = user.ok_or(StoreError::Refused("this account has been used: the customer resets the password"))?;
-        let secret = make_link(tx, user, ResetPurpose::Set, &by.tailnet_ip, FIRST_PASSWORD)?;
-        Ok(Secret::new(self.people.config.site.at(&format!("/reset?t={}", secret.expose()))))
     }
 
     /// The browser opened a link with `?t=`. The secret moves into the cookie, and the answer sends the browser to the
@@ -211,7 +202,7 @@ impl Accounts {
         let secret = stranger.secret(Begun::Reset).cloned().ok_or(PasswordError::DeadLink)?;
         let asked = secret.clone();
         let link = self.store.read(move |c| read_link(c, &asked)).await?.ok_or(PasswordError::DeadLink)?;
-        let hash = self.new_password(new, &link.username, &link.email).await?;
+        let hash = self.new_password(Line::Customers, new, &link.username, &link.email).await?;
         let net = net.clone();
         let ended = self
             .store
@@ -222,7 +213,7 @@ impl Accounts {
                 session::end_all(tx, user, None, EndReason::Password)?;
                 factor::end_pauses(tx, user)?;
                 if purpose == ResetPurpose::Reset {
-                    grants::end_all(tx, user, "password reset")?;
+                    programs::end_all(tx, user, "password reset")?;
                 }
                 Ok::<_, PasswordError>(attempts::forget(tx, user)?)
             })
@@ -280,6 +271,30 @@ pub(super) fn make_link(
     )?
     .execute((For::Reset.hash(tx, &secret), user, purpose, ip, tx.now(), tx.now().plus(valid)))?;
     Ok(secret)
+}
+
+/// A link that lets a customer whom an operator has made, or who was imported, choose the first password. Show it once:
+/// nobody can read it again.
+#[derive(Clone, Debug)]
+pub struct PasswordLink {
+    /// `https://<site>/reset?t=…`
+    pub link: Secret<String>,
+    pub expires_at: Ms,
+}
+
+/// Makes that link; a newer one replaces it. `None`: the account has been used, so its customer asks for a reset on the
+/// website, and nobody of the house can choose a password for it (35-security.md 6).
+pub(crate) fn first_password_link(tx: &Tx, site: &Origin, user: UserId) -> Result<Option<PasswordLink>, StoreError> {
+    let sql = "SELECT password_enc IS NULL AND last_sign_in_at IS NULL AND state <> 'erased' FROM users WHERE id = ?1";
+    if !tx.prepare_cached(sql)?.query_row([user], |r| r.get(0))? {
+        return Ok(None);
+    }
+    let secret = make_link(tx, user, ResetPurpose::Set, "", FIRST_PASSWORD)?;
+    Ok(Some(PasswordLink { link: reset_link(site, &secret), expires_at: tx.now().plus(FIRST_PASSWORD) }))
+}
+
+fn reset_link(site: &Origin, secret: &Secret<String>) -> Secret<String> {
+    Secret::new(site.at(&format!("/reset?t={}", secret.expose())))
 }
 
 /// A link that still works.

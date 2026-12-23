@@ -1,0 +1,8 @@
+Subject: {% if is_device %}Sesi masuk {{ name }} sudah berakhir{% else %}Token {{ name }} sudah berakhir{% endif %}
+
+{% if is_device %}Program "{{ name }}" tidak lagi masuk ke akun {{ brand }} milikmu, dan kunci yang dipakainya sendiri sudah dihapus. Sesi masuk berakhir setelah 90 hari tanpa pemakaian, dan paling lama setelah satu tahun. Untuk terus memakai program ini, masuk lagi di perangkat tersebut.{% else %}Token "{{ name }}" di akun {{ brand }} milikmu sudah berakhir, pada hari yang dipilih saat token dibuat. Skrip yang memakai token ini tidak bekerja lagi. Kamu bisa membuat token baru di sini: {{ site }}/app/account/tokens{% endif %}
+
+{% if keys %}{{ keys }} kunci API lain yang dibuatnya tetap bekerja. Jika sudah tidak diperlukan, kamu bisa menghentikannya di halaman ini: {{ site }}/app/account/{% if is_device %}devices{% else %}tokens{% endif %}{% endif %}
+
+{{ brand }}
+{{ site }}

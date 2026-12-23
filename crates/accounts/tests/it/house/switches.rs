@@ -1,8 +1,8 @@
 //! Emergency stops and settings (accounts.md 15, 80-server.md 1).
 
+use blance_accounts::OpsError;
 use blance_accounts::Role;
-use blance_accounts::house::OpsError;
-use blance_accounts::house::operators::By;
+use blance_accounts::operators::By;
 use blance_common::{Country, Id};
 use blance_store::switches::{NewSwitch, Target};
 use serde_json::json;

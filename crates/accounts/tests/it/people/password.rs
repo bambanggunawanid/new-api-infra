@@ -1,4 +1,5 @@
 use blance_accounts::Role;
+use blance_accounts::operators::By;
 use blance_accounts::people::{Begun, PasswordError, ResetPage};
 use blance_store::names::ResetPurpose;
 use blance_testkit::{Fault, MockBreachList};
@@ -155,8 +156,8 @@ async fn an_operator_hands_a_new_customer_one_link_for_the_first_password() {
     let ayu = shop.db.operator("ayu", Role::Staff).await;
     let new = shop.db.customer_with("toko", |new| new.email = None).await;
     let link = async |visit: blance_accounts::OpsVisit| {
-        let accounts = shop.accounts.clone();
-        shop.db.store.write(move |tx| accounts.first_password_link(tx, &visit, new.id)).await
+        let made = shop.accounts.new_password_link(By::operator(&visit), new.id, "asked by phone".to_owned()).await;
+        made.map(|made| made.link)
     };
     let first = link(ayu.visit.clone()).await.unwrap();
     let second = link(ayu.visit.clone()).await.unwrap();

@@ -100,6 +100,7 @@ pub fn key(text: &str) -> Key {
         expires_at: None,
         last_used_at: Some(now()),
         created_at: now(),
+        made_by: None,
         version: 4,
     }
 }

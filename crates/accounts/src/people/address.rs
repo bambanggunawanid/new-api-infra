@@ -22,7 +22,8 @@ use super::newcomer::{is_barred, is_email_taken};
 use super::password::{email_of, make_link};
 use super::session::{self, EndReason};
 use super::stranger::{self, Begun, Stranger};
-use super::{grants, mail_code, rules, throttle};
+use super::{mail_code, rules, throttle};
+use crate::house::programs;
 use crate::{Accounts, Visit};
 
 const UNDO: Duration = Duration::from_secs(7 * 24 * 60 * 60);
@@ -129,7 +130,7 @@ impl Accounts {
         if !visit.confirmed(self.store.now(), CONFIRMED_MINUTES) {
             return Err(EmailError::ConfirmFirst);
         }
-        let (typed, visit, site) = (mail_code::typed(typed), visit.clone(), self.people.config.site.clone());
+        let (typed, visit, site) = (mail_code::typed(typed), visit.clone(), self.config.site.clone());
         self.store
             .write(move |tx| {
                 session::must_run(tx, &visit.session)?;
@@ -198,7 +199,7 @@ impl Accounts {
                 store_email(tx, user, proof.email.expose())?;
                 tx.prepare_cached("UPDATE users SET must_reset = 1 WHERE id = ?1")?.execute([user])?;
                 session::end_all(tx, user, None, EndReason::EmailRestored)?;
-                grants::end_all(tx, user, "e-mail address restored")?;
+                programs::end_all(tx, user, "e-mail address restored")?;
                 events::event(tx, user, kind::EMAIL_RESTORED, Some(&net), &json!({}))?;
                 let valid = Duration::from_secs(30 * 60);
                 Ok::<_, EmailError>(make_link(tx, user, ResetPurpose::Reset, &net.ip.to_string(), valid)?)

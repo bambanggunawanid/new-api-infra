@@ -3,9 +3,9 @@
 use std::path::PathBuf;
 
 use blance_accounts::AccountState;
-use blance_accounts::house::import::{ImportError, ImportWish, Report};
-use blance_accounts::house::keys::find_key;
-use blance_accounts::house::operators::By;
+use blance_accounts::import::{ImportError, ImportWish, Report};
+use blance_accounts::keys::find_key;
+use blance_accounts::operators::By;
 use blance_common::Secret;
 use blance_money::Micros;
 use blance_shapes::{Key, KeyState};

@@ -1,11 +1,12 @@
 use blance_common::{OperatorId, Secret, UserId};
 use blance_money::Micros;
+use blance_store::names::Subject;
 use blance_store::{StoreError, Tx};
 use serde_json::Value;
 
 use super::session::still_here;
-use super::totp::{self, Typed};
 use crate::house::OpsError;
+use crate::people::factor::{self, Checked};
 use crate::{Accounts, Actor, Entry, OpsVisit, Role, StepUp, audit, note};
 
 /// Who wants an operator's action, and the fresh code from their authenticator app when the form had the field.
@@ -170,10 +171,11 @@ pub fn step_up(tx: &Tx, visit: &OpsVisit, code: &str) -> Result<Result<StepUp, O
 }
 
 fn typed(tx: &Tx, operator: OperatorId, code: &str) -> Result<Result<StepUp, OpsError>, StoreError> {
-    Ok(match totp::check(tx, operator, code)? {
-        Typed::Right => Ok(StepUp { operator }),
-        Typed::Wrong => Err(OpsError::WrongCode),
-        Typed::Wait(wait) => Err(OpsError::Wait(wait)),
-        Typed::NotSetUp => Err(OpsError::refused("Set up your second factor first.")),
+    // A recovery code opens the door and nothing else.
+    Ok(match factor::check_app(tx, Subject::Operator, operator.0, code, None)? {
+        Checked::Right(_) => Ok(StepUp { operator }),
+        Checked::Wrong { .. } => Err(OpsError::WrongCode),
+        Checked::Wait(wait) => Err(OpsError::Wait(wait)),
+        Checked::OnlyRecovery => Err(OpsError::OnlyRecovery),
     })
 }

@@ -110,7 +110,7 @@ async fn an_imported_customer_gives_a_first_address() {
 
 #[tokio::test]
 async fn an_imported_customer_answers_the_questions_of_the_sign_up_once() {
-    use blance_accounts::people::{Field, Questions, SignUpError};
+    use blance_accounts::people::{Questions, SignUpError, SignUpField};
     let shop = Shop::open().await;
     let budi = shop.db.customer_with("budi", |new| (new.country, new.restricted_owner) = (None, None)).await;
     let page = async || shop.accounts.account(&budi.customer).await.unwrap();
@@ -122,7 +122,7 @@ async fn an_imported_customer_answers_the_questions_of_the_sign_up_once() {
         accepts: true,
     };
     let refused = shop.accounts.answer_questions(&budi.customer, &answers("XX")).await.unwrap_err();
-    assert!(matches!(refused, SignUpError::Fields(fields) if fields[0].0 == Field::Country));
+    assert!(matches!(refused, SignUpError::Fields(fields) if fields[0].0 == SignUpField::Country));
     shop.accounts.answer_questions(&budi.customer, &answers("ID")).await.unwrap();
     // 35-security.md 2: only support changes a country later.
     shop.accounts.answer_questions(&budi.customer, &answers("SG")).await.unwrap();

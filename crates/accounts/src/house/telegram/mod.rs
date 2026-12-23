@@ -76,6 +76,29 @@ fn end(tx: &Tx, link: &Linked, why: &str, from: Option<&Network>) -> Result<(), 
     event(tx, link.user, kind::TELEGRAM_REMOVED, from, &json!({"id": link.id, "why": why}))
 }
 
+/// Ends every link of a customer, offers and claims too, and deletes the bot's keys.
+pub(crate) fn end_all(tx: &Tx, user: UserId, why: &str) -> Result<(), StoreError> {
+    for link in links(tx, "l.user_id = ?1 AND l.state <> 'ended'", user.0)? {
+        end(tx, &link, why, None)?;
+    }
+    Ok(())
+}
+
+/// After a restore: ends every link of everybody. Returns how many.
+pub(crate) fn end_for_everybody(tx: &Tx, why: &str) -> Result<usize, StoreError> {
+    let mut count = 0;
+    loop {
+        let found = links(tx, "l.state <> 'ended' AND l.id > ?1", 0)?;
+        if found.is_empty() {
+            return Ok(count);
+        }
+        for link in &found {
+            end(tx, link, why, None)?;
+        }
+        count += found.len();
+    }
+}
+
 /// The job: offers and claims that nobody answered, and people who have blocked the bot for 30 days.
 pub(crate) fn tidy(tx: &Tx) -> Result<(), StoreError> {
     tx.prepare_cached(

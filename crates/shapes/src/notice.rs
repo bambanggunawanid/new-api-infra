@@ -36,20 +36,19 @@ pub struct KeyEvent {
     pub at: Ms,
     pub key_id: Id<KeyRef>,
     pub key_name: String,
-    /// `made`, `cap raised`, `running again`, `limit removed`; and when the device or token that made the key ends by time:
-    /// `stops within 7 days`, `stopped`
+    /// `made`, `cap raised`, `running again`, `limit removed`
     pub what: String,
     /// The name of the device or token, when it was not the website.
     pub by: Option<String>,
 }
 
 macro_rules! notices {
-    ($($(#[$doc:meta])* $name:ident = $text:literal, $sender:ident, $hours:literal { $($field:ident: $type:ty),* $(,)? })*) => {
+    ($($(#[$doc:meta])* $name:ident = $text:literal, $sender:ident, $hours:literal { $($(#[$about:meta])* $field:ident: $type:ty),* $(,)? })*) => {
         /// A notice with its facts. Texts are written where they are shown, in the reader's language.
         #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
         #[serde(tag = "kind")]
         pub enum Notice {
-            $($(#[$doc])* #[serde(rename = $text)] $name { $($field: $type),* }),*
+            $($(#[$doc])* #[serde(rename = $text)] $name { $($(#[$about])* $field: $type),* }),*
         }
 
         /// The closed list of notices: `outbox.kind`.
@@ -107,6 +106,24 @@ notices! {
     KeyBlocked = "key_blocked", CustomerMail, 72 { key_id: Id<KeyRef>, key_name: String, reason: String }
     /// The key was found in public.
     KeyLeaked = "key_leaked", CustomerMail, 72 { key_id: Id<KeyRef>, key_name: String, place: String, cap_period: CapPeriod }
+    /// Something about the use of a key does not fit it: perhaps it was stolen. Only what was noticed is filled in.
+    KeyUnusual = "key_unusual", CustomerMail, 24 {
+        key_id: Id<KeyRef>, key_name: String,
+        /// Names of countries it was never used from before.
+        new_countries: Vec<String>,
+        /// Networks of the last hour that it was never used from before; 0: not noticed.
+        new_networks: u32,
+        /// Countries it was used from within one hour; 0: not noticed.
+        countries: u32,
+        /// Spent within ten minutes; 0: not noticed.
+        spent_idr_micro: Micros,
+        /// What it spends in an hour in which it is used.
+        usual_idr_micro: Micros,
+    }
+    /// The sign-in of a device, or a personal token, ends by time in a week. `keys`: how many other keys it has made.
+    ProgramEndsSoon = "program_ends_soon", CustomerMail, 72 { name: String, is_device: bool, on: Ms, keys: u32 }
+    /// It has ended. The key a device spent with is deleted; other keys it has made go on.
+    ProgramEnded = "program_ended", CustomerMail, 72 { name: String, is_device: bool, keys: u32 }
     TelegramLinked = "telegram_linked", CustomerMail, 72 { at: Ms, cap_idr_micro: Micros, cap_period: CapPeriod }
     PaymentProblem = "payment_problem", CustomerMail, 72 { order_id: OrderId, amount_idr: i64 }
     CreditTakenBack = "credit_taken_back", CustomerMail, 72 { amount_idr_micro: Micros, balance_idr_micro: Micros, reason: String }

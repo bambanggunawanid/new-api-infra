@@ -82,7 +82,7 @@ impl Accounts {
     ) -> Result<DeviceStart, OAuthRefusal> {
         let client = client_program(client_id)?;
         let (scopes, name, network) = (wanted_scopes(scope)?, device_name(name, client), network.clone());
-        let page = self.house.config.site.at("/device");
+        let page = self.config.site.at("/device");
         self.store()
             .write(move |tx| {
                 if switches::get(tx, &Target::DeviceFlow)?.is_some_and(|s| s.is_in_force(tx.now())) {
@@ -200,7 +200,8 @@ impl Accounts {
                 if tx.prepare_cached(sql)?.execute((&id, user))? == 1 {
                     return Ok(());
                 }
-                let filter = "id = (SELECT device_id FROM device_requests WHERE id = ?1 AND user_id = ?2)";
+                let filter =
+                    "ended_at IS NULL AND id = (SELECT device_id FROM device_requests WHERE id = ?1 AND user_id = ?2)";
                 let found = holders(tx, TokenKind::Device, filter, (id, user))?;
                 let (user, device) = found.first().ok_or(CodeProblem::Unknown)?;
                 Ok(end(tx, *user, device, "removed", Some(&visit.network))?)

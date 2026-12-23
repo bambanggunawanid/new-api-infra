@@ -22,6 +22,7 @@ use super::stranger::{self, Begun, Stranger};
 use super::visit::session_cookie;
 use super::{attempts, forms, rules, sign_in_code};
 use crate::Accounts;
+use crate::text::minutes;
 
 /// What was typed on the sign-in page.
 #[derive(Clone, Debug, Default)]
@@ -96,14 +97,6 @@ impl SignInError {
     }
 }
 
-/// `12 minutes`, never less than one.
-pub(crate) fn minutes(wait: Duration) -> String {
-    match wait.as_secs().div_ceil(60).max(1) {
-        1 => "1 minute".to_owned(),
-        many => format!("{many} minutes"),
-    }
-}
-
 impl Accounts {
     /// Signs in with name and password. Call [`Accounts::check_stranger_form`] first; it gives the stranger.
     pub async fn sign_in(
@@ -145,7 +138,7 @@ impl Accounts {
         if matches!(result, Err(SignInError::Wrong)) {
             self.note_wrong(name, key, &attempt).await;
             // The attempt keeps its seat until the answer, so that nobody can measure when the work was done.
-            tokio::time::sleep_until(began + self.people.config.answer_after).await;
+            tokio::time::sleep_until(began + self.config.answer_after).await;
         } else {
             self.uncount(&mut attempt);
         }

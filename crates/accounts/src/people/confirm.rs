@@ -11,9 +11,9 @@ use super::factor::{self, Checked};
 use super::hashing::{Busy, Line, Typed, Verdict};
 use super::person::Person;
 use super::session;
-use super::sign_in::minutes;
 use super::throttle;
 use super::visit::session_cookie;
+use crate::text::minutes;
 use crate::{Accounts, Visit};
 
 /// What the page asks for.

@@ -16,11 +16,11 @@ pub const STAFF_DAILY: Micros = Micros::rupiah(1_000_000);
 /// payment order that is more than what the provider says arrived (`orders.received`, field `rupiah`).
 pub fn staff_room(c: &Conn, operator: OperatorId) -> Result<Option<Micros>, StoreError> {
     let sql = "SELECT name, role FROM operators WHERE id = ?1 AND state = 'active'";
-    let found: Option<(String, String)> =
+    let found: Option<(String, Role)> =
         c.prepare_cached(sql)?.query_row([operator], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
     // Somebody who was switched off a moment ago gives nothing any more.
     let Some((name, role)) = found else { return Ok(Some(Micros::ZERO)) };
-    if Role::parse(&role) == Some(Role::Owner) {
+    if role == Role::Owner {
         return Ok(None);
     }
     let given: Micros = c

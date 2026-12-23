@@ -95,7 +95,7 @@ async fn a_session_ends_after_two_weeks_without_a_visit_and_after_thirty_days_in
     for _ in 0..29 {
         shop.db.clock.advance(days(1));
         shop.visit(&mut busy).await;
-        shop.accounts.write_seen().await.unwrap();
+        assert!(shop.accounts.finish(minutes(1)).await);
     }
     shop.db.clock.advance(days(1));
     assert!(shop.try_visit(&mut busy).await.is_err());
@@ -110,7 +110,7 @@ async fn the_twenty_first_browser_ends_the_one_that_was_not_used_longest() {
     let mut second = shop.browser_of("budi").await;
     shop.db.clock.advance(minutes(5));
     shop.visit(&mut first).await;
-    shop.accounts.write_seen().await.unwrap();
+    assert!(shop.accounts.finish(minutes(1)).await);
     for _ in 0..19 {
         shop.browser_of("budi").await;
     }
@@ -289,7 +289,7 @@ proptest! {
                     Step::Sleep(hours) => {
                         waiting.clear();
                         shop.db.clock.advance(Duration::from_secs(hours * 3_600));
-                        shop.accounts.write_seen().await.unwrap();
+                        assert!(shop.accounts.finish(minutes(1)).await);
                     }
                     Step::Arrive(_) | Step::Lose(_) => {}
                 }

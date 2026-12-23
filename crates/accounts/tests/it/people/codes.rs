@@ -1,4 +1,5 @@
 use blance_accounts::Visit;
+use blance_accounts::operators::By;
 use blance_accounts::people::{CodeError, ConfirmError, ConfirmWith, FactorError, RecoveryCodes};
 use data_encoding::BASE32_NOPAD;
 
@@ -204,13 +205,13 @@ async fn confirming_asks_for_a_code_when_codes_are_on() {
     assert_eq!(shop.db.one::<i64>("SELECT count(*) FROM recovery_codes").await, 0);
 }
 
-async fn begin_removal(shop: &Shop, user: UserId) -> blance_common::Ms {
-    let accounts = shop.accounts.clone();
-    shop.db.write(move |tx| Ok(accounts.begin_code_removal(tx, user, "ayu").unwrap())).await
+pub(crate) async fn begin_removal(shop: &Shop, user: UserId) -> blance_common::Ms {
+    let id = shop.db.customer_now(user).await.id;
+    shop.accounts.start_totp_removal(By::host("root"), id, "knew the last payments".to_owned()).await.unwrap()
 }
 
 async fn run_jobs(shop: &Shop) {
-    for job in shop.accounts.people_jobs() {
+    for job in shop.accounts.jobs() {
         (job.run)(shop.db.store.now()).await.unwrap();
     }
 }

@@ -4,6 +4,7 @@ use blance_common::Secret;
 use url::Host;
 
 use super::hashing::Typed;
+use crate::text::one_line;
 
 /// At least this many characters. NIST asks for 15 when a password is the only factor; 12 is a compromise for customers.
 pub const PASSWORD_LEAST: usize = 12;
@@ -79,6 +80,12 @@ pub fn username(text: &str, brand: &str) -> Result<String, NameProblem> {
     let bare: String = name.chars().filter(char::is_ascii_alphanumeric).collect();
     let is_ours = !brand.is_empty() && bare.starts_with(&letters(brand)) && !letters(brand).is_empty();
     if RESERVED.contains(&bare.as_str()) || is_ours { Err(NameProblem::Taken) } else { Ok(name) }
+}
+
+/// A name for pages and mails: one line, at most 60 characters. `None`: too long.
+pub fn display_name(text: &str) -> Option<String> {
+    let name = one_line(text, 61);
+    (name.chars().count() <= 60).then_some(name)
 }
 
 /// An address as it is stored and compared: lower case, the domain in the letters that mail servers use.
@@ -194,6 +201,13 @@ mod tests {
     }
 
     #[test]
+    fn a_shown_name_is_one_short_line() {
+        assert_eq!(display_name(" Budi\n Santoso ").as_deref(), Some("Budi Santoso"));
+        assert_eq!(display_name(&"x".repeat(60)).map(|name| name.len()), Some(60));
+        assert_eq!(display_name(&"x".repeat(61)), None);
+    }
+
+    #[test]
     fn addresses() {
         for (typed, stored) in [
             ("Budi.S@Example.COM", "budi.s@example.com"),
@@ -281,6 +295,9 @@ mod tests {
             assert_eq!(try_password(bad), Err(why), "{bad}");
         }
         assert_eq!(try_password(&"ab9 ".repeat(33)), Err(TooLong));
+        let operator = |text: &str| password(&Typed::new(text), OPERATOR_PASSWORD_LEAST, "rina", "", "BlanceAI");
+        assert_eq!(operator("tembok hijau kereta malam"), Ok(()));
+        assert_eq!((operator("rinarinarinarina"), operator("aaaaaaaaaaaaaaaa")), (Err(HasName), Err(Common)));
         let operator = password(&Typed::new("kopi susu gula"), OPERATOR_PASSWORD_LEAST, "ayu", "", "BlanceAI");
         assert_eq!(operator, Err(TooShortForOperator));
     }

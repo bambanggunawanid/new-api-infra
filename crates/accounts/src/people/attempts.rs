@@ -133,7 +133,7 @@ impl Accounts {
     }
 
     /// Throws the oldest counters of typed names away when there are too many. A job does it once an hour.
-    pub(super) async fn trim_attempts(&self) -> Result<(), StoreError> {
+    pub(crate) async fn trim_attempts(&self) -> Result<(), StoreError> {
         let (from, to) = SAVED;
         let sql = "SELECT window_at FROM throttles WHERE bucket >= ?1 AND bucket < ?2
                    ORDER BY window_at DESC LIMIT 1 OFFSET ?3";

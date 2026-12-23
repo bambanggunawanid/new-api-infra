@@ -16,8 +16,8 @@ use tokio::sync::Mutex;
 use tokio::time::Instant;
 
 use super::{Fate, Letter};
-use crate::people::config::{Config, From, MailWay, SmtpServer, SmtpTls, Testing};
-use crate::people::outgoing;
+use crate::config::{Config, From, MailWay, SmtpServer, SmtpTls, Testing};
+use crate::outgoing;
 
 /// For one mail, connecting included. Shorter than the lease of the outbox.
 const PATIENCE: Duration = Duration::from_secs(20);

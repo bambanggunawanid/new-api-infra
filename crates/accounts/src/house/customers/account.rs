@@ -1,4 +1,4 @@
-use blance_common::{Country, Id, UserId, Usr, Zone};
+use blance_common::{Country, Id, Ms, UserId, Usr, Zone};
 use blance_store::journal::ClosedKind;
 use blance_store::names::{AccountKind, AccountState};
 use blance_store::outbox::{self, To};
@@ -8,11 +8,12 @@ use blance_vault::{Domain, Purpose};
 use serde_json::{Map, Value, json};
 
 use super::Subject;
-use super::access::{PasswordLink, password_link};
 use crate::Accounts;
 use crate::house::operators::{By, Told, needed_note};
 use crate::house::programs::withdraw;
 use crate::house::{Field, OpsError};
+use crate::people::session::{self, EndReason};
+use crate::people::{NameProblem, PasswordLink, begin_closing, first_password_link, reopen, rules};
 
 /// The owner's own accounts, at most: they are served before a provider has allowed resale.
 const MOST_INTERNAL: u32 = 5;
@@ -53,40 +54,18 @@ pub struct Limits {
     pub strict_bound: bool,
 }
 
-fn username(text: &str) -> Result<String, Field> {
-    let name = text.trim().to_lowercase();
-    let is_plain = name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'-' | b'_'));
-    if (3..=20).contains(&name.len()) && is_plain && !name.starts_with(['-', '_']) {
-        Ok(name)
-    } else {
-        Err(Field::new("username", "Use 3 to 20 letters, digits, - or _."))
-    }
-}
-
 fn display_name(text: &str) -> Result<String, Field> {
-    let name = text.trim();
-    if name.chars().count() > 60 || name.chars().any(char::is_control) {
-        return Err(Field::new("display_name", "Use at most 60 characters."));
-    }
-    Ok(name.to_owned())
+    rules::display_name(text).ok_or_else(|| Field::new("display_name", "Use at most 60 characters."))
 }
 
 fn email(text: &str) -> Result<String, Field> {
-    let text = text.trim().to_lowercase();
-    let is_whole = text.split_once('@').is_some_and(|(name, host)| {
-        !name.is_empty() && host.contains('.') && !host.contains('@') && !host.starts_with('.') && !host.ends_with('.')
-    });
-    if is_whole && text.len() <= 254 && !text.contains(|c: char| c.is_whitespace() || c.is_control()) {
-        Ok(text)
-    } else {
-        Err(Field::new("email", "Enter a full e-mail address, such as name@example.com."))
-    }
+    rules::email(text).ok_or_else(|| Field::new("email", "Enter a full e-mail address, such as name@example.com."))
 }
 
 /// Says which field a UNIQUE rule of the table has refused.
 fn taken(error: StoreError) -> OpsError {
     if error.is_duplicate("users.username") {
-        OpsError::wrong("username", "That username is taken.")
+        OpsError::Wrong(vec![NameProblem::Taken.into()])
     } else if error.is_duplicate("users.email_key") {
         OpsError::wrong("email", "Another account has this address.")
     } else {
@@ -102,11 +81,12 @@ impl Accounts {
         new: NewAccount,
         note: String,
     ) -> Result<(Id<Usr>, PasswordLink), OpsError> {
-        let site = self.house.config.site.clone();
+        let site = self.config.site.clone();
         self.act(by, move |tx, acting| {
             let mut wrong = Vec::new();
             let mut say = |field: Field| wrong.push(field);
-            let name = username(&new.username).map_err(&mut say).unwrap_or_default();
+            let brand = &tx.settings().brand.name;
+            let name = rules::username(&new.username, brand).map_err(|p| say(p.into())).unwrap_or_default();
             let shown = display_name(&new.display_name).map_err(&mut say).unwrap_or_default();
             let address = new.email.as_deref().map(str::trim).filter(|text| !text.is_empty());
             let address = address.map(email).transpose().map_err(&mut say).unwrap_or_default();
@@ -140,7 +120,7 @@ impl Accounts {
             ])
             .map_err(|error| taken(error.into()))?;
             ledger::open_wallet(tx, user)?;
-            let link = password_link(tx, &site, user)?;
+            let link = first_password_link(tx, &site, user)?.ok_or(StoreError::NotFound("the new customer"))?;
             let note = needed_note(tx, Some(user), &note)?;
             let told = Told::new(json!({"username": name, "country": new.country})).noted(note);
             acting.log(tx, "customer.created", ("customer", &id.to_string()), told)?;
@@ -181,10 +161,7 @@ impl Accounts {
             let note = needed_note(tx, Some(subject.user), &note)?;
             acting.stepped()?;
             set_state(tx, subject.user, AccountState::Frozen, Some(&reason))?;
-            tx.prepare_cached(
-                "UPDATE sessions SET ended_at = ?2, end_reason = 'frozen' WHERE user_id = ?1 AND ended_at IS NULL",
-            )?
-            .execute((subject.user, tx.now()))?;
+            session::end_all(tx, subject.user, None, EndReason::Frozen)?;
             // A program that was allowed a moment ago must not come in when the hold is over.
             withdraw(tx, subject.user)?;
             // Also ends its live streams on every server.
@@ -210,6 +187,41 @@ impl Accounts {
             set_state(tx, subject.user, AccountState::Active, None)?;
             let told = Told::change(json!({"state": "frozen"}), json!({"state": "active"})).noted(note);
             subject.log(tx, acting, "customer.unfrozen", told)
+        })
+        .await
+    }
+
+    /// Closes an account whose customer has asked for it outside the website: everything of it stops now, and it is erased
+    /// after seven days. `gives_up` is their answer about the credit that is left. For an account that is closing already
+    /// only this answer changes: without it nobody erases an account with credit. Needs a fresh code.
+    pub async fn close_customer(&self, by: By, id: Id<Usr>, gives_up: bool, note: String) -> Result<Ms, OpsError> {
+        self.act(by, move |tx, acting| {
+            let subject = Subject::find(tx, id)?.alive()?;
+            let note = needed_note(tx, Some(subject.user), &note)?;
+            acting.stepped()?;
+            let on = begin_closing(tx, subject.user, gives_up, None)?;
+            let told = Told::change(
+                json!({"state": subject.state}),
+                json!({"state": "closing", "on": on, "gives_up": gives_up}),
+            );
+            subject.log(tx, acting, "customer.closed", told.noted(note))?;
+            Ok(on)
+        })
+        .await
+    }
+
+    /// Opens an account again that waits for its erasure. One that was on hold before goes back to that: the hold is ended
+    /// apart, with [`Accounts::unfreeze_customer`]. Needs a fresh code. Returns the state it has now.
+    pub async fn reopen_customer(&self, by: By, id: Id<Usr>, note: String) -> Result<AccountState, OpsError> {
+        self.act(by, move |tx, acting| {
+            let subject = Subject::find(tx, id)?;
+            let note = needed_note(tx, Some(subject.user), &note)?;
+            acting.stepped()?;
+            let state =
+                reopen(tx, subject.user, None)?.ok_or_else(|| OpsError::refused("This account is not closing."))?;
+            let told = Told::change(json!({"state": subject.state}), json!({"state": state})).noted(note);
+            subject.log(tx, acting, "customer.reopened", told)?;
+            Ok(state)
         })
         .await
     }
@@ -287,7 +299,9 @@ pub(super) fn sentence(text: &str, field: &'static str) -> Result<String, OpsErr
 fn apply(tx: &Tx, user: UserId, change: &Change) -> Result<(Value, Value), OpsError> {
     let mut wrong = Vec::new();
     let mut say = |field: Field| wrong.push(field);
-    let name = change.username.as_deref().map(username).transpose().map_err(&mut say).unwrap_or_default();
+    let brand = &tx.settings().brand.name;
+    let name = change.username.as_deref().map(|text| rules::username(text, brand));
+    let name = name.transpose().map_err(|problem| say(problem.into())).unwrap_or_default();
     let shown = change.display_name.as_deref().map(display_name).transpose().map_err(&mut say).unwrap_or_default();
     let zone = change.time_zone.as_deref().map(|text| {
         Zone::parse(text)
@@ -339,16 +353,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn names_and_addresses_of_a_customer_made_by_hand_follow_the_rules_of_the_sign_up() {
-        assert_eq!(username(" Budi-1 ").unwrap(), "budi-1");
-        for wrong in ["ab", "-budi", "budi santoso", "büdi", &"x".repeat(21)] {
-            assert!(username(wrong).is_err(), "{wrong}");
-        }
-        assert_eq!(email(" Budi@Example.com").unwrap(), "budi@example.com");
-        for wrong in ["budi", "budi@", "@example.com", "budi@example", "a@b@c.de", "bu di@example.com", "a@.de"] {
-            assert!(email(wrong).is_err(), "{wrong}");
-        }
-        assert!(display_name(&"x".repeat(61)).is_err());
+    fn a_reason_is_a_sentence() {
         assert!(sentence(" ok ", "reason").is_err() && sentence("Because.", "reason").is_ok());
     }
 }

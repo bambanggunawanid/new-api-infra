@@ -19,10 +19,11 @@ use super::known::Known;
 use super::lookup::For;
 use super::person::Person;
 use super::session::SessionSecret;
-use super::sign_in::{SignedIn, minutes};
+use super::sign_in::SignedIn;
 use super::stranger::{Begun, Stranger};
 use super::throttle;
 use crate::Accounts;
+use crate::text::minutes;
 
 /// How long the page for the code waits, and how many codes may be tried on it.
 const VALID: Duration = Duration::from_secs(5 * 60);

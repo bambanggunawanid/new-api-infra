@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use blance_accounts::people::{Field, LetterState, SignUp, SignUpCodeError, SignUpDoor, SignUpError};
+use blance_accounts::people::{LetterState, SignUp, SignUpCodeError, SignUpDoor, SignUpError, SignUpField};
 use blance_money::Micros;
 use blance_store::switches::{self, NewSwitch, Target};
 use blance_testkit::{MockTurnstile, SmtpStage, SmtpTrouble};
@@ -25,7 +25,7 @@ pub async fn finish(shop: &Shop, browser: &mut Browser, code: &str) -> Result<Si
     result
 }
 
-fn wrong_fields(error: &SignUpError) -> Vec<Field> {
+fn wrong_fields(error: &SignUpError) -> Vec<SignUpField> {
     let SignUpError::Fields(fields) = error else { panic!("{error:?}") };
     fields.iter().map(|(field, _)| *field).collect()
 }
@@ -77,7 +77,7 @@ async fn every_field_says_what_is_wrong_with_it() {
     shop.customer("ayu").await;
     let mut browser = Browser::new("198.51.100.7");
     let everything = begin(&shop, &mut browser, SignUp::default()).await.unwrap_err();
-    use Field::*;
+    use SignUpField::*;
     assert_eq!(wrong_fields(&everything), [Username, Email, Password, Country, AccountKind, RestrictedOwner, Accepts]);
     for (form, field) in [
         (SignUp { username: "admin".to_owned(), ..sign_up_form("budi") }, Username),
@@ -225,7 +225,7 @@ async fn the_bot_check_is_asked_and_believed() {
     for refused in
         [String::new(), "x".to_owned(), turnstile.token("login"), turnstile.token_for("signup", "evil.example")]
     {
-        assert_eq!(wrong_fields(&begin(&shop, &mut browser, with(refused)).await.unwrap_err()), [Field::Check]);
+        assert_eq!(wrong_fields(&begin(&shop, &mut browser, with(refused)).await.unwrap_err()), [SignUpField::Check]);
     }
     let token = turnstile.token("signup");
     begin(&shop, &mut browser, with(token.clone())).await.unwrap();
@@ -332,5 +332,5 @@ async fn throw_away_addresses_can_be_refused() {
     shop.set("signup.disposable", json!("refuse")).await;
     let form = SignUp { email: "x@mailinator.com".to_owned(), ..sign_up_form("budi") };
     let error = begin(&shop, &mut Browser::new("198.51.100.1"), form).await.unwrap_err();
-    assert_eq!(wrong_fields(&error), [Field::Email]);
+    assert_eq!(wrong_fields(&error), [SignUpField::Email]);
 }

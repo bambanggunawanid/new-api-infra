@@ -7,13 +7,11 @@
 //! * [`customers`], [`catalogue`], [`switching`], [`tuning`]: what operators do. Every change writes a line in their log.
 //! * [`vaulting`]: the paper copy of the master key, and new data keys. [`import`]: accounts from the old gateway.
 
-mod config;
 mod error;
-mod events;
-mod jobs;
+pub(crate) mod events;
 mod seen;
+mod signs;
 mod standing;
-mod text;
 
 pub mod catalogue;
 pub mod customers;
@@ -21,26 +19,18 @@ pub mod import;
 pub mod keys;
 pub mod operators;
 pub mod programs;
-pub mod switching;
+pub(crate) mod switching;
 pub mod telegram;
-pub mod tuning;
+mod tuning;
 pub mod vaulting;
 
-pub use config::Config;
 pub use error::{Field, KeyError, OpsError};
 
-use operators::hashing::Hashing;
 use seen::Seen;
 
-/// What this half keeps in memory: permits for hashing operators' passwords, and who was seen in the last minute.
+/// What this part keeps in memory: who was seen in the last minute, and where keys were used in the last hour.
+#[derive(Default)]
 pub(crate) struct House {
-    pub(crate) config: Config,
-    pub(crate) hashing: Hashing,
     pub(crate) seen: Seen,
-}
-
-impl House {
-    pub(crate) fn new(config: Config) -> Self {
-        Self { config, hashing: Hashing::default(), seen: Seen::default() }
-    }
+    pub(crate) watch: signs::Watch,
 }

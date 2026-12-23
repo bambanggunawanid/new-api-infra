@@ -2,10 +2,9 @@
 //! hours, and a mail at the start and one after 48 hours hold a link that stops it: a mailbox or a friendly voice on the
 //! phone is never enough to get in.
 
-use std::sync::Arc;
 use std::time::Duration;
 
-use blance_common::{Ms, Secret, UserId};
+use blance_common::{Ms, Origin, Secret, UserId};
 use blance_shapes::{Notice, Private};
 use blance_store::names::Subject;
 use blance_store::outbox::{self, To};
@@ -29,52 +28,61 @@ const REMOVAL: Duration = Duration::from_secs(72 * 60 * 60);
 /// So long before the end the second mail goes out.
 const REMINDER: Duration = Duration::from_secs(24 * 60 * 60);
 
-impl Accounts {
-    /// Support begins the removal of a customer's second factor. Returns when it will happen. The caller has checked the
-    /// operator's own code and writes the line in the operators' log in the same transaction.
-    pub fn begin_code_removal(&self, tx: &Tx, user: UserId, by: &str) -> Result<Ms, FactorError> {
-        if !is_on(tx, Subject::User, user.0)? {
-            return Err(FactorError::NotOn);
-        }
-        let on = tx.now().plus(REMOVAL);
-        tx.prepare_cached(
-            "UPDATE totp SET reset_after = ?2, reset_by = ?3 WHERE subject = 'user' AND subject_id = ?1",
-        )?
+/// Support begins the removal of a customer's second factor. Returns when it will happen. The caller has checked the
+/// operator's own code and writes the line in the operators' log in the same transaction.
+pub(crate) fn begin_code_removal(tx: &Tx, site: &Origin, user: UserId, by: &str) -> Result<Ms, FactorError> {
+    if !is_on(tx, Subject::User, user.0)? {
+        return Err(FactorError::NotOn);
+    }
+    let on = tx.now().plus(REMOVAL);
+    tx.prepare_cached("UPDATE totp SET reset_after = ?2, reset_by = ?3 WHERE subject = 'user' AND subject_id = ?1")?
         .execute((user, on, by))?;
-        events::event(tx, user, kind::TOTP_REMOVAL_ASKED, None, &json!({}))?;
-        self.tell_of_removal(tx, user, on, 1)?;
-        Ok(on)
-    }
+    events::event(tx, user, kind::TOTP_REMOVAL_ASKED, None, &json!({"on": on}))?;
+    tell_of_removal(tx, site, user, on, 1)?;
+    Ok(on)
+}
 
-    /// One of the two mails with the link that stops the removal. Both hold the same link.
-    fn tell_of_removal(&self, tx: &Tx, user: UserId, on: Ms, number: u8) -> Result<(), StoreError> {
-        let secret = stop_secret(tx, user, on)?;
-        tx.prepare_cached("UPDATE totp SET reset_stop_hash = ?2 WHERE subject = 'user' AND subject_id = ?1")?
-            .execute((user, For::KeepCodes.hash(tx, &secret)))?;
-        let link = self.people.config.site.at(&format!("{KEEP_PATH}?t={}", secret.expose()));
-        let notice = Notice::TotpRemoval { on, stop_link: Private(link) };
-        outbox::push(tx, To::Customer(user), &notice, &format!("totp_removal:{}:{}:{number}", user.0, on.get()))?;
-        Ok(())
-    }
+/// One of the two mails with the link that stops the removal. Both hold the same link.
+fn tell_of_removal(tx: &Tx, site: &Origin, user: UserId, on: Ms, number: u8) -> Result<(), StoreError> {
+    let secret = stop_secret(tx, user, on)?;
+    tx.prepare_cached("UPDATE totp SET reset_stop_hash = ?2 WHERE subject = 'user' AND subject_id = ?1")?
+        .execute((user, For::KeepCodes.hash(tx, &secret)))?;
+    let link = site.at(&format!("{KEEP_PATH}?t={}", secret.expose()));
+    let notice = Notice::TotpRemoval { on, stop_link: Private(link) };
+    outbox::push(tx, To::Customer(user), &notice, &format!("totp_removal:{}:{}:{number}", user.0, on.get()))?;
+    Ok(())
+}
 
+/// The removal does not happen: the customer stopped it with the link in a mail, or an operator took it back. `false`: none
+/// was running.
+pub(crate) fn stop_code_removal(tx: &Tx, user: UserId) -> Result<bool, StoreError> {
+    let sql = "UPDATE totp SET reset_after = NULL, reset_by = NULL, reset_stop_hash = NULL
+               WHERE subject = 'user' AND subject_id = ?1 AND reset_after IS NOT NULL";
+    let is_stopped = tx.prepare_cached(sql)?.execute([user])? == 1;
+    if is_stopped {
+        events::event(tx, user, kind::TOTP_REMOVAL_STOPPED, None, &json!({}))?;
+    }
+    Ok(is_stopped)
+}
+
+impl Accounts {
     /// The customer opened the link in one of those mails and pressed the button: the second factor stays.
     pub async fn keep_codes(&self, stranger: &Stranger) -> Result<(), FactorError> {
         let secret = stranger.secret(Begun::KeepCode).cloned().ok_or(FactorError::DeadLink)?;
         self.store
             .write(move |tx| {
-                let sql = "UPDATE totp SET reset_after = NULL, reset_by = NULL, reset_stop_hash = NULL
-                           WHERE reset_stop_hash = ?1 AND subject = 'user' RETURNING subject_id";
-                let mut stop = tx.prepare_cached(sql)?;
+                let sql = "SELECT subject_id FROM totp WHERE reset_stop_hash = ?1 AND subject = 'user'";
+                let mut look = tx.prepare_cached(sql)?;
                 let user: Option<UserId> =
-                    For::KeepCodes.find(tx, &secret, |hash| Ok(stop.query_row([hash], |r| r.get(0)).optional()?))?;
-                let user = user.ok_or(FactorError::DeadLink)?;
-                Ok(events::event(tx, user, kind::TOTP_REMOVAL_STOPPED, None, &json!({}))?)
+                    For::KeepCodes.find(tx, &secret, |hash| Ok(look.query_row([hash], |r| r.get(0)).optional()?))?;
+                stop_code_removal(tx, user.ok_or(FactorError::DeadLink)?)?;
+                Ok(())
             })
             .await
     }
 
     /// Sends the second mails and removes what has waited long enough. A job does it every minute.
-    pub(crate) async fn remove_lost_codes(self: &Arc<Self>) -> Result<(), StoreError> {
+    pub(crate) async fn remove_lost_codes(&self) -> Result<(), StoreError> {
         let sql = "SELECT subject_id, reset_after FROM totp WHERE subject = 'user' AND reset_after <= ?1 LIMIT 500";
         let soon = self.store.now().plus(REMINDER);
         let waiting: Vec<(UserId, Ms)> = self
@@ -86,7 +94,7 @@ impl Accounts {
             })
             .await?;
         for (user, on) in waiting {
-            let accounts = self.clone();
+            let site = self.config.site.clone();
             self.store
                 .write(move |tx| {
                     let sql = "SELECT EXISTS (SELECT 1 FROM totp WHERE subject = 'user' AND subject_id = ?1 AND reset_after = ?2)";
@@ -94,7 +102,7 @@ impl Accounts {
                         return Ok(());
                     }
                     if on > tx.now() {
-                        return accounts.tell_of_removal(tx, user, on, 2);
+                        return tell_of_removal(tx, &site, user, on, 2);
                     }
                     remove(tx, Subject::User, user.0)?;
                     session::end_all(tx, user, None, EndReason::SecondFactor)?;

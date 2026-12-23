@@ -1,3 +1,4 @@
+use blance_accounts::operators::By;
 use blance_accounts::people::{Notices, Profile, ProfileError, Ways};
 use blance_accounts::{Language, Theme};
 use blance_money::Micros;
@@ -103,21 +104,24 @@ async fn a_request_about_personal_data_is_answered_within_72_hours() {
     let reminders = "SELECT count(*) FROM outbox WHERE kind = 'privacy_due'";
     for (hours, count) in [(47, 0), (2, 1), (1, 1)] {
         shop.db.clock.advance(minutes(60 * hours));
-        let job = shop.accounts.people_jobs().into_iter().find(|job| job.name == "privacy_due").unwrap();
+        let job = shop.accounts.jobs().into_iter().find(|job| job.name == "privacy_due").unwrap();
         (job.run)(shop.db.store.now()).await.unwrap();
         assert_eq!(shop.db.one::<i64>(reminders).await, count);
     }
     let open = shop.accounts.all_privacy_requests(&ayu.visit).await.unwrap();
     assert_eq!((open.len(), open[0].username.as_str(), open[0].state), (1, "budi", PrivacyState::Open));
-    let (row, by) = (open[0].row, ayu.visit.clone());
-    let answered = async |text: &'static str| {
-        let by = by.clone();
-        shop.db.store.write(move |tx| people::privacy::answer(tx, &by, row, PrivacyState::Done, text)).await
+    let row = open[0].row;
+    let answered = async |text: &str| {
+        let by = By::operator(&ayu.visit);
+        shop.accounts.answer_privacy(by, row, PrivacyState::Done, text.to_owned()).await.map_err(|e| e.to_string())
     };
-    assert!(answered(" ").await.is_err());
-    assert!(answered("The country is corrected.").await.unwrap());
-    assert!(!answered("The country is corrected.").await.unwrap());
+    assert!(answered(" ").await.unwrap_err().starts_with("Write 3 to 4.000"));
+    answered("The country is corrected.").await.unwrap();
+    assert_eq!(answered("The country is corrected.").await.unwrap_err(), "This request was answered already.");
+    let by_mail =
+        shop.accounts.note_privacy(By::operator(&ayu.visit), budi.id, PrivacyKind::Export, "a mail".to_owned());
+    assert_eq!(by_mail.await.unwrap(), shop.db.store.now().plus(days(3)));
     shop.settle().await;
     assert!(shop.smtp.mails_to(&budi.email)[0].text().contains("The country is corrected."));
-    assert_eq!(shop.accounts.privacy_requests(&visit).await.unwrap()[0].state, PrivacyState::Done);
+    assert_eq!(shop.accounts.privacy_requests(&visit).await.unwrap()[1].state, PrivacyState::Done);
 }

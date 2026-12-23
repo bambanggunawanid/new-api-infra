@@ -62,7 +62,6 @@ pub enum Line {
     Confirming,
     Customers,
     /// Operators have a permit of their own, so a flood of customers never keeps them out.
-    #[allow(dead_code, reason = "for the other half of the crate")]
     Operators,
 }
 
@@ -235,6 +234,26 @@ mod tests {
         assert_eq!(check(None, "kopi susu gula aren").await, Ok(Verdict::Wrong));
         assert_eq!(check(Some(&stored), &"a".repeat(1 << 20)).await, Ok(Verdict::Wrong));
         assert_eq!(check(Some(&Secret::new("garbage".to_owned())), "x").await, Ok(Verdict::Wrong));
+    }
+
+    #[tokio::test]
+    async fn security_6_of_the_operators_one_runs_and_four_wait_whatever_the_customers_do() {
+        let hashing = Arc::new(Hashing::new());
+        let cores = std::thread::available_parallelism().map_or(1, usize::from);
+        let mut customers = Vec::new();
+        for _ in 0..(cores / 2).max(1) {
+            customers.push(hashing.enter(Line::Customers).await.unwrap());
+        }
+        let running = hashing.enter(Line::Operators).await.unwrap();
+        let mut waiting: Vec<_> = (0..5).map(|_| Box::pin(hashing.enter(Line::Operators))).collect();
+        let answers = futures_util::future::join_all(waiting.iter_mut().map(|one| {
+            // Looked at once: whoever has no place in the line hears it at once.
+            futures_util::future::poll_immediate(one)
+        }));
+        let refused: Vec<bool> = answers.await.into_iter().map(|answer| answer.is_some_and(|r| r.is_err())).collect();
+        assert_eq!(refused, [false, false, false, false, true]);
+        drop(running);
+        assert!(waiting.remove(0).await.is_ok());
     }
 
     #[test]

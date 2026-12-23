@@ -45,27 +45,24 @@ impl Person {
              FROM users WHERE {condition}"
         );
         let row = c.prepare_cached(&sql)?.query_row([by], |r| {
-            let state: String = r.get(2)?;
-            let person = Self {
+            Ok(Self {
                 user: r.get(0)?,
                 id: r.get(1)?,
                 password: None,
                 has_code: false,
                 sealed: r.get(3)?,
                 password_changed_at: r.get(5)?,
-                state: AccountState::Erased,
+                state: r.get(2)?,
                 is_held: r.get(6)?,
                 must_reset: r.get(4)?,
-            };
-            Ok((person, state))
+            })
         });
-        let Some((person, state)) = row.optional()? else { return Ok(None) };
+        let Some(person) = row.optional()? else { return Ok(None) };
         let place = places::user_password(person.user);
         let open = |sealed: &Vec<u8>| c.open_sealed_text(Purpose::Customer, &place, sealed);
         Ok(Some(Self {
             password: person.sealed.as_ref().map(open).transpose()?,
             has_code: factor::is_on(c, Subject::User, person.user.0)?,
-            state: AccountState::parse(&state).ok_or_else(|| StoreError::Unreadable("users.state".to_owned()))?,
             ..person
         }))
     }

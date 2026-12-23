@@ -1,13 +1,14 @@
 use blance_common::{Ms, OperatorId};
 use blance_store::Tx;
 use blance_store::journal::ClosedKind;
-use blance_store::names::OperatorState;
+use blance_store::names::{OperatorState, Subject};
 use rusqlite::OptionalExtension as _;
 use serde_json::json;
 
 use super::act::{Acting, Told};
-use super::{By, session, totp};
+use super::{By, session};
 use crate::house::OpsError;
+use crate::people::factor;
 use crate::{Accounts, Role};
 
 /// An operator in the list of the page Operators.
@@ -25,7 +26,7 @@ pub struct OperatorView {
 
 struct Row {
     row: OperatorId,
-    role: String,
+    role: Role,
     state: OperatorState,
     login: Option<String>,
 }
@@ -56,10 +57,9 @@ impl Accounts {
                            ORDER BY o.name";
                 let mut statement = c.prepare_cached(sql)?;
                 let rows = statement.query_map((), |r| {
-                    let role: String = r.get(1)?;
                     Ok(OperatorView {
                         name: r.get(0)?,
-                        role: Role::parse(&role).unwrap_or(Role::Staff),
+                        role: r.get(1)?,
                         state: r.get(2)?,
                         tailnet_login: r.get(3)?,
                         has_second_factor: r.get(4)?,
@@ -79,8 +79,8 @@ impl Accounts {
             if role != Role::Owner {
                 keep_an_owner(tx, old.row)?;
             }
-            tx.execute("UPDATE operators SET role = ?2 WHERE id = ?1", (old.row, role.as_str()))?;
-            let told = Told::change(json!({"role": old.role}), json!({"role": role.as_str()}));
+            tx.execute("UPDATE operators SET role = ?2 WHERE id = ?1", (old.row, role))?;
+            let told = Told::change(json!({"role": old.role}), json!({"role": role}));
             acting.log(tx, "operator.role_changed", ("operator", &name), told)
         })
         .await
@@ -128,12 +128,33 @@ impl Accounts {
             if matches!(acting, Acting::Operator { visit, .. } if visit.operator.row == old.row) {
                 return Err(OpsError::refused("Another owner has to do this for you, or the host command."));
             }
-            totp::remove(tx, old.row)?;
+            factor::remove(tx, Subject::Operator, old.row.0)?;
             session::end_all(tx, old.row, None, "second_factor")?;
             acting.log(tx, "operator.second_factor_removed", ("operator", &name), Told::default())
         })
         .await
     }
+}
+
+/// After a restore: switches everybody off but one owner, whom the person at the console has named. Returns who was switched
+/// off.
+pub(crate) fn keep_only(tx: &Tx, name: &str) -> Result<Vec<String>, OpsError> {
+    let sql = "SELECT name FROM operators WHERE role = 'owner' AND state <> 'off' ORDER BY name";
+    let owners: Vec<String> =
+        tx.prepare_cached(sql)?.query_map((), |r| r.get(0))?.collect::<Result<_, rusqlite::Error>>()?;
+    if !owners.iter().any(|owner| owner == name) {
+        let known = if owners.is_empty() { "nobody".to_owned() } else { owners.join(", ") };
+        return Err(OpsError::refused(format!("Name an owner who can sign in. In this copy that is {known}.")));
+    }
+    let sql = "UPDATE operators SET state = 'off', invite_hash = NULL, invite_expires_at = NULL
+               WHERE name <> ?1 AND state <> 'off' RETURNING name";
+    let mut off: Vec<String> =
+        tx.prepare_cached(sql)?.query_map([name], |r| r.get(0))?.collect::<Result<_, rusqlite::Error>>()?;
+    off.sort_unstable();
+    for name in &off {
+        tx.closed(ClosedKind::OperatorOff, name);
+    }
+    Ok(off)
 }
 
 fn dangerous(tx: &Tx, acting: &Acting, name: &str) -> Result<Row, OpsError> {

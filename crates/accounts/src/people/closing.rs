@@ -8,19 +8,21 @@ use blance_money::Micros;
 use blance_shapes::Notice;
 use blance_store::journal::ClosedKind;
 use blance_store::ledger::{self, Debit, DebitFor, LedgerError};
-use blance_store::names::StateBy;
+use blance_store::names::{AccountState, StateBy};
 use blance_store::outbox::{self, To};
 use blance_store::signals::{self, Stop};
 use blance_store::{StoreError, Tx, throttles};
 use rusqlite::OptionalExtension as _;
 use serde_json::json;
 
+use super::attempts;
 use super::cookie::{self, SetCookie};
 use super::events::{self, kind};
 use super::factor::CONFIRMED_MINUTES;
 use super::password::email_of;
 use super::session::{self, EndReason};
-use super::{attempts, grants};
+use crate::house::customers::Subject;
+use crate::house::{OpsError, programs, telegram};
 use crate::{Accounts, OpsVisit, Visit};
 
 const WAIT: Duration = Duration::from_secs(7 * 24 * 60 * 60);
@@ -75,9 +77,7 @@ impl Accounts {
             .write(move |tx| {
                 // Not for an account that was put on hold a moment ago: only an operator closes that one.
                 session::must_run(tx, &session)?;
-                let on = tx.now().plus(WAIT);
-                begin_closing(tx, user, gives_up, on, Some(&net))?;
-                Ok::<_, StoreError>(on)
+                begin_closing(tx, user, gives_up, Some(&net))
             })
             .await?;
         Ok(Closed { on, set_cookies: vec![cookie::clear(cookie::SESSION), cookie::clear(cookie::KNOWN)] })
@@ -109,8 +109,8 @@ impl Accounts {
     }
 
     /// Why a closed account is still here, for the page of an operator. `None`: the next hour takes it.
-    pub async fn erasure_waits_for(&self, _by: &OpsVisit, user: UserId) -> Result<Option<Waits>, StoreError> {
-        self.store.read(move |c| waits(c, user)).await
+    pub async fn erasure_waits_for(&self, _by: &OpsVisit, id: Id<Usr>) -> Result<Option<Waits>, OpsError> {
+        self.store.read(move |c| Ok(waits(c, Subject::find(c, id)?.user)?)).await
     }
 
     /// First the long tables in portions, then the rest in one step. Until that step the account is only closed.
@@ -122,43 +122,50 @@ impl Accounts {
     }
 }
 
-/// Closes an account that is active or on hold: at the wish of its customer, or by an operator who has their word. It is
-/// erased at `on`, when nothing speaks against it. Signing in before opens an account that was active; one that was on
-/// hold keeps its reason in `users.on_hold` and waits for an operator.
-pub(crate) fn begin_closing(
-    tx: &Tx,
-    user: UserId,
-    gives_up: bool,
-    on: Ms,
-    net: Option<&Network>,
-) -> Result<(), StoreError> {
+/// Closes an account that is active or on hold: at the wish of its customer, or by an operator who has their word. Returns
+/// when it is erased, if nothing speaks against it. Signing in before opens an account that was active; one that was on hold
+/// keeps its reason in `users.on_hold` and waits for an operator. When it is closing already, only the answer about the
+/// credit changes.
+pub(crate) fn begin_closing(tx: &Tx, user: UserId, gives_up: bool, net: Option<&Network>) -> Result<Ms, StoreError> {
+    let answer = if gives_up { GIVEN_UP } else { KEPT };
+    let sql = "UPDATE users SET state_reason = ?2 WHERE id = ?1 AND state = 'closing' RETURNING close_after";
+    if let Some(on) = tx.prepare_cached(sql)?.query_row((user, answer), |r| r.get(0)).optional()? {
+        return Ok(on);
+    }
+    let on = tx.now().plus(WAIT);
     let balance = ledger::wallet(tx, user)?.balance;
     let sql =
         "UPDATE users SET on_hold = CASE state WHEN 'frozen' THEN coalesce(state_reason, '') END, state = 'closing',
                       state_reason = ?2, state_at = ?3, close_after = ?4
                WHERE id = ?1 AND state IN ('active', 'frozen') RETURNING public_id";
-    let answer = if gives_up { GIVEN_UP } else { KEPT };
     let id: Option<Id<Usr>> =
         tx.prepare_cached(sql)?.query_row((user, answer, tx.now(), on), |r| r.get(0)).optional()?;
-    let id = id.ok_or(StoreError::Refused("this account is closed already"))?;
+    let id = id.ok_or(StoreError::Refused("this account was erased"))?;
     stop_everything(tx, user, EndReason::Closed)?;
     signals::send(tx, &Stop::User(id))?;
     events::event(tx, user, kind::CLOSING, net, &json!({ "balance_idr_micro": balance, "gives_up": gives_up }))?;
     let notice = Notice::AccountClosing { on, balance_idr_micro: balance };
     outbox::push(tx, To::Customer(user), &notice, &format!("closing:{}:{}", user.0, on.get()))?;
-    Ok(())
+    Ok(on)
 }
 
-/// Ends sessions, programs and Telegram links of an account that is closed or put on hold.
-pub(crate) fn stop_everything(tx: &Tx, user: UserId, why: EndReason) -> Result<(), StoreError> {
+/// Opens an account again that was closing. One that was on hold before goes back to that, with its reason. Returns the new
+/// state; `None`: it was not closing.
+pub(crate) fn reopen(tx: &Tx, user: UserId, net: Option<&Network>) -> Result<Option<AccountState>, StoreError> {
+    let sql = "UPDATE users SET state = CASE WHEN on_hold IS NULL THEN 'active' ELSE 'frozen' END, state_reason = on_hold,
+                      on_hold = NULL, state_at = ?2, close_after = NULL WHERE id = ?1 AND state = 'closing' RETURNING state";
+    let state = tx.prepare_cached(sql)?.query_row((user, tx.now()), |r| r.get(0)).optional()?;
+    if state.is_some() {
+        events::event(tx, user, kind::REOPENED, net, &json!({}))?;
+    }
+    Ok(state)
+}
+
+/// Ends sessions, programs and Telegram links of an account that is closed.
+fn stop_everything(tx: &Tx, user: UserId, why: EndReason) -> Result<(), StoreError> {
     session::end_all(tx, user, None, why)?;
-    grants::end_all(tx, user, why.as_str())?;
-    tx.prepare_cached(
-        "UPDATE telegram_links SET state = 'ended', ended_at = ?2, code_hash = NULL, claimed_name = NULL
-         WHERE user_id = ?1 AND state <> 'ended'",
-    )?
-    .execute((user, tx.now()))?;
-    Ok(())
+    programs::end_all(tx, user, why.as_str())?;
+    telegram::end_all(tx, user, why.as_str())
 }
 
 fn waits(c: &blance_store::Conn, user: UserId) -> Result<Option<Waits>, StoreError> {
@@ -226,6 +233,23 @@ const REST: [&str; 19] = [
             privacy_version = NULL, max_per_minute = NULL, max_running = NULL, notices = '{}', risk_flags = '[]',
             remark = '', old_gateway_id = NULL, last_sign_in_at = NULL WHERE id = ?1",
 ];
+
+/// After a restore: this account was erased since the copy was made, so nobody may find it alive. When a request or a payment
+/// of the copy is still open, everything goes now that lets somebody in, and the hourly job does the rest. Its last mail was
+/// sent back then.
+pub(crate) fn erase_again(tx: &Tx, user: UserId) -> Result<bool, StoreError> {
+    let [signups, ..] = REST;
+    tx.prepare_cached(signups)?.execute([user])?;
+    stop_everything(tx, user, EndReason::Closed)?;
+    let sql = "UPDATE users SET state = 'closing', state_reason = ?2, close_after = min(coalesce(close_after, ?3), ?3),
+                      email_enc = NULL, email_key = NULL, password_enc = NULL WHERE id = ?1 AND state <> 'erased'";
+    let is_new = tx.prepare_cached(sql)?.execute((user, GIVEN_UP, tx.now()))? == 1;
+    for sql in LONG_TABLES {
+        while portion(tx, sql, user)? > 0 {}
+    }
+    erase_rest(tx, user)?;
+    Ok(is_new)
+}
 
 /// Gives the balance up, empties everything personal and says goodbye, in one transaction. `false`: it has to wait after all.
 fn erase_rest(tx: &Tx, user: UserId) -> Result<bool, StoreError> {

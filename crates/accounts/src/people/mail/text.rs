@@ -26,7 +26,7 @@ texts! {
     customers:
         "signup_code" "signup_have_account" "email_code" "email_changed" "password_reset" "password_changed"
         "sign_in_attack" "wrong_codes" "session_reused" "totp_on" "totp_off" "totp_removal" "recovery_code_used" "keys_changed"
-        "key_blocked" "key_leaked" "telegram_linked" "payment_problem" "credit_taken_back" "account_frozen"
+        "key_blocked" "key_leaked" "key_unusual" "program_ends_soon" "program_ended" "telegram_linked" "payment_problem" "credit_taken_back" "account_frozen"
         "account_closing" "account_erased" "privacy_answer" "breach_notice" "terms_changed" "new_sign_in" "new_device"
         "low_balance" "key_near_cap" "key_at_cap" "payment_credited";
     operators:
@@ -220,6 +220,17 @@ mod tests {
             },
             Notice::KeyBlocked { key_id, key_name: name.clone(), reason: "x".to_owned() },
             Notice::KeyLeaked { key_id, key_name: name.clone(), place: "x".to_owned(), cap_period: period },
+            Notice::KeyUnusual {
+                key_id,
+                key_name: name.clone(),
+                new_countries: vec!["Singapore".to_owned()],
+                new_networks: 21,
+                countries: 5,
+                spent_idr_micro: amount,
+                usual_idr_micro: amount,
+            },
+            Notice::ProgramEndsSoon { name: name.clone(), is_device: true, on: at(), keys: 2 },
+            Notice::ProgramEnded { name: name.clone(), is_device: false, keys: 1 },
             Notice::TelegramLinked { at: at(), cap_idr_micro: amount, cap_period: period },
             Notice::PaymentProblem { order_id: order, amount_idr: 50_000 },
             Notice::CreditTakenBack { amount_idr_micro: amount, balance_idr_micro: amount, reason: "x".to_owned() },
@@ -326,6 +337,45 @@ mod tests {
         assert!(english.text.contains("14:32 WIB") && english.text.contains("Rp 162.500"), "{}", english.text);
         let indonesian = write(&notice, Language::Indonesian);
         assert!(indonesian.subject.contains("23 Des 2026"), "{}", indonesian.subject);
+    }
+
+    /// 35-security.md 5: what ends is the token. Nobody may read that their keys stop.
+    #[test]
+    fn security_5_a_token_that_ends_by_time_takes_no_key_with_it_and_its_mails_say_so() {
+        for (is_device, keys) in [(true, 0), (true, 1), (false, 0), (false, 2)] {
+            for notice in [
+                Notice::ProgramEndsSoon { name: "deploy".to_owned(), is_device, on: at(), keys },
+                Notice::ProgramEnded { name: "deploy".to_owned(), is_device, keys },
+            ] {
+                let english = write(&notice, Language::English).text;
+                assert_eq!(
+                    english.contains("keep working") || english.contains("keeps working"),
+                    keys > 0,
+                    "{english}"
+                );
+                let page = if is_device { "/app/account/devices" } else { "/app/account/tokens" };
+                assert!(keys == 0 || english.contains(page), "{english}");
+                let indonesian = write(&notice, Language::Indonesian).text;
+                assert_eq!(indonesian.contains("tetap bekerja"), keys > 0, "{indonesian}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_mail_about_unusual_use_names_only_what_was_noticed() {
+        let notice = Notice::KeyUnusual {
+            key_id: Id::random(),
+            key_name: "shop".to_owned(),
+            new_countries: Vec::new(),
+            new_networks: 0,
+            countries: 0,
+            spent_idr_micro: Micros::rupiah(600_000),
+            usual_idr_micro: Micros::rupiah(12_000),
+        };
+        let text = write(&notice, Language::English).text;
+        assert!(text.contains("Rp 600.000 within 10 minutes") && text.contains("Rp 12.000"), "{text}");
+        assert_eq!(text.lines().filter(|line| line.starts_with("- ")).count(), 1, "{text}");
+        assert!(text.contains("We did not stop the key."));
     }
 
     #[test]

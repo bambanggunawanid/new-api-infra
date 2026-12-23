@@ -11,9 +11,10 @@ use blance_store::names::AccountState;
 use blance_store::{Conn, Tx};
 use rusqlite::OptionalExtension as _;
 
-pub use access::PasswordLink;
+pub use crate::people::PasswordLink;
 pub use account::{Change, Limits, NewAccount};
 pub use credit::CreditGiven;
+pub(crate) use keys::block;
 
 use super::OpsError;
 use super::operators::Acting;

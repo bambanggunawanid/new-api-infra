@@ -1,43 +1,45 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use blance_accounts::house::operators::{By, OpsPeer};
-use blance_accounts::house::{Config, OpsError};
-use blance_accounts::{Accounts, OpsVisit, Role, Visit, people};
+use blance_accounts::OpsError;
+use blance_accounts::config::{Config, Testing};
+use blance_accounts::operators::{By, OpsPeer};
+use blance_accounts::{Accounts, OpsVisit, Role, Visit};
 use blance_common::{Country, Network, Origin, Secret};
 use blance_store::names::Channel;
 use blance_store::outbox;
 use blance_testkit::{Buyer, TestDb, authenticator_code};
 use http::HeaderMap;
 
-pub(super) const PASSWORD: &str = "tembok hijau kereta malam";
+pub(crate) const PASSWORD: &str = "tembok hijau kereta malam";
 
 /// The accounts on a database of their own.
-pub(super) struct Shop {
+pub(crate) struct Shop {
     pub db: TestDb,
     pub accounts: Arc<Accounts>,
 }
 
 /// An operator with a real session and a second factor.
 #[derive(Clone)]
-pub(super) struct Boss {
+pub(crate) struct Boss {
     pub visit: OpsVisit,
     pub cookie: String,
     pub secret: String,
 }
 
-pub(super) fn minutes(count: u64) -> Duration {
+pub(crate) fn minutes(count: u64) -> Duration {
     Duration::from_secs(count * 60)
 }
 
-pub(super) fn hours(count: u64) -> Duration {
+pub(crate) fn hours(count: u64) -> Duration {
     minutes(count * 60)
 }
 
 pub(crate) fn config() -> Config {
     let door = |text: &str| Origin::parse(text).unwrap();
     Config {
-        loopback_providers: true,
+        breach_list: None,
+        testing: Testing { may_be_local: true, roots: Vec::new() },
         ..Config::new(
             door("https://example.com"),
             door("https://api.example.com"),
@@ -46,12 +48,12 @@ pub(crate) fn config() -> Config {
     }
 }
 
-pub(super) fn secret(text: &str) -> Secret<String> {
+pub(crate) fn secret(text: &str) -> Secret<String> {
     Secret::new(text.to_owned())
 }
 
 /// Somebody in the private network.
-pub(super) fn peer(login: &str) -> OpsPeer {
+pub(crate) fn peer(login: &str) -> OpsPeer {
     OpsPeer {
         ip: "100.64.0.9".to_owned(),
         login: (!login.is_empty()).then(|| format!("{login}@example.com")),
@@ -60,13 +62,13 @@ pub(super) fn peer(login: &str) -> OpsPeer {
 }
 
 /// The `name=value` of a `Set-Cookie`, as the browser sends it back.
-pub(super) fn sent_back(set_cookie: &str) -> HeaderMap {
+pub(crate) fn sent_back(set_cookie: &str) -> HeaderMap {
     let mut headers = HeaderMap::new();
     headers.insert("cookie", set_cookie.split(';').next().unwrap().parse().unwrap());
     headers
 }
 
-pub(super) fn network(ip: &str, country: &str) -> Network {
+pub(crate) fn network(ip: &str, country: &str) -> Network {
     Network { ip: ip.parse().unwrap(), country: Country::parse(country), ..Network::local() }
 }
 
@@ -76,7 +78,7 @@ impl Shop {
     }
 
     pub fn on(db: TestDb) -> Self {
-        let accounts = Accounts::new(db.store.clone(), people::Config::new(config().site), config());
+        let accounts = Accounts::new(db.store.clone(), config());
         Self { db, accounts }
     }
 
@@ -103,8 +105,8 @@ impl Shop {
         let second = self.accounts.second_factor(&ticket).await.unwrap().secret.expose().clone();
         let code = authenticator_code(&second, self.db.store.now());
         let (signed_in, codes) = self.accounts.confirm_second_factor(&ticket, &code, &peer).await.unwrap();
-        assert_eq!(codes.len(), 10);
-        let cookie = signed_in.cookie.expose().clone();
+        assert_eq!(codes.0.len(), 10);
+        let cookie = signed_in.set_cookies[0].value().to_owned();
         let visit = self.accounts.ops_visit(&sent_back(&cookie), &peer).await.unwrap().unwrap();
         Boss { visit, cookie, secret: second }
     }
@@ -114,7 +116,7 @@ impl Shop {
         let name = &boss.visit.operator.name;
         let ticket = super::operators::ticket(self, name).await;
         let signed_in = self.accounts.ops_sign_in_code(&ticket, &self.code(boss), &peer(name)).await.unwrap();
-        let cookie = signed_in.cookie.expose().clone();
+        let cookie = signed_in.set_cookies[0].value().to_owned();
         let visit = self.accounts.ops_visit(&sent_back(&cookie), &peer(name)).await.unwrap().unwrap();
         Boss { visit, cookie, secret: boss.secret.clone() }
     }
@@ -177,6 +179,6 @@ impl Shop {
 }
 
 /// The sentence of a refusal.
-pub(super) fn says<T: std::fmt::Debug>(result: Result<T, OpsError>) -> String {
+pub(crate) fn says<T: std::fmt::Debug>(result: Result<T, OpsError>) -> String {
     result.unwrap_err().to_string()
 }

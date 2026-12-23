@@ -12,8 +12,7 @@ use super::attempts;
 use super::events::{self, kind};
 use super::known::Known;
 use super::session::{self, EndReason, SessionSecret};
-use super::{browser, cookie};
-use crate::AccountState;
+use super::{browser, closing, cookie};
 
 /// The session that this browser holds already. It ends when somebody signs in with it again.
 pub(super) fn old_session(headers: &HeaderMap) -> Option<SessionSecret> {
@@ -47,31 +46,23 @@ pub(super) fn enter(tx: &Tx, entering: &Entering) -> Result<Entered, StoreError>
     {
         session::end(tx, &found.id, EndReason::SignedOut)?;
     }
-    let (id, state, before): (Id<Usr>, String, Option<Ms>) = tx
-        .prepare_cached("SELECT public_id, state, last_sign_in_at FROM users WHERE id = ?1")?
-        .query_row([user], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
-    let is_reopened = state == AccountState::Closing.as_str();
-    tx.prepare_cached(
-        "UPDATE users SET last_sign_in_at = ?2,
-                state = CASE state WHEN 'closing' THEN 'active' ELSE state END,
-                state_reason = CASE state WHEN 'closing' THEN NULL ELSE state_reason END,
-                state_at = CASE state WHEN 'closing' THEN ?2 ELSE state_at END,
-                close_after = NULL
-         WHERE id = ?1",
-    )?
-    .execute((user, now))?;
+    let (id, before): (Id<Usr>, Option<Ms>) = tx
+        .prepare_cached("SELECT public_id, last_sign_in_at FROM users WHERE id = ?1")?
+        .query_row([user], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    tx.prepare_cached("UPDATE users SET last_sign_in_at = ?2 WHERE id = ?1")?.execute((user, now))?;
     let (session, secret) = session::start(tx, user, *method, net)?;
     events::event(tx, user, kind::SIGNED_IN, Some(net), &json!({ "method": method }))?;
-    if is_reopened {
-        events::event(tx, user, kind::REOPENED, Some(net), &json!({}))?;
-    }
+    let is_reopened = closing::reopen(tx, user, Some(net))?.is_some();
     let mut ended = Vec::new();
     if known.is_none() {
         // The right password from a new place ends the count of the wrong ones.
         ended = attempts::forget(tx, user)?;
         if before.is_some() {
-            let notice =
-                Notice::NewSignIn { at: now, place: events::place(net), browser: browser::name(&net.user_agent) };
+            let notice = Notice::NewSignIn {
+                at: now,
+                place: events::place(net.ip, net.country),
+                browser: browser::name(&net.user_agent),
+            };
             outbox::push(tx, To::Customer(user), &notice, &format!("new_sign_in:{}", session.as_str()))?;
         }
     }

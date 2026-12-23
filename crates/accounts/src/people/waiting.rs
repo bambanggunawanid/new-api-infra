@@ -11,10 +11,11 @@ use data_encoding::HEXLOWER;
 
 use super::hashing::Typed;
 use super::lookup::For;
+use super::mail_code;
 use super::newcomer::{is_barred, is_disposable, is_email_taken};
 use super::rules::{self, PASSWORD_LEAST};
-use super::sign_up::{Field, ROW, SignUp};
-use super::{countries, mail_code};
+use super::sign_up::{ROW, SignUp, SignUpField};
+use crate::countries;
 
 /// A form without mistakes.
 pub(super) struct Wish {
@@ -39,16 +40,16 @@ impl Answers {
         account_kind: &str,
         restricted_owner: &str,
         accepts: bool,
-        wrong: &mut Vec<(Field, String)>,
+        wrong: &mut Vec<(SignUpField, String)>,
     ) -> Option<Self> {
         let mut note = |field, text: &str| wrong.push((field, text.to_owned()));
         let country = countries::choice(country);
         if country.is_none() {
-            note(Field::Country, "Choose your country.");
+            note(SignUpField::Country, "Choose your country.");
         }
         let account_kind = AccountKind::parse(account_kind);
         if account_kind.is_none() {
-            note(Field::AccountKind, "Choose person or company.");
+            note(SignUpField::AccountKind, "Choose person or company.");
         }
         let restricted_owner = match restricted_owner {
             "yes" => Some(true),
@@ -56,35 +57,35 @@ impl Answers {
             _ => None,
         };
         if restricted_owner.is_none() {
-            note(Field::RestrictedOwner, "Answer this question.");
+            note(SignUpField::RestrictedOwner, "Answer this question.");
         }
         if !accepts {
-            note(Field::Accepts, "Accept the terms to continue.");
+            note(SignUpField::Accepts, "Accept the terms to continue.");
         }
         Some(Self { country: country?, account_kind: account_kind?, restricted_owner: restricted_owner? })
     }
 }
 
 impl Wish {
-    pub fn read(form: &SignUp, settings: &Settings) -> Result<Self, Vec<(Field, String)>> {
+    pub fn read(form: &SignUp, settings: &Settings) -> Result<Self, Vec<(SignUpField, String)>> {
         let mut wrong = Vec::new();
         let mut note = |field, text: &str| wrong.push((field, text.to_owned()));
         let username = rules::username(&form.username, &settings.brand.name);
         if let Err(problem) = username {
-            note(Field::Username, &problem.to_string());
+            note(SignUpField::Username, &problem.to_string());
         }
         let email = rules::email(&form.email);
         match &email {
-            None => note(Field::Email, "Enter a full e-mail address, such as name@example.com."),
+            None => note(SignUpField::Email, "Enter a full e-mail address, such as name@example.com."),
             Some(email) if settings.signup.disposable == Disposable::Refuse && is_disposable(email) => {
-                note(Field::Email, "Use an address you will still have next month.");
+                note(SignUpField::Email, "Use an address you will still have next month.");
             }
             Some(_) => {}
         }
         let typed = Typed::new(form.password.expose());
         let (name, address) = (form.username.trim(), email.as_deref().unwrap_or_default());
         if let Err(problem) = rules::password(&typed, PASSWORD_LEAST, name, address, &settings.brand.name) {
-            note(Field::Password, &problem.to_string());
+            note(SignUpField::Password, &problem.to_string());
         }
         let answers =
             Answers::read(&form.country, &form.account_kind, &form.restricted_owner, form.accepts, &mut wrong);

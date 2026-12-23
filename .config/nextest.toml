@@ -11,3 +11,8 @@ fail-fast = false
 [[profile.default.overrides]]
 filter = 'package(blance-accounts) & (test(/people::neutral::.*_the_same/) | test(/people::guessing::.*_the_same_time/))'
 threads-required = "num-cpus"
+
+# Makes 100.000 requests through the ledger, one by one, before it asks its questions. That takes a minute on a busy machine.
+[[profile.default.overrides]]
+filter = 'package(blance-views) & test(large::)'
+slow-timeout = { period = "60s", terminate-after = 4 }

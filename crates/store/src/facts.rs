@@ -3,7 +3,7 @@
 
 use blance_common::{Id, Key as KeyRef, KeyId, OrderId, PriceId, Req, RequestId, UserId};
 use blance_money::Price;
-use blance_shapes::{Balance, Key, OrderState, RequestRow};
+use blance_shapes::{Balance, Key, MadeBy, OrderState, RequestRow};
 use rusqlite::{OptionalExtension as _, Row};
 
 use crate::ledger::key::{MONEY, read_money};
@@ -65,15 +65,22 @@ pub fn balance(c: &Conn, user: UserId) -> Result<Balance, StoreError> {
         .ok_or(StoreError::NotFound("the wallet"))
 }
 
-const KEY: &str = "k.public_id, k.name, k.kind, k.tile, k.shown_prefix, k.shown_last4, k.models, k.ip_nets, k.version, \
-     k.expires_at, k.last_used_at, k.created_at";
+const KEY: &str =
+    "k.public_id, k.name, k.kind, k.tile, k.shown_prefix, k.shown_last4, k.models, k.ip_nets, k.version, \
+     k.expires_at, k.last_used_at, k.created_at,
+     coalesce((SELECT public_id FROM devices WHERE id = k.device_id),
+              (SELECT public_id FROM personal_tokens WHERE id = k.token_id)),
+     nullif(coalesce((SELECT name FROM devices WHERE id = k.device_id),
+                     (SELECT name FROM personal_tokens WHERE id = k.token_id)), 'erased')";
 
 fn read_key(c: &Conn, row: &Row<'_>) -> rusqlite::Result<Key> {
-    let money = read_money(c, row, 12, c.now())?;
+    let money = read_money(c, row, 14, c.now())?;
     let list = |column: usize| -> rusqlite::Result<Option<Vec<String>>> {
         let json: Option<String> = row.get(column)?;
         Ok(json.map(|json| serde_json::from_str(&json).unwrap_or_default()))
     };
+    let name = row.get(13)?;
+    let made_by = row.get::<_, Option<String>>(12)?.map(|id| MadeBy { id, name });
     Ok(Key {
         id: row.get(0)?,
         name: row.get(1)?,
@@ -94,6 +101,7 @@ fn read_key(c: &Conn, row: &Row<'_>) -> rusqlite::Result<Key> {
         expires_at: row.get(9)?,
         last_used_at: row.get(10)?,
         created_at: row.get(11)?,
+        made_by,
         version: row.get(8)?,
     })
 }

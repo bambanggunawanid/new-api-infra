@@ -103,7 +103,7 @@ impl Accounts {
         let (from, billing) = (wish.from.clone(), wish.billing.clone());
         let old = tokio::task::spawn_blocking(move || old::read(&from, billing.as_deref()));
         let old = old.await.map_err(|_| ImportError::Unreadable("reading it ended unexpectedly".to_owned()))??;
-        let loopback = self.house.config.loopback_providers;
+        let loopback = self.config.testing.may_be_local;
         self.store()
             .write(move |tx| {
                 let mut report = write::all(tx, &old, unit(wish.rate), loopback)?;

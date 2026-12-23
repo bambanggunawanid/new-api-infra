@@ -116,6 +116,11 @@ mod tests {
             }
         }
         assert!(from(&[("origin", "https://example.test"), ("origin", "https://evil.test")]).is_err());
+        let door = Origin::parse("https://ops.example.test:8443").unwrap();
+        for (origin, good) in [("https://ops.example.test:8443", true), ("https://ops.example.test", false)] {
+            let headers = HeaderMap::from_iter([(header::ORIGIN, origin.parse().unwrap())]);
+            assert_eq!(check_source(&headers, &door).is_ok(), good, "{origin}");
+        }
     }
 
     #[test]

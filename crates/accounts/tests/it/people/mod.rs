@@ -19,9 +19,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use blance_accounts::people::{
-    Config, From, MailWay, SignIn, SignInError, SignUp, SignedIn, SmtpServer, SmtpTls, Stranger,
-};
+use blance_accounts::config::{Config, From, MailWay, SmtpServer, SmtpTls, Testing, TurnstileKeys};
+use blance_accounts::people::{SignIn, SignInError, SignUp, SignedIn, Stranger};
 use blance_accounts::{Accounts, SetCookie, Visit, people};
 use blance_common::{Country, Network, Origin, Secret, UserId};
 use blance_store::{settings, throttles};
@@ -68,13 +67,13 @@ impl Shop {
         .await;
         let mut config = config(&smtp);
         change(&mut config);
-        let accounts = Accounts::new(db.store.clone(), config, crate::house::common::config());
+        let accounts = Accounts::new(db.store.clone(), config);
         Self { db, smtp, accounts }
     }
 
     /// Another server on the same database.
     pub fn second(&self) -> Arc<Accounts> {
-        Accounts::new(self.db.second().store, config(&self.smtp), crate::house::common::config())
+        Accounts::new(self.db.second().store, config(&self.smtp))
     }
 
     pub async fn set(&self, key: &'static str, value: serde_json::Value) {
@@ -176,8 +175,8 @@ pub fn counter(c: &blance_store::Conn, name: &str, which: &str) -> String {
 }
 
 /// The keys of a stand-in for the bot check.
-pub fn keys_of(turnstile: &MockTurnstile) -> people::TurnstileKeys {
-    people::TurnstileKeys {
+pub fn keys_of(turnstile: &MockTurnstile) -> TurnstileKeys {
+    TurnstileKeys {
         site_key: turnstile.site_key().to_owned(),
         secret: secret(turnstile.secret()),
         address: format!("{}/turnstile/v0/siteverify", turnstile.url()),
@@ -185,12 +184,13 @@ pub fn keys_of(turnstile: &MockTurnstile) -> people::TurnstileKeys {
 }
 
 pub fn config(smtp: &MockSmtp) -> Config {
-    let mut config = Config::new(Origin::parse(SITE).unwrap());
+    let door = |text: &str| Origin::parse(text).unwrap();
+    let mut config = Config::new(door(SITE), door("https://api.example.com"), door("https://ops.example.ts.net:8443"));
     let from = From { from: "Shop <no-reply@example.com>".parse().unwrap(), reply_to: None };
     let server = SmtpServer { host: smtp.host().to_owned(), port: smtp.port(), tls: SmtpTls::Off, login: None };
     config.mail = MailWay::Smtp { from, server };
     config.answer_after = Duration::ZERO;
-    config.testing = people::Testing { may_be_local: true, roots: Vec::new() };
+    config.testing = Testing { may_be_local: true, roots: Vec::new() };
     config
 }
 

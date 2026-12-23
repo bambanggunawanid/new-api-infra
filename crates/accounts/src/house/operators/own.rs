@@ -1,14 +1,16 @@
 //! What operators do with their own access: the page `/me` (PAR-165).
 
 use blance_common::{Ms, Secret};
+use blance_store::names::Subject;
 use blance_store::{StoreError, places};
 use blance_vault::Purpose;
 use serde_json::json;
 
 use super::act::{Acting, Told};
-use super::invite::check_password;
-use super::{By, session, totp};
+use super::{By, session};
 use crate::house::OpsError;
+use crate::people::hashing::Line;
+use crate::people::{RecoveryCodes, factor};
 use crate::{Accounts, OpsVisit};
 
 /// A session of an operator in their own list.
@@ -69,7 +71,8 @@ impl Accounts {
                         user_agent: r.get(5)?,
                     })
                 })?;
-                Ok((rows.collect::<Result<_, _>>()?, totp::recovery_left(c, visit.operator.row)?))
+                let left = factor::recovery_codes_left(c, Subject::Operator, visit.operator.row.0)?;
+                Ok((rows.collect::<Result<_, _>>()?, left))
             })
             .await
     }
@@ -81,8 +84,7 @@ impl Accounts {
         code: &str,
         password: Secret<String>,
     ) -> Result<(), OpsError> {
-        check_password(&password, &visit.operator.name)?;
-        let hashed = self.house.hashing.hash(password).await?;
+        let hashed = self.new_password(Line::Operators, &password, &visit.operator.name, "").await?;
         self.act(By::with_code(visit, code), move |tx, acting| {
             acting.stepped()?;
             let (operator, session, name) = own(acting)?;
@@ -96,11 +98,11 @@ impl Accounts {
     }
 
     /// Ten new recovery codes. The old ones stop working. Needs a fresh code.
-    pub async fn new_ops_recovery_codes(&self, visit: &OpsVisit, code: &str) -> Result<Vec<Secret<String>>, OpsError> {
+    pub async fn new_ops_recovery_codes(&self, visit: &OpsVisit, code: &str) -> Result<RecoveryCodes, OpsError> {
         self.act(By::with_code(visit, code), |tx, acting| {
             acting.stepped()?;
             let (operator, _, name) = own(acting)?;
-            let codes = totp::new_recovery(tx, operator)?;
+            let codes = factor::make_recovery_codes(tx, Subject::Operator, operator.0)?;
             acting.log(tx, "operator.recovery_codes_made", ("operator", name), Told::default())?;
             Ok(codes)
         })

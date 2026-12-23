@@ -107,8 +107,20 @@ pub struct Key {
     pub expires_at: Option<Ms>,
     pub last_used_at: Option<Ms>,
     pub created_at: Ms,
+    /// The device or the personal token that made it. `None`: made on the website.
+    #[serde(default)]
+    pub made_by: Option<MadeBy>,
     /// Send it back with a change, so that two people cannot overwrite each other.
     pub version: i64,
+}
+
+/// What made a key, when that was not a person on the website.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MadeBy {
+    /// `dev_…` or `tok_…`
+    pub id: String,
+    /// `None`: it ended more than 90 days ago, and its name is deleted.
+    pub name: Option<String>,
 }
 
 /// `POST /api/v1/keys`

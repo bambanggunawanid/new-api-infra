@@ -12,8 +12,8 @@ use blance_vault::Purpose;
 use bytes::Bytes;
 use futures_util::Stream;
 use futures_util::stream::try_unfold;
+use rusqlite::params_from_iter;
 use rusqlite::types::Value;
-use rusqlite::{OptionalExtension as _, params_from_iter};
 use serde_json::json;
 use zip::write::{SimpleFileOptions, StreamWriter};
 use zip::{CompressionMethod, DateTime, ZipWriter};
@@ -22,7 +22,9 @@ use super::events::{self, kind};
 use super::factor::{self, CONFIRMED_MINUTES};
 use super::password::email_of;
 use super::throttle;
-use crate::{Accounts, OpsVisit, Visit};
+use crate::house::operators::{By, Told, needed_note};
+use crate::house::{OpsError, customers};
+use crate::{Accounts, Visit};
 
 /// Rows that are read at once.
 const PORTION: usize = 500;
@@ -217,19 +219,21 @@ impl Accounts {
         Ok(self.export_of(user))
     }
 
-    /// The same file for an operator who answers a request about personal data. The caller writes the line in the
-    /// operators' log. `None`: there is no such customer.
+    /// The same file for an operator who answers a request about personal data. Needs a fresh code.
     pub async fn export_for(
         &self,
-        _by: &OpsVisit,
-        customer: Id<Usr>,
-    ) -> Result<Option<impl Stream<Item = Result<Bytes, StoreError>> + Send + use<>>, StoreError> {
-        let sql = "SELECT id FROM users WHERE public_id = ?1";
-        let user: Option<UserId> = self
-            .store
-            .read(move |c| Ok::<_, StoreError>(c.prepare_cached(sql)?.query_row([customer], |r| r.get(0)).optional()?))
-            .await?;
-        Ok(user.map(|user| self.export_of(user)))
+        by: By,
+        id: Id<Usr>,
+        note: String,
+    ) -> Result<impl Stream<Item = Result<Bytes, StoreError>> + Send + use<>, OpsError> {
+        let user = self.act(by, move |tx, acting| {
+            let subject = customers::Subject::find(tx, id)?;
+            let note = needed_note(tx, Some(subject.user), &note)?;
+            acting.stepped()?;
+            subject.log(tx, acting, "customer.exported", Told::default().noted(note))?;
+            Ok(subject.user)
+        });
+        Ok(self.export_of(user.await?))
     }
 
     fn export_of(&self, user: UserId) -> impl Stream<Item = Result<Bytes, StoreError>> + Send + use<> {

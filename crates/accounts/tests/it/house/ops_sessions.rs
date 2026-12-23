@@ -1,8 +1,8 @@
 //! Sessions of operators: when they end, how their secret changes, and that a page does nothing after its session.
 
+use blance_accounts::OpsError;
 use blance_accounts::Role;
-use blance_accounts::house::OpsError;
-use blance_accounts::house::operators::{By, step_up};
+use blance_accounts::operators::{By, step_up};
 use http::HeaderMap;
 
 use super::common::{PASSWORD, Shop, hours, minutes, peer, says, secret, sent_back};
@@ -39,8 +39,10 @@ async fn a_session_ends_after_30_quiet_minutes_or_12_hours() {
     assert_eq!(shop.db.one::<String>("SELECT end_reason FROM operator_sessions").await, "expired");
 
     let first = ticket(&shop, "ayu").await;
-    let mut cookie =
-        shop.accounts.ops_sign_in_code(&first, &shop.code(&boss), &peer("ayu")).await.unwrap().cookie.expose().clone();
+    let mut cookie = shop.accounts.ops_sign_in_code(&first, &shop.code(&boss), &peer("ayu")).await.unwrap().set_cookies
+        [0]
+    .value()
+    .to_owned();
     let mut hours_open = 0;
     while let Some(new) = signed_in(&shop, &cookie, "ayu").await {
         cookie = new.into_iter().next().unwrap_or(cookie);
@@ -111,7 +113,7 @@ async fn an_operator_has_three_sessions_and_can_end_the_others() {
     for _ in 0..3 {
         let ticket = ticket(&shop, "ayu").await;
         let session = shop.accounts.ops_sign_in_code(&ticket, &shop.code(&boss), &peer("ayu")).await.unwrap();
-        cookies.push(session.cookie.expose().clone());
+        cookies.push(session.set_cookies[0].value().to_owned());
     }
     assert_eq!(signed_in(&shop, &cookies[0], "ayu").await, None, "the oldest made room");
     let visit = shop.accounts.ops_visit(&sent_back(&cookies[3]), &peer("ayu")).await.unwrap().unwrap();
@@ -122,10 +124,12 @@ async fn an_operator_has_three_sessions_and_can_end_the_others() {
     let token = shop.accounts.ops_form_token(&visit);
     let mut headers = HeaderMap::new();
     headers.insert("origin", "https://ops.example.ts.net:8443".parse().unwrap());
-    assert!(shop.accounts.check_ops_form(&visit, &headers, &token));
-    assert!(!shop.accounts.check_ops_form(&visit, &headers, "x"));
-    assert!(!shop.accounts.check_ops_form(&visit, &HeaderMap::new(), &token));
-    assert!(!shop.accounts.check_ops_form(&boss.visit, &headers, &token), "the token of another session");
+    assert!(shop.accounts.check_ops_form(&visit, &headers, &token).is_ok());
+    assert!(shop.accounts.check_ops_source(&headers).is_ok());
+    assert!(shop.accounts.check_ops_source(&HeaderMap::new()).is_err());
+    assert!(shop.accounts.check_ops_form(&visit, &headers, "x").is_err());
+    assert!(shop.accounts.check_ops_form(&visit, &HeaderMap::new(), &token).is_err());
+    assert!(shop.accounts.check_ops_form(&boss.visit, &headers, &token).is_err(), "the token of another session");
     shop.accounts.ops_sign_out(&visit).await.unwrap();
     assert_eq!(signed_in(&shop, &cookies[3], "ayu").await, None);
 }

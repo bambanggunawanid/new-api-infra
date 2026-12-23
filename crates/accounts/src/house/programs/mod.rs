@@ -14,12 +14,13 @@ mod end;
 mod exchange;
 mod personal;
 
+use std::collections::HashMap;
 use std::time::Duration;
 
-use blance_common::{Country, Dev, Id, Network, Secret, Tok};
+use blance_common::{Dev, Id, Key, Ms, Network, Secret, Tok, UserId};
 use blance_money::Micros;
 use blance_shapes::{CapPeriod, Code, OAuthCode, OAuthError, Scope};
-use blance_store::names::{ClientProgram, Word};
+use blance_store::names::{ClientProgram, KeyStatus, Word};
 use blance_store::{Conn, StoreError};
 use blance_vault::Domain;
 use rusqlite::{OptionalExtension as _, ToSql};
@@ -27,12 +28,12 @@ use rusqlite::{OptionalExtension as _, ToSql};
 pub use browser::{Authorize, AuthorizeAsk, AuthorizeProblem};
 pub use code::{CodeAsk, CodeProblem};
 pub use device::{Allow, DeviceView, WaitingProgram};
-pub(crate) use end::withdraw;
+pub(crate) use end::{end_all, end_for_everybody, withdraw};
 pub use exchange::TokenForm;
 pub use personal::{NewToken, TokenMade, TokenView};
 
 use super::KeyError;
-use super::text::one_line;
+use crate::text::one_line;
 use crate::{Accounts, Customer, TokenKind, token_kind};
 
 /// A device is signed out when neither its token nor its own key was used for this long.
@@ -42,6 +43,8 @@ const DEVICE_LIFE: Duration = Duration::from_secs(365 * 24 * 60 * 60);
 /// When a row of `devices` was used last. Its own key counts too: an editor may use nothing else for months.
 const SEEN: &str = "max(devices.last_seen_at, coalesce((SELECT max(k.last_used_at) FROM api_keys k
                     WHERE k.device_id = devices.id AND k.kind = 'device'), 0))";
+/// Ended ones stay in the lists for this long, with the keys they made.
+const LISTED: Duration = Duration::from_secs(90 * 24 * 60 * 60);
 /// Devices, and personal tokens, that one account can have at once.
 const MOST: u32 = 50;
 
@@ -95,6 +98,43 @@ impl Holder {
             Self::Token { row, .. } => (None, Some(*row)),
         }
     }
+}
+
+/// When and why a device or a token ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ended {
+    pub at: Ms,
+    /// Its time was over. Then the keys it made for something else go on. `false`: somebody ended it, and they stopped.
+    pub by_time: bool,
+}
+
+/// A key that a device or a token made, for the lists.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MadeKey {
+    pub id: Id<Key>,
+    pub name: String,
+    pub status: KeyStatus,
+    /// The key a device spends with itself. It goes with the device in any case.
+    pub is_own: bool,
+}
+
+/// The keys of a customer that are not deleted, by the row of the device or token that made them, newest first.
+fn made_keys(c: &Conn, user: UserId, of: TokenKind) -> Result<HashMap<i64, Vec<MadeKey>>, StoreError> {
+    let column = if of == TokenKind::Device { "device_id" } else { "token_id" };
+    let sql = format!(
+        "SELECT {column}, public_id, name, state, kind = 'device' FROM api_keys
+         WHERE user_id = ?1 AND {column} IS NOT NULL AND state <> 'deleted' ORDER BY id DESC"
+    );
+    let mut statement = c.prepare_cached(&sql)?;
+    let rows = statement.query_map([user], |r| {
+        Ok((r.get(0)?, MadeKey { id: r.get(1)?, name: r.get(2)?, status: r.get(3)?, is_own: r.get(4)? }))
+    })?;
+    let mut all: HashMap<i64, Vec<MadeKey>> = HashMap::new();
+    for row in rows {
+        let (made_by, key) = row?;
+        all.entry(made_by).or_default().push(key);
+    }
+    Ok(all)
 }
 
 impl Grant {
@@ -285,11 +325,6 @@ impl From<rusqlite::Error> for OAuthRefusal {
     fn from(error: rusqlite::Error) -> Self {
         StoreError::from(error).into()
     }
-}
-
-/// Where somebody was, for a mail: `203.0.113.7 (ID)`.
-pub(crate) fn place(ip: &str, country: Option<Country>) -> String {
-    country.map_or_else(|| ip.to_owned(), |country| format!("{ip} ({country})"))
 }
 
 /// The name of a device as the program gave it, without anything that could disturb a page. 1 to 60 characters.

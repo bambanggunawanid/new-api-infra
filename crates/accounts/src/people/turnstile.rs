@@ -5,7 +5,7 @@ use std::time::Duration;
 use blance_common::{Network, Secret, random_bytes};
 use serde::Deserialize;
 
-use super::outgoing;
+use crate::outgoing;
 
 const PATIENCE: Duration = Duration::from_secs(3);
 const MOST: usize = 16 << 10;

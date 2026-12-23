@@ -141,7 +141,7 @@ async fn an_erasure_waits_for_requests_payments_and_the_answer_about_credit() {
     shop.db.credit(budi.user, Micros::rupiah(500)).await;
     let order = shop.db.order(&budi).await;
     close(&shop, &mut shop.browser_of("budi").await, false).await;
-    let waits = async || shop.accounts.erasure_waits_for(&ayu.visit, budi.user).await.unwrap();
+    let waits = async || shop.accounts.erasure_waits_for(&ayu.visit, budi.id).await.unwrap();
     assert_eq!(waits().await, Some(Waits::NotDue));
     shop.db.clock.advance(days(7));
     assert_eq!(waits().await, Some(Waits::OpenPayment));

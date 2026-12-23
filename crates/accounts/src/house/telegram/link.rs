@@ -13,7 +13,7 @@ use crate::house::KeyError;
 use crate::house::events::{event, kind};
 use crate::house::keys::{CONFIRMED_FOR_SECRETS, Recipe, check_cap, make};
 use crate::house::standing::may_open;
-use crate::house::text::one_line;
+use crate::text::one_line;
 use crate::{Accounts, Customer, Visit};
 
 /// Pressing Allow may come this much later than the confirmation: the offer needed a fresh one, and then the customer was

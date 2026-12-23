@@ -8,9 +8,13 @@ use blance_store::names::{PrivacyKind, PrivacyState};
 use blance_store::outbox::{self, To};
 use blance_store::{Conn, StoreError, Tx};
 use rusqlite::OptionalExtension as _;
+use serde_json::json;
 
 use super::newcomer::bar_email;
 use super::password;
+use crate::house::OpsError;
+use crate::house::customers::Subject;
+use crate::house::operators::{By, Told, needed_note};
 use crate::{Accounts, OpsVisit, Visit};
 
 const DUE: Duration = Duration::from_secs(72 * 60 * 60);
@@ -53,6 +57,57 @@ impl Accounts {
         self.store.read(move |c| list(c, order, 1)).await
     }
 
+    /// An operator writes down a request that came by mail, after checking who wrote. Returns when the answer is due.
+    pub async fn note_privacy(&self, by: By, id: Id<Usr>, kind: PrivacyKind, note: String) -> Result<Ms, OpsError> {
+        self.act(by, move |tx, acting| {
+            let subject = Subject::find(tx, id)?.alive()?;
+            let note = needed_note(tx, Some(subject.user), &note)?;
+            let due = add(tx, subject.user, kind)?;
+            subject.log(tx, acting, "privacy.noted", Told::new(json!({"kind": kind, "due": due})).noted(note))?;
+            Ok(due)
+        })
+        .await
+    }
+
+    /// Closes a request as done or refused. The customer gets `answer` by mail, as it was typed.
+    pub async fn answer_privacy(&self, by: By, row: i64, state: PrivacyState, answer: String) -> Result<(), OpsError> {
+        self.act(by, move |tx, acting| {
+            let answer = answer.trim();
+            if !(3..=4_000).contains(&answer.chars().count()) {
+                return Err(OpsError::wrong("answer", "Write 3 to 4.000 characters. The customer reads this."));
+            }
+            if state == PrivacyState::Open {
+                return Err(OpsError::wrong("state", "Choose done or refused."));
+            }
+            let sql = "UPDATE privacy_requests SET state = ?2, answer = ?3, closed_at = ?4
+                       WHERE id = ?1 AND state = 'open' RETURNING user_id, kind";
+            let read = |r: &rusqlite::Row<'_>| Ok((r.get(0)?, r.get(1)?));
+            let open: Option<(UserId, PrivacyKind)> =
+                tx.prepare_cached(sql)?.query_row((row, state, answer, tx.now()), read).optional()?;
+            let (user, kind) = open.ok_or_else(|| OpsError::refused("This request was answered already."))?;
+            let notice = Notice::PrivacyAnswer { answer: answer.to_owned() };
+            outbox::push(tx, To::Customer(user), &notice, &format!("privacy_answer:{row}"))?;
+            let told = Told::new(json!({"kind": kind, "state": state}));
+            acting.log(tx, "privacy.answered", ("privacy_request", &row.to_string()), told)
+        })
+        .await
+    }
+
+    /// Keeps the address of an account that was closed for abuse, or banned by a model maker, from coming back for three
+    /// years. Only a hash is kept. Needs a fresh code.
+    pub async fn bar_customer(&self, by: By, id: Id<Usr>, note: String) -> Result<(), OpsError> {
+        self.act(by, move |tx, acting| {
+            let subject = Subject::find(tx, id)?.alive()?;
+            let note = needed_note(tx, Some(subject.user), &note)?;
+            acting.stepped()?;
+            let email = password::email_of(tx, subject.user)?;
+            let email = email.ok_or_else(|| OpsError::refused("This account has no address."))?;
+            bar_email(tx, email.expose(), "abuse", BARRED_YEARS)?;
+            subject.log(tx, acting, "customer.barred", Told::default().noted(note))
+        })
+        .await
+    }
+
     /// Reminds the operators of requests that are due within a day. A job does it once an hour.
     pub(crate) async fn remind_of_privacy(&self) -> Result<(), StoreError> {
         let soon = self.store.now().plus(REMIND);
@@ -73,8 +128,8 @@ impl Accounts {
     }
 }
 
-/// Writes a request down: by the customer, or by an operator who got it by mail and has checked who wrote.
-pub fn add(tx: &Tx, user: UserId, kind: PrivacyKind) -> Result<Ms, StoreError> {
+/// Writes a request down. The same one while it is open changes nothing.
+fn add(tx: &Tx, user: UserId, kind: PrivacyKind) -> Result<Ms, StoreError> {
     let sql = "SELECT due_at FROM privacy_requests WHERE user_id = ?1 AND kind = ?2 AND state = 'open'";
     let open: Option<Ms> = tx.prepare_cached(sql)?.query_row((user, kind), |r| r.get(0)).optional()?;
     if let Some(due) = open {
@@ -86,31 +141,6 @@ pub fn add(tx: &Tx, user: UserId, kind: PrivacyKind) -> Result<Ms, StoreError> {
     )?
     .execute((user, kind, tx.now(), due))?;
     Ok(due)
-}
-
-/// An operator closes a request, and the customer gets the answer by mail. `false`: it was closed before. The caller writes
-/// the line in the operators' log in the same transaction.
-pub fn answer(tx: &Tx, _by: &OpsVisit, row: i64, state: PrivacyState, answer: &str) -> Result<bool, StoreError> {
-    if state == PrivacyState::Open || answer.trim().chars().count() < 3 {
-        return Err(StoreError::Refused("an answer has at least 3 characters"));
-    }
-    let sql = "UPDATE privacy_requests SET state = ?2, answer = ?3, closed_at = ?4 WHERE id = ?1 AND state = 'open'
-               RETURNING user_id";
-    let user: Option<UserId> =
-        tx.prepare_cached(sql)?.query_row((row, state, answer.trim(), tx.now()), |r| r.get(0)).optional()?;
-    let Some(user) = user else { return Ok(false) };
-    let notice = Notice::PrivacyAnswer { answer: answer.trim().to_owned() };
-    outbox::push(tx, To::Customer(user), &notice, &format!("privacy_answer:{row}"))?;
-    Ok(true)
-}
-
-/// Keeps the address of an account that was closed for abuse, or banned by a model maker, from coming back for three
-/// years. Only a hash is kept. The caller has checked the operator and writes the log.
-pub fn bar_customer(tx: &Tx, user: UserId, reason: &str) -> Result<(), StoreError> {
-    if let Some(email) = password::email_of(tx, user)? {
-        bar_email(tx, email.expose(), reason, BARRED_YEARS)?;
-    }
-    Ok(())
 }
 
 fn list(c: &Conn, rest: &str, by: i64) -> Result<Vec<PrivacyRequest>, StoreError> {

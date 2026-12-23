@@ -2,10 +2,10 @@
 
 use std::time::Duration;
 
-use blance_accounts::house::KeyError;
-use blance_accounts::house::keys::find_key;
-use blance_accounts::house::programs::{Allow, Authorize, CodeAsk, CodeProblem, TokenError, TokenForm};
-use blance_accounts::{Visit, token_kind};
+use blance_accounts::KeyError;
+use blance_accounts::Visit;
+use blance_accounts::keys::find_key;
+use blance_accounts::programs::{Allow, Authorize, CodeAsk, CodeProblem, TokenError, TokenForm};
 use blance_common::{Network, Secret, random_base62};
 use blance_money::Micros;
 use blance_shapes::{CapPeriod, DeviceStart, KeyChange, KeyKind, Notice, OAuthCode, Scope, TokenAnswer};
@@ -75,9 +75,12 @@ async fn a_browser_sign_in_gives_one_token_and_a_key_with_the_chosen_cap() {
     assert_eq!((keys[0].kind, keys[0].name.as_str()), (KeyKind::Device, "budi-laptop"));
     assert_eq!((keys[0].cap_idr_micro, keys[0].cap_period), (Micros::rupiah(50_000), CapPeriod::Month));
     let devices = shop.accounts.devices(&visit.customer).await.unwrap();
-    assert_eq!((devices.len(), devices[0].key), (1, Some(keys[0].id)));
+    assert_eq!((devices.len(), devices[0].keys.len(), devices[0].ended), (1, 1, None));
+    assert_eq!((devices[0].keys[0].id, devices[0].keys[0].is_own), (keys[0].id, true));
+    let maker = keys[0].made_by.clone().unwrap();
+    assert_eq!((maker.id, maker.name), (devices[0].id.to_string(), Some("budi-laptop".to_owned())));
     let Some(Notice::NewDevice { name, place, .. }) = shop.mails().await.pop() else { panic!() };
-    assert_eq!((name.as_str(), place.as_str()), ("budi-laptop", "203.0.113.7 (ID)"));
+    assert_eq!((name.as_str(), place.as_str()), ("budi-laptop", "Indonesia, 203.0.113.7"));
 
     // The token does not pay and the key does not open account data.
     let wrong = shop.accounts.token(&answer.api_key, Scope::AccountRead, &Network::local()).await;
@@ -180,7 +183,7 @@ async fn a_machine_without_a_browser_signs_in_with_a_typed_code() {
         (started.verification_uri.as_str(), started.expires_in, started.interval),
         ("https://example.com/device", 600, 5)
     );
-    assert!(token_kind(&started.device_code).is_some());
+    assert!(started.device_code.starts_with("blc_dc_"));
     assert_eq!(asked(&shop, &started).await, OAuthCode::AuthorizationPending);
     shop.db.later(Duration::from_secs(2));
     assert_eq!(asked(&shop, &started).await, OAuthCode::SlowDown);
@@ -307,8 +310,8 @@ async fn a_device_ends_after_90_quiet_days_or_one_year_and_when_it_signs_out() {
     for _ in 0..4 {
         shop.db.later(day * 89);
         assert!(is_open(&shop, &used).await);
-        shop.accounts.write_last_used().await.unwrap();
-        shop.accounts.write_last_used().await.unwrap();
+        assert!(shop.accounts.finish(minutes(1)).await);
+        assert!(shop.accounts.finish(minutes(1)).await);
     }
     assert!(!is_open(&shop, &quiet).await);
     let visit = shop.visit(&budi);
@@ -317,7 +320,7 @@ async fn a_device_ends_after_90_quiet_days_or_one_year_and_when_it_signs_out() {
     shop.db.later(day * 9);
     assert!(!is_open(&shop, &used).await, "a year is over");
     assert!(!shop.accounts.token_lives(&grant).await.unwrap());
-    assert!(shop.accounts.devices(&visit.customer).await.unwrap().is_empty());
+    assert!(shop.accounts.devices(&visit.customer).await.unwrap().iter().all(|device| device.ended.is_some()));
 
     let visit = shop.visit(&budi);
     let last = shop.accounts.exchange(approved(&shop, &visit, 1_000).await).await.unwrap();

@@ -12,6 +12,7 @@ use http::HeaderMap;
 
 use super::cookie::SetCookie;
 use super::enter::{Entering, enter, old_session};
+use super::hashing::Line;
 use super::mail::{LetterState, MailState, letter_state};
 use super::newcomer::{is_email_taken, make_customer};
 use super::password::PasswordError;
@@ -45,7 +46,7 @@ pub struct SignUp {
     pub username: String,
     pub email: String,
     pub password: Secret<String>,
-    /// Two letters from [`countries::COUNTRIES`].
+    /// Two letters from [`COUNTRIES`](crate::countries::COUNTRIES).
     pub country: String,
     /// `person` or `company`
     pub account_kind: String,
@@ -58,7 +59,7 @@ pub struct SignUp {
 
 /// A field of the form.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Field {
+pub enum SignUpField {
     Username,
     Email,
     Password,
@@ -76,7 +77,7 @@ pub enum SignUpError {
     Closed(SignUpDoor),
     /// Everything that is wrong, field by field.
     #[error("Check the marked fields.")]
-    Fields(Vec<(Field, String)>),
+    Fields(Vec<(SignUpField, String)>),
     #[error("The bot check is not available right now. Try again in a few minutes.")]
     CheckAway,
     #[error("Too many new accounts from this network today. Try tomorrow or contact support.")]
@@ -172,17 +173,17 @@ impl Accounts {
         self.check_sign_up(&form.check, net).await?;
         let name = wish.username.clone();
         if self.store.read(move |c| is_name_taken(c, &name)).await? {
-            return Err(SignUpError::Fields(vec![(Field::Username, NameProblem::Taken.to_string())]));
+            return Err(SignUpError::Fields(vec![(SignUpField::Username, NameProblem::Taken.to_string())]));
         }
         let mails = throttles.count(&format!("codes:{}", wish.email), throttle::CODE_MAILS, now);
         if mails.fails > throttle::CODE_MAILS.most {
             return Err(SignUpError::TooManyMails);
         }
-        let hash = match self.new_password(&form.password, &wish.username, &wish.email).await {
+        let hash = match self.new_password(Line::Customers, &form.password, &wish.username, &wish.email).await {
             Ok(hash) => hash,
             Err(PasswordError::Store(error)) => return Err(error.into()),
             Err(PasswordError::Rule(problem)) => {
-                return Err(SignUpError::Fields(vec![(Field::Password, problem.to_string())]));
+                return Err(SignUpError::Fields(vec![(SignUpField::Password, problem.to_string())]));
             }
             Err(_) => return Err(SignUpError::Busy),
         };
@@ -199,7 +200,7 @@ impl Accounts {
             Check::Passed => Ok(()),
             Check::NoAnswer => Err(SignUpError::CheckAway),
             Check::Refused => {
-                Err(SignUpError::Fields(vec![(Field::Check, "The check did not finish. Try again.".to_owned())]))
+                Err(SignUpError::Fields(vec![(SignUpField::Check, "The check did not finish. Try again.".to_owned())]))
             }
         }
     }

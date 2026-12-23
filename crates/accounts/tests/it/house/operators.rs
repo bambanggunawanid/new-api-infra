@@ -1,7 +1,7 @@
 //! Operators: invited, always with a second factor, asked for a fresh code (accounts.md 7, E29 to E31).
 
-use blance_accounts::house::OpsError;
-use blance_accounts::house::operators::{By, OpsSignIn, Ticket, step_up};
+use blance_accounts::OpsError;
+use blance_accounts::operators::{By, OpsSignIn, Ticket, step_up};
 use blance_accounts::{Role, verify_audit};
 use blance_store::names::OperatorState;
 use blance_testkit::authenticator_code;
@@ -38,8 +38,10 @@ async fn e29_from_the_invitation_to_the_first_session_nothing_works_without_the_
     assert!(accounts.open_invite(&token).await.unwrap().is_none(), "once");
     assert!(accounts.accept_invite(&token, secret(PASSWORD), &peer("ayu"), false).await.is_err());
     // The ticket is no session, and signing in with the password leads to the same page.
-    assert_eq!(signed_in(&shop, &ticket.cookie(), "ayu").await, None);
-    assert!(Ticket::read(&sent_back(&ticket.cookie())).is_some() && Ticket::read(&HeaderMap::new()).is_none());
+    assert_eq!(signed_in(&shop, ticket.set_cookie().value(), "ayu").await, None);
+    assert!(
+        Ticket::read(&sent_back(ticket.set_cookie().value())).is_some() && Ticket::read(&HeaderMap::new()).is_none()
+    );
     let again = accounts.ops_sign_in("ayu", secret(PASSWORD), &peer("ayu")).await.unwrap();
     assert!(matches!(again, OpsSignIn::SetUp(_)), "{again:?}");
 
@@ -49,8 +51,8 @@ async fn e29_from_the_invitation_to_the_first_session_nothing_works_without_the_
     assert!(matches!(accounts.confirm_second_factor(&ticket, "000000", &peer("ayu")).await, Err(OpsError::WrongCode)));
     let code = authenticator_code(second.secret.expose(), shop.db.store.now());
     let (session, codes) = accounts.confirm_second_factor(&ticket, &code, &peer("ayu")).await.unwrap();
-    assert_eq!(codes.len(), 10);
-    assert!(signed_in(&shop, session.cookie.expose(), "ayu").await.is_some());
+    assert_eq!(codes.0.len(), 10);
+    assert!(signed_in(&shop, session.set_cookies[0].value(), "ayu").await.is_some());
     assert!(accounts.second_factor(&ticket).await.is_err(), "the ticket is used up");
     let all = accounts.operators().await.unwrap();
     assert!(all[0].has_second_factor && all[0].tailnet_login.as_deref() == Some("ayu@example.com"));
@@ -134,7 +136,7 @@ async fn signing_in_needs_password_and_code_and_each_code_works_once() {
     let code = shop.code(&boss);
     assert!(matches!(accounts.ops_sign_in_code(&first, "123", &peer("ayu")).await, Err(OpsError::WrongCode)));
     let session = accounts.ops_sign_in_code(&first, &code, &peer("ayu")).await.unwrap();
-    assert!(session.recovery_left.is_none() && signed_in(&shop, session.cookie.expose(), "ayu").await.is_some());
+    assert!(session.recovery_left.is_none() && signed_in(&shop, session.set_cookies[0].value(), "ayu").await.is_some());
     let second = ticket(&shop, "ayu").await;
     assert!(matches!(accounts.ops_sign_in_code(&second, &code, &peer("ayu")).await, Err(OpsError::WrongCode)));
     // Two forms with the same code at the same time: one wins.
@@ -175,7 +177,7 @@ async fn a_recovery_code_replaces_the_phone_once() {
     let shop = Shop::new();
     let boss = shop.boss("ayu", Role::Owner).await;
     let codes = shop.accounts.new_ops_recovery_codes(&boss.visit, &shop.code(&boss)).await.unwrap();
-    let typed = codes[3].expose().replace('-', " ");
+    let typed = codes.0[3].expose().replace('-', " ");
     let first = ticket(&shop, "ayu").await;
     let session = shop.accounts.ops_sign_in_code(&first, &typed, &peer("ayu")).await.unwrap();
     assert_eq!(session.recovery_left, Some(9));
@@ -183,7 +185,7 @@ async fn a_recovery_code_replaces_the_phone_once() {
     assert!(shop.accounts.ops_sign_in_code(&second, &typed, &peer("ayu")).await.is_err());
     // It opens the door, and nothing else.
     let action = shop.accounts.invite_operator(
-        By::with_code(&boss.visit, codes[4].expose().clone()),
+        By::with_code(&boss.visit, codes.0[4].expose().clone()),
         "x1".to_owned(),
         Role::Staff,
     );
@@ -207,8 +209,8 @@ async fn e31_a_code_counts_for_one_action_and_wrong_ones_are_counted_although_no
     let last = invite(By::with_code(&boss.visit, "000000"), "two2").await;
     assert!(matches!(last, Err(OpsError::WrongCode)));
     let waits = invite(shop.with_code(&boss), "two2").await;
-    assert_eq!(says(waits), "Too many attempts. Try again in 15 minutes.");
-    shop.db.later(minutes(15));
+    assert_eq!(says(waits), "Too many attempts. Try again in 60 minutes.");
+    shop.db.later(minutes(60));
     // For the actions of other crates: outside of a transaction, and inside of one.
     let proof = shop.accounts.step_up(&boss.visit, shop.code(&boss)).await.unwrap();
     assert_eq!(proof.operator, boss.visit.operator.row);
@@ -277,7 +279,7 @@ async fn a_new_password_needs_a_code_and_ends_the_other_sessions() {
     assert!(matches!(wrong, Err(OpsError::WrongCode)));
     shop.accounts.change_ops_password(&boss.visit, &shop.code(&boss), secret(new)).await.unwrap();
     assert!(signed_in(&shop, &boss.cookie, "ayu").await.is_some());
-    assert_eq!(signed_in(&shop, other.cookie.expose(), "ayu").await, None);
+    assert_eq!(signed_in(&shop, other.set_cookies[0].value(), "ayu").await, None);
     let old = shop.accounts.ops_sign_in("ayu", secret(PASSWORD), &peer("ayu")).await.unwrap();
     assert!(matches!(old, OpsSignIn::Wrong));
     let fresh = shop.accounts.ops_sign_in("ayu", secret(new), &peer("ayu")).await.unwrap();

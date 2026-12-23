@@ -2,6 +2,7 @@
 
 use std::time::Instant;
 
+use blance_accounts::operators::By;
 use blance_accounts::people::{ForgotError, SignUpCodeError};
 use blance_common::Id;
 
@@ -187,7 +188,11 @@ async fn somebody_elses_address_cannot_be_found_out_by_changing_ones_own() {
 async fn a_barred_address_looks_like_any_other_and_nobody_is_written_to() {
     let shop = Shop::open().await;
     let budi = shop.customer("budi").await;
-    shop.db.write(move |tx| people::privacy::bar_customer(tx, budi.user, "abuse")).await;
+    let ayu = shop.db.operator("ayu", blance_accounts::Role::Owner).await;
+    let note = || "banned by a model maker".to_owned();
+    let without = shop.accounts.bar_customer(By::operator(&ayu.visit), budi.id, note()).await;
+    assert!(matches!(without, Err(blance_accounts::OpsError::CodeNeeded)));
+    shop.accounts.bar_customer(By::host("root"), budi.id, note()).await.unwrap();
     shop.db.sql("UPDATE users SET email_enc = NULL, email_key = NULL").await;
     let mut said = Vec::new();
     for name in ["budi", "nobody"] {

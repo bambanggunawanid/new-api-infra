@@ -17,7 +17,7 @@ use super::old::{Old, OldChannel, OldKey, OldUser};
 use super::{ImportError, Report, Sum};
 use crate::house::catalogue::take_over;
 use crate::house::keys::{network, pause};
-use crate::house::text::one_line;
+use crate::text::one_line;
 use crate::{Actor, Entry, audit, is_old_key, shown_parts};
 
 /// `import_runs.source`: always the same, so that a newer copy of the same gateway is refused too.

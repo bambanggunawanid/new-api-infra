@@ -3,11 +3,11 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
+use blance_accounts::OpsError;
 use blance_accounts::Role;
-use blance_accounts::house::OpsError;
-use blance_accounts::house::keys::find_key;
-use blance_accounts::house::operators::By;
-use blance_accounts::house::programs::NewToken;
+use blance_accounts::keys::find_key;
+use blance_accounts::operators::By;
+use blance_accounts::programs::NewToken;
 use blance_common::Ms;
 use blance_shapes::Scope;
 use blance_vault::{Master, Masters, Purpose};
@@ -84,7 +84,7 @@ async fn the_job_seals_again_and_throws_the_old_key_away_a_day_later() {
     shop.db.provider("gone", "https://maker.example.com", "secret-key-1").await;
     shop.db.provider("here", "https://maker.example.com", "secret-key-2").await;
     shop.db.sql("UPDATE providers SET base_url = 'https://moved.example.com' WHERE name = 'gone'").await;
-    let job = shop.accounts.house_jobs().into_iter().find(|job| job.name == "reseal").unwrap();
+    let job = shop.accounts.jobs().into_iter().find(|job| job.name == "reseal").unwrap();
     let run = || (job.run)(shop.db.store.now());
     let old = || shop.db.one::<i64>("SELECT count(*) FROM data_keys WHERE state = 'old'");
     run().await.unwrap();
@@ -115,7 +115,7 @@ async fn one_key_that_does_not_open_does_not_hold_the_others_up() {
     let hash = || shop.db.one::<Vec<u8>>(format!("SELECT lookup_hash FROM api_keys WHERE id = {}", good.row.0));
     let before = hash().await;
     shop.accounts.rotate_data_key(host(), Purpose::Lookup).await.unwrap();
-    let job = shop.accounts.house_jobs().into_iter().find(|job| job.name == "reseal").unwrap();
+    let job = shop.accounts.jobs().into_iter().find(|job| job.name == "reseal").unwrap();
     for _ in 0..30 {
         (job.run)(shop.db.store.now()).await.unwrap();
         shop.db.later(hours(1));
@@ -131,7 +131,7 @@ async fn a_new_key_is_not_forgotten_by_the_last_pass_of_the_one_before() {
         let shop = Shop::new();
         let budi = shop.db.customer("budi").await;
         shop.db.key(&budi).await;
-        let job = shop.accounts.house_jobs().into_iter().find(|job| job.name == "reseal").unwrap();
+        let job = shop.accounts.jobs().into_iter().find(|job| job.name == "reseal").unwrap();
         let run = async || (job.run)(shop.db.store.now()).await.unwrap();
         shop.accounts.rotate_data_key(host(), Purpose::Customer).await.unwrap();
         run().await;

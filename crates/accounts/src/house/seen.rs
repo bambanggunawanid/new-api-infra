@@ -43,7 +43,7 @@ impl Seen {
 
 impl Accounts {
     /// Writes down when devices and tokens were used last. Every server does it once a minute and before it stops.
-    pub async fn write_last_used(&self) -> Result<(), StoreError> {
+    pub(crate) async fn write_last_used(&self) -> Result<(), StoreError> {
         let mut rest: Vec<_> = self.house.seen.take().into_iter().collect();
         while !rest.is_empty() {
             let portion = rest.split_off(rest.len().saturating_sub(500));

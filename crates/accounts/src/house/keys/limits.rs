@@ -10,7 +10,7 @@ use blance_store::Tx;
 use ipnet::{IpNet, Ipv4Net, Ipv6Net};
 
 use super::Field;
-use crate::house::text::plain;
+use crate::text::plain;
 
 const NAME: usize = 50;
 const MODELS: usize = 200;

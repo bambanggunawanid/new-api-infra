@@ -3,10 +3,10 @@
 use std::sync::Arc;
 
 use blance_accounts::Role;
-use blance_accounts::house::catalogue::NewProviderKey;
-use blance_accounts::house::operators::By;
-use blance_accounts::house::programs::{Allow, Authorize, TokenForm};
-use blance_accounts::house::{KeyError, OpsError};
+use blance_accounts::catalogue::NewProviderKey;
+use blance_accounts::operators::By;
+use blance_accounts::programs::{Allow, Authorize, TokenForm};
+use blance_accounts::{KeyError, OpsError};
 use blance_common::{Id, Tgl, random_base62};
 use blance_money::Micros;
 use blance_shapes::{CapPeriod, KeyChange, LinkClaim};
@@ -120,7 +120,8 @@ async fn many_calls_at_once_get_no_more_than_one_after_the_other() {
         })
         .collect();
     assert_eq!(count(posts).await, 1, "tokens for one code");
-    assert!(shop.accounts.devices(&visit.customer).await.unwrap().is_empty(), "and the second post ended that one");
+    let devices = shop.accounts.devices(&visit.customer).await.unwrap();
+    assert!(devices.iter().all(|device| device.ended.is_some()), "and the second post ended that one");
 }
 
 async fn count(calls: Vec<tokio::task::JoinHandle<bool>>) -> usize {

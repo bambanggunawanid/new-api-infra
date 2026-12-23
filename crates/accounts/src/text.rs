@@ -1,4 +1,6 @@
-//! Names that somebody else has written and that stand on our pages, in mails and in the log.
+//! Names that somebody else has written and that stand on our pages, in mails and in the log; and waiting times in words.
+
+use std::time::Duration;
 
 /// Marks that nobody sees, and marks that turn the text around them: a name could look like another one with them, on the
 /// very page that asks whether to let it in.
@@ -20,9 +22,22 @@ pub(crate) fn one_line(text: &str, most: usize) -> String {
     text.trim_end().to_owned()
 }
 
+/// `1 minute`, `12 minutes`. Never less than one.
+pub(crate) fn minutes(wait: Duration) -> String {
+    let count = wait.as_secs().div_ceil(60).max(1);
+    blance_money::text::plural(count, "minute", "minutes")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_waiting_time_is_said_in_whole_minutes_and_never_zero() {
+        assert_eq!(minutes(Duration::from_secs(0)), "1 minute");
+        assert_eq!(minutes(Duration::from_secs(61)), "2 minutes");
+        assert_eq!(minutes(Duration::from_secs(720)), "12 minutes");
+    }
 
     #[test]
     fn a_name_cannot_turn_or_hide_the_text_around_it() {

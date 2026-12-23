@@ -1,5 +1,6 @@
 use blance_accounts::Role;
-use blance_accounts::people::{MailState, SmtpTls as Tls};
+use blance_accounts::config::SmtpTls as Tls;
+use blance_accounts::people::MailState;
 use blance_shapes::{Notice, Private};
 use blance_store::outbox::{self, To};
 use blance_testkit::{Gate, SmtpStage, SmtpTls, SmtpTrouble, TestCa};
@@ -119,7 +120,7 @@ async fn failing_mail_is_seen_by_every_server_and_told_once() {
 async fn operators_get_mail_when_no_bot_tells_them() {
     let shop = Shop::open_with(|config| {
         config.ops_email = Some("ops@example.com".parse().unwrap());
-        config.ops = Some(Origin::parse("https://ops.example.com").unwrap());
+        config.ops = Origin::parse("https://ops.example.com").unwrap();
     })
     .await;
     let notice = Notice::TestMail { by: "ayu".to_owned() };

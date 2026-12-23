@@ -6,6 +6,10 @@ use blance_store::StoreError;
 use blance_store::ledger::LedgerError;
 use blance_store::settings::SettingError;
 
+use crate::people::hashing::Busy;
+use crate::people::{NameProblem, PasswordError};
+use crate::text::minutes;
+
 /// One field of a form or a body that is not right.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Field {
@@ -67,12 +71,6 @@ pub enum KeyError {
     Store(#[from] StoreError),
 }
 
-/// `1 minute`, `12 minutes`. Never less than one.
-pub(crate) fn minutes(wait: Duration) -> String {
-    let count = wait.as_secs().div_ceil(60).max(1);
-    blance_money::text::plural(count, "minute", "minutes")
-}
-
 impl KeyError {
     /// The code for `/api/v1`.
     pub const fn code(&self) -> Code {
@@ -114,6 +112,10 @@ pub enum OpsError {
     CodeNeeded,
     #[error("This code is not right, or it was used already. Wait for the next one.")]
     WrongCode,
+    /// After a hundred wrong codes in a row. A recovery code still signs in; for everything else another owner or the host
+    /// removes the second factor.
+    #[error("Codes from the app no longer work here, because too many were wrong. Use a recovery code.")]
+    OnlyRecovery,
     #[error("Too many attempts. Try again in {}.", minutes(*.0))]
     Wait(Duration),
     /// Somebody else has changed the same thing since the page was opened.
@@ -137,6 +139,29 @@ impl OpsError {
 
     pub(crate) fn refused(says: impl Into<String>) -> Self {
         Self::Refused(says.into())
+    }
+}
+
+impl From<Busy> for OpsError {
+    fn from(_: Busy) -> Self {
+        Self::refused("Sign-in is busy. Try again in a moment.")
+    }
+}
+
+impl From<NameProblem> for Field {
+    fn from(problem: NameProblem) -> Self {
+        Self::new("username", problem.to_string())
+    }
+}
+
+impl From<PasswordError> for OpsError {
+    fn from(error: PasswordError) -> Self {
+        match error {
+            PasswordError::Rule(problem) => Self::wrong("password", problem.to_string()),
+            PasswordError::Busy => Busy.into(),
+            PasswordError::Store(error) => Self::Store(error),
+            other => Self::refused(other.to_string()),
+        }
     }
 }
 
@@ -189,9 +214,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_waiting_time_is_said_in_whole_minutes_and_never_zero() {
-        assert_eq!(minutes(Duration::from_secs(0)), "1 minute");
-        assert_eq!(minutes(Duration::from_secs(61)), "2 minutes");
+    fn a_waiting_time_is_said_in_minutes() {
         assert_eq!(OpsError::Wait(Duration::from_secs(720)).to_string(), "Too many attempts. Try again in 12 minutes.");
     }
 
