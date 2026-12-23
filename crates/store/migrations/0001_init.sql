@@ -89,7 +89,7 @@ CREATE TABLE wallets (
     strict_bound INTEGER NOT NULL DEFAULT 0 CHECK (strict_bound IN (0, 1)),
     low_below    INTEGER NOT NULL DEFAULT 20000000000 CHECK (low_below >= 0),   -- tell the customer below this balance
     low_told_at  INTEGER,                             -- cleared when the balance rises above it again
-    paid         INTEGER NOT NULL DEFAULT 0 CHECK (paid IN (0, 1)),   -- 1 once credit other than the welcome gift came in
+    paid         INTEGER NOT NULL DEFAULT 0 CHECK (paid IN (0, 1)),   -- 1 while there is credit other than the welcome gift, see 10-money.md 3.4
     CHECK (balance >= 0),
     CHECK (held >= 0),
     CHECK (held <= balance)
@@ -284,6 +284,7 @@ CREATE TABLE device_requests (                        -- a sign-in that waits fo
     created_at     INTEGER NOT NULL,
     expires_at     INTEGER NOT NULL
 ) STRICT;
+CREATE INDEX device_requests_device ON device_requests (device_id) WHERE device_id IS NOT NULL;
 
 CREATE TABLE devices (
     id           INTEGER PRIMARY KEY,
@@ -291,7 +292,7 @@ CREATE TABLE devices (
     user_id      INTEGER NOT NULL REFERENCES users (id),
     client       TEXT NOT NULL CHECK (client IN ('blance-cli', 'blance-desktop')),
     flow         TEXT NOT NULL CHECK (flow IN ('browser', 'code')),
-    name         TEXT NOT NULL,
+    name         TEXT NOT NULL,                       -- 'erased' 90 days after its end
     scopes       TEXT NOT NULL CHECK (json_valid(scopes)),
     allowance    INTEGER NOT NULL DEFAULT 0 CHECK (allowance >= 0),   -- the most all keys made with this token may spend
     allowance_period TEXT NOT NULL DEFAULT 'total' CHECK (allowance_period IN ('total', 'day', 'week', 'month')),
@@ -789,8 +790,8 @@ CREATE TABLE outbox (
     created_at INTEGER NOT NULL,
     sent_at    INTEGER
 ) STRICT;
+CREATE INDEX outbox_due ON outbox (channel, next_at, tries, state) WHERE state IN ('queued', 'sending');
 CREATE INDEX outbox_user ON outbox (user_id, kind) WHERE user_id IS NOT NULL;
-CREATE INDEX outbox_due ON outbox (channel, next_at) WHERE state IN ('queued', 'sending');
 
 -- ── Running the service ──────────────────────────────────────────────────────────────────────────────
 
@@ -820,6 +821,11 @@ CREATE TABLE job_runs (
     data        TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(data))
 ) STRICT;
 
+CREATE TABLE journal_lines (                          -- lines for /journal/closed.jsonl that are not in the file yet
+    id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    line TEXT NOT NULL CHECK (json_valid(line))
+) STRICT;
+
 CREATE TABLE minutes (                                -- small numbers for the operator's charts, 30 days
     at    INTEGER NOT NULL,
     name  TEXT NOT NULL,                              -- 'core_p50_us', 'core_p95_us', 'first_byte_p95_ms:3', 'rss_bytes' …
@@ -845,8 +851,12 @@ CREATE TRIGGER prices_no_delete BEFORE DELETE ON prices BEGIN SELECT RAISE (ABOR
 
 -- ── What must hold, whatever the code does ───────────────────────────────────────────────────────────
 
+-- Nothing more is ever held than fits under the cap, and within one period a key that is past its cap only shrinks. Another
+-- period counts other requests, and their sum may already be above a cap that was lowered since.
 CREATE TRIGGER api_keys_cap BEFORE UPDATE OF spent, held, cap ON api_keys
-WHEN NEW.spent + NEW.held > NEW.cap AND NEW.spent + NEW.held > OLD.spent + OLD.held AND NEW.cap_period = OLD.cap_period
+WHEN NEW.spent + NEW.held > NEW.cap AND
+     (NEW.held > OLD.held OR (NEW.spent + NEW.held > OLD.spent + OLD.held AND NEW.cap_period = OLD.cap_period AND
+                              NEW.period_start = OLD.period_start))
 BEGIN SELECT RAISE (ABORT, 'a key may not grow past its cap'); END;
 
 CREATE TRIGGER models_start_off BEFORE INSERT ON models WHEN NEW.state <> 'off'

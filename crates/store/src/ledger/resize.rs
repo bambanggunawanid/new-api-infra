@@ -3,6 +3,8 @@ use blance_money::Micros;
 use blance_shapes::Live;
 use rusqlite::OptionalExtension as _;
 
+use super::period::Span;
+use crate::names::Word;
 use crate::{StoreError, Tx, facts};
 
 /// What became of a hold when the real size of the input was known.
@@ -32,13 +34,22 @@ pub fn is_worth_resizing(hold: Micros, amount: Micros) -> bool {
 /// A raise must fit into `max(0, min(balance − held, cap − spent − held))`, and a hold of an earlier period of the key is
 /// never raised.
 pub fn resize(tx: &Tx, request: RequestId, amount: Micros) -> Result<Resized, StoreError> {
-    let sql = "SELECT h.amount, h.user_id, h.key_id, h.created_at >= k.period_start, w.balance - w.held,
-                      k.cap - k.spent - k.held
+    let sql = "SELECT h.amount, h.user_id, h.key_id, h.created_at, w.balance - w.held, k.cap - k.spent - k.held,
+                      k.cap_period, k.period_start, k.created_at, k.last_used_at
                FROM holds h JOIN api_keys k ON k.id = h.key_id JOIN wallets w ON w.user_id = h.user_id
                WHERE h.request_id = ?1";
     let found: Option<(Micros, UserId, KeyId, bool, Micros, Micros)> = tx
         .prepare_cached(sql)?
-        .query_row([request], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))
+        .query_row([request], |r| {
+            let span = Span {
+                period: r.get::<_, Word<_>>(6)?.0,
+                start: r.get(7)?,
+                created_at: r.get(8)?,
+                last_used_at: r.get(9)?,
+            };
+            let in_period = span.contains(r.get(3)?);
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, in_period, r.get(4)?, r.get(5)?))
+        })
         .optional()?;
     let Some((hold, user, key, in_period, free, under_cap)) = found else { return Ok(Resized::Gone) };
     let amount = amount.max(Micros::ZERO);

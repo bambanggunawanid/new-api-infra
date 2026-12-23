@@ -21,6 +21,8 @@ const ROWS_PER_HOUR: i64 = 50;
 /// Different rows in memory between two writes. Only an attack from very many accounts gets there.
 const MOST: usize = 20_000;
 const OTHER: &str = "other";
+/// Characters that `refusals.model` has room for.
+const LONGEST_MODEL: usize = 100;
 const HOUR: i64 = 3_600_000;
 
 /// A refused request. The facts are those of the newest one of its kind.
@@ -47,7 +49,8 @@ pub struct Refused<'a> {
 /// Counts it, and tells whoever watches this account.
 pub fn count(store: &Store, refused: &Refused<'_>) {
     let now = store.now();
-    let model = if store.catalogue().model(refused.model).is_some() { refused.model } else { "" };
+    let is_known = store.catalogue().model(refused.model).is_some();
+    let model = if is_known && refused.model.chars().count() <= LONGEST_MODEL { refused.model } else { "" };
     store.shared().refusals.add(refused, model, now);
     if store.live().is_wanted(refused.user) {
         store.live().emit(
@@ -151,32 +154,46 @@ impl Counts {
         }
     }
 
-    /// Adds the counts to the table.
+    /// Adds the counts to the table. This is repeated until it works, so a row that the table does not take is left out:
+    /// it would never work, and nobody's refusals would be counted any more.
     pub fn write(&self, tx: &Tx) -> Result<(), StoreError> {
-        let mut rows: HashMap<(UserId, Ms), i64> = HashMap::new();
+        let mut rows = Rows::new();
         for (cause, count) in &self.0 {
-            if update(tx, cause, count)? {
-                continue;
-            }
-            let used = match rows.entry((cause.user, cause.hour)) {
-                Entry::Occupied(used) => used.into_mut(),
-                Entry::Vacant(new) => new.insert(
-                    tx.prepare_cached("SELECT count(*) FROM refusals WHERE user_id = ?1 AND hour = ?2 AND code <> ?3")?
-                        .query_row((cause.user, cause.hour, OTHER), |r| r.get(0))?,
-                ),
-            };
-            if cause.code.is_some() && *used < ROWS_PER_HOUR {
-                *used += 1;
-                insert(tx, cause, count)?;
-            } else {
-                let other = cause.other();
-                if !update(tx, &other, count)? {
-                    insert(tx, &other, count)?;
+            match tx.attempt(|tx| add(tx, &mut rows, cause, count))? {
+                Err(error) if error.constraint().is_some() => {
+                    tracing::error!(?cause, %error, "refused requests were not counted");
                 }
+                added => added?,
             }
         }
         Ok(())
     }
+}
+
+/// Different rows that an account has in an hour, `other` not counted.
+type Rows = HashMap<(UserId, Ms), i64>;
+
+fn add(tx: &Tx, rows: &mut Rows, cause: &Cause, count: &Count) -> Result<(), StoreError> {
+    if update(tx, cause, count)? {
+        return Ok(());
+    }
+    let used = match rows.entry((cause.user, cause.hour)) {
+        Entry::Occupied(used) => used.into_mut(),
+        Entry::Vacant(new) => new.insert(
+            tx.prepare_cached("SELECT count(*) FROM refusals WHERE user_id = ?1 AND hour = ?2 AND code <> ?3")?
+                .query_row((cause.user, cause.hour, OTHER), |r| r.get(0))?,
+        ),
+    };
+    if cause.code.is_some() && *used < ROWS_PER_HOUR {
+        insert(tx, cause, count)?;
+        *used += 1;
+        return Ok(());
+    }
+    let other = cause.other();
+    if !update(tx, &other, count)? {
+        insert(tx, &other, count)?;
+    }
+    Ok(())
 }
 
 /// `false`: there is no such row yet.

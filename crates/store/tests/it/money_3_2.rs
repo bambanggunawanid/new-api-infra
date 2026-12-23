@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use blance_common::{KeyId, UserId};
 use blance_money::{Ask, CacheAsk, LongRates, Micros, Price, Rates};
-use blance_shapes::{CapPeriod, Code};
+use blance_shapes::{CapPeriod, Code, KeyState};
 use blance_store::ledger::{self, Admission, Ending, Refusal, Settle, Short, worst_case};
 
 use crate::common::*;
@@ -308,4 +308,21 @@ async fn money_3_2_what_cannot_start_anything_is_refused_before_the_body_without
     assert_eq!(look(&db).await, Some(Code::AccountOnHold));
     assert_eq!(db.read(|c| ledger::can_start(c, KeyId(77))).await.map(|r| r.code()), Some(Code::InvalidApiKey));
     assert_eq!(db.one::<i64>("SELECT total_changes()").await, changes, "a reader never changes anything");
+}
+
+/// 3.2: when other keys hold the balance, the key's own cap is not what is in the way.
+#[tokio::test]
+async fn money_3_2_a_cut_answer_does_not_blame_a_cap_that_is_not_used() {
+    let db = Db::shop().await;
+    // Balance 100.000. Key 1: cap 50.000. Key 2: cap 100.000 holds 95.000.
+    let second = db.write(|tx| key(tx, UserId(1), RP(100_000), CapPeriod::Total)).await;
+    db.write(move |tx| ledger::reserve(tx, &ledger::Reserve { key: second, ..want(whole(95_000)) })).await;
+    let first = db.hold(output(32_000)).await;
+    assert_eq!((first.limit, first.left), (5_000, RP(5_000)));
+    db.settle(Settle { stop_reason: Some("max_tokens".into()), ..used(first.request, 10) }).await;
+    let short = short(db.refusal(output(32_000)).await);
+    assert_eq!((short.code, short.cut_at), (Code::BalanceExhausted, Some(5_000)));
+    let key = db.key().await;
+    assert_eq!(key.state, KeyState::Working, "spent {:?} of {:?}", key.spent, key.cap);
+    assert_eq!(db.one::<i64>("SELECT count(*) FROM outbox").await, 0);
 }

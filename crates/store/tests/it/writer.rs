@@ -1,7 +1,7 @@
 //! The rules of the writer (00-overview.md 4).
 
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -12,42 +12,14 @@ use blance_store::{Admitted, Store, StoreError};
 use rusqlite::Connection;
 
 use crate::common::*;
+use crate::gate::{Gate, queued};
 use crate::recorder::Recorded;
 
-/// Holds the writer up inside a closure, so that everything queued meanwhile lands in the same batch.
-struct Gate {
-    open: Sender<()>,
-    entered: Receiver<()>,
-}
-
-impl Gate {
-    fn shut(store: &Store) -> Self {
-        let ((open, wait), (enter, entered)) = (channel(), channel());
-        let closure = store.write(move |_| {
-            enter.send(()).unwrap();
-            wait.recv().unwrap();
-            Ok::<_, StoreError>(())
-        });
-        tokio::spawn(closure);
-        Self { open, entered }
-    }
-
-    /// Waits until the writer stands at the gate.
-    async fn reached(self) -> Sender<()> {
-        tokio::task::spawn_blocking(move || {
-            self.entered.recv().unwrap();
-            self.open
-        })
-        .await
-        .unwrap()
-    }
-}
-
-async fn setup(store: &Store) {
+pub async fn setup(store: &Store) {
     store.write(|tx| Ok::<_, StoreError>(tx.execute_batch("CREATE TABLE t (n INTEGER) STRICT")?)).await.unwrap();
 }
 
-fn insert(store: &Store, n: i64) -> tokio::task::JoinHandle<Result<(), StoreError>> {
+pub fn insert(store: &Store, n: i64) -> tokio::task::JoinHandle<Result<(), StoreError>> {
     tokio::spawn(store.write(move |tx| {
         tx.execute("INSERT INTO t VALUES (?1)", [n])?;
         Ok(())
@@ -55,24 +27,13 @@ fn insert(store: &Store, n: i64) -> tokio::task::JoinHandle<Result<(), StoreErro
 }
 
 /// What anybody else can see: only what has been committed.
-fn outside(db: &Db) -> Vec<i64> {
+pub fn outside(db: &Db) -> Vec<i64> {
     let c = Connection::open(&db.path).unwrap();
     let mut statement = c.prepare("SELECT n FROM t ORDER BY n").unwrap();
     statement.query_map((), |r| r.get(0)).unwrap().map(Result::unwrap).collect()
 }
 
 /// Lets tasks that were just spawned reach their first await point.
-async fn settle_tasks(store: &Store, waiting: usize) {
-    let start = Instant::now();
-    while queue_length(store) < waiting && start.elapsed() < Duration::from_secs(5) {
-        tokio::task::yield_now().await;
-    }
-}
-
-fn queue_length(store: &Store) -> usize {
-    store.queue_length()
-}
-
 #[tokio::test]
 async fn rule_1_two_servers_that_read_and_then_write_never_lose_a_change() {
     let one = Db::empty();
@@ -121,7 +82,7 @@ async fn rule_2_a_closure_that_fails_or_panics_leaves_its_neighbours_committed()
         let seen: i64 = Connection::open(path).unwrap().query_row("SELECT count(*) FROM t", (), |r| r.get(0))?;
         Ok::<_, StoreError>(seen)
     }));
-    settle_tasks(&db.store, 4).await;
+    queued(&db.store, 4).await;
     gate.send(()).unwrap();
     good.await.unwrap().unwrap();
     assert!(matches!(bad.await.unwrap(), Err(StoreError::Refused(_))));
@@ -148,9 +109,9 @@ async fn rule_3_nothing_goes_out_before_the_commit() {
         tx.closed(blance_store::journal::ClosedKind::KeyDeleted, "key_x");
         Ok::<_, StoreError>(())
     }));
-    settle_tasks(&db.store, 1).await;
+    queued(&db.store, 1).await;
     let behind = Gate::shut(&db.store);
-    settle_tasks(&db.store, 2).await;
+    queued(&db.store, 2).await;
     before.send(()).unwrap();
     let behind = behind.reached().await;
     // The closure has run, and its batch has not committed yet: neither answer nor event nor journal line is out.
@@ -175,7 +136,7 @@ async fn rule_3_when_the_commit_fails_everybody_in_it_gets_an_error_and_settleme
     let gate = Gate::shut(&db.store).reached().await;
     let neighbour = insert(&db.store, 1);
     let refused = tokio::spawn(db.store.write(|_| Err::<(), _>(StoreError::Refused("on what a neighbour did"))));
-    settle_tasks(&db.store, 2).await;
+    queued(&db.store, 2).await;
     let settling = running.settle(used(running_id(&db).await, 120));
     // The commit itself fails: a rule that SQLite checks only there is broken.
     let broken = tokio::spawn(db.store.write(|tx| {
@@ -184,7 +145,7 @@ async fn rule_3_when_the_commit_fails_everybody_in_it_gets_an_error_and_settleme
         )?;
         Ok::<_, StoreError>(())
     }));
-    settle_tasks(&db.store, 4).await;
+    queued(&db.store, 4).await;
     gate.send(()).unwrap();
     for lost in [neighbour, refused, broken] {
         let error = lost.await.unwrap().unwrap_err();
@@ -209,7 +170,7 @@ async fn rule_4_what_waits_shares_a_commit_and_at_most_256_do() {
     setup(&db.store).await;
     let gate = Gate::shut(&db.store).reached().await;
     let tasks: Vec<_> = (0..700).map(|n| insert(&db.store, n)).collect();
-    settle_tasks(&db.store, 700).await;
+    queued(&db.store, 700).await;
     recorded.take("db_ops_per_commit");
     gate.send(()).unwrap();
     for task in tasks {
@@ -313,9 +274,9 @@ async fn a_closure_that_ends_the_transaction_itself_is_noticed_and_the_writer_go
     setup(&db.store).await;
     let gate = Gate::shut(&db.store).reached().await;
     let neighbour = insert(&db.store, 1);
-    settle_tasks(&db.store, 1).await;
+    queued(&db.store, 1).await;
     let rogue = tokio::spawn(db.store.write(|tx| Ok::<_, StoreError>(tx.execute_batch("ROLLBACK")?)));
-    settle_tasks(&db.store, 2).await;
+    queued(&db.store, 2).await;
     gate.send(()).unwrap();
     assert!(neighbour.await.unwrap().is_err(), "its change is gone, so it must not be told that it was stored");
     assert!(rogue.await.unwrap().is_err());
@@ -369,7 +330,7 @@ async fn a_caller_that_goes_away_stops_nothing() {
     setup(&db.store).await;
     let gate = Gate::shut(&db.store).reached().await;
     let waiting = insert(&db.store, 1);
-    settle_tasks(&db.store, 1).await;
+    queued(&db.store, 1).await;
     waiting.abort();
     // This one never began: its future was made and dropped.
     drop(db.store.write(|tx| Ok::<_, StoreError>(tx.execute("INSERT INTO t VALUES (9)", ())?)));
@@ -384,11 +345,11 @@ async fn the_queue_is_bounded_and_the_rest_waits_outside() {
     setup(&db.store).await;
     let gate = Gate::shut(&db.store).reached().await;
     let tasks: Vec<_> = (0..1_500).map(|n| insert(&db.store, n)).collect();
-    settle_tasks(&db.store, 1_024).await;
+    queued(&db.store, 1_024).await;
     for _ in 0..100 {
         tokio::task::yield_now().await;
     }
-    assert_eq!(queue_length(&db.store), 1_024);
+    assert_eq!(db.store.queue_length(), 1_024);
     // Settlements have a place of their own.
     assert!(db.store.slot().is_some());
     gate.send(()).unwrap();
@@ -430,7 +391,7 @@ async fn closing_answers_everything_that_is_queued_and_stores_every_settlement()
     let mut live = db.store.live().of(UserId(1));
     let gate = Gate::shut(&db.store).reached().await;
     let writes: Vec<_> = (0..200).map(|n| insert(&db.store, n)).collect();
-    settle_tasks(&db.store, 200).await;
+    queued(&db.store, 200).await;
     let settling: Vec<_> = settling
         .into_iter()
         .map(|running| {
@@ -578,4 +539,39 @@ async fn closures_answer_with_their_own_errors() {
     let error = sign_up("Dewi").await;
     assert!(matches!(&error, Err(SignUp::Store(e)) if e.constraint().is_some() && !e.is_duplicate("users.username")));
     assert_eq!(StoreError::Busy.constraint(), None);
+}
+
+/// Somebody holds the write lock and does not give it back: how long does a caller wait for "busy"?
+async fn refused_while_locked(callers: usize) -> Duration {
+    let db = Db::shop().await;
+    let lock = Connection::open(&db.path).unwrap();
+    lock.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let begun = Instant::now();
+    let tasks: Vec<_> = (0..callers)
+        .map(|_| {
+            let write = db.store.write(|tx| blance_store::jobs::started(tx, "disk"));
+            tokio::spawn(async move { (write.await.is_err(), begun.elapsed()) })
+        })
+        .collect();
+    let mut times = Vec::new();
+    for task in tasks {
+        let (is_refused, time) = task.await.unwrap();
+        assert!(is_refused);
+        times.push(time);
+    }
+    times.into_iter().max().unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rule_1_a_lock_that_stays_taken_is_told_to_everybody_at_once() {
+    let slowest = refused_while_locked(1_000).await;
+    assert!(slowest < Duration::from_secs(7), "the last one waited {slowest:?}");
+}
+
+/// The queue has room for 1 024. Those who waited in front of it are turned away with the others, or in the next round.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "takes a minute"]
+async fn rule_1_a_lock_that_stays_taken_is_told_to_those_in_front_of_the_queue_soon() {
+    let slowest = refused_while_locked(1_500).await;
+    assert!(slowest < Duration::from_secs(12), "the last one waited {slowest:?}");
 }

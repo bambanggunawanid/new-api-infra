@@ -68,7 +68,7 @@ const KEY: &str = "k.public_id, k.name, k.kind, k.tile, k.shown_prefix, k.shown_
      k.expires_at, k.last_used_at, k.created_at";
 
 fn read_key(c: &Conn, row: &Row<'_>) -> rusqlite::Result<Key> {
-    let money = read_money(row, 12, c.now())?;
+    let money = read_money(c, row, 12, c.now())?;
     let list = |column: usize| -> rusqlite::Result<Option<Vec<String>>> {
         let json: Option<String> = row.get(column)?;
         Ok(json.map(|json| serde_json::from_str(&json).unwrap_or_default()))

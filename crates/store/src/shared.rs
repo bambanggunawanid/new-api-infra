@@ -10,6 +10,7 @@ use rusqlite::Connection;
 use tokio::sync::watch;
 
 use crate::catalogue::{self, Catalogue};
+use crate::gate::Gate;
 use crate::journal::Closed;
 use crate::leases::Liveness;
 use crate::live::Bus;
@@ -18,8 +19,8 @@ use crate::refusals::Refusals;
 use crate::settings::{self, Settings};
 use crate::{StoreError, ring};
 
-/// Receives what was closed, after the commit and before anybody is told.
-pub(crate) type ClosedHook = Box<dyn Fn(&[Closed]) + Send + Sync>;
+/// Receives what was closed, after the commit and before anybody is told. An error is why the lines are not in the journal.
+pub(crate) type ClosedHook = Box<dyn Fn(&[Closed]) -> Result<(), String> + Send + Sync>;
 
 /// What the writer, the readers, the watcher and the handle have in common.
 pub(crate) struct Shared {
@@ -40,6 +41,10 @@ pub(crate) struct Shared {
     /// The number of the newest signal, to wake its readers.
     pub signals: watch::Sender<i64>,
     pub hook: OnceLock<ClosedHook>,
+    /// Holds reads back while the log is emptied.
+    pub gate: Gate,
+    /// Somebody asked for an empty log and a reader was in the way: the watcher tries again.
+    pub wants_checkpoint: AtomicBool,
     loaded: Mutex<Loaded>,
     asked: Mutex<Option<Instant>>,
 }
@@ -88,6 +93,8 @@ impl Shared {
             active: AtomicBool::new(false),
             signals: watch::Sender::new(0),
             hook: OnceLock::new(),
+            gate: Gate::default(),
+            wants_checkpoint: AtomicBool::new(false),
             loaded: Mutex::new(loaded),
             asked: Mutex::default(),
         })
@@ -145,7 +152,14 @@ impl Shared {
     }
 
     /// Looks for data keys that `than` does not have, made by another server a moment ago. `None`: there are none.
-    pub fn newer_vault(&self, c: &Connection, than: &Arc<Vault>) -> Result<Option<Arc<Vault>>, StoreError> {
+    ///
+    /// `for_all`: everybody uses them from now on. Never say so inside a write transaction, which may still be taken back.
+    pub fn newer_vault(
+        &self,
+        c: &Connection,
+        than: &Arc<Vault>,
+        for_all: bool,
+    ) -> Result<Option<Arc<Vault>>, StoreError> {
         let current = self.vault.load_full();
         if !Arc::ptr_eq(&current, than) {
             return Ok(Some(current));
@@ -166,8 +180,15 @@ impl Shared {
             return Ok(None);
         }
         let vault = Arc::new(Vault::open(&keys, &self.masters)?);
-        self.vault.store(vault.clone());
-        loaded.keys = keys;
+        if for_all {
+            self.vault.store(vault.clone());
+            loaded.keys = keys;
+        }
         Ok(Some(vault))
+    }
+
+    /// The next question for new data keys is answered at once.
+    pub fn ask_for_keys_again(&self) {
+        *lock(&self.asked) = None;
     }
 }

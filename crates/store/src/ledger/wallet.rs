@@ -18,7 +18,7 @@ pub struct Wallet {
     pub strict_bound: bool,
     /// The customer is told when the balance falls below this.
     pub low_below: Micros,
-    /// Credit other than the welcome gift has come in.
+    /// There is credit other than the welcome gift: something was paid and not all of it was taken back.
     pub paid: bool,
 }
 
@@ -56,9 +56,10 @@ pub fn set_low_level(tx: &Tx, user: UserId, level: Micros) -> Result<(), StoreEr
     if changed == 1 { Ok(()) } else { Err(StoreError::NotFound("the wallet")) }
 }
 
-/// Lets an operator switch the strict bound on or off (3.3).
+/// Lets an operator end the strict bound (3.3). Only a loss switches it on, so `true` leaves it as it is.
 pub fn set_strict(tx: &Tx, user: UserId, strict: bool) -> Result<(), StoreError> {
-    tx.prepare_cached("UPDATE wallets SET strict_bound = ?2 WHERE user_id = ?1")?.execute((user, strict))?;
+    tx.prepare_cached("UPDATE wallets SET strict_bound = min(strict_bound, ?2) WHERE user_id = ?1")?
+        .execute((user, strict))?;
     Ok(())
 }
 

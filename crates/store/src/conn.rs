@@ -10,7 +10,7 @@ use rusqlite::Connection;
 use rusqlite::functions::FunctionFlags;
 
 use crate::catalogue::Catalogue;
-use crate::journal::{Closed, ClosedKind};
+use crate::journal::{self, Closed, ClosedKind};
 use crate::settings::Settings;
 use crate::shared::Shared;
 use crate::{StoreError, outbox};
@@ -22,12 +22,15 @@ pub struct Conn {
     c: Connection,
     shared: Arc<Shared>,
     now: Cell<Ms>,
+    /// Only the writer has this: a key ring that it has read inside the open transaction. It is for this transaction
+    /// alone, because its rows may never be committed.
+    unsettled_vault: Option<RefCell<Option<Arc<Vault>>>>,
 }
 
 impl Conn {
     pub(crate) fn new(c: Connection, shared: Arc<Shared>) -> Self {
         let now = Cell::new(shared.clock.now());
-        Self { c, shared, now }
+        Self { c, shared, now, unsettled_vault: None }
     }
 
     /// The time at which the closure began. It does not move while the closure runs, so all its rows agree.
@@ -72,7 +75,28 @@ impl Conn {
     /// A key ring with data keys that `than` does not have, because another server has just made them. The table is read
     /// for this at most once a second. Ask after a lookup by hash found nothing, and look again when there is an answer.
     pub fn newer_vault(&self, than: &Arc<Vault>) -> Result<Option<Arc<Vault>>, StoreError> {
-        self.shared.newer_vault(&self.c, than)
+        let Some(unsettled) = &self.unsettled_vault else {
+            return self.shared.newer_vault(&self.c, than, true);
+        };
+        // What this transaction sees may be taken back. Others get it when it has committed, and not before: whatever was
+        // sealed with a data key that never came to be could never be opened again.
+        if let Some(vault) = &*unsettled.borrow() {
+            return Ok((!Arc::ptr_eq(vault, than)).then(|| vault.clone()));
+        }
+        let newer = self.shared.newer_vault(&self.c, than, false)?;
+        if let Some(vault) = &newer {
+            unsettled.replace(Some(vault.clone()));
+        }
+        Ok(newer)
+    }
+
+    /// Forgets the key ring of the open transaction. `true`: there was one.
+    pub(crate) fn drop_unsettled_vault(&self) -> bool {
+        let had = self.unsettled_vault.as_ref().is_some_and(|vault| vault.take().is_some());
+        if had {
+            self.shared.ask_for_keys_again();
+        }
+        had
     }
 
     /// Models, prices, providers and switches as they were at most a second ago. Switches in it are for pages:
@@ -120,13 +144,20 @@ pub struct Tx {
     conn: Conn,
     after: RefCell<After>,
     touched: Touched,
+    /// The writer is committing. At any other time a commit is refused.
+    may_commit: Arc<AtomicBool>,
 }
 
 /// What a batch does once it is safe.
 #[derive(Default)]
 pub(crate) struct After {
     pub events: Vec<(UserId, Live)>,
-    pub closed: Vec<Closed>,
+    /// Whose events the bus was told to expect.
+    pub expected: Vec<UserId>,
+    /// Lines for the journal, with their row numbers in `journal_lines`.
+    pub closed: Vec<(i64, Closed)>,
+    /// A line for the journal could not be written down.
+    failed: Option<StoreError>,
     /// These survive the failure of their closure.
     alerts: Vec<(String, String)>,
 }
@@ -139,9 +170,32 @@ pub(crate) struct Mark {
 }
 
 impl Tx {
-    pub(crate) fn new(conn: Conn) -> Result<Self, StoreError> {
+    pub(crate) fn new(mut conn: Conn) -> Result<Self, StoreError> {
         let touched = Touched::watch(&conn)?;
-        Ok(Self { conn, after: RefCell::default(), touched })
+        conn.unsettled_vault = Some(RefCell::default());
+        // A full disk or a failed read makes SQLite end the transaction by itself. Whatever a closure does after that
+        // would be a transaction of its own and stored at once, although its caller is told that everything failed. So
+        // SQLite asks here before every commit, and turns one that the writer did not order into a rollback.
+        let may_commit = Arc::new(AtomicBool::new(false));
+        let is_ordered = may_commit.clone();
+        conn.c.commit_hook(Some(move || !is_ordered.load(Ordering::Relaxed)))?;
+        Ok(Self { conn, after: RefCell::default(), touched, may_commit })
+    }
+
+    /// Ends the transaction: everything in it is on the disk when this returns.
+    pub(crate) fn commit(&self) -> Result<(), StoreError> {
+        self.may_commit.store(true, Ordering::Relaxed);
+        let result = self.run("COMMIT");
+        self.may_commit.store(false, Ordering::Relaxed);
+        result
+    }
+
+    /// Opens a savepoint. An error when there is no transaction any more: the savepoint would begin a new one.
+    pub(crate) fn savepoint(&self, sql: &str) -> Result<(), StoreError> {
+        if self.is_autocommit() {
+            return Err(ended_early());
+        }
+        self.run(sql)
     }
 
     /// Tells everybody who listens to this customer, after the commit.
@@ -153,8 +207,22 @@ impl Tx {
 
     /// Writes a line into the journal after the commit: this key, account, operator, code or switch must stay closed
     /// even when an older copy of the database comes back.
+    ///
+    /// The line stands in the database until the journal has it, so it also gets there when this process dies in between.
     pub fn closed(&self, kind: ClosedKind, id: impl Into<String>) {
-        self.after.borrow_mut().closed.push(Closed { at: self.now(), kind, id: id.into() });
+        let closed = Closed { at: self.now(), kind, id: id.into() };
+        let written = journal::write(self, &closed);
+        let mut after = self.after.borrow_mut();
+        match written {
+            Ok(row) => after.closed.push((row, closed)),
+            // Nothing may be closed without its line: the whole transaction ends with this error.
+            Err(error) => after.failed = Some(error),
+        }
+    }
+
+    /// Why a closure must not be kept although it did not fail.
+    pub(crate) fn failure(&self) -> Option<StoreError> {
+        self.after.borrow_mut().failed.take()
     }
 
     /// Tells the operators about something that should not happen, once per `dedupe` text. The notice is written even
@@ -168,7 +236,7 @@ impl Tx {
     /// Runs a part that may fail without ending the whole closure: its changes are taken back, the rest stays.
     pub fn attempt<T, E>(&self, part: impl FnOnce(&Self) -> Result<T, E>) -> Result<Result<T, E>, StoreError> {
         let mark = self.mark();
-        self.run("SAVEPOINT part")?;
+        self.savepoint("SAVEPOINT part")?;
         let result = part(self);
         if result.is_err() {
             self.run("ROLLBACK TO part")?;
@@ -189,21 +257,33 @@ impl Tx {
     }
 
     pub(crate) fn forget_since(&self, mark: Mark) {
+        self.drop_unsettled_vault();
         let mut after = self.after.borrow_mut();
         after.events.truncate(mark.events);
         after.closed.truncate(mark.closed);
     }
 
-    /// Writes the alerts of the closure that has just ended, one way or the other.
+    /// Writes the alerts of the closure that has just ended, one way or the other. An alert that cannot be written is only
+    /// logged; but it can take the whole transaction with it, so look afterwards.
     pub(crate) fn write_alerts(&self) {
         let alerts = std::mem::take(&mut self.after.borrow_mut().alerts);
         for (dedupe, what) in alerts {
+            if self.is_autocommit() {
+                return;
+            }
             let notice = blance_shapes::Notice::Oddity { what };
             let written = self.attempt(|tx| outbox::push(tx, outbox::To::Operators, &notice, &dedupe));
             if let Err(error) | Ok(Err(error)) = written {
                 tracing::error!(%error, "an alert could not be written");
             }
         }
+    }
+
+    /// Tells the bus whose events follow the commit that comes now.
+    pub(crate) fn expect_events(&self) {
+        let mut after = self.after.borrow_mut();
+        self.shared().bus.expect(&after.events);
+        after.expected = after.events.iter().map(|(user, _)| *user).collect();
     }
 
     pub(crate) fn take_after(&self) -> After {
@@ -223,6 +303,11 @@ impl Tx {
     pub(crate) fn into_conn(self) -> Conn {
         self.conn
     }
+}
+
+/// The transaction is gone, with everything that was done in it.
+pub(crate) fn ended_early() -> StoreError {
+    StoreError::Io("the transaction ended before its time".to_owned())
 }
 
 /// Notices which tables this connection writes.

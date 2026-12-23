@@ -2,9 +2,9 @@ use blance_common::{Id, Key as KeyRef, KeyId, Ms, Secret, UserId};
 use blance_money::{MAX_AMOUNT, Micros};
 use blance_shapes::{CapPeriod, KeyKind, KeyState, Live};
 use blance_vault::{Domain, Purpose};
-use rusqlite::{OptionalExtension as _, Row};
+use rusqlite::{Connection, OptionalExtension as _, Row};
 
-use super::period;
+use super::period::{self, Span};
 use crate::journal::ClosedKind;
 use crate::names::{KeyStatus, StateBy, Word};
 use crate::{Conn, StoreError, Tx, facts, places};
@@ -32,20 +32,23 @@ pub struct KeyMoney {
 
 /// The columns of `api_keys k` that [`read_money`] reads, in its order.
 pub(crate) const MONEY: &str = "k.cap, k.cap_period, k.period_start, k.spent, k.held, k.spent_ever, k.stopped_at, k.state, k.expires_at, \
-     k.last_used_at, k.created_at";
+     k.last_used_at, k.created_at, k.id, k.user_id";
 
 /// Reads the columns of [`MONEY`], the first of which is `at`. A period that is over is over here too, although the row
 /// says so only after the next request.
-pub(crate) fn read_money(row: &Row<'_>, at: usize, now: Ms) -> rusqlite::Result<KeyMoney> {
+pub(crate) fn read_money(c: &Connection, row: &Row<'_>, at: usize, now: Ms) -> rusqlite::Result<KeyMoney> {
     let (cap, period) = (row.get(at)?, row.get::<_, Word<CapPeriod>>(at + 1)?.0);
     let (since, held, spent_ever) = (row.get(at + 2)?, row.get(at + 4)?, row.get(at + 5)?);
     let (stopped_at, expires_at): (Option<Ms>, Option<Ms>) = (row.get(at + 6)?, row.get(at + 8)?);
     let (last_used_at, created_at): (Option<Ms>, Ms) = (row.get(at + 9)?, row.get(at + 10)?);
     let status: KeyStatus = row.get(at + 7)?;
-    let moment = period::moment(now, created_at, last_used_at);
-    let started = period::due(period, created_at, since, moment);
-    let spent = if started.is_some() { Micros::ZERO } else { row.get(at + 3)? };
-    let stopped = stopped_at.is_some() && started.is_none();
+    let moment = Span { period, created_at, start: since, last_used_at }.at(now);
+    let spent = if moment.is_new {
+        period::spent(c, row.get(at + 12)?, row.get(at + 11)?, period, moment.window)?
+    } else {
+        row.get(at + 3)?
+    };
+    let stopped = stopped_at.is_some() && !moment.is_new;
     Ok(KeyMoney {
         cap,
         period,
@@ -53,8 +56,8 @@ pub(crate) fn read_money(row: &Row<'_>, at: usize, now: Ms) -> rusqlite::Result<
         held,
         left: cap.minus_or_zero(spent.saturating_add(held)),
         spent_ever,
-        period_start: started.unwrap_or(since),
-        period_end: period::end(period, moment),
+        period_start: if moment.is_new { moment.window } else { since },
+        period_end: period::end(period, moment.at),
         state: match status {
             KeyStatus::Blocked | KeyStatus::Deleted => KeyState::Blocked,
             KeyStatus::Paused => KeyState::Paused,
@@ -81,7 +84,7 @@ pub(super) fn is_near_cap(cap: Micros, spent: Micros) -> bool {
 /// The only way to read a key's money.
 pub fn key_money(c: &Conn, key: KeyId, now: Ms) -> Result<KeyMoney, StoreError> {
     c.prepare_cached(&format!("SELECT {MONEY} FROM api_keys k WHERE k.id = ?1"))?
-        .query_row([key], |r| read_money(r, 0, now))
+        .query_row([key], |r| read_money(c, r, 0, now))
         .optional()?
         .ok_or(StoreError::NotFound("the key"))
 }
@@ -111,7 +114,7 @@ pub struct AddKey {
     pub device: Option<i64>,
     /// Row number of the personal token that made it.
     pub token: Option<i64>,
-    /// Only for keys from the old gateway: what they have spent there.
+    /// Only for keys from the old gateway: what they have spent there. Such a key has the period `total`.
     pub spent: Micros,
 }
 
@@ -120,6 +123,10 @@ pub fn add_key(tx: &Tx, key: &AddKey) -> Result<KeyId, StoreError> {
     check_cap(key.cap)?;
     if key.spent.is_negative() {
         return Err(StoreError::Refused("a key cannot have spent less than nothing"));
+    }
+    if key.spent.is_positive() && key.period != CapPeriod::Total {
+        // Nobody knows when it was spent, so no day, week or month can count it.
+        return Err(StoreError::Refused("a key that has already spent something has the period total"));
     }
     // The sealed value names the row it belongs to, so the number is needed first. Rows of keys are never deleted, and
     // nobody else writes now: the number is free.
@@ -167,16 +174,18 @@ pub fn add_key(tx: &Tx, key: &AddKey) -> Result<KeyId, StoreError> {
 pub fn set_cap(tx: &Tx, key: KeyId, cap: Micros, period: CapPeriod, now: Ms) -> Result<KeyMoney, StoreError> {
     check_cap(cap)?;
     let old = Before::read(tx, key)?;
-    let moment = period::moment(now, old.created_at, old.last_used_at);
-    let (start, spent) = if period == old.period {
-        period::due(period, old.created_at, old.period_start, moment)
-            .map_or((old.period_start, old.spent), |start| (start, Micros::ZERO))
+    let moment = Span { period, ..old.span }.at(now);
+    let is_same = period == old.span.period;
+    let (start, spent) = if is_same && !moment.is_new {
+        (old.span.start, old.spent)
     } else if period == CapPeriod::Total {
-        (old.created_at, old.spent_ever)
+        (old.span.created_at, old.spent_ever)
     } else {
-        let start = period::start(period, old.created_at, moment);
-        (start, spent_since(tx, old.user, key, start)?)
+        (moment.window, period::spent(tx, old.user, key, period, moment.window)?)
     };
+    if moment.was_ahead && moment.is_new {
+        period::tell_wrong_clock(tx, "a key", &old.span);
+    }
     tx.prepare_cached(
         "UPDATE api_keys SET cap = ?2, cap_period = ?3, period_start = ?4, spent = ?5, near_told_at = NULL,
                 stopped_at = NULL, updated_at = ?6, version = version + 1 WHERE id = ?1",
@@ -189,12 +198,9 @@ pub fn set_cap(tx: &Tx, key: KeyId, cap: Micros, period: CapPeriod, now: Ms) -> 
 /// What [`set_cap`] has to know about a key.
 struct Before {
     user: UserId,
-    period: CapPeriod,
-    period_start: Ms,
+    span: Span,
     spent: Micros,
     spent_ever: Micros,
-    created_at: Ms,
-    last_used_at: Option<Ms>,
 }
 
 impl Before {
@@ -205,25 +211,19 @@ impl Before {
             .query_row([key], |r| {
                 Ok(Self {
                     user: r.get(0)?,
-                    period: r.get::<_, Word<_>>(1)?.0,
-                    period_start: r.get(2)?,
+                    span: Span {
+                        period: r.get::<_, Word<_>>(1)?.0,
+                        start: r.get(2)?,
+                        created_at: r.get(5)?,
+                        last_used_at: r.get(6)?,
+                    },
                     spent: r.get(3)?,
                     spent_ever: r.get(4)?,
-                    created_at: r.get(5)?,
-                    last_used_at: r.get(6)?,
                 })
             })
             .optional()?
             .ok_or(StoreError::NotFound("the key"))
     }
-}
-
-/// The cost of a key's requests since a period began. The hourly totals say it faster than the requests and just as
-/// exactly: periods begin at a full hour, and before a key was made it had no requests.
-fn spent_since(tx: &Tx, user: UserId, key: KeyId, start: Ms) -> Result<Micros, StoreError> {
-    let hour = Ms::new(start.get() - start.get().rem_euclid(super::settle::HOUR));
-    let sql = "SELECT coalesce(sum(cost), 0) FROM usage_hours WHERE user_id = ?1 AND hour >= ?2 AND key_id = ?3";
-    Ok(tx.prepare_cached(sql)?.query_row((user, hour, key), |r| r.get(0))?)
 }
 
 /// Deletes a key: it never works again and its secret is gone. Its row stays for old requests. What runs now is still
@@ -249,9 +249,9 @@ fn check_cap(cap: Micros) -> Result<(), StoreError> {
     }
 }
 
-/// Sends the key as it is now to whoever watches.
+/// Sends the key as it is now to whoever watches. A deleted key is gone from every view and must not come back.
 pub(super) fn tell(tx: &Tx, user: UserId, key: KeyId) -> Result<(), StoreError> {
-    if tx.is_listened(user) {
+    if tx.is_listened(user) && !key_money(tx, key, tx.now())?.deleted {
         tx.emit(user, Live::KeyState { key: facts::key(tx, key)? });
     }
     Ok(())

@@ -1,4 +1,6 @@
+use std::panic::Location;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use tokio::sync::Semaphore;
 
@@ -10,30 +12,71 @@ use crate::{Conn, StoreError};
 
 /// Read-only connections, at most.
 const MOST: usize = 8;
+/// While somebody reads, the log cannot begin anew. After this time SQLite ends the statement with an error.
+const LONGEST: Duration = Duration::from_secs(120);
+/// A read that takes longer than this is named in the log.
+const SLOW: Duration = Duration::from_secs(2);
+/// How long a closing store waits for reads that still run.
+const LAST_READS: Duration = Duration::from_secs(10);
+/// So many steps of a statement between two looks at the clock: well under a millisecond.
+const STEPS: i32 = 20_000;
 
 /// The connections for [`Store::read`](crate::Store::read), opened when they are needed for the first time.
 pub(crate) struct Readers {
     shared: Arc<Shared>,
-    idle: Mutex<Vec<Conn>>,
-    room: Semaphore,
+    /// `None`: closed.
+    idle: Mutex<Option<Vec<Reader>>>,
+    room: Arc<Semaphore>,
+    longest: Duration,
+}
+
+/// A connection, and when its present read has to end.
+struct Reader {
+    conn: Conn,
+    until: Arc<Mutex<Option<Instant>>>,
+}
+
+impl Reader {
+    fn open(shared: &Arc<Shared>) -> Result<Self, StoreError> {
+        let mut c = connect(&shared.path, Role::Reader)?;
+        prepare(&c, Role::Reader)?;
+        let until: Arc<Mutex<Option<Instant>>> = Arc::default();
+        let deadline = until.clone();
+        c.progress_handler(STEPS, Some(move || lock(&deadline).is_some_and(|until| Instant::now() > until)))?;
+        Ok(Self { conn: Conn::new(c, shared.clone()), until })
+    }
 }
 
 impl Readers {
     pub fn new(shared: Arc<Shared>) -> Self {
-        Self { shared, idle: Mutex::default(), room: Semaphore::new(MOST) }
+        Self::with_limit(shared, LONGEST)
+    }
+
+    pub(crate) fn with_limit(shared: Arc<Shared>, longest: Duration) -> Self {
+        Self { shared, idle: Mutex::new(Some(Vec::new())), room: Arc::new(Semaphore::new(MOST)), longest }
     }
 
     /// Runs a closure on the blocking pool with a connection of its own, in one read transaction: everything it reads
     /// belongs to one moment.
-    pub async fn read<F, T, E>(self: Arc<Self>, closure: F) -> Result<T, E>
+    pub async fn read<F, T, E>(self: Arc<Self>, closure: F, from: &'static Location<'static>) -> Result<T, E>
     where
         F: FnOnce(&Conn) -> Result<T, E> + Send + 'static,
         T: Send + 'static,
         E: From<StoreError> + Send + 'static,
     {
-        let readers = self.clone();
-        let Ok(_permit) = self.room.acquire().await else { return Err(StoreError::Closed.into()) };
-        let result = tokio::task::spawn_blocking(move || readers.with_conn(closure)).await;
+        let Ok(place) = self.room.clone().acquire_owned().await else { return Err(StoreError::Closed.into()) };
+        let result = tokio::task::spawn_blocking(move || {
+            // The place belongs to the closure and not to its caller: a page that was closed does not end its read.
+            let _place = place;
+            let begun = Instant::now();
+            let result = self.with_conn(closure);
+            let took = begun.elapsed();
+            if took >= SLOW {
+                tracing::warn!(%from, ms = took.as_millis(), "one read took long, the log grows meanwhile");
+            }
+            result
+        })
+        .await;
         // An error means that the runtime is stopping: a panic was caught inside.
         result.unwrap_or_else(|_| Err(StoreError::Closed.into()))
     }
@@ -43,26 +86,40 @@ impl Readers {
         F: FnOnce(&Conn) -> Result<T, E>,
         E: From<StoreError>,
     {
-        let idle = lock(&self.idle).pop();
-        let conn = match idle {
-            Some(conn) => conn,
-            None => open(&self.shared)?,
+        let _inside = self.shared.gate.enter();
+        let idle = match &mut *lock(&self.idle) {
+            Some(idle) => idle.pop(),
+            None => return Err(StoreError::Closed.into()),
         };
-        let result = in_one_moment(&conn, closure);
+        let reader = match idle {
+            Some(reader) => reader,
+            None => Reader::open(&self.shared)?,
+        };
+        *lock(&reader.until) = Instant::now().checked_add(self.longest);
+        let result = in_one_moment(&reader.conn, closure);
+        *lock(&reader.until) = None;
         // A connection that is still inside a transaction would show an old moment to the next reader.
-        if conn.is_autocommit() {
-            lock(&self.idle).push(conn);
+        if reader.conn.is_autocommit()
+            && let Some(idle) = &mut *lock(&self.idle)
+        {
+            idle.push(reader);
         }
         result
     }
 
-    /// Waits for running reads and closes every connection.
+    /// Takes no new reads, waits a while for those that run, and closes every connection.
     pub async fn close(&self) {
-        if let Ok(all) = self.room.acquire_many(u32::try_from(MOST).unwrap_or(u32::MAX)).await {
-            all.forget();
-        }
         self.room.close();
-        lock(&self.idle).clear();
+        let shared = self.shared.clone();
+        let wait = move || {
+            shared.gate.while_shut(LAST_READS, |is_empty| {
+                if !is_empty {
+                    tracing::warn!("a read still runs while the store closes");
+                }
+            });
+        };
+        let _ = tokio::task::spawn_blocking(wait).await;
+        lock(&self.idle).take();
     }
 }
 

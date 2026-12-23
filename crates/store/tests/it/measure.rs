@@ -4,24 +4,24 @@
 //! `cargo nextest run --release -p blance-store --run-ignored only measure --no-capture`
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use blance_common::{Id, KeyId, SystemClock, UserId};
+use blance_common::{Id, KeyId, UserId};
 use blance_money::{Ask, Usage};
 use blance_shapes::CapPeriod;
 use blance_store::ledger::{self, Ending, Reserve, Settle};
-use blance_store::{Admitted, Options, Store, StoreError, new_instance};
+use blance_store::{Admitted, Store, StoreError};
 
 use crate::common::*;
+use crate::worker::system;
 
 /// A shop on the disk with so many customers, each with one key and plenty of credit.
 async fn busy_shop(customers: i64) -> (Store, tempfile::TempDir) {
     // MEASURE_IN=/dev/shm shows what is left when the disk costs nothing.
     let place = std::env::var_os("MEASURE_IN").map_or_else(std::env::temp_dir, Into::into);
     let folder = tempfile::tempdir_in(place).unwrap();
-    let options = Options { masters: masters(), clock: Arc::new(SystemClock), instance: new_instance() };
-    let store = Store::open(folder.path().join("blance.db"), options).unwrap();
+    let store = Store::open(folder.path().join("blance.db"), system()).unwrap();
     store
         .write(move |tx| {
             shop(tx)?;
@@ -202,4 +202,83 @@ async fn measure_memory_is_flat_after_200_000_requests() {
     store.backup_into(&copy).await.unwrap();
     println!("a copy: {:?}, {} bytes a request", start.elapsed(), std::fs::metadata(&copy).unwrap().len() / 200_000);
     store.close().await.unwrap();
+}
+
+/// An emergency stop from the host while the only server is busy. The command has no lease.
+#[tokio::test(flavor = "multi_thread", worker_threads = 3)]
+#[ignore = "a measurement"]
+async fn measure_a_host_command_gets_its_turn_beside_a_busy_server() {
+    for with_lease in [false, true] {
+        let (store, folder) = busy_shop(32).await;
+        let command = Store::open_existing(folder.path().join("blance.db"), system()).unwrap();
+        if with_lease {
+            command.go_live("green").await.unwrap();
+        }
+        tokio::time::sleep(Duration::from_millis(1_500)).await;
+        let stop = Arc::new(AtomicBool::new(false));
+        let tasks: Vec<_> = (0..64)
+            .map(|n| {
+                let (store, stop) = (store.clone(), stop.clone());
+                tokio::spawn(async move {
+                    let mut pairs = 0u64;
+                    while !stop.load(Ordering::Relaxed) {
+                        pair(&store, 2 + n % 32).await;
+                        pairs += 1;
+                    }
+                    pairs
+                })
+            })
+            .collect();
+        let (mut times, mut busy) = (Vec::new(), 0);
+        let start = Instant::now();
+        let seconds = 15;
+        while start.elapsed() < Duration::from_secs(seconds) {
+            let begun = Instant::now();
+            let done = command.write(|tx| blance_store::jobs::finished(tx, "disk", None, None)).await;
+            busy += usize::from(done.is_err());
+            times.push(begun.elapsed());
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        stop.store(true, Ordering::Relaxed);
+        let mut pairs = 0;
+        for task in tasks {
+            pairs += task.await.unwrap();
+        }
+        println!("command with a lease: {with_lease}; {} pairs a second beside it; refused {busy}", pairs / seconds);
+        show("  a write of the command", &mut times);
+        let slowest = times.iter().max().unwrap();
+        println!("  slowest {slowest:?}");
+        assert!(busy == 0 && *slowest < Duration::from_secs(1), "{busy} refused, slowest {slowest:?}");
+    }
+}
+
+/// What a request really does: the look on a read connection before its body is read, then reserve and settle.
+#[tokio::test(flavor = "multi_thread", worker_threads = 3)]
+#[ignore = "a measurement"]
+async fn measure_requests_with_their_first_look() {
+    for looks in [0usize, 1, 3] {
+        let (store, _folder) = busy_shop(32).await;
+        let until = Instant::now() + Duration::from_secs(5);
+        let tasks: Vec<_> = (0..64)
+            .map(|n| {
+                let (store, key) = (store.clone(), 2 + n % 32);
+                tokio::spawn(async move {
+                    let mut requests = 0;
+                    while Instant::now() < until {
+                        for _ in 0..looks {
+                            store.read(move |c| ledger::can_start(c, KeyId(key))).await.unwrap();
+                        }
+                        pair(&store, key).await;
+                        requests += 1;
+                    }
+                    requests
+                })
+            })
+            .collect();
+        let mut requests = 0;
+        for task in tasks {
+            requests += task.await.unwrap();
+        }
+        println!("{looks} looks before each request: {} requests a second", requests / 5);
+    }
 }

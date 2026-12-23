@@ -1,123 +1,26 @@
 //! Real processes on one file: two that work at once, and one that is killed with SIGKILL.
 //!
-//! The program of these tests starts itself again; what the new process does is in the variable `STORE_WORKER`. It tells
-//! on its output what it was told by the store, and only that: an answer that was printed must be in the database.
+//! The other process ([`Worker`]) tells on its output what it was told by the store, and only that: an answer that was
+//! printed must be in the database.
 
 use std::collections::HashMap;
-use std::io::{BufRead as _, BufReader};
-use std::path::Path;
-use std::process::{Child, Command, Stdio};
-use std::sync::{Arc, mpsc};
-use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use blance_common::{KeyId, SystemClock, UserId, random_base62, random_bytes};
+use blance_common::{KeyId, UserId, random_base62, random_bytes};
 use blance_money::{Ask, Micros, Usage};
-use blance_shapes::CapPeriod;
 use blance_store::ledger::{
     self, Admission, Credit, CreditFrom, Debit, DebitFor, LedgerError, Outcome, Reserve, Settle,
 };
-use blance_store::{Admitted, Options, Store, StoreError, inspect, new_instance};
+use blance_store::{Admitted, Store, StoreError, inspect};
 use proptest::strategy::{Strategy as _, ValueTree as _};
 use proptest::test_runner::TestRunner;
 
 use crate::common::*;
 use crate::model::{Source, Step, step};
-
-fn open(path: &Path) -> Store {
-    let options = Options { masters: masters(), clock: Arc::new(SystemClock), instance: new_instance() };
-    Store::open(path, options).unwrap()
-}
-
-/// A shop whose first customer has enough for everything these tests do.
-async fn rich_shop(path: &Path) -> Store {
-    let store = open(path);
-    store
-        .write(|tx| {
-            shop(tx)?;
-            add_credit(tx, UserId(1), RP(500_000_000))?;
-            ledger::set_cap(tx, KeyId(1), RP(400_000_000), CapPeriod::Month, tx.now())?;
-            for (user, period) in [(1, CapPeriod::Day), (1, CapPeriod::Total), (2, CapPeriod::Week)] {
-                key(tx, UserId(user), RP(20_000), period)?;
-            }
-            Ok::<_, StoreError>(())
-        })
-        .await
-        .unwrap();
-    store
-}
-
-/// Another process with this same program.
-struct Worker {
-    child: Child,
-    lines: JoinHandle<Vec<String>>,
-    began: mpsc::Receiver<()>,
-}
-
-impl Worker {
-    fn start(work: &str, path: &Path) -> Self {
-        let mut child = Command::new(std::env::current_exe().unwrap())
-            .args(["--ignored", "--exact", "processes::worker", "--nocapture"])
-            .env("STORE_WORKER", work)
-            .env("STORE_FILE", path)
-            .stdout(Stdio::piped())
-            .spawn()
-            .unwrap();
-        let output = BufReader::new(child.stdout.take().unwrap());
-        let (begin, began) = mpsc::channel();
-        let lines = std::thread::spawn(move || {
-            let mut lines = Vec::new();
-            for line in output.lines().map_while(Result::ok) {
-                // The test harness writes to the same place.
-                if let Some((_, told)) = line.split_once('@') {
-                    lines.push(told.to_owned());
-                    let _ = begin.send(());
-                }
-            }
-            lines
-        });
-        Self { child, lines, began }
-    }
-
-    /// Kills it so long after its first answer, and returns what it had said until then.
-    fn kill_after(mut self, time: Duration) -> Vec<String> {
-        self.began.recv_timeout(Duration::from_secs(20)).unwrap();
-        std::thread::sleep(time);
-        self.child.kill().unwrap();
-        self.child.wait().unwrap();
-        self.lines.join().unwrap()
-    }
-
-    fn finish(mut self) -> Vec<String> {
-        let status = self.child.wait().unwrap();
-        let lines = self.lines.join().unwrap();
-        assert!(status.success(), "{lines:?}");
-        lines
-    }
-}
-
-fn say(line: &str) {
-    println!("@{line}");
-}
-
-/// Not a test of its own: the work of the other process.
-#[test]
-#[ignore = "started by the tests of this file"]
-fn worker() {
-    let (Ok(work), Ok(path)) = (std::env::var("STORE_WORKER"), std::env::var("STORE_FILE")) else { return };
-    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
-    runtime.block_on(async {
-        let store = open(Path::new(&path));
-        store.go_live(&work).await.unwrap();
-        match work.split_once(':') {
-            Some(("steps", steps)) => random_steps(store, steps.parse().unwrap()).await,
-            _ => sell_until_killed(store).await,
-        }
-    });
-}
+use crate::worker::{Worker, open, rich_shop, say};
 
 /// Sixteen customers' tools at once, for ever.
-async fn sell_until_killed(store: Store) {
+pub async fn sell_until_killed(store: Store) {
     say(&format!("I {}", store.instance()));
     let tasks = (0..16u64).map(|n| {
         let store = store.clone();
@@ -298,7 +201,7 @@ struct Told {
 }
 
 /// Random steps of four tasks at once on the same customers and keys that another process works on.
-async fn random_steps(store: Store, steps: usize) {
+pub async fn random_steps(store: Store, steps: usize) {
     let mut runner = TestRunner::default();
     let tasks: Vec<_> = (0..4)
         .map(|_| {

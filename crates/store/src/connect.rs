@@ -17,7 +17,8 @@ pub(crate) enum Role {
     Backup,
 }
 
-const BUSY: Duration = Duration::from_secs(5);
+/// How long a connection waits for a lock before it answers [`StoreError::Busy`].
+pub(crate) const BUSY: Duration = Duration::from_secs(5);
 
 /// Opens the file without changing anything in it.
 pub(crate) fn connect(path: &Path, role: Role) -> Result<Connection, StoreError> {

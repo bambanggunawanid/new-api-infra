@@ -16,6 +16,8 @@ async fn dead_server(db: &Db, requests: u32) -> String {
     // Dropping the store would give the lease back, as a server that stops in peace does.
     std::mem::forget(dead);
     let seen = Instant::now().checked_sub(leases::DEAD_AFTER).unwrap();
+    // As if this server had looked at them for the first time back then.
+    *lock(&db.store.shared().liveness) = leases::Liveness::default();
     lock(&db.store.shared().liveness).look(leases, seen);
     name
 }
@@ -77,4 +79,27 @@ async fn a_table_that_cannot_be_read_leaves_the_last_snapshot() {
     db.sql("ALTER TABLE hidden RENAME TO routes").await;
     db.sql("UPDATE models SET name = 'Newer' WHERE id = 1").await;
     assert_eq!(db.store.catalogue().model("plain").unwrap().name, "Newer");
+}
+
+/// While somebody reads, the log grows. A statement that never ends would fill the disk.
+#[tokio::test]
+async fn a_read_that_takes_too_long_is_ended() {
+    let db = Db::shop().await;
+    let readers = Arc::new(Readers::with_limit(db.store.shared().clone(), Duration::from_millis(100)));
+    let begun = Instant::now();
+    let endless = readers.clone().read(
+        |c| {
+            let sql = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n";
+            Ok::<i64, StoreError>(c.query_row(sql, (), |r| r.get(0))?)
+        },
+        Location::caller(),
+    );
+    assert!(matches!(endless.await, Err(StoreError::Sqlite(_))));
+    assert!(begun.elapsed() < Duration::from_secs(5));
+    // The connection is as good as before.
+    let models = readers.read(
+        |c| Ok::<i64, StoreError>(c.query_row("SELECT count(*) FROM models", (), |r| r.get(0))?),
+        Location::caller(),
+    );
+    assert_eq!(models.await.unwrap(), 4);
 }

@@ -2,13 +2,13 @@
 
 use std::time::Duration;
 
-use blance_common::{KeyId, Ms, UserId};
-use blance_money::{MAX_AMOUNT, Micros};
+use blance_common::{KeyId, Ms, OrderId, RequestId, UserId};
+use blance_money::{Ask, MAX_AMOUNT, Micros};
 use blance_shapes::{CapPeriod, Code, KeyState, Live, Notice};
-use blance_store::StoreError;
-use blance_store::ledger::{self, Admission, KeyMoney, Refusal, Reserve};
+use blance_store::ledger::{self, AddKey, Admission, Credit, CreditFrom, Debit, DebitFor, KeyMoney, Refusal, Reserve};
 use blance_store::names::{Channel, StateBy};
 use blance_store::outbox;
+use blance_store::{StoreError, Tx};
 
 use crate::common::*;
 
@@ -103,7 +103,7 @@ async fn money_3_4_a_refused_request_also_begins_the_new_period() {
         .read(|c| Ok(c.query_row("SELECT spent, period_start FROM api_keys", (), |r| Ok((r.get(0)?, r.get(1)?)))?))
         .await;
     assert_eq!((spent, start), (Micros::ZERO, at("2026-12-23T17:00:00Z")));
-    assert!(stopped_at(&db).await.is_some(), "and in the new period the key is stopped at its cap");
+    assert_eq!((stopped_at(&db).await, db.key().await.state), (None, KeyState::Working), "all of the new cap is left");
     db.is_sound().await;
 }
 
@@ -300,18 +300,28 @@ async fn money_3_4_states_in_their_order() {
 #[tokio::test]
 async fn money_3_4_a_key_is_stopped_from_a_refusal_for_its_cap_until_the_next_accepted_request() {
     let db = with_cap(10_000, CapPeriod::Total).await;
+    let large = Ask { input: RP(9_990), ..output(1) };
     db.request(2_000).await;
-    assert_eq!(db.refusal(blance_money::Ask { input: RP(9_000), ..output(1) }).await.code(), Code::KeyCap);
+    // Simply too large for it: the key can do everything else. So it is until 80 % are spent or held.
+    let held = db.hold(whole(5_999)).await;
+    assert_eq!(db.refusal(large).await.code(), Code::KeyCap);
+    assert_eq!((stopped_at(&db).await, db.key().await.state), (None, KeyState::Working));
+    db.spend(held.request, 0).await;
+    let held = db.hold(whole(6_000)).await;
+    assert_eq!(db.refusal(large).await.code(), Code::KeyCap);
+    db.spend(held.request, 0).await;
     assert_eq!(db.key().await.state, KeyState::AtCap, "although Rp 8.000 are left");
     let first = stopped_at(&db).await.unwrap();
     db.clock.advance(MINUTE);
-    db.refusal(blance_money::Ask { input: RP(9_000), ..output(1) }).await;
+    db.refusal(large).await;
     assert_eq!(stopped_at(&db).await, Some(first), "written only when it changes");
     db.request(10).await;
     assert_eq!((stopped_at(&db).await, db.key().await.state), (None, KeyState::Working));
     // A change of the cap or of the period clears it as well.
     for period in [CapPeriod::Total, CapPeriod::Month] {
-        db.refusal(blance_money::Ask { input: RP(9_990), ..output(1) }).await;
+        let held = db.hold(whole(6_500)).await;
+        db.refusal(large).await;
+        db.spend(held.request, 0).await;
         assert!(stopped_at(&db).await.is_some());
         set_cap(&db, 10_000, period).await;
         assert_eq!(stopped_at(&db).await, None);
@@ -321,7 +331,7 @@ async fn money_3_4_a_key_is_stopped_from_a_refusal_for_its_cap_until_the_next_ac
 #[tokio::test]
 async fn money_3_4_a_refusal_for_other_reasons_does_not_stop_the_key() {
     let db = with_cap(200_000, CapPeriod::Total).await;
-    assert_eq!(db.refusal(blance_money::Ask { input: RP(150_000), ..output(1) }).await.code(), Code::BalanceExhausted);
+    assert_eq!(db.refusal(Ask { input: RP(150_000), ..output(1) }).await.code(), Code::BalanceExhausted);
     db.hold(whole(99_000)).await;
     assert_eq!(db.refusal(output(4_096)).await.code(), Code::CreditReserved);
     assert_eq!(stopped_at(&db).await, None);
@@ -380,6 +390,8 @@ async fn money_3_4_after_midnight_the_receipt_shows_the_new_day_and_nobody_is_wa
 #[tokio::test]
 async fn money_3_4_a_refusal_for_the_cap_tells_the_customer_in_the_same_transaction() {
     let db = with_cap(1_000, CapPeriod::Total).await;
+    db.request(700).await;
+    db.hold(whole(100)).await;
     let refused = db
         .store
         .write(|tx| {
@@ -450,4 +462,151 @@ async fn money_3_4_live_views_hear_when_the_state_of_a_key_changes() {
     db.refusal(output(1)).await;
     set_cap(&db, 5_000, CapPeriod::Total).await;
     assert_eq!(states(4).await, [KeyState::NearCap, KeyState::AtCap, KeyState::AtCap, KeyState::Working]);
+}
+
+/// Nobody knows on which day it spent that, so a day, week or month could not count it (INV-7).
+#[tokio::test]
+async fn money_3_4_an_imported_key_has_the_period_total() {
+    let db = Db::shop().await;
+    for period in [CapPeriod::Day, CapPeriod::Week, CapPeriod::Month] {
+        let key = AddKey { spent: RP(700), ..new_key(UserId(1), RP(1_000), period) };
+        assert!(matches!(db.store.write(move |tx| ledger::add_key(tx, &key)).await, Err(StoreError::Refused(_))));
+    }
+    db.is_sound().await;
+}
+
+/// 3.4: a deleted key is gone; the end of its last request must not bring it back or send mails about it.
+#[tokio::test]
+async fn money_3_4_a_deleted_key_stays_gone_when_its_last_request_ends() {
+    let db = Db::shop().await;
+    let hold = db.hold(whole(45_000)).await;
+    let (_, mut events) = db.store.listen(UserId(1)).await.unwrap();
+    db.write(|tx| ledger::close_key(tx, KeyId(1), StateBy::Customer, None)).await;
+    db.spend(hold.request, 45_000).await;
+    let mut seen = Vec::new();
+    while let Ok(Some(event)) = tokio::time::timeout(Duration::from_millis(1_500), events.next()).await {
+        seen.push(match &*event {
+            Live::KeyState { key } => format!("key_state {:?}", key.state),
+            Live::KeyDeleted { .. } => "key_deleted".to_owned(),
+            Live::Settled { .. } => "settled".to_owned(),
+            Live::Balance { .. } => "balance".to_owned(),
+            _ => "other".to_owned(),
+        });
+    }
+    assert_eq!(seen, ["key_deleted", "settled", "balance"]);
+    assert!(notices(&db).await.is_empty());
+    db.is_sound().await;
+}
+
+/// A key that was once refused for a request that was too large is told as "at its cap"; the real end of the cap then?
+#[tokio::test]
+async fn money_3_4_the_real_end_of_a_cap_is_told_after_an_early_refusal() {
+    let db = Db::shop().await;
+    db.refusal(whole(60_000)).await;
+    assert!(notices(&db).await.is_empty() && stopped_at(&db).await.is_none(), "the key can do everything else");
+    db.request(50_000).await;
+    assert!(matches!(&notices(&db).await[..], [Notice::KeyAtCap { .. }]));
+}
+
+async fn gift(db: &Db, amount: Micros) -> KeyId {
+    db.write(move |tx| {
+        ledger::credit(tx, &Credit { user: UserId(2), from: CreditFrom::Welcome, amount, actor: "system".into() })
+            .unwrap();
+        key(tx, UserId(2), RP(50_000), CapPeriod::Total)
+    })
+    .await
+}
+
+fn order(tx: &Tx, id: OrderId, rupiah: i64) {
+    tx.execute(
+        "INSERT INTO orders (id, user_id, method, provider, provider_mode, rupiah, state, created_at, updated_at,
+                             expires_at, credited) VALUES (?1, 2, 'bank', 'tripay', 'sandbox', ?2, 'credited', 0, 0, 0, ?3)",
+        (id, rupiah, rupiah * 1_000_000),
+    )
+    .unwrap();
+}
+
+/// 3.4: "An account whose only credit is the welcome gift may use only models with the feature gift".
+#[tokio::test]
+async fn money_3_4_a_payment_that_was_taken_back_does_not_open_every_model_for_the_gift() {
+    let db = Db::shop().await;
+    let key = gift(&db, RP(10_000)).await;
+    let id: OrderId = "TU-20261223-ABCDEF".parse().unwrap();
+    db.write(move |tx| {
+        order(tx, id, 5_000);
+        let from = CreditFrom::Topup(id);
+        ledger::credit(tx, &Credit { user: UserId(2), from, amount: RP(5_000), actor: "payment:tripay".into() })
+            .unwrap();
+        let why = DebitFor::Reversal(id);
+        ledger::debit(tx, &Debit { user: UserId(2), why, amount: RP(5_000), actor: "operator:rina".into() }).unwrap();
+        tx.execute("UPDATE orders SET state = 'reversed', taken_back = credited", ())?;
+        Ok(())
+    })
+    .await;
+    db.is_sound().await;
+    let answer = db.write(move |tx| ledger::reserve(tx, &Reserve { key, ..want(whole(10_000)) })).await;
+    assert!(matches!(answer, Admission::Refused(Refusal::GiftOnly)), "the whole gift goes to a model it must not pay");
+}
+
+#[tokio::test]
+async fn money_3_4_the_last_rupiah_of_the_gift_is_still_a_gift() {
+    let db = Db::shop().await;
+    let key = gift(&db, Micros::new(999_999)).await;
+    let ask = Ask { input: Micros::ZERO, output_rate: 1_000, asked: 900, floor: 900 };
+    let answer = db.write(move |tx| ledger::reserve(tx, &Reserve { key, ..want(ask) })).await;
+    assert!(matches!(answer, Admission::Refused(Refusal::GiftOnly)), "{answer:?}");
+}
+
+/// Random periods, caps, raises and midnights; what a key spent since its period began can never pass its cap.
+#[tokio::test]
+async fn money_3_4_no_order_of_calls_passes_a_cap_that_stays_the_same() {
+    let mut seed = 0x9E37_79B9_7F4A_7C15u64;
+    let mut next = move |n: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed % n
+    };
+    for _ in 0..12 {
+        let db = Db::shop().await;
+        let mut open: Vec<RequestId> = Vec::new();
+        for _ in 0..150 {
+            match next(9) {
+                0..=2 => {
+                    if let Admission::Reserved(r) = db.reserve(output(next(20_000) + 1)).await {
+                        open.push(r.request);
+                    }
+                }
+                3 | 4 if !open.is_empty() => {
+                    let i = usize::try_from(next(open.len() as u64)).unwrap();
+                    db.spend(open.swap_remove(i), next(40_000)).await;
+                }
+                5 if !open.is_empty() => {
+                    let i = usize::try_from(next(open.len() as u64)).unwrap();
+                    let (id, to) = (open[i], RP(i64::try_from(next(30_000)).unwrap()));
+                    db.write(move |tx| ledger::resize(tx, id, to)).await;
+                }
+                6 => {
+                    let period = [CapPeriod::Total, CapPeriod::Day, CapPeriod::Week, CapPeriod::Month]
+                        [usize::try_from(next(4)).unwrap()];
+                    db.write(move |tx| ledger::set_cap(tx, KeyId(1), RP(50_000), period, tx.now())).await;
+                }
+                7 => db.clock.advance(Duration::from_secs(next(40) * 60)),
+                _ => {
+                    if next(4) == 0 {
+                        db.write(|tx| add_credit(tx, UserId(1), RP(10_000))).await;
+                    }
+                }
+            }
+            let broken: i64 = db
+                .one(
+                    "SELECT count(*) FROM api_keys k WHERE k.spent > k.cap OR k.spent <> CASE WHEN k.cap_period = 'total'
+                     THEN k.spent_ever ELSE (SELECT coalesce(sum(cost), 0) FROM requests
+                     WHERE key_id = k.id AND started_at >= k.period_start) END",
+                )
+                .await;
+            assert_eq!(broken, 0);
+        }
+        db.is_sound().await;
+    }
 }

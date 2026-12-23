@@ -187,10 +187,17 @@ async fn facts_and_limits_change_with_a_note_and_the_log_names_no_person() {
     let wrong = Change { time_zone: Some("Asia/Kolkata".to_owned()), ..Change::default() };
     assert!(matches!(shop.accounts.change_customer(by(), budi.id, wrong, note()).await, Err(OpsError::Wrong(_))));
 
-    let limits = Limits { per_minute: Some(600), running: None, strict_bound: true };
-    shop.accounts.limit_customer(by(), budi.id, limits, note()).await.unwrap();
+    // The strict bound comes from a cost we had to carry. An operator can lift it, and nobody can set it by hand (10-money 3.3).
     let user = budi.user;
-    assert!(shop.db.read(move |c| ledger::wallet(c, user)).await.strict_bound);
+    let is_strict = async || shop.db.read(move |c| ledger::wallet(c, user)).await.strict_bound;
+    let limits = |strict_bound| Limits { per_minute: Some(600), running: None, strict_bound };
+    shop.accounts.limit_customer(by(), budi.id, limits(true), note()).await.unwrap();
+    assert!(!is_strict().await);
+    shop.db.sql("UPDATE wallets SET strict_bound = 1 WHERE user_id = 1").await;
+    shop.accounts.limit_customer(by(), budi.id, limits(true), note()).await.unwrap();
+    assert!(is_strict().await);
+    shop.accounts.limit_customer(by(), budi.id, limits(false), note()).await.unwrap();
+    assert!(!is_strict().await);
     assert_eq!(shop.db.one::<i64>("SELECT max_per_minute FROM users WHERE id = 1").await, 600);
     let zero = Limits { running: Some(0), ..Limits::default() };
     assert!(matches!(shop.accounts.limit_customer(by(), budi.id, zero, note()).await, Err(OpsError::Wrong(_))));

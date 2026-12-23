@@ -5,6 +5,7 @@
 //! once a second by comparing (see `compare.rs`) and are sent as the same events.
 
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::sync::{Arc, Mutex};
 
 use blance_common::UserId;
@@ -21,9 +22,17 @@ const HALL: usize = 1_024;
 
 /// The bus. Get it from [`Store::live`](crate::Store::live).
 #[derive(Debug)]
-pub struct Bus {
-    rooms: Mutex<HashMap<UserId, Room>>,
-    everybody: broadcast::Sender<(UserId, Arc<Live>)>,
+pub struct Bus(Mutex<House>);
+
+#[derive(Debug)]
+struct House {
+    rooms: HashMap<UserId, Room>,
+    /// Events whose commit is under way: the change can already be read and nobody has been told yet.
+    coming: HashMap<UserId, usize>,
+    /// The operators' view. `None` while the bus is hung up.
+    hall: Option<broadcast::Sender<(UserId, Arc<Live>)>>,
+    /// The store has closed: it is never picked up again.
+    is_over: bool,
 }
 
 /// One customer who has at least one live stream open here.
@@ -38,14 +47,16 @@ pub(crate) struct Room {
 
 impl Bus {
     pub(crate) fn new() -> Arc<Self> {
-        Arc::new(Self { rooms: Mutex::default(), everybody: broadcast::channel(HALL).0 })
+        let hall = Some(broadcast::channel(HALL).0);
+        Arc::new(Self(Mutex::new(House { rooms: HashMap::new(), coming: HashMap::new(), hall, is_over: false })))
     }
 
     /// Tells everybody who listens to this customer. Inside a transaction use [`Tx::emit`](crate::Tx::emit) instead: an
     /// event must not go out before its commit.
     pub fn emit(&self, user: UserId, event: Live) {
         let event = Arc::new(event);
-        if let Some(room) = lock(&self.rooms).get_mut(&user) {
+        let mut house = lock(&self.0);
+        if let Some(room) = house.rooms.get_mut(&user) {
             room.turn += 1;
             if let Some(known) = &mut room.known {
                 known.hear(&event);
@@ -53,56 +64,134 @@ impl Bus {
             // An error means that the last reader has just left.
             let _ = room.events.send(event.clone());
         }
-        let _ = self.everybody.send((user, event));
+        if let Some(hall) = &house.hall {
+            let _ = hall.send((user, event));
+        }
     }
 
-    /// The events of one customer from now on.
+    /// Says before a commit whose events follow it. Until they are out, what is read about these customers is ahead of what
+    /// they have been told, and a comparison would tell them everything twice, in the wrong order.
+    pub(crate) fn expect(&self, events: &[(UserId, Live)]) {
+        if !events.is_empty() {
+            let coming = &mut lock(&self.0).coming;
+            for (user, _) in events {
+                *coming.entry(*user).or_default() += 1;
+            }
+        }
+    }
+
+    /// The events that were expected are out, or never come because the commit has failed.
+    pub(crate) fn expected(&self, users: &[UserId]) {
+        if !users.is_empty() {
+            let coming = &mut lock(&self.0).coming;
+            for user in users {
+                if let Entry::Occupied(mut left) = coming.entry(*user) {
+                    *left.get_mut() -= 1;
+                    if *left.get() == 0 {
+                        left.remove();
+                    }
+                }
+            }
+        }
+    }
+
+    /// The events of one customer from now on. While the bus is hung up: one last [`Live::Resync`] and the end.
     ///
     /// [`Store::listen`](crate::Store::listen) also gives the state they start from, without a gap in between.
     pub fn of(self: &Arc<Self>, user: UserId) -> Listener {
-        let mut rooms = lock(&self.rooms);
-        let room =
-            rooms.entry(user).or_insert_with(|| Room { events: broadcast::channel(ROOM).0, turn: 0, known: None });
-        Listener { events: Some(room.events.subscribe()), user, bus: self.clone() }
+        let mut house = lock(&self.0);
+        let events = if house.hall.is_none() {
+            last_word(Arc::new(Live::Resync))
+        } else {
+            let new = || Room { events: broadcast::channel(ROOM).0, turn: 0, known: None };
+            house.rooms.entry(user).or_insert_with(new).events.subscribe()
+        };
+        Listener { events: Some(events), user, bus: self.clone() }
     }
 
     /// The events of all customers, for the operators.
     pub fn all(&self) -> Everybody {
-        Everybody { events: self.everybody.subscribe() }
+        let events = lock(&self.0).hall.as_ref().map(broadcast::Sender::subscribe);
+        Everybody { events: events.unwrap_or_else(|| last_word((UserId(0), Arc::new(Live::Resync)))) }
     }
 
     /// Whether anybody would hear an event of this customer.
     pub fn is_wanted(&self, user: UserId) -> bool {
-        self.everybody.receiver_count() > 0 || lock(&self.rooms).contains_key(&user)
+        let house = lock(&self.0);
+        house.hall.as_ref().is_some_and(|hall| hall.receiver_count() > 0) || house.rooms.contains_key(&user)
     }
 
-    /// Ends every stream with a last [`Live::Resync`], so that browsers and programs connect to the other server.
+    /// Ends every stream with a last [`Live::Resync`], so that browsers and programs connect to the other server. A
+    /// stream that is opened afterwards ends in the same way, until this server gets the jobs again.
     pub fn hang_up(&self) {
-        for (_, room) in lock(&self.rooms).drain() {
+        let mut house = lock(&self.0);
+        for (_, room) in house.rooms.drain() {
             let _ = room.events.send(Arc::new(Live::Resync));
         }
+        if let Some(hall) = house.hall.take() {
+            let _ = hall.send((UserId(0), Arc::new(Live::Resync)));
+        }
+    }
+
+    /// Opens streams again: this server has the jobs once more, for example after a deploy that was taken back.
+    pub(crate) fn pick_up(&self) {
+        let mut house = lock(&self.0);
+        if house.hall.is_none() && !house.is_over {
+            house.hall = Some(broadcast::channel(HALL).0);
+        }
+    }
+
+    /// [`Bus::hang_up`] for ever.
+    pub(crate) fn end(&self) {
+        lock(&self.0).is_over = true;
+        self.hang_up();
+    }
+
+    pub(crate) fn is_hung_up(&self) -> bool {
+        lock(&self.0).hall.is_none()
     }
 
     /// How many customers have a stream open here.
     pub fn listeners(&self) -> usize {
-        lock(&self.rooms).len()
+        lock(&self.0).rooms.len()
     }
 
     pub(crate) fn users(&self) -> Vec<UserId> {
-        lock(&self.rooms).keys().copied().collect()
+        lock(&self.0).rooms.keys().copied().collect()
     }
 
     /// Looks into a room. `None`: nobody is there any more.
     pub(crate) fn enter<T>(&self, user: UserId, act: impl FnOnce(&mut Room) -> T) -> Option<T> {
-        lock(&self.rooms).get_mut(&user).map(act)
+        lock(&self.0).rooms.get_mut(&user).map(act)
+    }
+
+    /// The same for somebody who has read the customer's state since the room had this `turn`. `Some(None)`: an event has
+    /// overtaken it, or is about to; read again.
+    pub(crate) fn enter_with_news<T>(
+        &self,
+        user: UserId,
+        turn: u64,
+        act: impl FnOnce(&mut Room) -> T,
+    ) -> Option<Option<T>> {
+        let mut house = lock(&self.0);
+        let is_coming = house.coming.contains_key(&user);
+        let room = house.rooms.get_mut(&user)?;
+        Some((room.turn == turn && !is_coming).then(|| act(room)))
     }
 
     fn leave(&self, user: UserId) {
-        let mut rooms = lock(&self.rooms);
+        let rooms = &mut lock(&self.0).rooms;
         if rooms.get(&user).is_some_and(|room| room.events.receiver_count() == 0) {
             rooms.remove(&user);
         }
     }
+}
+
+/// A stream that has already ended: it gives one [`Live::Resync`] and then nothing.
+fn last_word<T: Clone>(word: T) -> broadcast::Receiver<T> {
+    let (events, last) = broadcast::channel(1);
+    let _ = events.send(word);
+    last
 }
 
 impl Room {
@@ -201,6 +290,22 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn nobody_compares_while_an_event_is_on_its_way() {
+        let bus = Bus::new();
+        let _listener = bus.of(UserId(1));
+        let look = |turn| bus.enter_with_news(UserId(1), turn, |room| room.turn);
+        assert_eq!(look(0), Some(Some(0)));
+        bus.expect(&[(UserId(1), balance(1)), (UserId(1), balance(2)), (UserId(2), balance(3))]);
+        assert_eq!(look(0), Some(None));
+        bus.emit(UserId(1), balance(1));
+        bus.expected(&[UserId(1)]);
+        assert_eq!(look(1), Some(None), "one is still to come");
+        bus.expected(&[UserId(1), UserId(2)]);
+        assert_eq!((look(1), look(0)), (Some(Some(1)), Some(None)));
+        assert_eq!(bus.enter_with_news(UserId(2), 0, |_| ()), None, "nobody is there");
+    }
+
+    #[tokio::test]
     async fn a_customer_nobody_listens_to_costs_nothing() {
         let bus = Bus::new();
         assert!(!bus.is_wanted(UserId(1)));
@@ -226,5 +331,27 @@ mod tests {
         assert!(reader.next().await.is_none());
         drop(reader);
         assert_eq!(bus.listeners(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_stream_that_opens_after_the_end_ends_too_until_the_server_is_active_again() {
+        let bus = Bus::new();
+        let mut operators = bus.all();
+        bus.hang_up();
+        assert_eq!(*operators.next().await.unwrap().1, Live::Resync);
+        assert!(operators.next().await.is_none());
+        let (mut late, mut operators) = (bus.of(UserId(1)), bus.all());
+        assert_eq!(*late.next().await.unwrap(), Live::Resync);
+        assert!(late.next().await.is_none());
+        assert_eq!(*operators.next().await.unwrap().1, Live::Resync);
+        assert!(operators.next().await.is_none());
+        assert!(!bus.is_wanted(UserId(1)) && bus.listeners() == 0);
+        bus.pick_up();
+        let mut again = bus.of(UserId(1));
+        bus.emit(UserId(1), balance(5));
+        assert_eq!(*again.next().await.unwrap(), balance(5));
+        bus.end();
+        bus.pick_up();
+        assert!(bus.is_hung_up(), "a closed store stays closed");
     }
 }

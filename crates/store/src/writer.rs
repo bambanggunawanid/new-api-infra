@@ -3,10 +3,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-use tokio::sync::oneshot;
+use tokio::sync::watch;
 
+use crate::conn::ended_early;
+use crate::connect::BUSY;
+use crate::journal::{self, Closed};
 use crate::leases::{self, About};
-use crate::queue::{Answer, Job, Sure, guarded};
+use crate::queue::{Alert, Answer, Job, Sure, guarded};
 use crate::{StoreError, Tx, signals};
 
 /// Closures in one commit, at most.
@@ -17,6 +20,20 @@ const LONGEST: Duration = Duration::from_millis(20);
 /// The gap after a commit while another server is alive: SQLite does not queue its writers, so without a gap the one
 /// that commits back to back keeps the other one waiting.
 const GAP: Duration = Duration::from_millis(1);
+/// Without another server there is still such a gap after so much work without a pause. A command on the host has no lease
+/// and cannot be seen, and the emergency stop is needed when the load is highest.
+const WITHOUT_GAP: Duration = Duration::from_millis(20);
+/// How often a writer that waits for the lock tries again: several times in one gap of the other. SQLite's own waiting
+/// sleeps up to 100 ms and would miss nearly every gap.
+const TRY_AGAIN: Duration = Duration::from_micros(300);
+/// How long the writer waits for each reader in the way of an empty log. It holds the write lock meanwhile, so nobody
+/// anywhere can reserve or settle.
+const READERS: Duration = Duration::from_millis(10);
+/// Callers that are turned away at once when there is no transaction for them: everybody in the queue, and as many again
+/// who waited in front of it.
+const MOST_TURNED_AWAY: usize = 2_048;
+/// Rows that the journal has are deleted together with the next work, at the latest after this time.
+const TIDY: Duration = Duration::from_millis(100);
 /// How long settlements are still tried when every handle was dropped without [`Store::close`](crate::Store::close).
 const ORPHANED: Duration = Duration::from_secs(20);
 /// Pauses before a settlement is tried again.
@@ -37,7 +54,20 @@ pub(crate) struct Writer {
     /// Settlements that have to be tried again, oldest first.
     again: Vec<Again>,
     beat: Option<Beat>,
-    stop: Option<(Instant, oneshot::Sender<usize>)>,
+    /// Lines that the journal has and whose rows are still there.
+    handed: Vec<i64>,
+    /// When these rows go.
+    tidy_at: Instant,
+    /// How long it waits for the write lock.
+    lock_wait: Duration,
+    /// How long a batch collects.
+    longest: Duration,
+    /// The last moment at which others could get the lock.
+    rested: Instant,
+    /// Set by a store that closes: until when settlements are still tried.
+    stop: Option<Instant>,
+    /// Told at the very end: how many settlements could not be stored.
+    ended: watch::Sender<Option<usize>>,
     /// Set when every handle is gone: until when settlements are still tried.
     orphaned: Option<Instant>,
 }
@@ -63,11 +93,28 @@ struct Batch {
     count: usize,
     /// The lease was renewed in it.
     has_beat: bool,
+    /// So many rows of the journal were deleted in it.
+    tidied: usize,
 }
 
 impl Writer {
-    pub fn new(tx: Tx, jobs: Receiver<Job>, length: Arc<AtomicUsize>) -> Self {
-        Self { tx, jobs, length, again: Vec::new(), beat: None, stop: None, orphaned: None }
+    pub fn new(tx: Tx, jobs: Receiver<Job>, length: Arc<AtomicUsize>, ended: watch::Sender<Option<usize>>) -> Self {
+        let now = Instant::now();
+        Self {
+            tx,
+            jobs,
+            length,
+            again: Vec::new(),
+            beat: None,
+            handed: Vec::new(),
+            tidy_at: now,
+            lock_wait: BUSY,
+            longest: LONGEST,
+            rested: now,
+            stop: None,
+            ended,
+            orphaned: None,
+        }
     }
 
     /// Runs until the store is closed and everything queued is answered.
@@ -75,10 +122,16 @@ impl Writer {
         while let Next::Work(job) = self.next() {
             self.batch(job);
         }
-        let unsettled = self.again.len();
-        self.again.clear();
-        if self.beat.is_some()
-            && let Err(error) = self.alone(leases::leave)
+        let unsettled = self.again.iter().filter(|again| again.job.is_settlement()).count();
+        for again in self.again.drain(..).filter(|again| !again.job.is_settlement()) {
+            tracing::warn!(what = again.job.describe(), "given up, because the store closes");
+        }
+        let leave = |tx: &Tx| {
+            journal::remove(tx, &self.handed)?;
+            if self.beat.is_some() { leases::leave(tx) } else { Ok(()) }
+        };
+        if (self.beat.is_some() || !self.handed.is_empty())
+            && let Err(error) = self.alone(leave)
         {
             tracing::warn!(%error, "the lease could not be removed, it will run out by itself");
         }
@@ -86,9 +139,7 @@ impl Writer {
         if let Err((_, error)) = self.tx.into_conn().into_inner().close() {
             tracing::warn!(%error, "the database did not close cleanly, nothing is lost");
         }
-        if let Some((_, done)) = self.stop {
-            let _ = done.send(unsettled);
-        }
+        self.ended.send_replace(Some(unsettled));
     }
 
     /// Waits for something to do.
@@ -98,7 +149,7 @@ impl Writer {
             if self.is_due(now) {
                 return Next::Work(None);
             }
-            let job = if let Some((until, _)) = &self.stop {
+            let job = if let Some(until) = &self.stop {
                 match self.jobs.try_recv() {
                     Ok(job) => job,
                     Err(_) if self.again.is_empty() || now >= *until => return Next::End,
@@ -109,7 +160,13 @@ impl Writer {
                 }
             } else {
                 match self.jobs.recv_timeout(self.patience(now)) {
-                    Ok(job) => job,
+                    Ok(job) => {
+                        let got = Instant::now();
+                        if got.saturating_duration_since(now) >= GAP {
+                            self.rested = got;
+                        }
+                        job
+                    }
                     Err(RecvTimeoutError::Timeout) => continue,
                     // Every handle is gone. Nobody waits for an answer, but settlements still have a chance.
                     Err(RecvTimeoutError::Disconnected) => {
@@ -128,12 +185,19 @@ impl Writer {
     }
 
     fn is_due(&self, now: Instant) -> bool {
-        self.beat.as_ref().is_some_and(|beat| beat.at <= now) || self.again.iter().any(|again| again.at <= now)
+        self.beat.as_ref().is_some_and(|beat| beat.at <= now)
+            || self.again.iter().any(|again| again.at <= now)
+            || self.is_untidy(now)
+    }
+
+    fn is_untidy(&self, now: Instant) -> bool {
+        !self.handed.is_empty() && self.tidy_at <= now
     }
 
     fn patience(&self, now: Instant) -> Duration {
         let beat = self.beat.iter().map(|beat| beat.at);
-        let next = self.again.iter().map(|again| again.at).chain(beat).min();
+        let tidy = (!self.handed.is_empty()).then_some(self.tidy_at);
+        let next = self.again.iter().map(|again| again.at).chain(beat).chain(tidy).min();
         next.map_or(Duration::from_secs(3_600), |at| at.saturating_duration_since(now))
     }
 
@@ -141,8 +205,8 @@ impl Writer {
     fn batch(&mut self, first: Option<Job>) {
         // These run on their own: they are not a change, or end the loop.
         let first = match first {
-            Some(Job::Stop { until, done }) => {
-                self.stop = Some((until, done));
+            Some(Job::Stop { until }) => {
+                self.stop.get_or_insert(until);
                 return;
             }
             Some(Job::Checkpoint(answer)) => {
@@ -153,16 +217,21 @@ impl Writer {
                 let _ = answer.send(self.first_beat(about));
                 return;
             }
+            Some(Job::Lines { until }) => {
+                self.hand_over_left(until);
+                return;
+            }
             other => other,
         };
-        let started = Instant::now();
-        if let Err(error) = self.tx.run("BEGIN IMMEDIATE") {
+        if let Err(error) = self.begin() {
             self.could_not_begin(first, &error);
             return;
         }
+        let started = Instant::now();
         let mut batch = Batch::default();
         self.run_beat(&mut batch, started);
         self.run_again(&mut batch, started);
+        self.run_tidy(&mut batch, started);
         let mut later = None;
         let mut next = first.or_else(|| if batch.broken.is_none() { self.waiting() } else { None });
         while let Some(job) = next.take() {
@@ -182,7 +251,7 @@ impl Writer {
                     break;
                 }
             }
-            if batch.count >= MOST || batch.broken.is_some() || started.elapsed() >= LONGEST {
+            if batch.count >= MOST || batch.broken.is_some() || started.elapsed() >= self.longest {
                 break;
             }
             next = self.waiting();
@@ -219,9 +288,26 @@ impl Writer {
         }
     }
 
+    /// Waits for the write lock and begins a transaction: at once, or in the next gap that another writer leaves.
+    fn begin(&self) -> Result<(), StoreError> {
+        let until = Instant::now() + self.lock_wait;
+        // SQLite must not wait by itself here.
+        self.tx.busy_timeout(Duration::ZERO)?;
+        let result = loop {
+            match self.tx.run("BEGIN IMMEDIATE") {
+                Err(StoreError::Busy) if Instant::now() < until => std::thread::sleep(TRY_AGAIN),
+                result => break result,
+            }
+        };
+        let restored = self.tx.busy_timeout(BUSY);
+        result?;
+        Ok(restored?)
+    }
+
     fn commit(&self, count: usize) -> Result<(), StoreError> {
         let started = Instant::now();
-        self.tx.run("COMMIT")?;
+        self.tx.expect_events();
+        self.tx.commit()?;
         metrics::histogram!("db_commit_seconds").record(started.elapsed().as_secs_f64());
         metrics::histogram!("db_ops_per_commit").record(count as f64);
         Ok(())
@@ -230,7 +316,10 @@ impl Writer {
     /// Nothing went out before this line. Now everybody hears what came of the commit.
     fn finish(&mut self, result: &Result<(), StoreError>, batch: Batch) {
         match result {
-            Ok(()) => self.publish(),
+            Ok(()) => {
+                self.handed.drain(..batch.tidied);
+                self.publish();
+            }
             Err(error) => {
                 tracing::error!(%error, closures = batch.count, "a commit failed, everything in it was taken back");
                 if !self.tx.is_autocommit()
@@ -238,7 +327,11 @@ impl Writer {
                 {
                     tracing::error!(%error, "and the transaction could not be ended");
                 }
-                drop(self.tx.take_after());
+                self.tx.shared().bus.expected(&self.tx.take_after().expected);
+                self.tx.drop_unsettled_vault();
+                if batch.tidied > 0 {
+                    self.tidy_at = Instant::now() + LONGEST_PAUSE;
+                }
                 if batch.has_beat
                     && let Some(beat) = &mut self.beat
                 {
@@ -258,26 +351,25 @@ impl Writer {
                 self.put_back(job, tries);
             }
         }
-        if self.tx.shared().others.load(Ordering::Relaxed) {
+        if self.tx.shared().others.load(Ordering::Relaxed) || self.rested.elapsed() >= WITHOUT_GAP {
             std::thread::sleep(GAP);
+            self.rested = Instant::now();
         }
     }
 
     /// What follows a commit, in this order: snapshots, so that whoever is answered already sees them; the journal, so
     /// that nothing closed is reported before it is written down; events.
-    fn publish(&self) {
-        let shared = self.tx.shared();
-        if self.tx.take_changed()
-            && let Err(error) = shared.refresh(&self.tx)
+    fn publish(&mut self) {
+        // A closure that found new data keys kept them to itself. Now that nothing can be taken back, everybody gets them.
+        let has_new_keys = self.tx.drop_unsettled_vault();
+        if (self.tx.take_changed() || has_new_keys)
+            && let Err(error) = self.tx.shared().refresh(&self.tx)
         {
             tracing::error!(%error, "the snapshots could not be renewed");
         }
         let after = self.tx.take_after();
-        if !after.closed.is_empty()
-            && let Some(hook) = shared.hook.get()
-        {
-            guarded(|| hook(&after.closed));
-        }
+        self.hand_over(after.closed);
+        let shared = self.tx.shared();
         if self.tx.take_signalled()
             && let Ok(newest) = signals::newest(&self.tx)
         {
@@ -286,6 +378,53 @@ impl Writer {
         for (user, event) in after.events {
             shared.bus.emit(user, event);
         }
+        shared.bus.expected(&after.expected);
+    }
+
+    /// Gives lines to the journal. Their rows go only when it has them. A process without a journal, for example a command
+    /// on the host, leaves them to the next server.
+    fn hand_over(&mut self, lines: Vec<(i64, Closed)>) {
+        if lines.is_empty() {
+            return;
+        }
+        let (rows, lines): (Vec<i64>, Vec<Closed>) = lines.into_iter().unzip();
+        let Some(hook) = self.tx.shared().hook.get() else { return };
+        match guarded(|| hook(&lines)).unwrap_or_else(|| Err("it panicked".to_owned())) {
+            Ok(()) => {
+                if self.handed.is_empty() {
+                    self.tidy_at = Instant::now() + TIDY;
+                }
+                self.handed.extend(rows);
+            }
+            Err(error) => {
+                tracing::error!(error, lines = lines.len(), "the journal of closed things was not written");
+                let day = self.tx.shared().clock.now().get() / 86_400_000;
+                let what = format!(
+                    "The journal of closed keys and accounts cannot be written: {error}. After a restore, what was \
+                     closed since then would be open again. It is tried again every second."
+                );
+                self.put_back(Box::new(Alert { dedupe: format!("journal:{day}"), what }), 0);
+            }
+        }
+    }
+
+    /// Lines up to this row that are still there although their own process should have handed them over.
+    fn hand_over_left(&mut self, until: i64) {
+        let mut after = 0;
+        loop {
+            let mut lines = match journal::waiting(&self.tx, after, until) {
+                Ok(lines) => lines,
+                Err(error) => {
+                    tracing::warn!(%error, "the lines for the journal could not be read");
+                    return;
+                }
+            };
+            let Some((last, _)) = lines.last() else { return };
+            after = *last;
+            // These are only waiting to be deleted.
+            lines.retain(|(row, _)| !self.handed.contains(row));
+            self.hand_over(lines);
+        }
     }
 
     fn run_once(&self, once: Box<dyn crate::queue::Once>, batch: &mut Batch) {
@@ -293,8 +432,8 @@ impl Writer {
         let (started, origin) = (Instant::now(), once.origin());
         let mark = self.tx.mark();
         self.tx.start();
-        if let Err(error) = self.tx.run("SAVEPOINT closure") {
-            once.refuse(error.clone());
+        if let Err(error) = self.tx.savepoint("SAVEPOINT closure") {
+            guarded(|| once.refuse(error.clone()));
             batch.broken = Some(error);
             return;
         }
@@ -311,7 +450,7 @@ impl Writer {
         batch.count += 1;
         let mark = self.tx.mark();
         self.tx.start();
-        let result = match self.tx.run("SAVEPOINT closure") {
+        let result = match self.tx.savepoint("SAVEPOINT closure") {
             Ok(()) => guarded(|| sure.run(&self.tx)).unwrap_or(Err(StoreError::Panicked)),
             Err(error) => {
                 batch.sure.push((sure, tries));
@@ -337,9 +476,14 @@ impl Writer {
         // A full disk or a failed read makes SQLite take back everything, and a closure could have ended the transaction
         // itself. Then the neighbours' changes are gone too, and nobody may be told that they were stored.
         if self.tx.is_autocommit() {
-            return Some(StoreError::Io("the transaction ended before its time".to_owned()));
+            return Some(ended_early());
         }
-        if !keep {
+        let failure = self.tx.failure();
+        if keep {
+            if failure.is_some() {
+                return failure;
+            }
+        } else {
             self.tx.forget_since(mark);
             if let Err(error) = self.tx.run("ROLLBACK TO closure") {
                 return Some(error);
@@ -349,7 +493,8 @@ impl Writer {
             return Some(error);
         }
         self.tx.write_alerts();
-        None
+        // The alert itself can be what the disk had no room for.
+        self.tx.is_autocommit().then(ended_early)
     }
 
     fn put_back(&mut self, job: Box<dyn Sure>, tries: u32) {
@@ -366,6 +511,22 @@ impl Writer {
             } else {
                 self.run_sure(again.job, again.tries, batch);
             }
+        }
+    }
+
+    /// Deletes the rows of lines that the journal has.
+    fn run_tidy(&mut self, batch: &mut Batch, now: Instant) {
+        if batch.broken.is_some() || !self.is_untidy(now) {
+            return;
+        }
+        let rows = &self.handed[..self.handed.len().min(MOST)];
+        match self.tx.attempt(|tx| journal::remove(tx, rows)) {
+            Ok(Ok(())) => batch.tidied = rows.len(),
+            Ok(Err(error)) => {
+                tracing::warn!(%error, "rows of the journal could not be deleted");
+                self.tidy_at = now + LONGEST_PAUSE;
+            }
+            Err(error) => batch.broken = Some(error),
         }
     }
 
@@ -395,19 +556,30 @@ impl Writer {
 
     /// A transaction with one closure of the store itself.
     fn alone(&self, act: impl FnOnce(&Tx) -> Result<(), StoreError>) -> Result<(), StoreError> {
-        self.tx.run("BEGIN IMMEDIATE")?;
+        self.begin()?;
         self.tx.start();
-        let result = act(&self.tx).and_then(|()| self.tx.run("COMMIT"));
+        let result = act(&self.tx).and_then(|()| self.tx.commit());
         if result.is_err() && !self.tx.is_autocommit() {
             self.tx.run("ROLLBACK")?;
         }
         result
     }
 
+    /// Moves the log into the database file and empties it. `false`: a reader is in the way, or another writer.
     fn checkpoint(&self) -> Result<bool, StoreError> {
-        let mut statement = self.tx.prepare("PRAGMA wal_checkpoint(TRUNCATE)")?;
-        let is_busy: i64 = statement.query_row((), |r| r.get(0))?;
-        Ok(is_busy == 0)
+        let run = |mode: &str| -> Result<(i64, i64, i64), StoreError> {
+            let mut statement = self.tx.prepare(&format!("PRAGMA wal_checkpoint({mode})"))?;
+            Ok(statement.query_row((), |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?)
+        };
+        // This part needs no lock that anybody waits for. A reader that holds an older moment shows here already.
+        let (_, pages, moved) = run("PASSIVE")?;
+        if moved < pages {
+            return Ok(false);
+        }
+        self.tx.busy_timeout(READERS)?;
+        let emptied = run("TRUNCATE");
+        self.tx.busy_timeout(BUSY)?;
+        Ok(emptied?.0 == 0)
     }
 
     /// The write lock was not free for five seconds, or the file cannot be used. Everybody who waits is told; what must
@@ -416,7 +588,7 @@ impl Writer {
         tracing::error!(%error, "a write transaction could not begin");
         let mut other = None;
         let mut next = first;
-        for _ in 0..MOST {
+        for _ in 0..MOST_TURNED_AWAY {
             let Some(job) = next.take().or_else(|| self.waiting()) else { break };
             other = self.turn_away(job, error);
             if other.is_some() {
@@ -430,6 +602,7 @@ impl Writer {
         if let Some(beat) = &mut self.beat {
             beat.at = beat.at.max(soon);
         }
+        self.tidy_at = self.tidy_at.max(soon);
         if other.is_some() {
             self.batch(other);
         }

@@ -496,3 +496,16 @@ async fn money_3_5_a_key_that_nobody_used_for_400_days_still_adds_up() {
     let violations = db.read(ledger::check).await;
     assert_eq!(violations.iter().map(|v| v.rule).collect::<Vec<_>>(), ["INV-7"]);
 }
+
+/// 3.5, INV-6 "and the other way round": credit taken back for a payment that does not exist.
+#[tokio::test]
+async fn money_3_5_a_reversal_without_its_payment_is_noticed() {
+    let db = Db::shop().await;
+    db.write(|tx| {
+        let why = DebitFor::Reversal("TU-20261223-ABCDEF".parse().unwrap());
+        ledger::debit(tx, &Debit { user: UserId(1), why, amount: RP(5_000), actor: "operator:rina".into() }).unwrap();
+        Ok(())
+    })
+    .await;
+    assert_eq!(rules(&db).await, ["INV-6"]);
+}

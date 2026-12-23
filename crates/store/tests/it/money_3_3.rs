@@ -6,7 +6,7 @@ use std::time::Duration;
 use blance_common::{Id, KeyId, ModelId, Ms, PriceId, ProviderId, RequestId, UserId};
 use blance_money::{Ask, MAX_AMOUNT, Micros, Usage};
 use blance_shapes::{CapPeriod, Code, Live, RequestState};
-use blance_store::ledger::{self, Admission, Bill, Ending, Outcome, Resized, Settle};
+use blance_store::ledger::{self, Admission, Bill, Ending, Outcome, Refusal, Resized, Settle};
 use blance_store::{Admitted, StoreError};
 
 use crate::common::*;
@@ -257,8 +257,13 @@ async fn money_3_3_the_strict_bound_ends_after_30_days_without_a_loss_or_by_an_o
     let purged = blance_store::purge::run(&db.store).await.unwrap();
     assert!(!strict(&db).await);
     assert!(purged.contains(&("strict_bound", 1)), "{purged:?}");
+    // An operator can only end it.
     db.write(|tx| ledger::set_strict(tx, UserId(1), true)).await;
-    assert!(strict(&db).await);
+    assert!(!strict(&db).await);
+    let held = db.hold(output(10)).await;
+    db.settle(Settle { bill: Bill::Us, ..used(held.request, 10) }).await;
+    db.write(|tx| ledger::set_strict(tx, UserId(1), true)).await;
+    assert!(strict(&db).await, "the form was sent with the switch as it was");
     db.write(|tx| ledger::set_strict(tx, UserId(1), false)).await;
     assert!(!strict(&db).await);
 }
@@ -604,4 +609,144 @@ async fn money_3_3_an_absorbed_cost_never_makes_a_total_that_the_database_cannot
     assert_eq!((settled.cost, settled.absorbed), (RP(1), Micros::ZERO), "above {MAX_AMOUNT:?} nothing is believed");
     assert_eq!(ModelId(1), MODEL);
     db.is_sound().await;
+}
+
+/// Reservations whose callers go away at any moment leave no hold behind.
+#[tokio::test(flavor = "multi_thread")]
+async fn money_3_3_thousands_of_callers_that_go_away_at_any_moment_leave_no_hold_behind() {
+    let db = Db::shop().await;
+    let tasks: Vec<_> = (0..2_000u64)
+        .map(|n| {
+            let store = db.store.clone();
+            tokio::spawn(async move {
+                let slot = store.slot().unwrap();
+                let wait = Duration::from_micros(n * 7_919 % 20_000);
+                let _ = tokio::time::timeout(wait, store.reserve(slot, want(output(10)))).await;
+            })
+        })
+        .collect();
+    for task in tasks {
+        task.await.unwrap();
+    }
+    eventually("no hold is left", async || {
+        db.store.unsettled() == 0 && db.one::<i64>("SELECT count(*) FROM holds").await == 0
+    })
+    .await;
+    assert_eq!(db.wallet().await.balance, RP(100_000));
+    db.is_sound().await;
+}
+
+/// 3.3: the input was larger than reserved, we cancelled: cost 0, whatever the reported number is.
+#[tokio::test]
+async fn money_3_3_a_call_that_we_cancelled_is_free_with_absurd_numbers_too() {
+    let db = Db::shop().await;
+    db.sql("UPDATE models SET context_tokens = 9000000000000").await;
+    let hold = db.hold(whole(20_000)).await;
+    let settled = db
+        .settle(Settle {
+            bill: Bill::Us,
+            ending: Ending::Stopped,
+            usage: Usage { input: 2_000_000_000, ..Usage::default() },
+            ..used(hold.request, 0)
+        })
+        .await;
+    assert_eq!((settled.cost, settled.absorbed), (Micros::ZERO, blance_money::MAX_AMOUNT));
+    assert_eq!(alerts(&db).await, 1);
+    db.is_sound().await;
+}
+
+/// 3.3: "Settle never fails because of numbers."
+#[tokio::test]
+async fn money_3_3_token_totals_of_an_hour_never_stop_a_settlement() {
+    let db = Db::shop().await;
+    db.sql("UPDATE models SET context_tokens = 9223372036854775807").await;
+    for _ in 0..3 {
+        let hold = db.hold(whole(10)).await;
+        let settle = Settle { usage: Usage { input: u64::MAX, ..Usage::default() }, ..used(hold.request, 0) };
+        db.store.write(move |tx| ledger::settle(tx, &settle)).await.unwrap();
+    }
+    db.is_sound().await;
+}
+
+/// Every state of key and account between reserve and settle, and every way out: all sums must hold.
+#[tokio::test]
+async fn money_3_3_whatever_happens_between_reserve_and_settle_the_sums_hold() {
+    let changes = [
+        "UPDATE api_keys SET state = 'paused'",
+        "UPDATE api_keys SET state = 'blocked'",
+        "UPDATE api_keys SET state = 'deleted', secret_enc = NULL, lookup_hash = NULL",
+        "UPDATE api_keys SET expires_at = 1",
+        "UPDATE users SET state = 'frozen'",
+        "UPDATE users SET state = 'closing'",
+        "UPDATE users SET state = 'erased', email_enc = NULL, email_key = NULL, username = 'erased-' || id",
+    ];
+    for change in changes {
+        for late in [false, true] {
+            for (used_rp, period) in [(1u64, CapPeriod::Day), (10_000, CapPeriod::Total), (49_000, CapPeriod::Week)] {
+                let db = Db::shop().await;
+                let old = db.second();
+                db.write(move |tx| ledger::set_cap(tx, KeyId(1), RP(50_000), period, tx.now())).await;
+                let hold = old.hold(whole(10_000)).await;
+                db.sql(change).await;
+                if late {
+                    let name = old.store.instance().to_owned();
+                    db.write(move |tx| ledger::release_lost(tx, &name)).await;
+                }
+                let settled = old.spend(hold.request, used_rp).await;
+                assert_eq!(settled.outcome, if late { Outcome::Late } else { Outcome::Closed });
+                // Output above the limit is believed up to 1 024 more.
+                assert_eq!(settled.cost + settled.absorbed, RP(i64::try_from(used_rp.min(11_024)).unwrap()));
+                assert_eq!(old.spend(hold.request, used_rp).await.outcome, Outcome::Nothing);
+                db.is_sound().await;
+                assert!(matches!(db.reserve(whole(1)).await, Admission::Refused(Refusal::NotActive(_))), "{change}");
+                if change.contains("erased") {
+                    assert_eq!(db.one::<i64>("SELECT count(*) FROM outbox WHERE user_id IS NOT NULL").await, 0);
+                }
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn money_3_1_the_smallest_and_the_largest_numbers_hold() {
+    let db = Db::shop().await;
+    let (_, mut other) = db.store.listen(UserId(2)).await.unwrap();
+    let max = MAX_AMOUNT;
+    db.write(move |tx| {
+        add_credit(tx, UserId(1), max - RP(100_000))?;
+        ledger::set_cap(tx, KeyId(1), max, CapPeriod::Total, tx.now())
+    })
+    .await;
+    assert!(db.store.write(|tx| add_credit(tx, UserId(1), Micros::new(1))).await.is_err());
+    // Everything at once, then one micro more.
+    let all = Ask { input: max, output_rate: 0, asked: 0, floor: 0 };
+    let hold = db.hold(all).await;
+    let one = Ask { input: Micros::new(1), ..all };
+    assert!(matches!(db.refusal(one).await, Refusal::Short(s) if s.code == Code::CreditReserved));
+    for amount in [Micros::new(i64::MAX), Micros::new(i64::MIN), Micros::new(-1), max] {
+        db.write(move |tx| ledger::resize(tx, hold.request, amount)).await;
+        db.is_sound().await;
+    }
+    db.spend(hold.request, u64::MAX).await;
+    db.is_sound().await;
+    for ask in [
+        Ask { input: Micros::new(i64::MAX), output_rate: i64::MAX, asked: u64::MAX, floor: u64::MAX },
+        Ask { input: Micros::ZERO, output_rate: i64::MAX, asked: 1, floor: 1 },
+    ] {
+        assert!(matches!(db.reserve(ask).await, Admission::Refused(_)));
+    }
+    // Down to the last micro of a cap.
+    db.write(|tx| {
+        let left = ledger::key_money(tx, KeyId(1), tx.now())?;
+        ledger::set_cap(tx, KeyId(1), left.spent + Micros::new(1), CapPeriod::Total, tx.now())
+    })
+    .await;
+    let last = db.hold(one).await;
+    db.settle(Settle { usage: Usage { output: 9, ..Usage::default() }, ..used(last.request, 0) }).await;
+    let key = db.key().await;
+    assert!(key.spent <= key.cap);
+    assert!(matches!(db.reserve(one).await, Admission::Refused(_)));
+    db.is_sound().await;
+    let heard = tokio::time::timeout(Duration::from_millis(1_300), other.next()).await;
+    assert!(heard.is_err(), "another customer heard {heard:?}");
 }

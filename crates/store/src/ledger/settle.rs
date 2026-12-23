@@ -1,9 +1,10 @@
 use blance_common::{Id, Key as KeyRef, KeyId, ModelId, Ms, PriceId, ProviderId, Req, RequestId, UserId, Usr};
 use blance_money::{MAX_AMOUNT, Micros, Price, Usage, text};
-use blance_shapes::{CapPeriod, Live, RequestState};
+use blance_shapes::{Live, RequestState};
 use rusqlite::{OptionalExtension as _, params};
 
 use super::notices::{self, Cap};
+use super::period::{Moment, Span};
 use super::{key, period};
 use crate::names::Word;
 use crate::rows::{self, PRICE, count, maybe_count, stored};
@@ -11,6 +12,9 @@ use crate::{StoreError, Tx, facts};
 
 /// Milliseconds in an hour: hourly totals are kept per UTC hour.
 pub(super) const HOUR: i64 = 3_600_000;
+/// No request has more tokens than this, whatever the row of its model says: a million times the largest context there is.
+/// The totals of an hour have room for millions of such requests.
+const MOST_TOKENS: u64 = 1_000_000_000_000;
 /// Output above the limit that is still believed.
 const OVER_LIMIT: u64 = 1_024;
 
@@ -148,13 +152,13 @@ struct Row {
     absorbed: Micros,
     context_tokens: u64,
     cap: Micros,
-    period: CapPeriod,
-    period_start: Ms,
+    span: Span,
     spent: Micros,
     held: Micros,
     near_told_at: Option<Ms>,
-    /// The key's period has ended since, and no request has begun the next one yet.
-    period_is_over: bool,
+    /// The key's time now. Its period may have ended since, and no request has begun the next one yet.
+    moment: Moment,
+    is_deleted: bool,
     balance: Micros,
     wallet_held: Micros,
     low_below: Micros,
@@ -167,16 +171,19 @@ impl Row {
             "SELECT r.public_id, r.user_id, u.public_id, r.key_id, k.public_id, k.name, r.model_id, r.provider_id,
                           r.price_id, r.state, r.started_at, r.limit_sent, r.hold_last, r.cost, r.absorbed,
                           m.context_tokens, k.cap, k.cap_period, k.period_start, k.spent, k.held, k.near_told_at,
-                          k.created_at, k.last_used_at, w.balance, w.held, w.low_below, w.low_told_at
+                          k.created_at, k.last_used_at, w.balance, w.held, w.low_below, w.low_told_at, k.state = 'deleted'
                    FROM requests r JOIN users u ON u.id = r.user_id JOIN api_keys k ON k.id = r.key_id
                         JOIN models m ON m.id = r.model_id JOIN wallets w ON w.user_id = r.user_id
                    WHERE r.id = ?1";
         Ok(tx
             .prepare_cached(sql)?
             .query_row([request], |r| {
-                let (period, period_start) = (r.get::<_, Word<_>>(17)?.0, r.get(18)?);
-                let (created_at, last_used_at) = (r.get(22)?, r.get(23)?);
-                let moment = period::moment(tx.now(), created_at, last_used_at);
+                let span = Span {
+                    period: r.get::<_, Word<_>>(17)?.0,
+                    start: r.get(18)?,
+                    created_at: r.get(22)?,
+                    last_used_at: r.get(23)?,
+                };
                 Ok(Self {
                     id: r.get(0)?,
                     user: r.get(1)?,
@@ -195,12 +202,12 @@ impl Row {
                     absorbed: r.get(14)?,
                     context_tokens: count(r, 15)?,
                     cap: r.get(16)?,
-                    period,
-                    period_start,
+                    span,
                     spent: r.get(19)?,
                     held: r.get(20)?,
                     near_told_at: r.get(21)?,
-                    period_is_over: period::due(period, created_at, period_start, moment).is_some(),
+                    moment: span.at(tx.now()),
+                    is_deleted: r.get(28)?,
                     balance: r.get(24)?,
                     wallet_held: r.get(25)?,
                     low_below: r.get(26)?,
@@ -212,7 +219,7 @@ impl Row {
 
     /// A request belongs to the period in which it was reserved (3.4).
     fn is_in_period(&self) -> bool {
-        self.started_at >= self.period_start
+        self.span.contains(self.started_at)
     }
 
     /// What key and balance have beyond everything that is held. A hold of an earlier period is never raised.
@@ -225,20 +232,24 @@ impl Row {
     }
 
     /// What the cap allows once the key has spent and holds this much.
-    fn key_left(&self, spent: Micros, held: Micros) -> Micros {
-        let spent = if self.period_is_over { Micros::ZERO } else { spent };
-        self.cap.minus_or_zero(spent + held)
+    fn key_left(&self, tx: &Tx, spent: Micros, held: Micros) -> Result<Micros, StoreError> {
+        let spent = if self.moment.is_new {
+            period::spent(tx, self.user, self.key, self.span.period, self.moment.window)?
+        } else {
+            spent
+        };
+        Ok(self.cap.minus_or_zero(spent + held))
     }
 
-    fn nothing(&self) -> Settled {
-        Settled {
+    fn nothing(&self, tx: &Tx) -> Result<Settled, StoreError> {
+        Ok(Settled {
             outcome: Outcome::Nothing,
             cost: self.cost,
             absorbed: self.absorbed,
             hold: self.hold_last,
             balance: self.balance,
-            key_left: self.key_left(self.spent, self.held),
-        }
+            key_left: self.key_left(tx, self.spent, self.held)?,
+        })
     }
 }
 
@@ -256,7 +267,7 @@ pub fn settle(tx: &Tx, s: &Settle) -> Result<Settled, StoreError> {
         Some(hold) => close(tx, s, s.ending.into(), &row, Some(hold)),
         // Its server was alive after all. Any other state means that it was settled before.
         None if row.state == RequestState::Lost => close(tx, s, s.ending.into(), &row, None),
-        None => Ok(row.nothing()),
+        None => row.nothing(tx),
     }
 }
 
@@ -284,7 +295,7 @@ struct Sum {
 /// Takes only what can be true: input up to the model's context, output up to a little above the limit. Where the input
 /// does not fit, the cheapest part is believed first.
 fn clamp(usage: &Usage, context: u64, output: u64) -> Usage {
-    let mut room = context;
+    let mut room = context.min(MOST_TOKENS);
     let mut fit = |tokens: u64| {
         let tokens = tokens.min(room);
         room -= tokens;
@@ -294,7 +305,7 @@ fn clamp(usage: &Usage, context: u64, output: u64) -> Usage {
     let write_5m = fit(usage.write_5m);
     let write_1h = fit(usage.write_1h);
     let input = fit(usage.input);
-    let output = usage.output.min(output);
+    let output = usage.output.min(output).min(MOST_TOKENS);
     Usage { input, write_5m, write_1h, read, output, thinking: usage.thinking.min(output) }
 }
 
@@ -352,10 +363,11 @@ fn route_cost(tx: &Tx, s: &Settle, row: &Row) -> Result<Option<Price>, StoreErro
 fn close(tx: &Tx, s: &Settle, state: RequestState, row: &Row, hold: Option<Micros>) -> Result<Settled, StoreError> {
     let sum = sum(tx, s, state, row)?;
     let held = hold.unwrap_or(Micros::ZERO);
-    let (cost, absorbed) = if sum.is_absurd {
+    let (cost, absorbed) = if s.bill == Bill::Us {
+        // We cancelled it: free for the customer, whatever the reported numbers are.
+        (Micros::ZERO, sum.cost.min(MAX_AMOUNT))
+    } else if sum.is_absurd {
         (held, Micros::ZERO)
-    } else if s.bill == Bill::Us {
-        (Micros::ZERO, sum.cost)
     } else {
         // A cost above the hold raises the hold first, as far as there is room. What still does not fit is ours.
         let cost = sum.cost.min(held + row.room());
@@ -373,8 +385,8 @@ fn close(tx: &Tx, s: &Settle, state: RequestState, row: &Row, hold: Option<Micro
     )?
     .execute((row.user, balance, held, absorbed.is_positive(), is_low, tx.now()))?;
     // Every level is crossed once; a request that costs nothing crosses none. When the period is over by now, the key can
-    // be used again, so nobody is told that it is at its cap.
-    let counts = in_period && !row.period_is_over && cost.is_positive();
+    // be used again, so nobody is told that it is at its cap. Of a deleted key nobody wants to hear any more.
+    let counts = in_period && !row.moment.is_new && !row.is_deleted && cost.is_positive();
     let reached = counts && key::is_at_cap(row.cap, spent) && !key::is_at_cap(row.cap, row.spent);
     let near = counts && !reached && row.near_told_at.is_none() && key::is_near_cap(row.cap, spent);
     tx.prepare_cached(
@@ -399,7 +411,7 @@ fn close(tx: &Tx, s: &Settle, state: RequestState, row: &Row, hold: Option<Micro
         tx.alert(
             format!("numbers:{}", row.id),
             format!(
-                "Request {} was reported with numbers that cannot be true. Only its reservation was charged, {}.",
+                "Request {} was reported with numbers that cannot be true. At most its reservation was charged: {}.",
                 row.id,
                 text::rupiah(cost)
             ),
@@ -417,8 +429,8 @@ fn close(tx: &Tx, s: &Settle, state: RequestState, row: &Row, hold: Option<Micro
             key_id: row.key_id,
             key_name: &row.key_name,
             cap: row.cap,
-            period: row.period,
-            period_start: row.period_start,
+            period: row.span.period,
+            period_start: row.span.start,
         };
         if reached { cap.reached(tx)? } else { cap.near(tx, spent)? }
     }
@@ -435,7 +447,7 @@ fn close(tx: &Tx, s: &Settle, state: RequestState, row: &Row, hold: Option<Micro
         absorbed,
         hold: hold_last,
         balance,
-        key_left: row.key_left(spent, row.held - held),
+        key_left: row.key_left(tx, spent, row.held - held)?,
     })
 }
 

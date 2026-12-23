@@ -116,17 +116,20 @@ async fn an_instance_has_a_plain_name() {
 
 #[tokio::test]
 async fn two_servers_that_start_at_the_same_moment_make_one_set_of_keys() {
-    let folder = folder();
-    let path = folder.path().join("a.db");
-    let threads: Vec<_> = (0..4)
-        .map(|_| {
-            let path = path.clone();
-            std::thread::spawn(move || Store::open(path, with(masters())).unwrap())
-        })
-        .collect();
-    let stores: Vec<Store> = threads.into_iter().map(|t| t.join().unwrap()).collect();
-    let mac = stores[0].vault().mac(Domain::ApiKey, b"k");
-    assert!(stores.iter().all(|store| store.vault().mac(Domain::ApiKey, b"k") == mac));
+    // Several times: without patience one start in sixteen failed.
+    for _ in 0..30 {
+        let folder = folder();
+        let path = folder.path().join("a.db");
+        let threads: Vec<_> = (0..4)
+            .map(|_| {
+                let path = path.clone();
+                std::thread::spawn(move || Store::open(path, with(masters())).unwrap())
+            })
+            .collect();
+        let stores: Vec<Store> = threads.into_iter().map(|t| t.join().unwrap()).collect();
+        let mac = stores[0].vault().mac(Domain::ApiKey, b"k");
+        assert!(stores.iter().all(|store| store.vault().mac(Domain::ApiKey, b"k") == mac));
+    }
 }
 
 #[tokio::test]

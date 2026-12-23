@@ -43,6 +43,29 @@ pub(crate) trait Sure: Send {
     fn committed(self: Box<Self>);
     /// For the log, when the store has to close without it.
     fn describe(&self) -> String;
+    /// Whether it is about money. Only these are counted when the store has to close without them.
+    fn is_settlement(&self) -> bool {
+        false
+    }
+}
+
+/// Something that the operators must hear about, noticed outside of any closure.
+pub(crate) struct Alert {
+    pub dedupe: String,
+    pub what: String,
+}
+
+impl Sure for Alert {
+    fn run(&mut self, tx: &Tx) -> Result<(), StoreError> {
+        tx.alert(self.dedupe.clone(), self.what.clone());
+        Ok(())
+    }
+
+    fn committed(self: Box<Self>) {}
+
+    fn describe(&self) -> String {
+        format!("an alert: {}", self.what)
+    }
 }
 
 pub(crate) enum Job {
@@ -51,12 +74,15 @@ pub(crate) enum Job {
     Sure(Box<dyn Sure>),
     /// Renew the row of this server from now on.
     Beat(About, oneshot::Sender<Result<(), StoreError>>),
-    /// Move everything from the log into the database file and empty the log.
-    Checkpoint(oneshot::Sender<Result<bool, StoreError>>),
+    /// Move everything from the log into the database file and empty the log. `false`: somebody is in the way.
+    Checkpoint(mpsc::Sender<Result<bool, StoreError>>),
+    /// Hand the lines up to this row to the journal: nobody else has done it.
+    Lines {
+        until: i64,
+    },
     /// Do what is queued, then end. Settlements that cannot be stored are given up at `until`.
     Stop {
         until: Instant,
-        done: oneshot::Sender<usize>,
     },
 }
 

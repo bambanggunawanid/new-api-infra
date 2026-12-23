@@ -20,8 +20,8 @@ pub(crate) fn maybe_count(row: &Row<'_>, column: usize) -> rusqlite::Result<Opti
 }
 
 /// A count on its way into a row. Larger than the column can hold becomes the largest number it can.
-pub(crate) fn stored(count: u64) -> i64 {
-    i64::try_from(count).unwrap_or(i64::MAX)
+pub(crate) fn stored(count: impl TryInto<i64>) -> i64 {
+    count.try_into().unwrap_or(i64::MAX)
 }
 
 /// The columns of `prices p` that [`price`] reads, in its order.

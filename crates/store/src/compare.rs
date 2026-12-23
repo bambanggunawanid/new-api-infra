@@ -122,16 +122,11 @@ pub(crate) fn all(bus: &Bus, c: &Conn) -> Result<bool, StoreError> {
         };
         let now = Known::from(&look.facts);
         let events = known.map(|known| differences(&known, look)).unwrap_or_default();
-        complete &= bus
-            .enter(user, |room| {
-                if room.turn != turn {
-                    return false;
-                }
-                room.known = Some(now);
-                events.into_iter().for_each(|event| room.tell(event));
-                true
-            })
-            .unwrap_or(true);
+        let told = bus.enter_with_news(user, turn, |room| {
+            room.known = Some(now);
+            events.into_iter().for_each(|event| room.tell(event));
+        });
+        complete &= told != Some(None);
     }
     Ok(complete)
 }

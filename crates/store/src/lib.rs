@@ -18,11 +18,13 @@
 
 mod backup;
 pub mod catalogue;
+mod checkpoint;
 mod compare;
 mod conn;
 mod connect;
 mod error;
 pub mod facts;
+mod gate;
 pub mod jobs;
 pub mod journal;
 pub mod leases;

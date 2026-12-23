@@ -8,13 +8,15 @@ use std::time::{Duration, Instant};
 
 use blance_common::{Id, Ms, Req, RequestId, SharedClock, UserId, random_base62};
 use blance_vault::{Masters, Vault};
+use rusqlite::Connection;
 use tokio::sync::{oneshot, watch};
 
 use crate::catalogue::Catalogue;
+use crate::checkpoint::{Emptied, empty_the_log};
 use crate::compare::Known;
-use crate::connect::{Role, connect, create, prepare};
+use crate::connect::{BUSY, Role, connect, create, prepare};
 use crate::facts::{self, Facts};
-use crate::journal::Closed;
+use crate::journal::{Closed, Written};
 use crate::leases::{self, About, Lease};
 use crate::ledger::{self, Reserve};
 use crate::live::{Bus, Listener};
@@ -62,7 +64,8 @@ struct Inner {
     stop: Arc<StopSign>,
     watcher: Mutex<Option<JoinHandle<()>>>,
     /// The result of closing, once somebody has closed it.
-    closed: tokio::sync::Mutex<Option<Result<(), StoreError>>>,
+    /// The writer's last word: how many settlements could not be stored.
+    ended: watch::Receiver<Option<usize>>,
 }
 
 impl Drop for Inner {
@@ -99,30 +102,23 @@ impl Store {
         if instance.is_empty() || instance.len() > 64 || !instance.chars().all(is_name) {
             return Err(StoreError::Refused("the name of an instance has 1 to 64 letters, digits, - and _"));
         }
-        let c = connect(path, Role::Writer)?;
-        // Until here and in the next lines the file is only read. Whatever is wrong with it, or with the key, is found
-        // before the first change.
-        let need = migrate::look(&c)?;
-        if need != Need::Everything {
-            let keys = ring::rows(&c)?;
-            if !keys.is_empty() {
-                Vault::open(&keys, &masters)?;
+        // Two servers that start together on a new file get in each other's way while both prepare it, and then SQLite
+        // does not wait but answers at once. Everything in this step can be done again.
+        let until = Instant::now() + BUSY;
+        let c = loop {
+            match ready(path, &masters, clock.now(), may_upgrade) {
+                Err(StoreError::Busy) if Instant::now() < until => std::thread::sleep(Duration::from_millis(5)),
+                result => break result?,
             }
-            if need == Need::Upgrade && !may_upgrade {
-                return Err(StoreError::NotUpgraded);
-            }
-        }
-        prepare(&c, Role::Writer)?;
-        if may_upgrade {
-            migrate::run(&c, &masters, clock.now())?;
-        }
+        };
 
         let shared = Arc::new(Shared::new(&c, path.to_owned(), instance, clock, masters)?);
         let tx = Tx::new(Conn::new(c, shared.clone()))?;
         let length = Arc::default();
         let (queue, jobs) = Queue::new(Arc::clone(&length));
         let queue = Arc::new(queue);
-        let writer = Writer::new(tx, jobs, length);
+        let (say, ended) = watch::channel(None);
+        let writer = Writer::new(tx, jobs, length, say);
         let stop = Arc::new(StopSign::default());
         let conn = readers::open(&shared)?;
         let watcher = Watcher::new(shared.clone(), conn, Arc::downgrade(&queue), stop.clone());
@@ -135,7 +131,7 @@ impl Store {
                 queue,
                 stop,
                 watcher: Mutex::new(Some(watcher)),
-                closed: tokio::sync::Mutex::default(),
+                ended,
             }),
         })
     }
@@ -163,13 +159,17 @@ impl Store {
 
     /// Reads something, on the blocking pool, with one of eight connections that cannot write. Everything the closure
     /// reads belongs to one moment.
+    ///
+    /// Read quickly: the log of the database grows until the closure has ended. After two minutes a statement ends with an
+    /// error. The closure runs to its end, whether somebody still waits or not.
+    #[track_caller]
     pub fn read<F, T, E>(&self, closure: F) -> impl Future<Output = Result<T, E>> + Send + use<F, T, E>
     where
         F: FnOnce(&Conn) -> Result<T, E> + Send + 'static,
         T: Send + 'static,
         E: From<StoreError> + Send + 'static,
     {
-        self.inner.readers.clone().read(closure)
+        self.inner.readers.clone().read(closure, Location::caller())
     }
 
     /// Takes a place in the settle queue for a request that is about to be admitted. `None`: this server runs as many
@@ -222,23 +222,24 @@ impl Store {
 
     /// Opens a live view of a customer: what is there now, and every event after it, without a gap in between. Changes
     /// made by another server or a host command arrive as the same events within about a second.
+    ///
+    /// Answers [`StoreError::Closed`] after [`Bus::hang_up`]: the other server has the streams now.
     pub async fn listen(&self, user: UserId) -> Result<(Facts, Listener), StoreError> {
         let bus = self.live();
+        if bus.is_hung_up() {
+            return Err(StoreError::Closed);
+        }
         let listener = bus.of(user);
         let mut tries = 0;
         loop {
-            let turn = bus.enter(user, |room| room.turn);
+            let turn = bus.enter(user, |room| room.turn).unwrap_or_default();
             let facts = self.read(move |c| facts::of(c, user)).await?;
             // An event that came while reading may be in the facts or not. Then what is known is not clear: read again.
-            let is_clear = bus.enter(user, |room| {
-                if Some(room.turn) != turn {
-                    return false;
-                }
+            let is_clear = bus.enter_with_news(user, turn, |room| {
                 room.known.get_or_insert_with(|| Known::from(&facts));
-                true
             });
             tries += 1;
-            if is_clear != Some(false) || tries == 5 {
+            if is_clear != Some(None) || tries == 5 {
                 return Ok((facts, listener));
             }
         }
@@ -255,10 +256,16 @@ impl Store {
 
     /// Receives every [`Closed`] after its commit, before the caller is answered. Set it once, at the start. The hook runs
     /// on the writer thread: append the lines to the journal and return.
-    pub fn on_closed(&self, hook: impl Fn(&[Closed]) + Send + Sync + 'static) {
-        if self.inner.shared.hook.set(Box::new(hook)).is_err() {
+    ///
+    /// It may return nothing or a `Result`. After an error, or a panic, the lines come again a second later and the
+    /// operators are told. Lines that another process left behind come too, so one can arrive twice.
+    pub fn on_closed<W: Written>(&self, hook: impl Fn(&[Closed]) -> W + Send + Sync + 'static) {
+        if self.inner.shared.hook.set(Box::new(move |lines| hook(lines).written())).is_err() {
             tracing::error!("the journal was set twice, the first one stays");
+            return;
         }
+        // What a server left behind that died before its journal had it.
+        let _ = self.inner.queue.send(Job::Lines { until: i64::MAX });
     }
 
     /// Announces this server to the others: commits its lease, and from then on the writer renews it every 5 s. Do this
@@ -293,6 +300,10 @@ impl Store {
             _ => self.write(move |tx| leases::take_active(tx, &dead)).await?,
         };
         self.inner.shared.active.store(is_ours, Ordering::Relaxed);
+        if is_ours {
+            // The streams were closed when the jobs went to another server. They are back.
+            self.live().pick_up();
+        }
         Ok(is_ours)
     }
 
@@ -368,26 +379,32 @@ impl Store {
     }
 
     /// Moves everything from the log into the database file and empties the log, so that nothing deleted is left in either.
-    /// `false`: a reader was in the way, try again later.
+    /// New reads wait for a fraction of a second meanwhile, and money never does.
+    ///
+    /// `false`: a reader was in the way. The store tries again by itself, every few seconds until it works.
     pub async fn checkpoint(&self) -> Result<bool, StoreError> {
-        let (answer, result) = oneshot::channel();
-        self.inner.queue.send(Job::Checkpoint(answer)).map_err(|_| StoreError::Closed)?;
-        result.await.unwrap_or(Err(StoreError::Closed))
+        let (shared, queue) = (self.inner.shared.clone(), self.inner.queue.clone());
+        let work = move || {
+            let result = match empty_the_log(&shared, &queue) {
+                Emptied::Now(result) => result,
+                Emptied::Late(result) => result.recv().unwrap_or(Err(StoreError::Closed)),
+            };
+            if !matches!(result, Ok(true)) {
+                shared.wants_checkpoint.store(true, Ordering::Relaxed);
+            }
+            result
+        };
+        tokio::task::spawn_blocking(work).await.unwrap_or(Err(StoreError::Closed))
     }
 
     /// Closes the database: answers everything that is queued, stores every settlement, gives the lease back. Call it when
     /// no request runs any more; whatever comes later gets [`StoreError::Closed`].
     ///
     /// An error names how many settlements could not be stored within 20 s, for example because the disk is full. Their
-    /// numbers are in the log, and their holds are released as lost by the next server.
+    /// numbers are in the log, and their holds are released as lost by the next server. Whoever gives up waiting may ask
+    /// again: every call gets the same answer.
     pub async fn close(&self) -> Result<(), StoreError> {
-        let mut closed = self.inner.closed.lock().await;
-        if let Some(result) = &*closed {
-            return result.clone();
-        }
-        let result = self.inner.close().await;
-        *closed = Some(result.clone());
-        result
+        self.inner.close().await
     }
 
     pub(crate) fn shared(&self) -> &Arc<Shared> {
@@ -396,9 +413,10 @@ impl Store {
 }
 
 impl Inner {
+    /// Every step may be done twice: a call that was given up in the middle is followed by another one.
     async fn close(&self) -> Result<(), StoreError> {
         self.queue.close();
-        self.shared.bus.hang_up();
+        self.shared.bus.end();
         self.stop.raise();
         let watcher = lock(&self.watcher).take();
         if let Some(watcher) = watcher {
@@ -408,15 +426,37 @@ impl Inner {
             let _ = self.queue.send(Job::Sure(Box::new(Flush { counts, is_counting: None })));
         }
         self.readers.close().await;
-        let (done, unsettled) = oneshot::channel();
-        let stop = Job::Stop { until: Instant::now() + LAST_TRIES, done };
-        self.queue.send(stop).map_err(|_| StoreError::Closed)?;
-        match unsettled.await {
-            Ok(0) => Ok(()),
-            Ok(unsettled) => Err(StoreError::Unsettled(unsettled)),
-            Err(_) => Err(StoreError::Closed),
+        // An error means that the writer has already ended.
+        let _ = self.queue.send(Job::Stop { until: Instant::now() + LAST_TRIES });
+        let ended = self.ended.clone().wait_for(Option::is_some).await.map(|unsettled| *unsettled);
+        match ended {
+            Ok(Some(0)) => Ok(()),
+            Ok(Some(unsettled)) => Err(StoreError::Unsettled(unsettled)),
+            Ok(None) | Err(_) => Err(StoreError::Closed),
         }
     }
+}
+
+/// Opens the file, checks it, and brings it up to date.
+fn ready(path: &Path, masters: &Masters, now: Ms, may_upgrade: bool) -> Result<Connection, StoreError> {
+    let c = connect(path, Role::Writer)?;
+    // Until here and in the next lines the file is only read. Whatever is wrong with it, or with the key, is found
+    // before the first change.
+    let need = migrate::look(&c)?;
+    if need != Need::Everything {
+        let keys = ring::rows(&c)?;
+        if !keys.is_empty() {
+            Vault::open(&keys, masters)?;
+        }
+        if need == Need::Upgrade && !may_upgrade {
+            return Err(StoreError::NotUpgraded);
+        }
+    }
+    prepare(&c, Role::Writer)?;
+    if may_upgrade {
+        migrate::run(&c, masters, now)?;
+    }
+    Ok(c)
 }
 
 /// Servers that hold credit and have no lease.

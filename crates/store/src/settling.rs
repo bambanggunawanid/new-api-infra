@@ -93,6 +93,10 @@ impl Sure for Work {
         let Settle { request, ending, usage, .. } = &self.settle;
         format!("settlement of request row {}, {ending:?}, {usage:?}", request.0)
     }
+
+    fn is_settlement(&self) -> bool {
+        true
+    }
 }
 
 impl Drop for Work {

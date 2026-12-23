@@ -262,7 +262,7 @@ async fn a_stop_for_running_requests_sends_its_signal_and_writes_the_journal() {
     let lines = Arc::new(std::sync::Mutex::new(Vec::new()));
     let written = lines.clone();
     db.store.on_closed(move |closed| written.lock().unwrap().extend(closed.iter().map(|c| c.line())));
-    db.store.on_closed(|_| panic!("only the first one counts"));
+    db.store.on_closed(|lines| assert!(lines.is_empty(), "only the first one counts"));
     let mut signals = db.store.signals().await.unwrap();
     db.write(|tx| {
         switches::set(tx, &NewSwitch { stop_running: true, ..stop(Target::Provider(ProviderId(1))) }, "x")?;

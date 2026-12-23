@@ -1,5 +1,6 @@
 use std::fs::{File, OpenOptions};
-use std::path::Path;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 
 use blance_common::Ms;
 
@@ -9,30 +10,51 @@ use crate::ledger::{Violation, check::check_at};
 
 /// Copies the live database into a new file. Only this may ever do so: the log beside the file belongs to it, and a plain
 /// copy of the file alone is torn.
+///
+/// The file gets its name only when it is whole and on the disk. Half a copy, left by a process that was killed, looks like
+/// a whole one to whoever finds it, so until then it is called `<name>.part`; the next copy removes that.
 pub(crate) fn copy(from: &Path, to: &Path) -> Result<(), StoreError> {
+    if to.try_exists()? {
+        return Err(StoreError::Io(format!("{} exists already, a copy never overwrites anything", to.display())));
+    }
+    let beside = |ending: &str| -> PathBuf {
+        let mut name = to.as_os_str().to_owned();
+        name.push(ending);
+        name.into()
+    };
+    let (part, side) = (beside(".part"), beside(".part-journal"));
+    remove(&part)?;
+    remove(&side)?;
+    let copied = write_copy(from, &part).and_then(|()| Ok(std::fs::rename(&part, to)?));
+    if copied.is_err() {
+        let _ = std::fs::remove_file(&part);
+        return copied;
+    }
+    // The name of the new file is on the disk only when its folder is.
+    if let Some(folder) = to.parent().filter(|folder| !folder.as_os_str().is_empty()) {
+        File::open(folder)?.sync_all()?;
+    }
+    Ok(())
+}
+
+fn remove(path: &Path) -> Result<(), StoreError> {
+    match std::fs::remove_file(path) {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(error.into()),
+        _ => Ok(()),
+    }
+}
+
+fn write_copy(from: &Path, to: &Path) -> Result<(), StoreError> {
     let target = to.to_str().ok_or_else(|| StoreError::Io("the path of the copy is not readable text".to_owned()))?;
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     options.open(to)?;
-    let copied = write_copy(from, to, target);
-    if copied.is_err() {
-        // Half a copy looks like a whole one to whoever finds it.
-        let _ = std::fs::remove_file(to);
-    }
-    copied
-}
-
-fn write_copy(from: &Path, to: &Path, target: &str) -> Result<(), StoreError> {
     let c = connect(from, Role::Backup)?;
     prepare(&c, Role::Backup)?;
     c.execute("VACUUM INTO ?1", [target])?;
     File::open(to)?.sync_all()?;
-    // The name of the new file is on the disk only when its folder is.
-    if let Some(folder) = to.parent().filter(|folder| !folder.as_os_str().is_empty()) {
-        File::open(folder)?.sync_all()?;
-    }
     Ok(())
 }
 

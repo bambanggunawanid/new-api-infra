@@ -1,11 +1,14 @@
 //! Two servers on one file, as in every deploy.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use blance_common::{Id, KeyId, OrderId, UserId};
 use blance_money::Micros;
 use blance_shapes::{CapPeriod, KeyState, Live, OrderState, RequestState};
-use blance_store::ledger;
+use blance_store::journal::ClosedKind;
+use blance_store::ledger::{self, Admission};
 use blance_store::names::StateBy;
 use blance_store::signals::{self, Stop};
 use blance_store::{Store, StoreError, leases};
@@ -274,4 +277,122 @@ async fn events_a_request_is_found_only_by_its_owner() {
     assert_eq!(of(1).await.unwrap().id, held.id);
     assert_eq!(of(2).await, None);
     assert!(db.store.read(|c| blance_store::facts::request(c, blance_common::RequestId(9))).await.is_err());
+}
+
+/// Both servers work for one customer whose page is open here: a second after the last change the page shows the truth.
+#[tokio::test(flavor = "multi_thread")]
+async fn events_a_page_shows_the_truth_a_second_later() {
+    let mut wrong = Vec::new();
+    for round in 0..2u64 {
+        let db = Db::shop().await;
+        let other = db.second();
+        // The journal takes its time between the commit and the events.
+        db.store.on_closed(|_| std::thread::sleep(Duration::from_millis(3)));
+        let (facts, mut listener) = db.store.listen(UserId(1)).await.unwrap();
+        let (tell, mut told) =
+            tokio::sync::watch::channel((facts.balance, i64::try_from(facts.running.len()).unwrap(), 0u32));
+        let reader = tokio::spawn(async move {
+            while let Some(event) = listener.next().await {
+                tell.send_modify(|state| match &*event {
+                    Live::Balance { balance } => state.0 = *balance,
+                    Live::Admitted { .. } => state.1 += 1,
+                    Live::Settled { .. } => state.1 -= 1,
+                    Live::Resync => state.2 += 1,
+                    _ => {}
+                });
+            }
+        });
+        let until = Instant::now() + Duration::from_millis(700 + round * 300);
+        let tasks: Vec<_> = [&db.store, &other.store, &other.store]
+            .into_iter()
+            .map(|store| {
+                let store = store.clone();
+                tokio::spawn(async move {
+                    while Instant::now() < until {
+                        let reserved = store
+                            .write(|tx| {
+                                tx.closed(ClosedKind::KeyPaused, "x");
+                                ledger::reserve(tx, &want(output(3)))
+                            })
+                            .await
+                            .unwrap();
+                        let Admission::Reserved(r) = reserved else { return };
+                        store
+                            .write(move |tx| {
+                                tx.closed(ClosedKind::KeyPaused, "x");
+                                ledger::settle(tx, &used(r.request, 1))
+                            })
+                            .await
+                            .unwrap();
+                    }
+                })
+            })
+            .collect();
+        for task in tasks {
+            task.await.unwrap();
+        }
+        tokio::time::sleep(Duration::from_millis(1_600)).await;
+        let truth = db.read(|c| blance_store::facts::balance(c, UserId(1))).await;
+        let (shown, running, resyncs) = *told.borrow_and_update();
+        if resyncs == 0 && (shown != truth || running != 0) {
+            wrong.push((round, truth.balance_idr_micro.get() - shown.balance_idr_micro.get(), running));
+        }
+        reader.abort();
+    }
+    assert!(wrong.is_empty(), "round, balance off by, running shown: {wrong:?}");
+}
+
+/// Many pages are open while the other server works: settings, stops and signals still arrive within a second.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "a measurement"]
+async fn measure_open_pages_do_not_delay_signals() {
+    for pages in [100i64, 1_000, 4_000] {
+        let db = Db::shop().await;
+        for part in 0..pages / 100 {
+            db.write(move |tx| {
+                for n in 0..100 {
+                    let user = customer(tx, &format!("c{}", part * 100 + n))?;
+                    for _ in 0..5 {
+                        key(tx, user, RP(1_000), CapPeriod::Day)?;
+                    }
+                }
+                Ok(())
+            })
+            .await;
+        }
+        let other = db.second();
+        let mut streams = Vec::new();
+        for n in 0..pages {
+            streams.push(db.store.listen(UserId(3 + n)).await.unwrap());
+        }
+        let stop = Arc::new(AtomicBool::new(false));
+        let work = tokio::spawn({
+            let (store, stop) = (other.store.clone(), stop.clone());
+            async move {
+                while !stop.load(Ordering::Relaxed) {
+                    store.write(|tx| blance_store::jobs::started(tx, "disk")).await.unwrap();
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            }
+        });
+        let mut signals = db.store.signals().await.unwrap();
+        let mut times = Vec::new();
+        for n in 0..12 {
+            let waiting = tokio::spawn(async move {
+                signals.next().await.unwrap();
+                (signals, Instant::now())
+            });
+            tokio::time::sleep(Duration::from_millis(300 + n * 611 % 700)).await;
+            let begun = Instant::now();
+            other.write(|tx| blance_store::signals::send(tx, &blance_store::signals::Stop::All)).await;
+            let (back, arrived) = waiting.await.unwrap();
+            signals = back;
+            times.push(arrived - begun);
+        }
+        times.sort_unstable();
+        println!("{pages} open pages: a stop from the other server arrives after {:?} to {:?}", times[0], times[11]);
+        assert!(times[11] < Duration::from_secs(1), "{pages} open pages: {times:?}");
+        stop.store(true, Ordering::Relaxed);
+        work.await.unwrap();
+    }
 }

@@ -4,6 +4,7 @@ use std::panic::Location;
 
 use blance_common::RequestId;
 use rusqlite::Connection;
+use tokio::sync::oneshot;
 
 use super::*;
 use crate::common::*;
@@ -22,6 +23,8 @@ struct Bench {
     queue: Arc<Queue>,
     /// Somebody else with the same file, who breaks things.
     outside: Connection,
+    /// How many settlements it could not store.
+    ended: watch::Receiver<Option<usize>>,
     _db: Db,
 }
 
@@ -37,13 +40,17 @@ impl Bench {
         let tx = Tx::new(Conn::new(c, Arc::new(shared))).unwrap();
         let outside = Connection::open(&db.path).unwrap();
         outside.execute_batch("CREATE TABLE t (n INTEGER) STRICT").unwrap();
-        Self { writer: Writer::new(tx, jobs, length), queue: Arc::new(queue), outside, _db: db }
+        let (say, ended) = watch::channel(None);
+        let mut writer = Writer::new(tx, jobs, length, say);
+        // What waits together shares a batch, however busy the machine is.
+        writer.longest = MINUTE_AWAY;
+        Self { writer, queue: Arc::new(queue), outside, ended, _db: db }
     }
 
     fn reserve(&mut self) -> RequestId {
         self.writer.tx.run("BEGIN IMMEDIATE").unwrap();
         let Admission::Reserved(held) = reserve(&self.writer.tx, &want(output(100))).unwrap() else { panic!() };
-        self.writer.tx.run("COMMIT").unwrap();
+        self.writer.tx.commit().unwrap();
         held.request
     }
 
@@ -218,7 +225,7 @@ async fn money_3_3_a_lease_that_could_not_be_renewed_is_due_again_soon() {
 async fn rule_1_when_the_lock_stays_taken_callers_are_told_and_settlements_stay() {
     let mut bench = Bench::new().await;
     bench.writer.first_beat(about()).unwrap();
-    bench.writer.tx.busy_timeout(Duration::ZERO).unwrap();
+    bench.writer.lock_wait = Duration::ZERO;
     let (first, settling, second) = (bench.insert(1), bench.settling(), bench.insert(2));
     bench.outside.execute_batch("BEGIN IMMEDIATE").unwrap();
     bench.batch();
@@ -239,13 +246,12 @@ async fn closing_tries_settlements_until_they_work() {
     let settling = bench.settling();
     bench.break_settlements("ABORT");
     bench.batch();
-    let Bench { mut writer, outside, queue, _db } = bench;
-    let (done, unsettled) = oneshot::channel();
-    writer.stop = Some((Instant::now() + Duration::from_secs(20), done));
+    let Bench { mut writer, outside, queue, mut ended, _db } = bench;
+    writer.stop = Some(Instant::now() + Duration::from_secs(20));
     let writer = std::thread::spawn(move || writer.run());
     std::thread::sleep(Duration::from_millis(50));
     outside.execute_batch("DROP TRIGGER broken").unwrap();
-    assert_eq!(unsettled.await.unwrap(), 0);
+    assert_eq!(*ended.wait_for(Option::is_some).await.unwrap(), Some(0));
     writer.join().unwrap();
     assert_eq!(settling.await.unwrap().cost, RP(70));
     assert!(queue.unsettled().is_empty());
@@ -257,11 +263,10 @@ async fn closing_gives_settlements_up_in_the_end_and_says_how_many() {
     let settling = bench.settling();
     bench.break_settlements("ABORT");
     bench.batch();
-    let Bench { mut writer, outside, .. } = bench;
-    let (done, unsettled) = oneshot::channel();
-    writer.stop = Some((Instant::now(), done));
+    let Bench { mut writer, outside, ended, .. } = bench;
+    writer.stop = Some(Instant::now());
     writer.run();
-    assert_eq!((unsettled.await.unwrap(), settling.await), (1, None));
+    assert_eq!((*ended.borrow(), settling.await), (Some(1), None));
     // The next server releases what it held.
     let held: i64 = outside.query_row("SELECT count(*) FROM holds", (), |r| r.get(0)).unwrap();
     assert_eq!(held, 1);
@@ -273,7 +278,7 @@ async fn settlements_are_stored_although_every_handle_is_gone() {
     let settling = bench.settling();
     bench.break_settlements("ABORT");
     bench.batch();
-    let Bench { writer, outside, queue, _db } = bench;
+    let Bench { writer, outside, queue, _db, .. } = bench;
     drop(queue);
     let writer = std::thread::spawn(move || writer.run());
     std::thread::sleep(Duration::from_millis(30));

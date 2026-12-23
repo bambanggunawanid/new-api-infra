@@ -27,6 +27,9 @@ const PAUSES: [Duration; 5] = [
     Duration::from_secs(6 * 60 * 60),
 ];
 
+/// How long a message rests that this server cannot read.
+const UNREADABLE: Duration = Duration::from_secs(10 * 60);
+
 /// Who a notice is for.
 #[derive(Clone, Copy, Debug)]
 pub enum To<'a> {
@@ -177,16 +180,25 @@ pub fn take(tx: &Tx, channel: Channel, most: u32) -> Result<Vec<Message>, StoreE
          WHERE channel = ?1 AND state IN ('queued', 'sending') AND not_after <= ?2",
     )?
     .execute((channel, tx.now()))?;
+    // A time further ahead than any lease or pause was written while the clock was wrong, and a message that was never
+    // tried is always due. Whoever waits for a code must not wait until the clock has caught up.
     let mut statement = tx.prepare_cached(
         "SELECT id, public_id, user_id, target_enc, facts_enc, silent, created_at, tries FROM outbox
-         WHERE channel = ?1 AND state IN ('queued', 'sending') AND next_at <= ?2 ORDER BY next_at, id LIMIT ?3",
+         WHERE id IN (SELECT id FROM outbox
+                      WHERE channel = ?1 AND state IN ('queued', 'sending') AND
+                            (next_at <= ?2 OR tries = 0 OR next_at > ?4 OR (state = 'sending' AND next_at > ?5))
+                      ORDER BY next_at, id LIMIT ?3)
+         ORDER BY next_at, id",
     )?;
     // All rows are read before the first one changes: the search runs along `next_at`.
-    let due = statement.query_map((channel, tx.now(), most.min(500)), Due::read)?.collect::<Result<Vec<_>, _>>()?;
+    let now = tx.now();
+    let due = statement
+        .query_map((channel, now, most.min(500), now.plus(PAUSES[4]), now.plus(UNREADABLE)), Due::read)?
+        .collect::<Result<Vec<_>, _>>()?;
     let mut messages = Vec::with_capacity(due.len());
     for due in due {
         let opened = open(tx, &due);
-        let lease = tx.now().plus(if opened.is_ok() { LEASE } else { PAUSES[2] });
+        let lease = tx.now().plus(if opened.is_ok() { LEASE } else { UNREADABLE });
         tx.prepare_cached("UPDATE outbox SET state = 'sending', tries = tries + 1, next_at = ?2 WHERE id = ?1")?
             .execute((due.row, lease))?;
         match opened {

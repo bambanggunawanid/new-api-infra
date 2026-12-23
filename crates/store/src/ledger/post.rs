@@ -152,7 +152,17 @@ pub fn debit(tx: &Tx, d: &Debit) -> Result<Posted, LedgerError> {
         return Err(LedgerError::NotFree { free: wallet.free });
     }
     tx.prepare_cached("UPDATE wallets SET balance = balance - ?2 WHERE user_id = ?1")?.execute((d.user, d.amount))?;
-    post(tx, &entry, wallet.balance - d.amount)
+    let posted = post(tx, &entry, wallet.balance - d.amount)?;
+    if kind == LedgerKind::Reversal {
+        // Everything that was paid went back: what is left is the welcome gift, and it pays only for some models (3.4).
+        tx.prepare_cached(
+            "UPDATE wallets SET paid = 0 WHERE user_id = ?1 AND NOT EXISTS
+             (SELECT 1 FROM ledger WHERE user_id = ?1 AND kind IN ('code', 'add', 'import')) AND
+             (SELECT coalesce(sum(amount), 0) FROM ledger WHERE user_id = ?1 AND kind IN ('topup', 'reversal')) <= 0",
+        )?
+        .execute([d.user])?;
+    }
+    Ok(posted)
 }
 
 /// The reference of a top-up code: the start of its hash. Row numbers of codes are used again after a delete.

@@ -70,6 +70,11 @@ pub enum Step {
         micros: i64,
         near: Near,
     },
+    /// So many percent of what is left of a payment go back.
+    TakeBack {
+        which: usize,
+        percent: i64,
+    },
     SetCap {
         key: usize,
         micros: i64,
@@ -151,6 +156,8 @@ pub fn step() -> impl Strategy<Value = Step> {
         5 => 3_600i64..90_000,
         3 => -4_000i64..0,
         1 => -90_000i64..0,
+        // The clock was days or months ahead.
+        1 => -10_000_000i64..-86_400,
         // Far enough that most runs pass the 400 days after which requests are purged.
         2 => 500_000i64..25_000_000,
     ];
@@ -167,12 +174,17 @@ pub fn step() -> impl Strategy<Value = Step> {
         9 => (0..USERS, money(40_000), source).prop_map(|(user, micros, from)| {
             // Half of the gifts have the usual amount, so that the same one also comes twice.
             let micros = if from == Source::Gift && micros % 2 == 0 { 10_000 * ONE } else { micros };
+            // The second customer mostly pays, so that sometimes a payment goes back and only the gift is left.
+            let is_payment = from == Source::Operator && user == 1 && micros / ONE % 16 != 0;
+            let from = if is_payment { Source::Payment } else { from };
             S::Credit { user, micros, from }
         }),
         4 => (0..USERS, money(40_000), near()).prop_map(|(user, micros, near)| S::Debit { user, micros, near }),
+        5 => (any::<usize>(), prop_oneof![1 => 1i64..=100, 2 => Just(100)])
+            .prop_map(|(which, percent)| S::TakeBack { which, percent }),
         7 => (0..KEYS, money(60_000), near(), period)
             .prop_map(|(key, micros, near, period)| S::SetCap { key, micros, near, period }),
-        4 => (8_000u64..128_000).prop_map(|asked| S::AskAgain { asked }),
+        7 => (8_000u64..128_000).prop_map(|asked| S::AskAgain { asked }),
         4 => (any::<usize>(), 1u64..9_000).prop_map(|(which, asked)| S::NextPeriod { which, asked }),
         2 => (0..KEYS, prop::bool::weighted(0.2)).prop_map(|(key, is_paused)| S::Pause { key, is_paused }),
         9 => seconds.prop_map(|seconds| S::Clock { seconds }),
@@ -228,7 +240,11 @@ struct Model {
     requests: Vec<Request>,
     /// Customer, amount (below zero when it was taken), source.
     credits: Vec<(usize, i64, Source)>,
+    /// Customer, and what is left of the payment.
+    payments: Vec<(usize, OrderId, i64)>,
     is_strict: [bool; USERS],
+    /// Requests from before this time are only kept as hourly totals.
+    details_from: Ms,
 }
 
 /// What a request is told.
@@ -264,37 +280,63 @@ impl Model {
         self.requests.iter().filter(|r| of(r)).map(hold).sum()
     }
 
-    /// Something else than the welcome gift has come in. What was taken does not count.
+    /// Something else than the welcome gift has come in, and it was not a payment that went back. What an operator took
+    /// does not count.
     fn has_paid(&self, user: usize) -> bool {
-        self.credits.iter().any(|c| c.0 == user && c.1 > 0 && c.2 != Source::Gift)
+        self.credits.iter().any(|c| c.0 == user && c.1 > 0 && c.2 == Source::Operator)
+            || self.payments.iter().any(|p| p.0 == user && p.2 > 0)
     }
 
     fn free(&self, user: usize) -> i64 {
         self.balance(user) - self.held(|r| self.user_of(r) == user)
     }
 
-    /// The sum of what a key's requests cost since its period began.
+    /// The sum of what the requests of a key cost that belong to its period.
     fn spent(&self, key: usize) -> i64 {
-        self.spent_since(key, self.keys[key].since)
+        self.spent_in(key, self.keys[key].period, self.keys[key].since)
     }
 
-    fn spent_since(&self, key: usize, since: Ms) -> i64 {
-        self.requests.iter().filter(|r| r.key == key && r.started >= since).map(|r| r.cost).sum()
+    fn spent_in(&self, key: usize, period: CapPeriod, since: Ms) -> i64 {
+        let is_in = |r: &&Request| r.key == key && belongs(r.started, period, since);
+        self.requests.iter().filter(is_in).map(|r| r.cost).sum()
+    }
+
+    fn is_in_period(&self, request: &Request) -> bool {
+        let key = &self.keys[request.key];
+        belongs(request.started, key.period, key.since)
     }
 
     fn under_cap(&self, key: usize) -> i64 {
         self.keys[key].cap - self.spent(key)
     }
 
-    /// For a key time never runs backwards.
+    /// For a key time never runs backwards, by at most one day: a time further ahead than that was a wrong clock.
     fn moment(&self, key: usize, now: Ms) -> Ms {
+        self.moment_in(key, self.keys[key].period, now)
+    }
+
+    fn moment_in(&self, key: usize, period: CapPeriod, now: Ms) -> Ms {
+        let made = self.made(key, period, now);
         let key = &self.keys[key];
-        now.max(key.made).max(key.last_used.unwrap_or(key.made))
+        let newest = key.since.max(key.last_used.unwrap_or(key.since));
+        if newest > now.plus(DAY) {
+            reached("the clock was wrong");
+            now.max(made)
+        } else {
+            now.max(made).max(newest)
+        }
+    }
+
+    /// When the key was made. That is not believed either when it is more than a day ahead, except for the period
+    /// `total`, which begins with the key whatever the clock said then.
+    fn made(&self, key: usize, period: CapPeriod, now: Ms) -> Ms {
+        let made = self.keys[key].made;
+        if made > now.plus(DAY) && period != CapPeriod::Total { Ms::new(0) } else { made }
     }
 
     /// Where the window begins that contains a moment: 00:00 in Jakarta, Monday, the 1st.
     fn window(&self, key: usize, period: CapPeriod, now: Ms) -> Ms {
-        let (at, made) = (self.moment(key, now), self.keys[key].made);
+        let (at, made) = (self.moment_in(key, period, now), self.made(key, period, now));
         match period {
             CapPeriod::Total => made,
             CapPeriod::Day => wib::day_start(at).max(made),
@@ -303,18 +345,24 @@ impl Model {
         }
     }
 
-    /// Strictly later, never "different".
+    /// Whether the window that contains now is another one than that of the key: strictly later, never "different",
+    /// except when the one of the key has not even begun.
+    fn is_new(&self, key: usize, now: Ms) -> bool {
+        let since = self.keys[key].since;
+        self.window(key, self.keys[key].period, now) > since || since > self.moment(key, now)
+    }
+
     fn begin_period(&mut self, key: usize, now: Ms) {
-        let start = self.window(key, self.keys[key].period, now);
-        if start > self.keys[key].since {
+        if self.is_new(key, now) {
             reached("period began");
+            let start = self.window(key, self.keys[key].period, now);
             (self.keys[key].since, self.keys[key].is_stopped) = (start, false);
         }
     }
 
-    /// `max(0, min(balance − held, cap − spent − held))`, and nothing for a request of an earlier period.
+    /// `max(0, min(balance − held, cap − spent − held))`, and nothing for a request of another period.
     fn room(&self, request: &Request) -> i64 {
-        if request.started < self.keys[request.key].since {
+        if !self.is_in_period(request) {
             return 0;
         }
         let under_cap = self.under_cap(request.key) - self.held(|r| r.key == request.key);
@@ -327,28 +375,34 @@ impl Model {
         if self.keys[key].is_paused {
             return Verdict::No { code: Code::KeyPaused, cut_at: None };
         }
-        if balance >= ONE && !takes_gift && !self.has_paid(user) {
+        if balance > 0 && !takes_gift && !self.has_paid(user) {
             return Verdict::No { code: Code::ModelNotAllowed, cut_at: None };
         }
         self.begin_period(key, now);
         let under_cap = self.under_cap(key);
-        let left = self.free(user).min(under_cap - self.held(|r| r.key == key));
-        let smaller = if under_cap < balance { Code::KeyCap } else { Code::BalanceExhausted };
+        let held = self.held(|r| r.key == key);
+        let (key_left, balance_left) = (under_cap - held, self.free(user));
+        let left = balance_left.min(key_left);
+        let smaller_of = |key: i64, balance: i64| if key < balance { Code::KeyCap } else { Code::BalanceExhausted };
         let (input, price) = (ask.input.get(), ask.output_rate);
         let (asked, floor) = (i64::try_from(ask.asked).unwrap(), i64::try_from(ask.floor).unwrap());
         let least = input + floor * price;
         let refusal = if left < least {
-            Some((if balance.min(under_cap) >= least { Code::CreditReserved } else { smaller }, None))
+            let alone = balance.min(under_cap);
+            Some((if alone >= least { Code::CreditReserved } else { smaller_of(under_cap, balance) }, None))
         } else {
             None
         };
         let enough = (left - input) / price;
         let limit = asked.min((enough / 3).max(enough.min(8_192)).max(floor));
         let is_lowered = refusal.is_none() && limit < asked;
-        let refusal =
-            refusal.or_else(|| is_lowered.then(|| self.cut_before(key, now)).flatten().map(|n| (smaller, Some(n))));
+        let cut_before = is_lowered.then(|| self.cut_before(key, now)).flatten();
+        // Here it counts what is left beside everything that runs.
+        let refusal = refusal.or_else(|| cut_before.map(|n| (smaller_of(key_left, balance_left), Some(n))));
         if let Some((code, cut_at)) = refusal {
-            self.keys[key].is_stopped |= code == Code::KeyCap;
+            let used_up = (self.keys[key].cap - under_cap + held) * 100 >= self.keys[key].cap * 80;
+            reached(if used_up { "refused near the cap" } else { "refused far from the cap" });
+            self.keys[key].is_stopped |= code == Code::KeyCap && used_up;
             return Verdict::No { code, cut_at };
         }
         (self.keys[key].last_used, self.keys[key].is_stopped) = (Some(self.moment(key, now)), false);
@@ -361,7 +415,7 @@ impl Model {
         let newest =
             finished.filter_map(|r| Some((r.ended?, r.id.0, r.limit))).max_by_key(|((at, _), id, _)| (*at, *id));
         let ((ended, was_cut), _, limit) = newest?;
-        (was_cut && now.since(ended) < Duration::from_secs(120)).then_some(limit)
+        (was_cut && now.get().abs_diff(ended.get()) < 120_000).then_some(limit)
     }
 
     /// Charges what fits into the hold, and more while key and balance have room. The rest is our loss.
@@ -408,7 +462,8 @@ impl Model {
 
     fn purge(&mut self, now: Ms) {
         let before = now.minus(DAY * 400);
-        let before = Ms::new(before.get() - before.get() % 3_600_000);
+        let before = self.details_from.max(Ms::new(before.get() - before.get() % 3_600_000));
+        self.details_from = before;
         for request in &mut self.requests {
             request.is_purged |= request.started < before && !matches!(request.state, State::Running { .. });
         }
@@ -422,10 +477,10 @@ impl Model {
 
     /// What the pages show now. A period that is over is over here too, before the next request says so.
     fn seen(&self, key: usize, now: Ms) -> Seen {
-        let begun = self.window(key, self.keys[key].period, now);
-        let (since, is_new) = (begun.max(self.keys[key].since), begun > self.keys[key].since);
-        let (spent, held) = (self.spent_since(key, since), self.held(|r| r.key == key));
-        let spent_ever = self.spent_since(key, Ms::new(0));
+        let (is_new, period) = (self.is_new(key, now), self.keys[key].period);
+        let since = if is_new { self.window(key, period, now) } else { self.keys[key].since };
+        let (spent, held) = (self.spent_in(key, period, since), self.held(|r| r.key == key));
+        let spent_ever = self.requests.iter().filter(|r| r.key == key).map(|r| r.cost).sum();
         let key = &self.keys[key];
         let state = if key.is_paused {
             KeyState::Paused
@@ -447,6 +502,17 @@ impl Model {
     }
 }
 
+/// Whether a request that was reserved then lies in the period that began at `since`.
+fn belongs(started: Ms, period: CapPeriod, since: Ms) -> bool {
+    let end = match period {
+        CapPeriod::Total => return true,
+        CapPeriod::Day => wib::next_day(since),
+        CapPeriod::Week => wib::next_week(since),
+        CapPeriod::Month => wib::next_month(since),
+    };
+    since <= started && started < end
+}
+
 /// A database, a second server on the same file, and the model that says what both must show.
 struct Run {
     db: Db,
@@ -466,7 +532,7 @@ fn reached(what: impl Into<String>) {
 }
 
 /// Everything a long run must have reached.
-const ALL: [&str; 27] = [
+const ALL: [&str; 33] = [
     "accepted",
     "accepted, lowered",
     "key_paused",
@@ -476,6 +542,12 @@ const ALL: [&str; 27] = [
     "cut twice",
     "model_not_allowed",
     "period began",
+    "the clock was wrong",
+    "refused near the cap",
+    "refused far from the cap",
+    "payment taken back",
+    "payment taken back: only the gift is left",
+    "payment taken back: not free",
     "resize: done",
     "resize: gone",
     "resize: kept",
@@ -530,7 +602,14 @@ impl Run {
             made(1, 20_000, CapPeriod::Week),
         ];
         let credits = vec![(0, 100_000 * ONE, Source::Operator)];
-        let model = Model { keys, requests: Vec::new(), credits, is_strict: [false; USERS] };
+        let model = Model {
+            keys,
+            requests: Vec::new(),
+            credits,
+            payments: Vec::new(),
+            is_strict: [false; USERS],
+            details_from: Ms::new(0),
+        };
         Self { other: db.second(), db, model }
     }
 
@@ -578,6 +657,7 @@ impl Run {
             }
             Step::Credit { user, micros, from } => self.credit(user, micros, from).await,
             Step::Debit { user, micros, near } => self.debit(user, near.or(self.model.free(user), 1, micros)).await,
+            Step::TakeBack { which, percent } => self.take_back(which, percent).await,
             Step::SetCap { key, micros, near, period } => {
                 // Just enough for what was spent, or for one rupiah more than that.
                 self.set_cap(key, near.or(self.model.spent(key), ONE, micros), period).await
@@ -702,7 +782,7 @@ impl Run {
             })
             .await;
         prop_assert_eq!(got, expected);
-        if request.started < self.model.keys[request.key].since && amount > request.hold_last {
+        if !self.model.is_in_period(&request) && amount > request.hold_last {
             reached("resize: hold of an earlier period");
         }
         reached(match got {
@@ -731,9 +811,7 @@ impl Run {
             Outcome::Nothing => "settle: nothing",
             Outcome::Late if got.absorbed.is_positive() => "settle: late, no room",
             Outcome::Late => "settle: late",
-            Outcome::Closed if before.started < self.model.keys[before.key].since => {
-                "settle: hold of an earlier period"
-            }
+            Outcome::Closed if !self.model.is_in_period(&before) => "settle: hold of an earlier period",
             Outcome::Closed if got.cost.is_positive() && got.absorbed.is_positive() => "settle: partly absorbed",
             Outcome::Closed if got.cost.get() > before.hold_last => "settle: hold raised",
             Outcome::Closed => "settle: in full",
@@ -749,6 +827,7 @@ impl Run {
 
     async fn credit(&mut self, user: usize, micros: i64, from: Source) -> Checked {
         let (owner, amount) = (customer_id(user), Micros::new(micros));
+        let order = OrderId::new(self.now());
         let posted = self
             .db
             .store
@@ -756,7 +835,10 @@ impl Run {
                 let from = match from {
                     Source::Operator => CreditFrom::Add { form: random_base62(22), note: note(tx, owner)? },
                     Source::Gift => CreditFrom::Welcome,
-                    Source::Payment => CreditFrom::Topup(paid_order(tx, owner, amount)?),
+                    Source::Payment => {
+                        paid_order(tx, order, owner, amount)?;
+                        CreditFrom::Topup(order)
+                    }
                 };
                 ledger::credit(tx, &Credit { user: owner, from, amount, actor: "test".to_owned() })
             })
@@ -775,6 +857,9 @@ impl Run {
             (None, Ok(posted)) => {
                 prop_assert!(posted.is_new);
                 self.model.credits.push((user, micros, from));
+                if from == Source::Payment {
+                    self.model.payments.push((user, order, micros));
+                }
                 prop_assert_eq!(posted.balance_after.get(), self.model.balance(user));
             }
             (_, Err(error)) => prop_assert!(false, "{error:?}"),
@@ -802,6 +887,48 @@ impl Run {
             Err(LedgerError::NotFree { free: said }) => {
                 prop_assert!(micros > free && said.get() == free);
                 reached("debit: not free");
+            }
+            Err(error) => prop_assert!(false, "{error:?}"),
+        }
+        Ok(())
+    }
+
+    /// A payment goes back, whole or in part, as far as it is free.
+    async fn take_back(&mut self, which: usize, percent: i64) -> Checked {
+        let open: Vec<usize> = (0..self.model.payments.len()).filter(|at| self.model.payments[*at].2 > 0).collect();
+        if open.is_empty() {
+            return Ok(());
+        }
+        let at = open[which % open.len()];
+        let (user, order, left) = self.model.payments[at];
+        let micros = (left / 100 * percent).max(1);
+        let micros = if percent == 100 { left } else { micros };
+        let (owner, amount, free) = (customer_id(user), Micros::new(micros), self.model.free(user));
+        let posted = self
+            .db
+            .store
+            .write(move |tx| {
+                let why = DebitFor::Reversal(order);
+                let posted = ledger::debit(tx, &Debit { user: owner, why, amount, actor: "test".to_owned() })?;
+                let sql = "UPDATE orders SET state = 'reversed', taken_back = taken_back + ?2 WHERE id = ?1";
+                tx.execute(sql, (order, amount))?;
+                Ok::<_, LedgerError>(posted)
+            })
+            .await;
+        match posted {
+            Ok(posted) => {
+                prop_assert!(micros <= free && posted.is_new);
+                self.model.credits.push((user, -micros, Source::Payment));
+                self.model.payments[at].2 -= micros;
+                prop_assert_eq!(posted.balance_after.get(), self.model.balance(user));
+                reached("payment taken back");
+                if !self.model.has_paid(user) && self.model.balance(user) > 0 {
+                    reached("payment taken back: only the gift is left");
+                }
+            }
+            Err(LedgerError::NotFree { free: said }) => {
+                prop_assert!(micros > free && said.get() == free);
+                reached("payment taken back: not free");
             }
             Err(error) => prop_assert!(false, "{error:?}"),
         }
@@ -908,15 +1035,14 @@ fn seen(money: &KeyMoney) -> Seen {
     }
 }
 
-fn paid_order(tx: &Tx, user: UserId, amount: Micros) -> Result<OrderId, StoreError> {
-    let order = OrderId::new(tx.now());
+fn paid_order(tx: &Tx, order: OrderId, user: UserId, amount: Micros) -> Result<(), StoreError> {
     tx.execute(
         "INSERT INTO orders (id, user_id, method, provider, provider_mode, rupiah, state, credited, created_at, updated_at,
                              expires_at)
          VALUES (?1, ?2, 'bank', 'tripay', 'sandbox', 50000, 'credited', ?3, 0, 0, 0)",
         (order, user, amount),
     )?;
-    Ok(order)
+    Ok(())
 }
 
 /// So many random runs of so many steps each. Returns what they never reached.

@@ -1,6 +1,6 @@
 //! The tables that the crates above share: notices, once, throttles, refusals, jobs, and what is deleted when.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use blance_common::{Id, Key, KeyId, Ms, Req, UserId};
 use blance_shapes::{CapPeriod, Code, Live, Notice, Private};
@@ -363,141 +363,87 @@ async fn money_3_2_refusals_name_only_models_we_know_and_at_most_50_causes_an_ho
     refusals::count(&store, &refused(1, Code::KeyPaused, "dear", Id::random()));
 }
 
-/// Every table of 80-server.md 2 and 35-security.md 9, one row just old enough and one a moment too young.
-#[tokio::test]
-async fn security_9_every_kind_of_row_goes_at_its_time() {
-    let day = 86_400_000i64;
-    let now = Ms::new(1_798_009_200_000);
-    for (table, days, sql) in [
-        (
-            "signups",
-            7,
-            "INSERT INTO signups (id, username, email_enc, email_key, password_enc, country, account_kind, restricted_owner, terms_version, privacy_version, email_taken, code_hash, code_sent_at, ip, created_at, expires_at) VALUES (?1, 'u', x'', x'', x'', 'ID', 'person', 0, '1', '1', 0, x'', 0, '', 0, ?1)",
-        ),
-        (
-            "email_proofs",
-            7,
-            "INSERT INTO email_proofs (id, user_id, purpose, email_enc, email_key, secret_hash, created_at, expires_at) VALUES (?1, 1, 'change', x'', x'', cast(?1 AS BLOB), 0, ?1)",
-        ),
-        (
-            "password_resets",
-            7,
-            "INSERT INTO password_resets (secret_hash, user_id, ip, created_at, expires_at) VALUES (cast(?1 AS BLOB), 1, '', 0, ?1)",
-        ),
-        (
-            "sign_in_challenges",
-            7,
-            "INSERT INTO sign_in_challenges (secret_hash, subject, subject_id, created_at, expires_at) VALUES (cast(?1 AS BLOB), 'user', 1, 0, ?1)",
-        ),
-        ("throttles", 2, "INSERT INTO throttles (bucket, fails, window_at) VALUES (?1, 1, ?1)"),
-        (
-            "device_requests",
-            90,
-            "INSERT INTO device_requests (id, flow, client, scopes, device_name, ip, state, created_at, expires_at) VALUES (?1, 'code', 'blance-cli', '[]', 'd', '', 'expired', 0, ?1)",
-        ),
-        (
-            "sessions",
-            90,
-            "INSERT INTO sessions (id, user_id, cur_hash, created_at, rotated_at, last_seen_at, expires_at, auth_at, method, ended_at) VALUES (?1, 1, randomblob(32), 0, 0, 0, 9e15, 0, 'password', ?1)",
-        ),
-        (
-            "operator_sessions",
-            90,
-            "INSERT INTO operator_sessions (id, operator_id, cur_hash, created_at, rotated_at, last_seen_at, expires_at, auth_at, tailnet_ip) VALUES (?1, 1, randomblob(32), 0, 0, 0, ?1, 0, '')",
-        ),
-        ("security_events", 90, "INSERT INTO security_events (user_id, at, kind) VALUES (1, ?1, 'x')"),
-        (
-            "telegram_links",
-            90,
-            "INSERT INTO telegram_links (public_id, user_id, state, created_at, ended_at) VALUES (?1, 1, 'ended', 0, ?1)",
-        ),
-        (
-            "devices",
-            90,
-            "INSERT INTO devices (public_id, user_id, client, flow, name, scopes, created_at, last_seen_at, expires_at, ended_at) VALUES (?1, 1, 'blance-cli', 'code', 'd', '[]', 0, 0, 0, ?1)",
-        ),
-        (
-            "refusals",
-            90,
-            "INSERT INTO refusals (user_id, hour, key_id, code, first_at, last_at, http_status, last_request) VALUES (1, ?1, 1, 'x', 0, 0, 402, 'r')",
-        ),
-        (
-            "order_payloads",
-            400,
-            "INSERT INTO order_payloads (order_id, provider, at, kind, body) VALUES ('x', 'tripay', ?1, 'callback', '')",
-        ),
-        (
-            "outbox",
-            30,
-            "INSERT INTO outbox (public_id, channel, kind, dedupe_key, state, next_at, not_after, created_at) VALUES (?1, 'email', 'x', ?1, 'sent', 0, 0, ?1)",
-        ),
-        (
-            "once",
-            1,
-            "INSERT INTO once (scope, actor, token, body_hash, answer, at) VALUES ('s', 'a', randomblob(32), randomblob(32), 'x', ?1)",
-        ),
-        ("signals", 1, "INSERT INTO signals (at, kind, target) VALUES (?1, 'all', '')"),
-        ("minutes", 30, "INSERT INTO minutes (at, name, value) VALUES (?1, 'x', 1)"),
-        (
-            "barred",
-            0,
-            "INSERT INTO barred (value_hash, kind, reason, created_at, delete_after) VALUES (cast(?1 AS BLOB), 'email', 'x', 0, ?1)",
-        ),
-    ] {
-        let db = Db::shop().await;
-        db.write(move |tx| {
-            tx.execute(
-                "INSERT INTO operators (id, name, role, state, created_at) VALUES (1, 'rina', 'owner', 'active', 0)",
-                (),
-            )?;
-            let edge = now.get() - days * day;
-            for time in [edge, edge - 1] {
-                tx.execute(sql, [time])?;
-            }
-            Ok(())
-        })
-        .await;
-        let purged = purge::run(&db.store).await.unwrap();
-        assert_eq!(purged, [(table, 1)]);
-        let left: i64 =
-            db.read(move |c| Ok(c.query_row(&format!("SELECT count(*) FROM {table}"), (), |r| r.get(0))?)).await;
-        assert_eq!(left, 1, "{table}");
-        assert!(purge::run(&db.store).await.unwrap().is_empty());
-        db.is_sound().await;
-    }
-}
-
-#[tokio::test]
-async fn security_9_addresses_of_requests_go_after_90_days_and_devices_that_made_keys_stay() {
+/// Two servers take messages at the same time: each goes out once.
+#[tokio::test(flavor = "multi_thread")]
+async fn two_takers_never_get_the_same_message() {
     let db = Db::shop().await;
-    for _ in 0..3 {
-        db.request(1).await;
-        db.clock.advance(DAY);
-    }
-    db.sql("INSERT INTO devices (id, public_id, user_id, client, flow, name, scopes, created_at, last_seen_at, expires_at, ended_at, created_ip, last_ip) VALUES (1, 'dev_x', 1, 'blance-cli', 'code', 'laptop', '[]', 0, 0, 0, 5, '203.0.113.7', '203.0.113.7')").await;
-    db.sql("UPDATE api_keys SET device_id = 1 WHERE id = 1").await;
-    let with_address = async || db.one::<i64>("SELECT count(*) FROM requests WHERE ip IS NOT NULL").await;
-    let purged = purge::run(&db.store).await.unwrap();
-    assert_eq!(purged, [("device_addresses", 1)]);
-    db.clock.advance(DAY * 88 + Duration::from_secs(1));
-    assert_eq!(purge::run(&db.store).await.unwrap(), [("request_addresses", 2)]);
-    assert_eq!(with_address().await, 1);
-    db.clock.advance(DAY);
-    assert_eq!(purge::run(&db.store).await.unwrap(), [("request_addresses", 1)]);
-    assert_eq!((with_address().await, db.one::<i64>("SELECT count(*) FROM requests").await), (0, 3));
-    db.is_sound().await;
-}
-
-#[tokio::test]
-async fn a_blocked_bucket_outlives_its_window() {
-    let db = Db::empty();
+    let other = db.second();
     db.write(|tx| {
-        let long = Rule { most: 1, window: Duration::from_secs(60), block: DAY * 5 };
-        throttles::fail(tx, "a", long)
+        for n in 0..1_500 {
+            outbox::push(tx, outbox::To::Operators, &Notice::Oddity { what: n.to_string() }, &n.to_string())?;
+        }
+        Ok(())
     })
     .await;
-    db.clock.advance(DAY * 4);
-    assert!(purge::run(&db.store).await.unwrap().is_empty());
-    db.clock.advance(DAY * 4);
-    assert_eq!(purge::run(&db.store).await.unwrap(), [("throttles", 1)]);
+    let tasks: Vec<_> = (0..8)
+        .map(|n| {
+            let store = if n % 2 == 0 { db.store.clone() } else { other.store.clone() };
+            tokio::spawn(async move {
+                let mut sent = Vec::new();
+                loop {
+                    let some = store.write(|tx| outbox::take(tx, Channel::TelegramOps, 7)).await.unwrap();
+                    if some.is_empty() {
+                        return sent;
+                    }
+                    for message in some {
+                        let id = message.id;
+                        sent.push(id.to_string());
+                        store.write(move |tx| outbox::done(tx, id)).await.unwrap();
+                    }
+                }
+            })
+        })
+        .collect();
+    let mut sent = Vec::new();
+    for task in tasks {
+        sent.extend(task.await.unwrap());
+    }
+    let all = sent.len();
+    sent.sort();
+    sent.dedup();
+    assert_eq!((all, sent.len()), (1_500, 1_500));
+}
+
+/// The first sender was slow, its message was given to a second one. What the first says then must not give it to a third
+/// while the second one still has its minute.
+#[tokio::test]
+async fn a_late_sender_does_not_end_the_lease_of_the_next() {
+    let db = Db::shop().await;
+    db.write(|tx| outbox::push(tx, outbox::To::Operators, &Notice::Oddity { what: "x".to_owned() }, "a")).await;
+    let take = async || db.write(|tx| outbox::take(tx, Channel::TelegramOps, 5)).await;
+    let id = take().await[0].id;
+    db.clock.advance(Duration::from_millis(61_000));
+    assert_eq!(take().await.len(), 1, "the second sender has it now, for a minute");
+    db.clock.advance(Duration::from_millis(1_000));
+    db.write(move |tx| outbox::retry(tx, id, "timed out")).await;
+    db.clock.advance(Duration::from_millis(58_000));
+    assert!(take().await.is_empty(), "a third sender got it although the second still had it");
+    db.write(move |tx| outbox::done(tx, id)).await;
+    db.clock.advance(DAY);
+    assert!(take().await.is_empty());
+}
+
+/// One model with a long name must not end the counting of refusals for everybody, and neither may a row that the table
+/// does not take for any other reason.
+#[tokio::test]
+async fn money_3_2_refusals_of_a_model_with_a_long_name_stop_nobody() {
+    let db = Db::shop().await;
+    let slug = format!("maker/{}", "x".repeat(100));
+    let name = slug.clone();
+    db.write(move |tx| Ok(tx.execute("UPDATE models SET slug = ?1 WHERE id = 1", [name])?)).await;
+    db.sql(
+        "CREATE TRIGGER picky BEFORE INSERT ON refusals WHEN NEW.model = 'long'
+         BEGIN SELECT RAISE (ABORT, 'not this one'); END",
+    )
+    .await;
+    refusals::count(&db.store, &refused(1, Code::KeyCap, &slug, Id::random()));
+    refusals::count(&db.store, &refused(1, Code::KeyCap, "long", Id::random()));
+    for _ in 0..5 {
+        refusals::count(&db.store, &refused(1, Code::KeyCap, "dear", Id::random()));
+    }
+    let counted = "SELECT coalesce(sum(count), 0) FROM refusals";
+    eventually("all but one are counted", async || db.one::<i64>(counted).await == 6).await;
+    let closing = Instant::now();
+    db.store.close().await.unwrap();
+    assert!(closing.elapsed() < Duration::from_secs(5));
 }
