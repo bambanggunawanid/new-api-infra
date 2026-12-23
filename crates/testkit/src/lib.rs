@@ -21,7 +21,9 @@
 )]
 
 mod breach;
+#[cfg(feature = "browser")]
 mod browser;
+mod db;
 mod json;
 #[allow(clippy::result_large_err, reason = "an error is made once per request of a test")]
 mod model;
@@ -35,7 +37,9 @@ mod wait;
 
 pub use blance_common::TestClock;
 pub use breach::MockBreachList;
+#[cfg(feature = "browser")]
 pub use browser::{Browser, Look, Page, Problem, chromium};
+pub use db::{Buyer, NewCustomer, NewModel, NewOrder, NewProvider, Staff, TestDb, TestKey, TestModel, TestProvider};
 pub use json::{as_set, assert_json, assert_json_includes, json_differences};
 pub use model::{
     Answer, ApiError, Ask, Block, Endpoint, Flavour, Iteration, MockModel, MockModelBuilder, OWNER_HEADERS, Stop,

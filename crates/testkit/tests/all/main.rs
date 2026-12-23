@@ -2,7 +2,9 @@
 
 #![allow(clippy::unwrap_used, reason = "helper functions of tests are not seen as tests")]
 
+#[cfg(feature = "browser")]
 mod browser;
+mod db;
 mod helpers;
 mod model_answers;
 mod model_checks;

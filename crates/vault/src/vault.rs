@@ -223,13 +223,23 @@ impl Vault {
     pub fn chain(&self, previous: &[u8], entry: &[u8]) -> Result<[u8; 32], VaultError> {
         let ring = self.ring(Purpose::Audit)?;
         let key = ring.keys.get(&ring.active).ok_or(VaultError::UnknownKey(ring.active))?;
-        let length = u64::try_from(previous.len()).unwrap_or(u64::MAX).to_be_bytes();
-        Ok(hmac(&derive(key, b"core/v1/audit", "chain"), &[&length, previous, entry].concat()))
+        Ok(link(key, previous, entry))
+    }
+
+    /// Whether a stored link is right. Links from before a renewal of the audit key were made with an older key.
+    pub fn is_chained(&self, previous: &[u8], entry: &[u8], stored: &[u8]) -> bool {
+        self.ring(Purpose::Audit)
+            .is_ok_and(|ring| ring.keys.values().any(|key| same(&link(key, previous, entry), stored)))
     }
 
     fn ring(&self, purpose: Purpose) -> Result<&Ring, VaultError> {
         self.rings.get(&purpose).ok_or(VaultError::NoActiveKey(purpose.as_str()))
     }
+}
+
+fn link(key: &Key, previous: &[u8], entry: &[u8]) -> [u8; 32] {
+    let length = u64::try_from(previous.len()).unwrap_or(u64::MAX).to_be_bytes();
+    hmac(&derive(key, b"core/v1/audit", "chain"), &[&length, previous, entry].concat())
 }
 
 /// Compares two secrets without telling by the time taken where they differ.
@@ -379,6 +389,8 @@ mod tests {
         let second = vault.chain(&first, b"two").unwrap();
         assert_ne!(vault.chain(&first, b"twO").unwrap(), second);
         assert_ne!(vault.chain(b"", b"two").unwrap(), second);
+        assert!(vault.is_chained(&first, b"two", &second));
+        assert!(!vault.is_chained(&first, b"twO", &second) && !vault.is_chained(b"", b"two", &second));
         // Where one part ends and the next begins is part of the hash.
         assert_ne!(vault.chain(b"ab", b"c").unwrap(), vault.chain(b"a", b"bc").unwrap());
     }

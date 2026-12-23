@@ -419,14 +419,17 @@ dependencies = [
  "blance-money",
  "blance-shapes",
  "blance-store",
+ "blance-testkit",
  "blance-ui",
  "blance-vault",
  "crc32fast",
  "http",
  "proptest",
+ "rusqlite",
  "serde",
  "serde_json",
  "thiserror",
+ "tokio",
 ]
 
 [[package]]
@@ -710,6 +713,7 @@ dependencies = [
  "rand 0.10.5",
  "rcgen",
  "reqwest",
+ "rusqlite",
  "rustls",
  "serde",
  "serde_json",
