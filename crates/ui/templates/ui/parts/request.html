@@ -20,6 +20,9 @@
 </a>
 {% endmacro %}
 
+{# The id of the row of a refused group. Its newest request changes, and the row stays the same. #}
+{% macro group_id(r) %}ref-{{ r.key_id or "many" }}-{{ r.code }}-{{ r.model }}-{{ r.first_at|iso }}{% endmacro %}
+
 {# Refused before it began: one row per key, cause and hour. #}
 {% macro refused(r, href="", open=false, dated=false, only_model=false) %}
 <a class="request-row{{ " is-plain" if only_model }}" href="{{ href or "/app/requests/" ~ r.id }}"{% if open %} aria-current="true"{% endif %} data-row>
@@ -27,24 +30,27 @@
 {% if not only_model %}
   {{ tile(r.tile, 28) }}
 {% endif %}
-  <span class="request-name">{% if not only_model %}<b title="{{ r.key_name }}">{{ r.key_name }}</b>{% endif %}<code>{{ r.model }}</code></span>
-  <span class="request-why"><span class="state is-stop">{{ show.shape("stopped") }}Refused{% if r.times > 1 %} {{ r.times|count }} times{% endif %}: {{ show.cause(r.code, r.left_idr_micro)|lower_first }}</span></span>
+  <span class="request-name">{% if not only_model %}<b title="{{ r.key_name or "Several keys" }}">{{ r.key_name or "Several keys" }}</b>{% endif %}<code>{{ r.model or "no known model" }}</code></span>
+  <span class="request-why"><span class="state is-stop">{{ show.shape("stopped") }}Refused{% if r.times > 1 %} {{ r.times|count }} times{% endif %}: {{ show.cause(r.code, r.left_idr_micro or 0)|lower_first }}</span></span>
   <span class="request-cost is-none">{{ 0|idr }}</span>
 </a>
 {% endmacro %}
 
-{# While it runs. The strip is the hold: gold in one frame, filling with the pattern of the key. `largest` is the largest hold
+{# While it runs. The strip is the hold: gold in one frame, filling with the pattern of the key. so_far_idr_micro is none until the first
+   progress is known, and `waits` says that there was no first token yet. `largest` is the largest hold
    of the list, so that strips can be compared. #}
 {% macro running(r, largest) %}
 <li class="running-row" id="run-{{ r.id }}" data-into="running">
   {{ tile(r.tile, 40) }}
   <span class="request-name"><b title="{{ r.key_name }}">{{ r.key_name }}</b><code>{{ r.model }}</code></span>
-{% if r.so_far_idr_micro is none %}
+{% if r.so_far_idr_micro is not none %}
+  <span class="running-does"><b>Writing</b> {{ r.output_tokens|count }} tokens so far</span>
+{% elif r.waits %}
   <span class="running-does"><b>Waiting</b> for the first token</span>
 {% else %}
-  <span class="running-does"><b>Writing</b> {{ r.output_tokens|count }} tokens so far</span>
+  <span class="running-does"><b>Running</b> since {{ r.at|clock }}</span>
 {% endif %}
-  <span class="running-money"><b>{{ r.held_idr_micro|rupiah }} held</b><span>{{ r.so_far_idr_micro|rupiah ~ " used" if r.so_far_idr_micro is not none else "nothing used yet" }}</span></span>
+  <span class="running-money"><b>{{ r.held_idr_micro|rupiah }} held</b><span>{{ r.so_far_idr_micro|rupiah ~ " used" if r.so_far_idr_micro is not none else ("nothing used yet" if r.waits else "at the most") }}</span></span>
   <span class="running-strip">{{ request_strip(r.tile, r.held_idr_micro, r.so_far_idr_micro or 0, largest=largest).svg }}</span>
 </li>
 {% endmacro %}
@@ -54,7 +60,7 @@
 <li class="running-row is-settled" id="run-{{ r.id }}" data-gone-after="2600">
   {{ tile(r.tile, 40) }}
   <span class="request-name"><b title="{{ r.key_name }}">{{ r.key_name }}</b><code>{{ r.model }}</code></span>
-  <span class="running-does"><b>Finished</b> {{ r.output_tokens|count }} tokens in {{ r.total_ms|duration }}</span>
+  <span class="running-does">{% if r.state == "ok" %}<b>Finished</b> {{ r.output_tokens|count }} tokens in {{ r.total_ms|duration }}{% else %}{{ show.request_end(r) }}{% endif %}</span>
   <span class="running-money"><b>{{ r.cost_idr_micro|rupiah }}</b><span>{{ (r.held_idr_micro - r.cost_idr_micro)|rupiah }} returned</span></span>
   <span class="running-strip">{{ request_strip(r.tile, r.held_idr_micro, r.cost_idr_micro, settled=true, largest=largest).svg }}</span>
 </li>

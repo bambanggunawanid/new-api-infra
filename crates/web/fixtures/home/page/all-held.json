@@ -3,7 +3,8 @@
   "is": "reserved",
   "running": 3,
   "last_answer_at": "2026-12-23T16:54:20+07:00",
-  "since": null
+  "since": null,
+  "says": null
  },
  "keys_by_id": {
   "key_auFbMojDSB93mdbr": {
@@ -54,7 +55,8 @@
    "first_token_ms": 400,
    "total_ms": null,
    "estimated": false,
-   "so_far_idr_micro": "Rp 184,60"
+   "so_far_idr_micro": "Rp 184,60",
+   "waits": false
   },
   {
    "id": "req_sItpxqx64wkpBa8r",
@@ -76,7 +78,8 @@
    "first_token_ms": 400,
    "total_ms": null,
    "estimated": false,
-   "so_far_idr_micro": "Rp 70,81"
+   "so_far_idr_micro": "Rp 70,81",
+   "waits": false
   },
   {
    "id": "req_ilns2C16nQS4yLFI",
@@ -98,7 +101,8 @@
    "first_token_ms": null,
    "total_ms": null,
    "estimated": false,
-   "so_far_idr_micro": null
+   "so_far_idr_micro": null,
+   "waits": true
   }
  ],
  "running_more": null,

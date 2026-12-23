@@ -35,7 +35,7 @@
 {% endfor %}
     </ul>
   </div>
-  <p class="unit new-unit">One tile is <span class="wide-only">{{ 5000|idr }}</span><span class="phone-only">{{ 10000|idr }}</span>. Counted with {{ answer.model }}: {{ answer.tokens_in|count }} tokens in and {{ answer.tokens_out|count }} out cost {{ answer.cost_idr_micro|rupiah }}. <a href="/app/build/prices">All prices</a></p>
+  <p class="unit new-unit">One tile is <span class="wide-only">{{ 5000|idr }}</span><span class="phone-only">{{ 10000|idr }}</span>. {% if answer %}Counted with {{ answer.model }}: {{ answer.tokens_in|count }} tokens in and {{ answer.tokens_out|count }} out cost {{ answer.cost_idr_micro|rupiah }}. {% endif %}<a href="/app/build/prices">All prices</a></p>
 {% else %}
   <div class="new-bed wide-only">{{ bare_floor(40, 6) }}</div>
   <div class="new-bed phone-only">{{ bare_floor(14, 4) }}</div>

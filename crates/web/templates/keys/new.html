@@ -10,6 +10,9 @@
   <div class="form">
     <div><a class="back" href="/app/keys">Keys</a><h1>New key</h1></div>
     {{ form.hidden() }}
+{% if problem %}
+    {{ part.notice(problem, "stopped") }}
+{% endif %}
     {{ form.field("name", "Name", fields.name, hint="What it is for, for example my-app or staging.", maxlength=50, focus=true) }}
     <fieldset class="field">
       <legend>Cap</legend>
@@ -24,27 +27,17 @@
     <details class="more"{% if more_open %} open{% endif %}>
       <summary><span class="link">Models, addresses, end date</span></summary>
       <div class="form">
-        <fieldset class="field"><legend>Models</legend>
-          <label class="check"><input type="radio" name="models_are" value="all"{% if not fields.models.value %} checked{% endif %}><span>All models, also those that come later</span></label>
-          <label class="check"><input type="radio" name="models_are" value="some"{% if fields.models.value %} checked{% endif %}><span>Only these</span></label>
-          <div class="model-list">
-{% for m in models %}
-            <label class="check"><input type="checkbox" name="models" value="{{ m }}"{% if m in fields.models.value %} checked{% endif %}><code>{{ m }}</code></label>
-{% endfor %}
-          </div>
-          {{ form.error_line("models", fields.models.error) }}
-        </fieldset>
-        <div class="field"><label for="addresses">IP addresses</label><textarea class="input mono" id="addresses" name="addresses" rows="3" spellcheck="false"{% if fields.addresses.error %} aria-invalid="true" aria-describedby="addresses-error"{% endif %}>{{ fields.addresses.value }}</textarea>{{ form.error_line("addresses", fields.addresses.error) }}<p class="hint">One address or range in a line. Empty: any address.</p></div>
-        {{ form.field("expires", "Works until", fields.expires, type="date", required=false, hint="To the end of that day. Empty: no end date.") }}
+{% include "web/keys/limits.html" %}
       </div>
     </details>
+    {{ form.proof(proof) }}
     <p class="actions"><button class="button">Create key</button><a href="/app/keys">Cancel</a></p>
   </div>
   <aside class="new-picture" aria-label="What it will look like">
     {{ tile(next_tile, 240) }}
     <p class="lead">It gets this tile. You will see it on Home, in every list, in the command line and in the app.</p>
 {% for o in presets %}
-    <figure class="for-{{ loop.index }}">{{ gold(o.value * 1000000, 2500000000, 5) }}<figcaption>May spend <b>{{ o.value|idr }}</b>. One tile is {{ 2500|idr }}.</figcaption></figure>
+    <figure class="for-{{ loop.index }}">{{ gold(o.value * 1000000, picture_unit * 1000000, 5) }}<figcaption>It may spend <b>{{ o.value|idr }}</b>, then it stops. One tile is {{ picture_unit|idr }}.</figcaption></figure>
 {% endfor %}
   </aside>
 </form>

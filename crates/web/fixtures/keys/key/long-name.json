@@ -19,44 +19,52 @@
   "expires_at": null,
   "last_used_at": "2026-12-23T16:54:28+07:00",
   "created_at": "2026-12-04T10:12:00+07:00",
-  "version": 3
+  "version": 3,
+  "stopped_at": null,
+  "refused": 0,
+  "running": 2,
+  "pace_idr_micro": "Rp 32.278.571",
+  "reaches_on": "2027-01-04",
+  "made_by": null
  },
  "raise": null,
- "stopped_at": null,
- "refused": 0,
- "running": 2,
- "pace_idr_micro": "Rp 32.278.571",
- "reaches_on": "2027-01-04",
  "secret": null,
  "created": false,
  "days": [
   {
    "date": "2026-12-17T00:00:00+07:00",
-   "amount_idr_micro": "Rp 41.200.000"
+   "amount_idr_micro": "Rp 41.200.000",
+   "day": "2026-12-17"
   },
   {
    "date": "2026-12-18T00:00:00+07:00",
-   "amount_idr_micro": "Rp 39.800.000"
+   "amount_idr_micro": "Rp 39.800.000",
+   "day": "2026-12-18"
   },
   {
    "date": "2026-12-19T00:00:00+07:00",
-   "amount_idr_micro": "Rp 12.400.000"
+   "amount_idr_micro": "Rp 12.400.000",
+   "day": "2026-12-19"
   },
   {
    "date": "2026-12-20T00:00:00+07:00",
-   "amount_idr_micro": "Rp 9.900.000"
+   "amount_idr_micro": "Rp 9.900.000",
+   "day": "2026-12-20"
   },
   {
    "date": "2026-12-21T00:00:00+07:00",
-   "amount_idr_micro": "Rp 44.700.000"
+   "amount_idr_micro": "Rp 44.700.000",
+   "day": "2026-12-21"
   },
   {
    "date": "2026-12-22T00:00:00+07:00",
-   "amount_idr_micro": "Rp 46.100.000"
+   "amount_idr_micro": "Rp 46.100.000",
+   "day": "2026-12-22"
   },
   {
    "date": "2026-12-23T00:00:00+07:00",
-   "amount_idr_micro": "Rp 31.850.000"
+   "amount_idr_micro": "Rp 31.850.000",
+   "day": "2026-12-23"
   }
  ],
  "spent_idr_micro": "Rp 225.950.000",
@@ -90,7 +98,6 @@
    "amount_idr_micro": "Rp 225.950.000"
   }
  ],
- "models_unit": "Rp 10.000.000",
  "failures": [],
  "page": {
   "title": "customer-support-assistant-production-jakarta-west",

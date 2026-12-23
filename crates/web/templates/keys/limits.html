@@ -1,0 +1,14 @@
+{# What a key may do: models, addresses, end date. A new key and a changed one ask with the same fields. The caller has imported
+   "ui/parts/form.html" as form. fields: {models_are, models, addresses, expires}; models: the ids to choose from. #}
+        <fieldset class="field" id="models"><legend>Models</legend>
+          <label class="check"><input type="radio" name="models_are" value="all"{% if fields.models_are != "some" %} checked{% endif %}><span>All models, also those that come later</span></label>
+          <label class="check"><input type="radio" name="models_are" value="some"{% if fields.models_are == "some" %} checked{% endif %}><span>Only these</span></label>
+          <div class="model-list">
+{% for m in models %}
+            <label class="check"><input type="checkbox" name="models" value="{{ m }}"{% if m in fields.models.value %} checked{% endif %}><code>{{ m }}</code></label>
+{% endfor %}
+          </div>
+          {{ form.error_line("models", fields.models.error) }}
+        </fieldset>
+        <div class="field"><label for="addresses">IP addresses</label><textarea class="input mono" id="addresses" name="addresses" rows="3" spellcheck="false"{% if fields.addresses.error %} aria-invalid="true" aria-describedby="addresses-error"{% endif %}>{{ fields.addresses.value }}</textarea>{{ form.error_line("addresses", fields.addresses.error) }}<p class="hint">One address or range in a line. Empty: any address.</p></div>
+        {{ form.field("expires", "Works until", fields.expires, type="date", required=false, hint="To the end of that day. Empty: no end date.") }}

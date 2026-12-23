@@ -12,6 +12,7 @@ use blance_ui::{Assets, Engine, RenderError, Site, Source, ThemeChoice};
 
 use super::limits::Limits;
 use crate::TEMPLATES;
+use crate::live::Seats;
 
 /// Settings of the customer's pages.
 #[derive(Clone, Debug)]
@@ -53,6 +54,7 @@ pub struct Web {
     assets: Arc<Assets>,
     engine: Mutex<Option<(Site, Arc<Engine>)>>,
     pub(super) limits: Limits,
+    pub(crate) live: Seats,
     /// Customers of whom we know everything the console asks for. That never changes back.
     complete: Mutex<HashSet<UserId>>,
 }
@@ -72,6 +74,7 @@ impl Web {
             assets,
             engine: Mutex::default(),
             limits: Limits::default(),
+            live: Seats::default(),
             complete: Mutex::default(),
         })
     }

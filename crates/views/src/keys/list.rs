@@ -86,6 +86,13 @@ pub struct Keys {
     pub held_idr_micro: Micros,
 }
 
+/// The tiles that the keys of a customer have: the next new key gets another one.
+pub fn tiles_in_use(c: &Conn, who: &Customer) -> Result<Vec<u32>, StoreError> {
+    let sql = "SELECT tile FROM api_keys WHERE user_id = ?1 AND state <> 'deleted'";
+    let mut statement = c.prepare_cached(sql)?;
+    Ok(statement.query_map([who.user], |r| r.get(0))?.collect::<Result<_, _>>()?)
+}
+
 /// A page of the list of keys. A page past the end is the last one (PAR-073).
 pub fn keys(c: &Conn, who: &Customer, filter: &KeyFilter) -> Result<Keys, StoreError> {
     let mut rows = load(c, who.user, &who.zone)?;

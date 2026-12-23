@@ -47,10 +47,10 @@
 {% if broken.finished is defined %}
     {{ part.broken("The finished requests", broken.finished, "/app") }}
 {% elif finished %}
-{% set longest = finished|selectattr("total_ms")|map(attribute="total_ms")|max %}
+{% set longest = finished|selectattr("total_ms")|map(attribute="total_ms")|max|default(1) %}
     <ul class="slabs" id="finished" data-keep="8">
 {% for r in finished %}
-      <li id="req-{{ r.id }}" data-into="finished">{{ requests.refused(r) if r.code is defined else requests.row(r, longest) }}</li>
+      <li id="{% if r.code is defined %}{{ requests.group_id(r) }}{% else %}req-{{ r.id }}{% endif %}">{{ requests.refused(r) if r.code is defined else requests.row(r, longest) }}</li>
 {% endfor %}
     </ul>
 {% else %}

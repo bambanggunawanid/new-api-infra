@@ -2,13 +2,15 @@
 
 use std::collections::BTreeMap;
 use std::fmt::Display;
+use std::sync::Arc;
 
 use axum::http::{HeaderName, HeaderValue, StatusCode};
 use axum::response::IntoResponse as _;
 use blance_accounts::{Theme, Visit};
-use blance_common::random_base62;
+use blance_common::{Ms, random_base62};
 use blance_pay::Visitor;
-use blance_ui::{Banner, Buy, Money, Page, Person, Section, SpentBy, ThemeChoice, headers};
+use blance_store::StoreError;
+use blance_ui::{Banner, Buy, Engine, Money, Page, Person, RenderError, Section, SpentBy, ThemeChoice, headers};
 use serde::Serialize;
 
 use super::answer::Answer;
@@ -97,6 +99,11 @@ impl Shell {
         }
     }
 
+    /// Another title, for a page whose name is known only after reading.
+    pub fn title(self, title: &str) -> Self {
+        Self { title: title.to_owned(), ..self }
+    }
+
     /// The entry of the navigation that is marked.
     pub fn section(self, section: Section) -> Self {
         Self { section, ..self }
@@ -142,42 +149,65 @@ impl Shell {
         self.status(StatusCode::UNPROCESSABLE_ENTITY).show(template, data).await
     }
 
-    /// A part of a page for a live message.
-    pub async fn part(self, template: &str, data: impl Serialize + Send + Sync) -> Result<String, Answer> {
-        let page = self.page().await;
-        Ok(self.front.web().engine()?.fragment(template, &page, data)?)
+    /// What the page is about. When it cannot be read one sentence stands in its place and the frame stays (PAR-012):
+    /// `let (shell, home) = shell.need("Your account", read).await?`. What does not exist is 404.
+    pub async fn need<T: Send>(self, what: &'static str, read: Result<T, StoreError>) -> Result<(Self, T), Answer> {
+        let error = match read {
+            Ok(value) => return Ok((self, value)),
+            Err(StoreError::NotFound(_)) => return Err(Answer::not_found()),
+            Err(error) => error,
+        };
+        let request_id = self.front.request_id().to_owned();
+        tracing::error!(%error, what, request_id, "a page could not be read");
+        let shown = Unread { what, request_id, again: self.front.address().to_owned() };
+        let status = match error {
+            StoreError::Busy | StoreError::Closed => StatusCode::SERVICE_UNAVAILABLE,
+            _ => StatusCode::INTERNAL_SERVER_ERROR,
+        };
+        Err(self.status(status).show("web/base/broken.html", shown).await)
+    }
+
+    /// Makes the parts of this page again for its live messages.
+    pub fn parts(&self) -> Result<Parts, Answer> {
+        Ok(Parts { engine: self.front.web().engine()?, page: self.bare() })
     }
 
     async fn page(&self) -> Page {
-        let web = self.front.web();
-        let mut page = Page {
-            title: self.title.clone(),
-            section: self.section,
-            theme: self.front.cookie("theme").and_then(ThemeChoice::parse).or_else(|| web.usual_theme()),
-            csrf: self.csrf.clone(),
-            once: random_base62(22),
-            now: web.store.now(),
-            zone: "Asia/Jakarta".to_owned(),
-            person: None,
-            money: None,
-            keys_stopped: 0,
-            buy: Buy::Online,
-            banner: None,
-            flash: self.front.take_message(),
-            live: self.live.clone(),
-            shortcuts: true,
-            ops_counts: Default::default(),
-        };
+        let mut page = self.bare();
+        page.flash = self.front.take_message();
         if let Some(visit) = &self.visit {
             self.frame(visit, &mut page).await;
         }
         page
     }
 
+    /// Everything that needs no question to anybody.
+    fn bare(&self) -> Page {
+        let web = self.front.web();
+        let zone = self.visit.as_ref().map_or("Asia/Jakarta", |visit| visit.customer.zone.name());
+        Page {
+            title: self.title.clone(),
+            section: self.section,
+            theme: self.front.cookie("theme").and_then(ThemeChoice::parse).or_else(|| web.usual_theme()),
+            csrf: self.csrf.clone(),
+            once: random_base62(22),
+            now: web.store.now(),
+            zone: zone.to_owned(),
+            person: None,
+            money: None,
+            keys_stopped: 0,
+            buy: Buy::Online,
+            banner: None,
+            flash: None,
+            live: self.live.clone(),
+            shortcuts: true,
+            ops_counts: Default::default(),
+        }
+    }
+
     /// What stands on every page of a customer. When it cannot be read the page is still shown, without it.
     async fn frame(&self, visit: &Visit, page: &mut Page) {
         let (web, customer) = (self.front.web(), &visit.customer);
-        page.zone = customer.zone.name().to_owned();
         page.theme = self.theme_of(customer.theme);
         if self.is_step {
             let who = customer.clone();
@@ -222,6 +252,28 @@ impl Shell {
             self.front.set(&format!("theme={word}; Max-Age={age}; Path=/; Secure; HttpOnly; SameSite=Lax"));
         }
         choice
+    }
+}
+
+/// See [`Shell::need`].
+#[derive(Serialize)]
+struct Unread {
+    what: &'static str,
+    request_id: String,
+    again: String,
+}
+
+/// Parts of an open page, made again while something happens. It asks the database nothing.
+#[derive(Clone)]
+pub struct Parts {
+    engine: Arc<Engine>,
+    page: Page,
+}
+
+impl Parts {
+    /// Elements with ids that replace those on the page.
+    pub fn make(&self, now: Ms, template: &str, data: impl Serialize) -> Result<String, RenderError> {
+        self.engine.fragment(template, &Page { now, ..self.page.clone() }, data)
     }
 }
 

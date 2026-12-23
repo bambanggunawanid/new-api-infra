@@ -24,6 +24,8 @@ async fn every_page_of_the_designs() {
     receipts(&db, &sample).await;
     money(&db, &sample).await;
     build_and_find(&db, &sample).await;
+    colours(&db, &sample).await;
+    news(&db, &sample).await;
 }
 
 async fn home(db: &TestDb, sample: &Sample) {
@@ -268,4 +270,68 @@ async fn build_and_find(db: &TestDb, sample: &Sample) {
     let account = db.read(move |c| blance_views::account(c, &who)).await;
     assert_eq!((account.email.as_deref(), account.email_confirmed), (Some("rina@example.com"), true));
     assert_eq!((account.two_steps, account.sessions, account.has_password), (false, 0, false));
+}
+
+/// Bars and sums in the colours of the keys say the same as the sums without them.
+async fn colours(db: &TestDb, sample: &Sample) {
+    let who = sample.rina.customer.clone();
+    let filter = RequestFilter::default();
+    let (list, used, models) = db
+        .read(move |c| {
+            let list = blance_views::requests(c, &who, &filter, None, 25)?;
+            let used = blance_views::keys_used(c, &who, &filter, &list.bars, 4)?;
+            Ok((list, used, blance_views::models_used(c, &who, &filter)?))
+        })
+        .await;
+    let keys: Vec<_> = used.keys.iter().map(|key| (key.name.as_str(), key.tile)).collect();
+    assert_eq!(keys, [("production-backend", 0), ("batch-import", 1), ("staging", 2), ("mobile-app-test", 3)]);
+    assert_eq!(used.keys.iter().map(|key| key.requests).sum::<u64>(), list.totals.usage.requests + list.totals.refused);
+    assert_eq!(used.bars.len(), list.bars.len());
+    for (bar, by) in list.bars.iter().zip(&used.bars) {
+        assert_eq!((bar.requests, by.len()), (by.iter().sum(), 4), "{:?}", bar.at);
+    }
+    assert_eq!((models[0].name.as_str(), shown(models[0].amount_idr_micro)), ("claude-sonnet-5-6", "Rp 79.878".into()));
+    let mini = models.iter().find(|model| model.name == "gpt-5-mini").unwrap();
+    assert_eq!(mini.by.iter().map(|part| part.tile).collect::<Vec<_>>(), [1, 0, 3], "batch-import paid most");
+    for model in &models {
+        assert_eq!(model.requests, model.by.iter().map(|part| part.requests).sum::<u64>());
+        assert_eq!(model.amount_idr_micro, model.by.iter().map(|part| part.amount_idr_micro).sum());
+    }
+    assert_eq!(models.iter().map(|model| model.requests).sum::<u64>(), list.totals.usage.requests);
+}
+
+/// What a page that opens its live stream asks: has anything happened since it was made?
+async fn news(db: &TestDb, sample: &Sample) {
+    let (who, now) = (sample.rina.customer.clone(), db.store.now());
+    let changed = async |at| {
+        let who = who.clone();
+        db.read(move |c| blance_views::changed_since(c, &who, at)).await
+    };
+    assert!(changed(now).await, "a request began at this moment");
+    let later = blance_common::Ms::new(now.get() + 1);
+    assert!(!changed(later).await);
+    db.clock.advance(std::time::Duration::from_secs(60));
+    let (me, at) = (who.clone(), db.store.now());
+    let groups = db.read(move |c| blance_views::refused_since(c, &me, at)).await;
+    assert_eq!(groups, []);
+    let refused = blance_testkit::NewRefusals {
+        key: Some(sample.batch.row),
+        code: blance_shapes::Code::KeyCap,
+        model: "gpt-5-mini".to_owned(),
+        at: vec![at, at],
+        tokens: None,
+        limit: None,
+        needed: None,
+        left: None,
+    };
+    db.refusals(sample.rina.user, refused).await;
+    assert!(changed(later).await);
+    let me = who.clone();
+    let groups = db.read(move |c| blance_views::refused_since(c, &me, at)).await;
+    assert_eq!(
+        groups.iter().map(|group| (group.key_name.as_str(), group.times)).collect::<Vec<_>>(),
+        [("batch-import", 4)]
+    );
+    let status = db.read(move |c| blance_views::status(c, &who)).await;
+    assert_eq!((status.is, status.running), (StatusWord::Working, 3));
 }

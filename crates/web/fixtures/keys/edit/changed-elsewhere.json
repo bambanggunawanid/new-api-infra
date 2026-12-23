@@ -1,0 +1,120 @@
+{
+ "page": {
+  "title": "Change batch-import",
+  "section": "keys",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1
+ },
+ "key": {
+  "id": "key_auFbMojDSB93mdbr",
+  "name": "batch-import",
+  "kind": "normal",
+  "tile": 1,
+  "prefix": "sk-blc-hnJM",
+  "last4": "73DL",
+  "state": "at_cap",
+  "cap_idr_micro": "Rp 48.900",
+  "cap_period": "total",
+  "spent_idr_micro": "Rp 48.900",
+  "held_idr_micro": "Rp 0",
+  "left_idr_micro": "Rp 0",
+  "period_started_at": "2026-12-04T10:12:00+07:00",
+  "period_ends_at": null,
+  "models": null,
+  "addresses": null,
+  "expires_at": null,
+  "last_used_at": "2026-12-22T21:40:08+07:00",
+  "created_at": "2026-12-21T08:55:00+07:00",
+  "version": 3
+ },
+ "fields": {
+  "name": {
+   "value": "batch-import",
+   "error": null
+  },
+  "cap": {
+   "value": "40.000",
+   "error": "This key has already spent Rp 48.900. Enter a higher cap, or pause the key."
+  },
+  "own": {
+   "value": "",
+   "error": null,
+   "chosen": false
+  },
+  "models_are": "some",
+  "models": {
+   "value": [
+    "gpt-5-mini"
+   ],
+   "error": null
+  },
+  "addresses": {
+   "value": "203.0.113.7\n2001:db8::/32",
+   "error": null
+  },
+  "expires": {
+   "value": "2026-12-31",
+   "error": null
+  }
+ },
+ "period": "month",
+ "periods": [
+  {
+   "value": "total",
+   "name": "everything it ever spends"
+  },
+  {
+   "value": "month",
+   "name": "each month, from the 1st"
+  },
+  {
+   "value": "week",
+   "name": "each week, from Monday"
+  },
+  {
+   "value": "day",
+   "name": "each day"
+  }
+ ],
+ "models": [
+  "claude-haiku-5-5",
+  "claude-opus-5-6",
+  "claude-sonnet-5-6",
+  "deepseek-chat",
+  "gemini-2.5-flash",
+  "gpt-5-mini"
+ ],
+ "problem": "This key was changed somewhere else since you opened this page. Here is how it is now. Nothing of yours was saved.",
+ "proof": {
+  "with": "password",
+  "error": null
+ }
+}

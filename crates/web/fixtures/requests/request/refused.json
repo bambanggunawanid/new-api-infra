@@ -47,7 +47,9 @@
    "times": 2,
    "http_status": 402,
    "left_idr_micro": 0,
-   "needed_idr_micro": "Rp 17"
+   "needed_idr_micro": "Rp 17",
+   "tokens": 3140,
+   "limit": 1000
   },
   "key": {
    "id": "key_auFbMojDSB93mdbr",
@@ -73,8 +75,6 @@
   },
   "says": "The key has spent all of its Rp 48.900 cap. The same cause stopped 14 requests since yesterday 21:40.",
   "advice": "",
-  "tokens": 3140,
-  "limit": 1000,
   "story": {
    "cap_idr_micro": "Rp 48.900",
    "from": "2026-12-21T00:00:00+07:00",
@@ -190,6 +190,7 @@
     "days": "4 days",
     "chosen": false
    }
-  ]
+  ],
+  "assist": "A request failed."
  }
 }

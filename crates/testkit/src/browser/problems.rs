@@ -112,7 +112,7 @@ fn console(event: &EventConsoleApiCalled) -> Option<Seen> {
 
 /// What Chromium says when a busy machine shows the next page before its crossfade could begin (`@view-transition` in the
 /// style sheet). It then shows the page without one. No script of the page has a part in it.
-const NO_CROSSFADE: &str = "InvalidStateError: Transition was aborted because of invalid state. Page already revealed";
+const NO_CROSSFADE: &str = "InvalidStateError: Transition was aborted because of invalid state.";
 
 fn is_from_the_page(text: &str) -> bool {
     !text.starts_with(NO_CROSSFADE)
@@ -201,7 +201,10 @@ impl Listener {
                     None => return,
                 },
             }
-            if let Some((_, question)) = waiting.take() {
+            if let Some((limit, question)) = waiting.take() {
+                if Instant::now() >= limit {
+                    requests.wait_no_longer();
+                }
                 let status = notes.status;
                 let problems =
                     if question.forget { std::mem::take(&mut notes.problems) } else { notes.problems.clone() };
@@ -216,6 +219,8 @@ impl Listener {
 /// can be seen first.
 enum Step {
     Asked(String),
+    /// Nobody waits for its answer any more. A live stream or a page that was left never says that it is done.
+    Late(String),
     /// Lost before its address was seen.
     Lost(String),
     Done,
@@ -227,6 +232,15 @@ struct Requests(HashMap<String, Step>);
 impl Requests {
     fn any_open(&self) -> bool {
         self.0.values().any(|step| matches!(step, Step::Asked(_)))
+    }
+
+    /// Without it one request that stays open would cost every later question the whole patience.
+    fn wait_no_longer(&mut self) {
+        for step in self.0.values_mut() {
+            if let Step::Asked(url) = step {
+                *step = Step::Late(std::mem::take(url));
+            }
+        }
     }
 
     fn asked(&mut self, id: String, url: String) -> Option<Problem> {
@@ -243,7 +257,7 @@ impl Requests {
                 None
             }
             // A redirect asks again under the same number.
-            Some(Step::Asked(_)) | None => {
+            Some(Step::Asked(_) | Step::Late(_)) | None => {
                 self.0.insert(id, Step::Asked(url));
                 None
             }
@@ -252,7 +266,7 @@ impl Requests {
 
     fn lost(&mut self, id: String, reason: Option<String>) -> Option<Problem> {
         match (self.0.remove(&id), reason) {
-            (Some(Step::Asked(url)), Some(reason)) => {
+            (Some(Step::Asked(url) | Step::Late(url)), Some(reason)) => {
                 self.0.insert(id, Step::Done);
                 Some(Problem::Request { url, status: 0, reason })
             }
@@ -300,6 +314,9 @@ mod tests {
     fn only_the_crossfade_that_the_browser_left_out_is_no_problem() {
         assert!(!is_from_the_page(
             "InvalidStateError: Transition was aborted because of invalid state. Page already revealed"
+        ));
+        assert!(!is_from_the_page(
+            "InvalidStateError: Transition was aborted because of invalid state. ViewTransition opt-in disabled"
         ));
         assert!(is_from_the_page("InvalidStateError: the object is in an invalid state."));
         assert!(is_from_the_page("TypeError: x is not a function"));

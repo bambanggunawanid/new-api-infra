@@ -51,6 +51,8 @@ In brackets: failed.
 Model or request ID [search:]
 Key
 [choice of 7: All keys]
+How it ended
+[choice of 9: Failed]
 Period
 [choice of 4: 7 days]
 <Show>
@@ -86,7 +88,6 @@ Period
 ## Fri 18 Dec
 1 failed
 [03:19:41 production-backend gemini-2.5-flash The model did not answer in time Rp 0](/app/requests?open=req_zwKoulDE5aiwdHea)
-1 to 24 of 24
 ## Why 31 failed
 They cost nothing.
 14

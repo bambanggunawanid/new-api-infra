@@ -3,7 +3,8 @@
   "requests": 4402,
   "failed": 31,
   "words": "4.402 requests this week.",
-  "failed_words": "31 failed, at no cost."
+  "failed_words": "31 failed, at no cost.",
+  "sums": "9.214.300 tokens in, 812.400 out, Rp 188.204."
  },
  "hours": [
   {
@@ -1792,43 +1793,50 @@
    "at": "2026-12-17T00:00:00+07:00",
    "requests": 372,
    "href": "/app/requests?day=2026-12-17",
-   "on": false
+   "on": false,
+   "failed": 0
   },
   {
    "at": "2026-12-18T00:00:00+07:00",
    "requests": 641,
    "href": "/app/requests?day=2026-12-18",
-   "on": false
+   "on": false,
+   "failed": 1
   },
   {
    "at": "2026-12-19T00:00:00+07:00",
    "requests": 118,
    "href": "/app/requests?day=2026-12-19",
-   "on": false
+   "on": false,
+   "failed": 0
   },
   {
    "at": "2026-12-20T00:00:00+07:00",
    "requests": 96,
    "href": "/app/requests?day=2026-12-20",
-   "on": false
+   "on": false,
+   "failed": 0
   },
   {
    "at": "2026-12-21T00:00:00+07:00",
    "requests": 1322,
    "href": "/app/requests?day=2026-12-21",
-   "on": false
+   "on": false,
+   "failed": 4
   },
   {
    "at": "2026-12-22T00:00:00+07:00",
    "requests": 1207,
    "href": "/app/requests?day=2026-12-22",
-   "on": false
+   "on": false,
+   "failed": 9
   },
   {
    "at": "2026-12-23T00:00:00+07:00",
    "requests": 646,
    "href": "/app/requests?day=2026-12-23",
-   "on": false
+   "on": false,
+   "failed": 17
   }
  ],
  "only_failed": false,
@@ -1906,7 +1914,8 @@
    "first_token_ms": 400,
    "total_ms": null,
    "estimated": false,
-   "so_far_idr_micro": "Rp 184,60"
+   "so_far_idr_micro": "Rp 184,60",
+   "waits": false
   },
   {
    "id": "req_sItpxqx64wkpBa8r",
@@ -1928,7 +1937,8 @@
    "first_token_ms": 400,
    "total_ms": null,
    "estimated": false,
-   "so_far_idr_micro": "Rp 70,81"
+   "so_far_idr_micro": "Rp 70,81",
+   "waits": false
   },
   {
    "id": "req_ilns2C16nQS4yLFI",
@@ -1950,7 +1960,8 @@
    "first_token_ms": null,
    "total_ms": null,
    "estimated": false,
-   "so_far_idr_micro": null
+   "so_far_idr_micro": null,
+   "waits": true
   }
  ],
  "held_idr_micro": "Rp 2.880",
@@ -2405,9 +2416,9 @@
   "link": ""
  },
  "paging": {
-  "from": 1,
-  "to": 25,
-  "total": 4402,
+  "from": null,
+  "to": null,
+  "total": null,
   "newer": null,
   "older": "/app/requests?cursor=2"
  },
@@ -2490,5 +2501,50 @@
   },
   "keys_stopped": 1,
   "live": "/app/live?view=requests"
- }
+ },
+ "cause": null,
+ "by_day": false,
+ "months": [],
+ "hidden": [],
+ "broken": {},
+ "state_options": [
+  {
+   "value": "",
+   "name": "Any state"
+  },
+  {
+   "value": "failed",
+   "name": "Failed"
+  },
+  {
+   "value": "ok",
+   "name": "Finished"
+  },
+  {
+   "value": "running",
+   "name": "Running"
+  },
+  {
+   "value": "cut",
+   "name": "Cut off"
+  },
+  {
+   "value": "left",
+   "name": "You disconnected"
+  },
+  {
+   "value": "stopped",
+   "name": "Stopped"
+  },
+  {
+   "value": "refused",
+   "name": "Refused"
+  },
+  {
+   "value": "lost",
+   "name": "Lost by us"
+  }
+ ],
+ "state_value": "",
+ "follows": true
 }

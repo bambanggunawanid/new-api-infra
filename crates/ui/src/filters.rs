@@ -52,11 +52,13 @@ pub(crate) fn nb(words: &str) -> String {
 }
 
 /// Text for HTML and for attributes in quotes. The usual escaping also writes every slash as `&#x2f;`, which protects
-/// nothing here and makes addresses unreadable and pages heavier.
+/// nothing here and makes addresses unreadable and pages heavier. An amount inside a sentence never breaks, wherever the
+/// sentence comes from: `The smallest amount is Rp 20.000.`
 pub(crate) fn escape_html(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 8);
-    for c in text.chars() {
+    for (at, c) in text.char_indices() {
         match c {
+            ' ' if is_in_amount(text, at) => out.push('\u{a0}'),
             '&' => out.push_str("&amp;"),
             '<' => out.push_str("&lt;"),
             '>' => out.push_str("&gt;"),
@@ -66,6 +68,11 @@ pub(crate) fn escape_html(text: &str) -> String {
         }
     }
     out
+}
+
+/// Whether the space at this place stands between "Rp" and its digits.
+fn is_in_amount(text: &str, at: usize) -> bool {
+    text[..at].ends_with("Rp") && text[at + 1..].starts_with(|c: char| c.is_ascii_digit())
 }
 
 /// Text for a mail without HTML: line breaks and other control characters become spaces.
@@ -193,6 +200,11 @@ mod tests {
             env.render_str(&text, ()).unwrap()
         };
         assert!(draw(", lines=true").contains("class=\"cap-line\"") && !draw("").contains("cap-line"));
+    }
+
+    #[test]
+    fn an_amount_in_a_sentence_never_breaks() {
+        assert_eq!(escape_html("From Rp 20.000 to Rp x & on"), "From Rp\u{a0}20.000 to Rp x &amp; on");
     }
 
     #[test]

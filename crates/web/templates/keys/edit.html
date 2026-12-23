@@ -1,0 +1,30 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("key.css") }}">
+{% endblock %}
+{% block main %}
+{% set k = key %}
+<form class="page split is-even new-key" method="post" action="/app/keys/{{ k.id }}/edit">
+  <div class="form">
+    <div><a class="back" href="/app/keys/{{ k.id }}">{{ k.name }}</a><h1>Change the key</h1></div>
+    {{ form.hidden() }}<input type="hidden" name="version" value="{{ k.version }}">
+{% if problem %}
+    {{ part.notice(problem, "stopped") }}
+{% endif %}
+    {{ form.field("name", "Name", fields.name, hint="Its requests and its costs keep their place when the name changes.", maxlength=50, focus=not proof) }}
+    {{ form.amount("cap", "Cap", fields.cap, hint="It has spent " ~ (k.spent_idr_micro|rupiah) ~ " since " ~ (k.period_started_at|date) ~ ((" and holds " ~ (k.held_idr_micro|rupiah)) if k.held_idr_micro else "") ~ ".") }}
+    <div class="form-pair">{{ form.select("period", "The cap counts", periods, period) }}
+    <p class="hint">A daily, weekly or monthly cap starts again at 00:00 WIB.</p></div>
+    {% include "web/keys/limits.html" %}
+    {{ form.proof(proof) }}
+    <p class="actions"><button class="button">Save the changes</button><a href="/app/keys/{{ k.id }}">Leave it as it is</a></p>
+  </div>
+  <aside class="new-picture" aria-label="Its tile">
+    {{ tile(k.tile, 240) }}
+    <p class="lead">What you change counts from the next request on. Running requests finish as they began.</p>
+  </aside>
+</form>
+{% endblock %}

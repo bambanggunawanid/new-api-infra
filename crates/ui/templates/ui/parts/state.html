@@ -73,6 +73,9 @@
   "service_paused": "Requests were paused",
   "invalid_request": "Not in the expected form",
   "feature_not_offered": "Uses something that is not offered",
+  "request_too_large": "Request larger than 32 MB",
+  "request_timeout": "It did not arrive completely",
+  "busy": "Our servers were busy",
   "internal_error": "Our own fault",
 } %}
 {% macro cause(code, left=0) %}
@@ -80,7 +83,10 @@
 {%- endmacro %}
 
 {# One thing to do about a cause: words and address. "Sending it again is safe" stands only where a second try can work. #}
+{# Without key_id, because it was deleted or there were many, nothing leads to the key. #}
 {% macro repair(code, key_id, left=0) %}
+{% if not key_id and code in ["api_key_spend_limit_exceeded", "model_not_allowed", "ip_not_allowed", "key_paused", "key_expired"] %}<a href="/app/keys">See the keys</a>
+{%- else %}
 {% if code == "api_key_spend_limit_exceeded" %}<a href="/app/keys/{{ key_id }}/raise">Raise the cap</a>
 {%- elif code in ["credit_balance_exhausted", "input_larger_than_reserved"] %}<a href="/app/money">Add credit</a>
 {%- elif code == "model_not_allowed" %}<a href="/app/keys/{{ key_id }}/edit#models">Change its models</a>
@@ -95,8 +101,10 @@
 {%- elif code == "model_paused" %}<a href="/app/build/prices">Use another model</a>
 {%- elif code == "provider_refused" %}<span class="quiet">Change the request, the same one is refused again.</span>
 {%- elif code == "service_paused" %}<span class="quiet">It works again when the pause is over.</span>
-{%- elif code in ["provider_timeout", "provider_busy", "provider_unreachable", "model_unavailable", "internal_error"] %}<span class="quiet">Sending it again is safe.</span>
+{%- elif code == "request_too_large" %}<a href="/docs/limits">See the limits</a>
+{%- elif code in ["provider_timeout", "provider_busy", "provider_unreachable", "model_unavailable", "internal_error", "request_timeout", "busy"] %}<span class="quiet">Sending it again is safe.</span>
 {%- else %}<a href="/docs/errors">See the list of errors</a>
+{%- endif %}
 {%- endif %}
 {%- endmacro %}
 
@@ -110,6 +118,8 @@
 <span class="state">{{ shape("paused") }}You disconnected</span>
 {%- elif r.state == "stopped" %}
 <span class="state">{{ shape("paused") }}Stopped</span>
+{%- elif r.state == "running" %}
+<span class="state">{{ shape("running") }}Running</span>
 {%- elif r.state == "lost" %}
 <span class="state">{{ shape("expired") }}Lost by us, not charged</span>
 {%- endif %}

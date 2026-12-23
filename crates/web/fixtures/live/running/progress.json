@@ -53,7 +53,8 @@
   "first_token_ms": 400,
   "total_ms": null,
   "estimated": false,
-  "so_far_idr_micro": "Rp 273,02"
+  "so_far_idr_micro": "Rp 273,02",
+  "waits": false
  },
  "largest": "Rp 1.240"
 }

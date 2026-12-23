@@ -33,9 +33,10 @@
 <div class="slab empty">{{ bare_floor(32, 2) }}<p class="lead">{{ words }}</p>{% if href %}<p><a class="button is-line" href="{{ href }}">{{ link }}</a></p>{% endif %}</div>
 {% endmacro %}
 
-{# from, to, total and the addresses of the neighbours; an address that is none has no button. #}
+{# from, to, total and the addresses of the neighbours; an address that is none has no button. In a list that goes on from
+   its last row nobody knows the numbers: then `from` is none. #}
 {% macro pages(from, to, total, newer=none, older=none, words="of", back="Newer", on="Older") %}
-<nav class="pages" aria-label="Pages"><p>{{ from|count }} to {{ to|count }}{% if total is not none %} {{ words }} {{ total|count }}{% endif %}</p>
+<nav class="pages" aria-label="Pages">{% if from is not none %}<p>{{ from|count }} to {{ to|count }}{% if total is not none %} {{ words }} {{ total|count }}{% endif %}</p>{% endif %}
 {% if newer or older %}
 <div class="actions">{% if newer %}<a class="button is-line" href="{{ newer }}" rel="prev">{{ back }}</a>{% endif %}{% if older %}<a class="button is-line" href="{{ older }}" rel="next">{{ on }}</a>{% endif %}</div>
 {% endif %}

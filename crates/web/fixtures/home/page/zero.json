@@ -3,7 +3,8 @@
   "is": "refusing",
   "running": 0,
   "last_answer_at": "2026-12-23T16:30:50+07:00",
-  "since": null
+  "since": null,
+  "says": null
  },
  "keys_by_id": {
   "key_auFbMojDSB93mdbr": {

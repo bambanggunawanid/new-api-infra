@@ -60,7 +60,15 @@ fn every_cause_has_its_own_repair() {
     assert!(rows.len() >= 24, "{}", rows.len());
     for row in rows {
         assert!(!row.contains("See the list of errors"), "no repair was chosen: {row}");
-        let safe = ["provider_timeout", "provider_busy", "provider_unreachable", "model_unavailable", "internal_error"];
+        let safe = [
+            "provider_timeout",
+            "provider_busy",
+            "provider_unreachable",
+            "model_unavailable",
+            "internal_error",
+            "request_timeout",
+            "busy",
+        ];
         let can_pass = safe.iter().any(|code| row.contains(&format!("<code>{code}</code>")));
         assert_eq!(row.contains("Sending it again is safe"), can_pass, "{row}");
     }

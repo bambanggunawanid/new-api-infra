@@ -214,7 +214,8 @@
   "is": "ready",
   "running": 0,
   "last_answer_at": null,
-  "since": null
+  "since": null,
+  "says": null
  },
  "keys_by_id": {},
  "alert": null,

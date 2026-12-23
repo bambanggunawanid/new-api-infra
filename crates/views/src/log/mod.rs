@@ -180,7 +180,7 @@ impl Query {
     }
 
     /// Conditions on `refusals f`.
-    fn of_refusals(&self) -> Where {
+    pub fn of_refusals(&self) -> Where {
         let mut conditions = Where::default();
         conditions
             .maybe("f.user_id = ?", self.user)

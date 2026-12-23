@@ -3,7 +3,8 @@
   "is": "paused",
   "running": 0,
   "last_answer_at": "2026-12-23T16:42:10+07:00",
-  "since": "2026-12-23T16:44:00+07:00"
+  "since": "2026-12-23T16:44:00+07:00",
+  "says": null
  },
  "keys_by_id": {
   "key_auFbMojDSB93mdbr": {
@@ -98,7 +99,8 @@
   {
    "is": "model_down",
    "model": "gemini-2.5-flash",
-   "since": "2026-12-23T16:20:00+07:00"
+   "since": "2026-12-23T16:20:00+07:00",
+   "says": null
   }
  ],
  "running": [],

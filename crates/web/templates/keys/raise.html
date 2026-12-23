@@ -9,16 +9,19 @@
 {% endblock %}
 {% block main %}
 {% set k = key %}
-{% set scale = cap_scale([options[-1].value * 1000000], 4) %}
+{% set scale = cap_scale([options[-1].value * 1000000 if options else k.cap_idr_micro], 4) %}
 <div class="page">
   <a class="back" href="/app/keys/{{ k.id }}">{{ k.name }}</a>
   {{ part.title("Raise the cap.", words) }}
+{% if problem %}
+  {{ part.notice(problem, "stopped") }}
+{% endif %}
   <form class="raise-page" method="post" action="/app/keys/{{ k.id }}/raise">
     <div class="raise-picture">
 {% for o in options %}
       <figure class="for-{{ loop.index }}">
         {{ scale.cap(k.tile, o.value * 1000000, k.spent_idr_micro, k.held_idr_micro).svg }}
-        <figcaption><b>{{ (o.value * 1000000 - k.spent_idr_micro - k.held_idr_micro)|rupiah }}</b> to spend, {{ o.days }} at its pace</figcaption>
+        <figcaption><b>{{ (o.value * 1000000 - k.spent_idr_micro - k.held_idr_micro)|rupiah }}</b> to spend{% if o.days %}, {{ o.days }} at its pace{% endif %}</figcaption>
       </figure>
 {% endfor %}
       <figure class="for-5">
@@ -29,6 +32,7 @@
     </div>
     {{ form.hidden() }}<input type="hidden" name="version" value="{{ k.version }}">
     {{ form.amounts("cap", options, own, own_note="any amount", own_label="New cap", own_hint="In whole rupiah. It counts everything this key has spent since " ~ k.period_started_at|date ~ ".", label="Raise the cap by") }}
+    {{ form.proof(proof) }}
     <button class="button is-wide"><span>Raise the cap to {% for o in options %}<span class="for-{{ loop.index }}">{{ o.value|idr }}</span>{% endfor %}<span class="for-5" data-own-words>this amount</span></span></button>
     <p class="actions"><a href="/app/keys/{{ k.id }}">Leave it as it is</a></p>
   </form>

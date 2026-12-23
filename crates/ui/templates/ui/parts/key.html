@@ -17,7 +17,7 @@
   {{ form.hidden() }}<input type="hidden" name="version" value="{{ k.version }}">
   <fieldset class="choices" aria-label="Raise the cap of {{ k.name }} by">
 {% for o in options %}
-    <label class="choice"><b>+ {{ o.add|idr_digits }}</b><input class="pick-{{ loop.index }}" type="radio" name="cap" value="{{ o.cap }}"{% if o.chosen %} checked{% endif %}><small>{{ o.days }}</small></label>
+    <label class="choice"><b>+ {{ o.add|idr_digits }}</b><input class="pick-{{ loop.index }}" type="radio" name="cap" value="{{ o.cap }}"{% if o.chosen %} checked{% endif %}>{% if o.days %}<small>{{ o.days }}</small>{% endif %}</label>
 {% endfor %}
   </fieldset>
 {% if own %}
@@ -49,15 +49,15 @@
 
 {# One key in a list: identity, cap on the common scale, what is left, one action. `words` is the sentence under the strip.
    With 12 keys and more the row is compact, one line high. An opened row (k.open) gets its inside from the caller. #}
-{% macro row(k, scale, words="", compact=false) %}
+{% macro row(k, scale, words="", compact=false, close="/app/keys", marked=false) %}
 {% set cap = scale.cap(k.tile, k.cap_idr_micro, k.spent_idr_micro, k.held_idr_micro) %}
-<li class="{{ classes("key-row", "is-open" if k.open else "") }}" id="{{ k.id }}">
-  <div class="key-name">{{ tile(k.tile, 28 if compact else 56) }}<span><h2 title="{{ k.name }}"><a href="/app/keys/{{ k.id }}" data-row>{{ k.name }}</a></h2><span>{{ show.key_state(k.state) }}{% if k.running %}, {{ k.running|count }} running{% endif %}</span>{% if not compact %}<span>{{ shown(k) }} <a href="/app/keys/{{ k.id }}#secret">Reveal</a></span>{% endif %}</span></div>
+<li class="{{ classes("key-row", "is-open" if k.open else "", "is-new" if marked else "") }}" id="{{ k.id }}">
+  <div class="key-name">{{ tile(k.tile, 28 if compact else 56) }}<span><h2 title="{{ k.name }}"><a href="/app/keys/{{ k.id }}" data-row>{{ k.name }}</a></h2><span>{{ show.key_state(k.state) }}{% if k.running %}, {{ k.running|count }} running{% endif %}</span>{% if not compact %}<span>{{ shown(k) }} <a href="/app/keys/{{ k.id }}#secret">Reveal</a></span>{% if k.kind != "normal" %}<span>{{ kinds[k.kind] }}</span>{% endif %}{% elif k.kind != "normal" %}<span class="for-readers">, {{ kinds[k.kind]|lower_first }}</span>{% endif %}</span></div>
   <div class="key-cap">{{ cap.svg }}{% if not compact %}<p>{{ words }}{% if cap.broken %} Its cap is far larger than the others, so the strip is cut.{% endif %}</p>{% endif %}</div>
   <p class="key-left"><b>{{ k.left_idr_micro|rupiah }}</b> <span>left of {{ k.cap_idr_micro|rupiah }}{{ period(k.cap_period) }}</span></p>
   <div class="key-acts">
 {% if k.open %}
-    <a class="button is-line" href="/app/keys">Close</a>
+    <a class="button is-line" href="{{ close }}">Close</a>
 {% elif k.state == "blocked" %}
     <a class="button is-line is-repair" href="mailto:{{ site.support_email }}">Contact support</a>
 {% elif k.state == "expired" %}
@@ -78,6 +78,15 @@
 {% endif %}
 </li>
 {% endmacro %}
+
+{# What a key is for that nobody made by hand. #}
+{% set kinds = {"normal": "", "playground": "For the page Try", "device": "For the command line or the app", "telegram": "For Telegram"} %}
+
+{# What a key may not do, in a few words: "2 models, 1 address, until 31 Dec". Empty when it may do everything. #}
+{% macro limits(k) %}
+{% set parts = [k.models|length|plural("model", "models") if k.models else "", k.addresses|length|plural("address", "addresses") if k.addresses else "", ("until " ~ (k.expires_at|last_day)) if k.expires_at and k.state != "expired" else ""]|select|list %}
+{% if parts %}Only {{ parts|join(", ") }}.{% endif %}
+{%- endmacro %}
 
 {# "every day" for a cap that starts again #}
 {% macro period(p) %}{{ {"total": "", "day": " a day", "week": " a week", "month": " a month"}[p] }}{% endmacro %}

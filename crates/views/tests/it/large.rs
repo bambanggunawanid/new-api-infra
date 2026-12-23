@@ -119,6 +119,21 @@ async fn customer(db: &TestDb, large: &Large, who: &Customer) {
     let me = who.clone();
     fast(db, "floor of a key", move |c| blance_views::key_floor(c, &me, id)).await;
 
+    let me = who.clone();
+    let month = RequestFilter { period: Period::Last(30), ..RequestFilter::default() };
+    let filter = month.clone();
+    let bars = db.read(move |c| Ok(blance_views::requests(c, &me, &filter, None, 1)?.bars)).await;
+    let (me, filter) = (who.clone(), month.clone());
+    fast(db, "keys used", move |c| blance_views::keys_used(c, &me, &filter, &bars, 4)).await;
+    let me = who.clone();
+    fast(db, "models used", move |c| blance_views::models_used(c, &me, &month)).await;
+    let me = who.clone();
+    fast(db, "status", move |c| blance_views::status(c, &me)).await;
+    let me = who.clone();
+    fast(db, "news", move |c| blance_views::changed_since(c, &me, c.now())).await;
+    let me = who.clone();
+    fast(db, "refused just now", move |c| blance_views::refused_since(c, &me, c.now())).await;
+
     let gone = large.keys[0][6].id;
     let model = |name: &str| Some(name.to_owned());
     let base = RequestFilter::default;

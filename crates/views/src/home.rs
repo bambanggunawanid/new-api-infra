@@ -1,5 +1,8 @@
 //! The first page: how much is left, what runs, what needs somebody (PAR-034 to 044), and what stands on every page.
 
+use std::cmp::Reverse;
+use std::collections::HashMap;
+
 use blance_accounts::{AccountState, Customer};
 use blance_common::{Ms, UserId};
 use blance_money::Micros;
@@ -31,7 +34,7 @@ pub struct Home {
     pub steps: Option<Steps>,
     /// What needs somebody, the most urgent first, each with its repair.
     pub problems: Vec<Problem>,
-    /// The keys in the order of the list of keys, at most eight.
+    /// The keys in the order of the list of keys: the first eight, and those that spent most of the floor.
     pub keys: Vec<KeyRow>,
     pub counts: KeyCounts,
     pub running: Vec<RequestLine>,
@@ -140,7 +143,7 @@ pub fn home(c: &Conn, who: &Customer) -> Result<Home, StoreError> {
         finished,
         models,
         low: low(c, &floor, &balance),
-        keys: keys.into_iter().take(8).collect(),
+        keys: shown(keys, &floor),
         counts,
         balance,
         floor,
@@ -148,7 +151,7 @@ pub fn home(c: &Conn, who: &Customer) -> Result<Home, StoreError> {
 }
 
 /// Whether anything was ever sent, also when all of it was refused.
-fn was_used(c: &Conn, user: UserId) -> Result<bool, StoreError> {
+pub(crate) fn was_used(c: &Conn, user: UserId) -> Result<bool, StoreError> {
     let sql = "SELECT EXISTS (SELECT 1 FROM usage_hours WHERE user_id = ?1)
                    OR EXISTS (SELECT 1 FROM holds WHERE user_id = ?1)
                    OR EXISTS (SELECT 1 FROM refusals WHERE user_id = ?1)";
@@ -172,11 +175,25 @@ fn last_answer(c: &Conn, user: UserId) -> Result<Option<Ms>, StoreError> {
     Ok(ended.or(Some(hour)))
 }
 
+/// The first keys of the list, and the eight that spent most in the days of the floor, because its legend names those.
+fn shown(keys: Vec<KeyRow>, floor: &Floor) -> Vec<KeyRow> {
+    let mut spent: HashMap<_, Micros> = HashMap::new();
+    for part in floor.days.iter().flat_map(|day| &day.spent) {
+        let sum = spent.entry(part.key_id).or_default();
+        *sum = sum.saturating_add(part.amount_idr_micro);
+    }
+    let mut most: Vec<_> = spent.into_iter().map(|(key, amount)| (Reverse(amount), key)).collect();
+    most.sort_unstable();
+    most.truncate(8);
+    let is_among = |row: &KeyRow| most.iter().any(|(_, key)| *key == row.key.id);
+    keys.into_iter().enumerate().filter(|(n, row)| *n < 8 || is_among(row)).map(|(_, row)| row).collect()
+}
+
 fn had_credit(floor: &Floor) -> bool {
     !floor.credits.is_empty() || floor.opening_idr_micro.is_positive()
 }
 
-fn status(c: &Conn, who: &Customer, balance: &Balance, is_new: bool) -> Result<Status, StoreError> {
+pub(crate) fn status(c: &Conn, who: &Customer, balance: &Balance, is_new: bool) -> Result<Status, StoreError> {
     let catalogue = c.catalogue();
     let now = c.now();
     let pause = catalogue.switch(&Target::All, now).or_else(|| catalogue.switch(&Target::Customer(who.id), now));

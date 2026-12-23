@@ -26,24 +26,35 @@ impl Stage {
         for scripts in [true, false] {
             for width in WIDTHS {
                 for dark in [false, true] {
-                    let look = Look { dark, scripts, phone: width < 700, ..Look::size(width, 860) };
-                    page.look(&look).await;
-                    page.take_problems().await;
-                    let got = page.goto(&format!("{}{path}", self.url)).await;
-                    let at = format!("{path} at {width} px, dark {dark}, scripts {scripts}");
-                    assert_eq!(got, status, "{at}");
-                    assert!(!page.scrolls_sideways().await, "{at} scrolls sideways");
-                    let problems = page.take_problems().await;
-                    // The console repeats a status that is no 200 as an error.
-                    let problems: Vec<String> = problems.iter().map(ToString::to_string).collect();
-                    let real: Vec<_> =
-                        problems.iter().filter(|p| status == 200 || !p.contains(&status.to_string())).collect();
-                    assert!(real.is_empty(), "{at}: {real:#?}");
+                    self.glance_at(page, path, status, (width, dark, scripts)).await;
                 }
             }
         }
         // As a page begins, with scripts.
         page.look(&Look::desktop()).await;
+    }
+
+    /// The same in four combinations: every size once, light and dark with and without scripts.
+    pub async fn glance(&self, page: &Page, path: &str, status: u16) {
+        for look in [(320, false, true), (360, true, false), (768, true, true), (1_360, false, false)] {
+            self.glance_at(page, path, status, look).await;
+        }
+        page.look(&Look::desktop()).await;
+    }
+
+    async fn glance_at(&self, page: &Page, path: &str, status: u16, (width, dark, scripts): (u32, bool, bool)) {
+        let look = Look { dark, scripts, phone: width < 700, ..Look::size(width, 860) };
+        page.look(&look).await;
+        page.take_problems().await;
+        let got = page.goto(&format!("{}{path}", self.url)).await;
+        let at = format!("{path} at {width} px, dark {dark}, scripts {scripts}");
+        assert_eq!(got, status, "{at}");
+        assert!(!page.scrolls_sideways().await, "{at} scrolls sideways");
+        let problems = page.take_problems().await;
+        // The console repeats a status that is no 200 as an error.
+        let problems: Vec<String> = problems.iter().map(ToString::to_string).collect();
+        let real: Vec<_> = problems.iter().filter(|p| status == 200 || !p.contains(&status.to_string())).collect();
+        assert!(real.is_empty(), "{at}: {real:#?}");
     }
 
     /// Pictures of the page as it stands, at 1360 and 390 px, light and dark, when `BLANCE_LOOK` names a folder.

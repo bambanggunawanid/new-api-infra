@@ -47,7 +47,9 @@
    "times": 1,
    "http_status": 402,
    "left_idr_micro": "Rp 3.749",
-   "needed_idr_micro": "Rp 3.940"
+   "needed_idr_micro": "Rp 3.940",
+   "tokens": 60100,
+   "limit": 64000
   },
   "key": {
    "id": "key_OvV5KPIkpsd2su4N",
@@ -73,9 +75,8 @@
   },
   "says": "Even a short answer to this request could cost Rp 3.940, and the key had Rp 3.749 left.",
   "advice": "Raise the cap of the key, or send less input or a smaller thinking budget.",
-  "tokens": 60100,
-  "limit": 64000,
   "story": null,
-  "raise": null
+  "raise": null,
+  "assist": "A request failed."
  }
 }

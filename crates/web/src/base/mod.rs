@@ -12,13 +12,14 @@
 //!   [`SignedOut`] has no session; [`Anybody`] is whoever holds the browser.
 //! * [`Shell`] shows a template with the frame around it. [`Front::go`], [`Front::done`] and [`Front::sorry`] send
 //!   somebody on, with one message.
-//! * [`Broken`] keeps a page alive when one of its regions cannot be read.
+//! * [`Broken`] keeps a page alive when one of its regions cannot be read, [`Shell::need`] when all of it cannot.
 
 mod answer;
 mod flash;
 mod form;
 mod front;
 mod limits;
+mod named;
 mod pages;
 mod shell;
 mod web;
@@ -29,7 +30,8 @@ pub use form::{Sent, SentByScript, TakesForm, amount, many, ticked};
 pub use front::Front;
 pub(crate) use front::with_return;
 pub use limits::Limit;
+pub use named::Named;
 pub use pages::Pages;
-pub use shell::{Broken, F, Shell};
+pub use shell::{Broken, F, Parts, Shell};
 pub use web::{Config, Deps, Web};
 pub use who::{Anybody, Console, Proof, SignedIn, SignedOut, Who};

@@ -17,6 +17,7 @@
 .key-lead .state { color: var(--ink); font-weight: 700; }
 .key-lead .state.is-stop { color: var(--stop); }
 .key-lead .state.is-near { color: var(--near); }
+.key-running { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s5); padding: var(--s3) var(--s4); background: var(--slab); }
 .key-hidden { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5); }
 .key-hidden code { font-size: var(--text-3); }
 .key-secret { display: grid; gap: var(--s3); }

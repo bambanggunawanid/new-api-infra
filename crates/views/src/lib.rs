@@ -24,9 +24,11 @@ mod payments;
 mod prices;
 mod receipt;
 mod requests;
+mod since;
 mod sql;
 mod statement;
 mod usage;
+mod used;
 
 use blance_common::{Id, Usr};
 use serde::Serialize;
@@ -37,7 +39,9 @@ pub use days::{Period, Span, date, day};
 pub use find::{Found, FoundPage, find};
 pub use floor::{floor, key_floor};
 pub use home::{Frame, Home, Low, Problem, Status, StatusWord, Steps, StripPart, frame, home};
-pub use keys::{KeyCounts, KeyFilter, KeyOrder, KeyPage, KeyRow, Keys, ModelShare, Refusals, Step, Story, key, keys};
+pub use keys::{
+    KeyCounts, KeyFilter, KeyOrder, KeyPage, KeyRow, Keys, ModelShare, Refusals, Step, Story, key, keys, tiles_in_use,
+};
 pub use log::{Cause, RefusedGroup, StateFilter};
 pub use pace::Raise;
 pub use payments::{Payment, payment, payments};
@@ -46,8 +50,10 @@ pub use receipt::{Lowered, RefusedDetail, RequestDetail, RequestPage, receipt, r
 pub use requests::{
     Bar, DayGroup, DaySum, Entry, RequestFilter, RequestLine, Requests, Totals, request_rows, requests,
 };
+pub use since::{changed_since, refused_since, status};
 pub use statement::{Change, KeyPart, Statement, StatementLine, statement};
 pub use usage::{GroupBy, usage};
+pub use used::{KeyUse, KeysUsed, ModelPart, ModelUse, keys_used, models_used};
 
 /// A customer, as a list names them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

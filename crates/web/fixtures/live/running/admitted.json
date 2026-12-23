@@ -53,7 +53,8 @@
   "first_token_ms": null,
   "total_ms": null,
   "estimated": false,
-  "so_far_idr_micro": null
+  "so_far_idr_micro": null,
+  "waits": true
  },
  "largest": "Rp 1.240"
 }

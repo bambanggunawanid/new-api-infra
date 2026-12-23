@@ -97,6 +97,19 @@ impl Agent {
         got
     }
 
+    /// Opens a live stream.
+    pub async fn listen(&self, path: &str) -> Ear {
+        let mut request = Request::builder().uri(path);
+        for (name, value) in &self.headers {
+            request = request.header(*name, value);
+        }
+        let request =
+            request.header(header::COOKIE, &self.cookie_header()[header::COOKIE]).body(Body::empty()).unwrap();
+        let response = self.router.clone().oneshot(request).await.unwrap();
+        let (status, headers) = (response.status().as_u16(), response.headers().clone());
+        Ear { status, headers, body: response.into_body(), text: String::new() }
+    }
+
     /// The cookies as a browser sends them, for functions of the accounts.
     pub fn cookie_header(&self) -> HeaderMap {
         let all: Vec<String> = self.cookies.iter().map(|(name, value)| format!("{name}={value}")).collect();
@@ -125,8 +138,56 @@ impl Agent {
                 self.cookies.insert(name.to_owned(), value.to_owned());
             }
         }
-        let body = response.into_body().collect().await.unwrap().to_bytes();
+        // A live stream has no end: its first words are enough here.
+        let mut body = response.into_body();
+        let is_stream =
+            headers.get(header::CONTENT_TYPE).is_some_and(|kind| kind.as_bytes().starts_with(b"text/event"));
+        let body = if is_stream {
+            body.frame().await.and_then(|frame| frame.unwrap().into_data().ok()).unwrap_or_default()
+        } else {
+            body.collect().await.unwrap().to_bytes()
+        };
         Got { status, headers, body: String::from_utf8_lossy(&body).into_owned(), path: path.to_owned() }
+    }
+}
+
+/// An open live stream.
+pub struct Ear {
+    pub status: u16,
+    pub headers: HeaderMap,
+    body: Body,
+    text: String,
+}
+
+impl Ear {
+    /// The next event: its name and its data. `None`: the stream has ended. Ends the test after ten seconds.
+    pub async fn next(&mut self) -> Option<(String, String)> {
+        loop {
+            if let Some((block, rest)) = self.text.split_once("\n\n") {
+                let (block, rest) = (block.to_owned(), rest.to_owned());
+                self.text = rest;
+                let of = |name: &str| -> Vec<String> {
+                    block.lines().filter_map(|line| line.strip_prefix(name)).map(str::to_owned).collect()
+                };
+                if let Some(name) = of("event: ").pop() {
+                    return Some((name, of("data: ").join("\n")));
+                }
+                continue;
+            }
+            let frame = tokio::time::timeout(std::time::Duration::from_secs(10), self.body.frame()).await;
+            let frame = frame.unwrap_or_else(|_| panic!("the live stream says nothing"))?.unwrap();
+            self.text.push_str(std::str::from_utf8(frame.data_ref().unwrap()).unwrap());
+        }
+    }
+
+    /// The data of the next event with this name; others are passed over.
+    pub async fn hear(&mut self, name: &str) -> String {
+        loop {
+            let (heard, data) = self.next().await.unwrap_or_else(|| panic!("the stream ended before {name}"));
+            if heard == name {
+                return data;
+            }
+        }
     }
 }
 
@@ -175,6 +236,11 @@ impl Got {
         let found = page.select(&Selector::parse(selector).unwrap()).next();
         let text: String = found.map(|element| element.text().collect()).unwrap_or_default();
         text.split([' ', '\n', '\t']).filter(|word| !word.is_empty()).collect::<Vec<_>>().join(" ")
+    }
+
+    /// The same with plain spaces also inside amounts and dates.
+    pub fn says(&self, selector: &str) -> String {
+        self.text(selector).replace('\u{a0}', " ")
     }
 
     /// An attribute of the first element that matches.

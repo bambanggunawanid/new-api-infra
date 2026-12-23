@@ -91,5 +91,7 @@
   "error": "This key has already spent Rp 48.900. Enter a higher cap, or pause the key.",
   "chosen": true
  },
- "balance_idr_micro": "Rp 202.268"
+ "balance_idr_micro": "Rp 202.268",
+ "problem": null,
+ "proof": null
 }

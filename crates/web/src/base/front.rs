@@ -133,6 +133,17 @@ impl Front {
         Answer::see(to)
     }
 
+    /// The page on which a small form stood, for example the switch of a key in a list: it goes on there. `other` when that
+    /// page was the form itself, or when the browser does not tell.
+    pub fn came_from(&self, own: &str, other: &str) -> String {
+        let said = self.headers.get(header::REFERER).and_then(|said| said.to_str().ok()).unwrap_or_default();
+        let site = self.web.config.site.to_string();
+        let path = said.strip_prefix(site.trim_end_matches('/')).unwrap_or_default();
+        let is_other = path.split(['?', '#']).next() != Some(own) && (path == "/app" || path.starts_with("/app/"));
+        let path = blance_accounts::people::return_to(path).filter(|_| is_other && path.len() < 1_000);
+        path.unwrap_or_else(|| other.to_owned())
+    }
+
     /// 303 after something did not work and there is no form to show again.
     pub fn sorry(&self, to: &str, says: &str) -> Answer {
         self.keep_message(false, says, None);

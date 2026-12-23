@@ -76,8 +76,8 @@ fn skyline(hours: Serde<Vec<Hour>>, tiles: Vec<Value>) -> Result<Value, Error> {
         };
         hours.chunks(size).map(sum).collect()
     };
-    let (wide, unit) = columns(&grouped(column_hours), &families, "sky-wide");
-    let (tall, tall_unit) = columns(&grouped(tall_hours), &families, "sky-tall");
+    let (wide, unit) = columns(&grouped(column_hours), &families, "sky-wide", 18);
+    let (tall, tall_unit) = columns(&grouped(tall_hours), &families, "sky-tall", 45);
     Ok(context! { wide => safe(wide), tall => safe(tall), unit, tall_unit, column_hours, tall_hours })
 }
 
@@ -89,16 +89,24 @@ fn hours_in_one(hours: usize, most: usize) -> usize {
 /// Rows above and below the ground.
 const UP: u32 = 16;
 const DOWN: u32 = 3;
+/// Few columns are wide, and their squares as high: then there are fewer rows, so that a single day is no wall. `share` is
+/// how high the drawing may be, in percent of its width.
+fn rows(columns: usize, share: usize) -> (u32, u32) {
+    let most = u32::try_from(columns * share / 100).unwrap_or(UP);
+    if most >= UP + DOWN { (UP, DOWN) } else { (most.saturating_sub(2).clamp(4, UP), if most < 8 { 1 } else { DOWN }) }
+}
+
 /// Units of a square, its joint included.
 const PITCH: u32 = 8;
 
-fn columns(hours: &[Hour], families: &[&str], class: &str) -> (String, u32) {
-    let unit = square(hours.iter().map(|h| h.requests).max().unwrap_or(0), UP);
-    let fail_unit = square(hours.iter().map(|h| h.failed).max().unwrap_or(0), DOWN);
+fn columns(hours: &[Hour], families: &[&str], class: &str, share_of_width: usize) -> (String, u32) {
+    let (up, down) = rows(hours.len(), share_of_width);
+    let unit = square(hours.iter().map(|h| h.requests).max().unwrap_or(0), up);
+    let fail_unit = square(hours.iter().map(|h| h.failed).max().unwrap_or(0), down);
     // One path for each colour; what no key accounts for lies on top in grey.
     let mut stacks = vec![String::new(); families.len() + 1];
     let mut failed = String::new();
-    let ground = UP * PITCH;
+    let ground = up * PITCH;
     for (index, hour) in hours.iter().enumerate() {
         let x = u32::try_from(index).unwrap_or(0) * PITCH;
         let known: u32 = hour.by.iter().sum();
@@ -116,7 +124,7 @@ fn columns(hours: &[Hour], families: &[&str], class: &str) -> (String, u32) {
         }
     }
     let width = u32::try_from(hours.len()).unwrap_or(1).max(1) * PITCH;
-    let height = (UP + DOWN) * PITCH + 4;
+    let height = (up + down) * PITCH + 4;
     let mut out = format!(
         "<svg class=\"{class}\" viewBox=\"0 0 {width} {height}\" aria-hidden=\"true\"><defs>\
          <pattern id=\"{class}-joint\" width=\"{PITCH}\" height=\"{PITCH}\" patternUnits=\"userSpaceOnUse\">\
@@ -377,6 +385,12 @@ mod tests {
         {
             assert_eq!(square(most, rows), unit, "{most}");
         }
+    }
+
+    #[test]
+    fn a_single_day_is_no_wall() {
+        assert_eq!((rows(168, 18), rows(56, 45)), ((UP, DOWN), (UP, DOWN)), "a week is as it was");
+        assert_eq!((rows(51, 18), rows(24, 18), rows(24, 45)), ((7, 3), (4, 1), (8, 3)));
     }
 
     #[test]

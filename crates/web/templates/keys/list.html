@@ -10,15 +10,17 @@
 
 {# What the key is doing with its cap, in one line. #}
 {% macro note(k) %}
-{% if k.state == "at_cap" %}Stopped {{ k.stopped_at|at }}.{% if k.refused %} {{ k.refused|plural("request", "requests") }} refused since then.{% endif %}
-{%- elif k.state == "blocked" %}Our team stopped it {{ k.stopped_at|on }}. Write to us, we tell you why.
-{%- elif k.state == "expired" %}Its end date was {{ k.expires_at|date }}.
-{%- elif k.state == "paused" %}You paused it {{ k.stopped_at|on }}. Requests are refused.
+{% if k.state == "at_cap" and not k.stopped_at %}Its cap is below what it has spent. Requests are refused.
+{%- elif k.state == "at_cap" %}Stopped {{ k.stopped_at|at }}.{% if k.refused %} {{ k.refused|plural("request", "requests") }} refused since then.{% endif %}
+{%- elif k.state == "blocked" %}Our team stopped it{% if k.stopped_at %} {{ k.stopped_at|on }}{% endif %}. Write to us, we tell you why.
+{%- elif k.state == "expired" %}It worked until {{ k.expires_at|last_day }}.
+{%- elif k.state == "paused" %}You paused it{% if k.stopped_at %} {{ k.stopped_at|on }}{% endif %}. Requests are refused.
 {%- elif k.state == "unused" %}No request yet. <a href="{{ with_query("/app/build", key=k.id) }}">Connect it</a>
 {%- elif k.pace_idr_micro and k.reaches_on %}{{ k.pace_idr_micro|rupiah }} a day, reaches its cap on {{ k.reaches_on|short_date }}.
 {%- elif k.pace_idr_micro %}{{ k.pace_idr_micro|rupiah }} a day.
-{%- else %}Last used {{ k.last_used_at|on }}.
+{%- elif k.last_used_at %}Last used {{ k.last_used_at|on }}.
 {%- endif %}
+{%- if not k.open %} {{ keys.limits(k) }}{% endif %}
 {%- endmacro %}
 
 {% block main %}
@@ -28,14 +30,14 @@
   <p class="lead">A key is what your program signs in with. It has a cap, the most it may spend, and a tile of its own. This one will be the first.</p>
   <p class="actions"><a class="button" href="/app/keys/new">New key</a></p>
 </div>
-{{ part.bed(days, slot=0) }}
+{{ part.bed(days|map("weekday")|list, slot=0) }}
 <p class="page unit">What a key uses is laid with its tile, here and on Home, so you see at once which program spends what.</p>
 {% else %}
 <div class="page">
   {% call part.title(summary.keys|plural("key.", "keys."), summary.words) %}
     <a class="button is-line" href="/app/keys/new">New key</a>
   {% endcall %}
-{% if summary.keys >= 12 %}
+{% if filters %}
   <div class="filters keys-filter">
     {{ form.segments(filters, "State") }}
     <form class="input-group" method="get" action="/app/keys" role="search"><input class="input" type="search" name="q" value="{{ q }}" placeholder="Name or start of a key" aria-label="Name or start of a key"><button class="link">Find</button></form>
@@ -50,7 +52,7 @@
       <p class="key-left"><b>{{ balance|rupiah }}</b> <span>left in the account</span></p>
     </li>
 {% for k in rows %}
-    {% call keys.row(k, scale, note(k), compact) %}
+    {% call keys.row(k, scale, note(k), compact, close=close, marked=(k.id == marked)) %}
       <section class="key-story" aria-label="What stopped {{ k.name }}">
         <h3>What stopped it</h3>
         {{ keys.story(k.tile, k.open) }}
@@ -65,7 +67,7 @@
 {% endfor %}
   </ul>
 {% if not rows %}
-  <p class="lead keys-none">No key matches “{{ q }}”. <a href="/app/keys">Show all keys</a></p>
+  <p class="lead keys-none">{% if q %}No key matches “{{ q }}”.{% else %}No key is in this state now.{% endif %} <a href="/app/keys">Show all keys</a></p>
 {% endif %}
   <p class="keys-sum">{{ "This key" if summary.keys == 1 else "Together the keys" }} may still spend {{ may_spend|rupiah }} and you have {{ balance|rupiah }}. Requests stop at whichever runs out first.</p>
 {% if paging %}

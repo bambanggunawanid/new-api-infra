@@ -24,7 +24,8 @@
   "expires": {
    "value": "",
    "error": null
-  }
+  },
+  "models_are": "all"
  },
  "presets": [
   {
@@ -114,5 +115,8 @@
    ]
   },
   "keys_stopped": 1
- }
+ },
+ "problem": null,
+ "proof": null,
+ "picture_unit": 2500
 }

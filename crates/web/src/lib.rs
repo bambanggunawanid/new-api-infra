@@ -11,6 +11,11 @@ use blance_ui::TemplateSet;
 
 pub mod auth;
 pub mod base;
+mod find;
+mod home;
+mod keys;
+pub mod live;
+mod requests;
 
 pub use base::{Config, Deps, Web};
 
@@ -19,7 +24,13 @@ pub const STATIC: &[blance_ui::StaticFile] = &[];
 
 /// Every address of the customer's website, as one list.
 pub fn pages() -> base::Pages {
-    base::Pages::new().join(auth::pages())
+    base::Pages::new()
+        .join(auth::pages())
+        .join(home::pages())
+        .join(keys::pages())
+        .join(requests::pages())
+        .join(find::pages())
+        .join(live::pages())
 }
 
 /// The router of the customer's pages. It has no fallback and no `/assets`.
@@ -44,6 +55,7 @@ pub static TEMPLATES: TemplateSet = blance_ui::templates!("web":
     "auth/says.html",
     "auth/side.html",
     "auth/signup.html",
+    "base/broken.html",
     "build/connect.html",
     "build/first_call.html",
     "build/prices.html",
@@ -55,8 +67,11 @@ pub static TEMPLATES: TemplateSet = blance_ui::templates!("web":
     "home/new.html",
     "home/page.html",
     "home/status.html",
+    "keys/ask.html",
     "keys/delete.html",
+    "keys/edit.html",
     "keys/key.html",
+    "keys/limits.html",
     "keys/list.html",
     "keys/new.html",
     "keys/raise.html",

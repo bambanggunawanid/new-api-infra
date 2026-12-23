@@ -60,8 +60,8 @@
 {% for entry in drawn.legend if entry.is not in ["gold", "held"] %}
     <li data-key="{{ entry.pattern }}">
 {% if entry.is == "key" %}
-{% set k = (keys_by_id[entry.id]) %}
-      <a href="/app/keys/{{ entry.id }}">{{ tile(entry.tile, 56) }}<span><b title="{{ entry.name }}">{{ entry.name }}</b><strong class="{{ entry.amount|size_class }}">{{ entry.amount|rupiah }}</strong><small>{% if not balance_left and k.state in ["working", "near_cap", "unused"] %}waits for credit{% elif k.state in ["working", "near_cap"] %}{{ k.left_idr_micro|rupiah }} left of its cap{% elif k.state == "at_cap" %}stopped at its cap{% else %}{{ show.key_states[k.state][1]|lower_first }}{% endif %}</small></span></a>
+{% set k = keys_by_id[entry.id] if entry.id in keys_by_id else none %}
+      <a href="{{ "/app/keys/" ~ entry.id if k else with_query("/app/requests", key=entry.id) }}">{{ tile(entry.tile, 56) }}<span><b title="{{ entry.name }}">{{ entry.name }}</b><strong class="{{ entry.amount|size_class }}">{{ entry.amount|rupiah }}</strong><small>{% if not k %}deleted{% elif not balance_left and k.state in ["working", "near_cap", "unused"] %}waits for credit{% elif k.state in ["working", "near_cap"] %}{{ k.left_idr_micro|rupiah }} left of its cap{% elif k.state == "at_cap" %}stopped at its cap{% else %}{{ show.key_states[k.state][1]|lower_first }}{% endif %}</small></span></a>
 {% else %}
       <a href="/app/keys">{{ tile("other", 56) }}<span><b>{{ entry.keys|plural("other key", "other keys") if entry.keys else "Before" }}</b><strong class="{{ entry.amount|size_class }}">{{ entry.amount|rupiah }}</strong><small>together</small></span></a>
 {% endif %}

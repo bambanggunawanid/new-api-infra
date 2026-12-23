@@ -103,17 +103,23 @@ on("click", "[data-newer]", () => renew(true));
 
 const live = body.dataset.live;
 if (live && window.EventSource) {
-  const source = new EventSource(live), state = by("live-state");
-  let last = Date.now(), paused = false;
+  const state = by("live-state");
+  let source, last = Date.now(), paused = false;
   const hear = (names, act) => names.split(" ").forEach(name => source.addEventListener(name, message => {
     last = Date.now();
     if (paused) { paused = false; state.textContent = ""; renew(); }
     act(message.data);
   }));
-  hear("beat", () => {});
-  hear("status admitted first_byte progress settled refused balance", put);
-  hear("key_state key_deleted payment_state resync", words => { say(words); renew(); });
+  const open = () => {
+    source = new EventSource(live);
+    hear("beat", () => {});
+    hear("status admitted first_byte progress settled refused balance", put);
+    hear("key_state key_deleted payment_state resync", words => { say(words); renew(); });
+  };
+  open();
   setInterval(() => {
+    // A lost connection comes back by itself. After an answer such as 502, while a server starts, the browser gives up.
+    if (source.readyState === 2) open();
     if (paused || Date.now() - last < 30000) return;
     paused = true;
     state.textContent = "Live updates paused at " + new Date(last).toTimeString().slice(0, 5) + ".";

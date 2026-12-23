@@ -22,6 +22,10 @@
 .sky-days :focus-visible { outline-color: var(--on-band); outline-offset: -5px; }
 
 .sky-days.is-many a { justify-content: center; padding-inline: 0; font-size: var(--text-1); }
+.requests-sum { margin-top: var(--s2); color: var(--ink-2); }
+.axis.sky-months { display: block; background: var(--band); }
+.sky-months line { stroke: var(--band-line); }
+.sky-months text { fill: var(--on-band); }
 .sky-table { padding: var(--s3) var(--page) 0; font-size: var(--text-2); }
 .sky-table summary { width: max-content; margin-left: auto; font-weight: 600; }
 .sky-table .slabs-table { overflow-x: auto; }
@@ -30,11 +34,11 @@
 .requests-body { padding-top: var(--s5); }
 .requests-body > .filters { margin-bottom: var(--s6); }
 .requests-body > .chips { margin: calc(-1 * var(--s4)) 0 var(--s6); }
-.filters .input-group { width: 240px; }
-.filters .field { min-width: 150px; }
+.requests-body .filters .input-group { width: 184px; }
+.requests-body .filters .field { width: 136px; min-width: 0; }
 .keys-help { margin-left: auto; color: var(--ink-2); font-size: var(--text-2); }
 .keys-help kbd { display: inline-block; min-width: 24px; padding: 0 var(--s1); border: 2px solid var(--edge); font-size: var(--text-1); font-weight: 700; text-align: center; }
-.requests-models { margin-top: var(--s7); }
+.requests-models:not(:first-child) { margin-top: var(--s7); }
 .requests-models .models > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2) var(--s4); }
 .requests-list { display: grid; gap: var(--s6); align-content: start; }
 .cause-key { display: inline-flex; align-items: center; gap: var(--s2); }
@@ -52,6 +56,7 @@
 .detail-sum.is-refused b { color: var(--stop); font-size: var(--money-3); }
 .detail-sum span { display: block; margin-top: var(--s4); font-size: var(--text-4); font-weight: 600; letter-spacing: -.015em; }
 .detail-says { margin-top: var(--s2); color: var(--ink-2); }
+.detail form:not(.raise) { margin-top: var(--s4); }
 .detail h3 { margin: var(--s6) 0 var(--s3); font-size: var(--text-3); letter-spacing: 0; }
 /* One line between rows, one first column, one right edge: the three lists of the panel are parts of one receipt. */
 .detail .slabs { margin-inline: 0; }
@@ -101,8 +106,9 @@
   .sky-wide { display: none; }
   .sky-tall { display: block; }
   .sky-days a { display: grid; min-height: 52px; padding: var(--s1); align-content: center; font-size: var(--text-1); line-height: 1.3; text-align: center; }
-  .filters .input-group { width: auto; flex: 1 1 100%; }
-  .filters .field { flex: 1 1 96px; min-width: 0; }
+  .requests-body .filters .input-group { width: auto; flex: 1 1 100%; }
+  .requests-body .filters .field { width: auto; flex: 1 1 calc(50% - var(--s3)); }
+  .requests-body .filters > .button { flex: 1 1 calc(50% - var(--s3)); }
   .sky-days a > * { overflow: hidden; max-width: 100%; }
   .sky-days.is-many { height: 6px; }
   .sky-days.is-many li { display: none; }

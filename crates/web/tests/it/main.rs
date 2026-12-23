@@ -3,4 +3,9 @@
 
 mod auth;
 mod base;
+mod home;
+mod keys;
+mod live;
+mod look_a;
+mod requests;
 mod stage;

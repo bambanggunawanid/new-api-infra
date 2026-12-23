@@ -25,7 +25,15 @@ pub(crate) fn register(env: &mut Environment<'static>) {
         Ok::<_, Error>(format!("{} {}\u{a0}{}", t.weekday.long(), t.day, month_name(t.month)))
     });
     env.add_filter("date", |state: &mut State, at: &str| Ok::<_, Error>(full_date(&Here::of(state)?.civil(at)?)));
-    env.add_filter("iso", |at: &str| parse(at).map(Ms::rfc3339));
+    // The day before this moment ends something: a key that works until the end of the 31st stops at 00:00 on the 1st.
+    env.add_filter("last_day", |state: &mut State, at: &str| {
+        let here = Here::of(state)?;
+        Ok::<_, Error>(full_date(&here.zone.civil(Ms::new(parse(at)?.get() - 1))))
+    });
+    // In attributes for scripts and readers: whole seconds are enough, and a page has many of them.
+    env.add_filter("iso", |at: &str| {
+        Ok::<_, Error>(format!("{}Z", parse(at)?.rfc3339().get(..19).unwrap_or_default()))
+    });
     env.add_filter("day_head", |state: &mut State, at: &str| {
         let here = Here::of(state)?;
         let day = short_day(&here.civil(at)?);
@@ -256,6 +264,12 @@ mod tests {
             assert_eq!(shown(filter, at).replace("&lt;", "<"), text, "{at}|{filter}");
         }
         assert_eq!(shown("", "zone_label()"), "WIB");
+    }
+
+    #[test]
+    fn a_key_that_ends_at_midnight_works_until_the_day_before() {
+        assert_eq!(shown("last_day", "2026-12-31T17:00:00Z"), "31 Dec 2026");
+        assert_eq!(shown("last_day", "2026-12-31T16:59:00Z"), "31 Dec 2026");
     }
 
     #[test]

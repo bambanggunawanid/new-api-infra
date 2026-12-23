@@ -47,7 +47,9 @@
    "times": 2,
    "http_status": 403,
    "left_idr_micro": "Rp 3.749",
-   "needed_idr_micro": 0
+   "needed_idr_micro": 0,
+   "tokens": null,
+   "limit": null
   },
   "key": {
    "id": "key_OvV5KPIkpsd2su4N",
@@ -73,9 +75,8 @@
   },
   "says": "The key staging may only use the models on its list, and claude-opus-5-6 is not one of them.",
   "advice": "",
-  "tokens": 0,
-  "limit": 0,
   "story": null,
-  "raise": null
+  "raise": null,
+  "assist": "A request failed."
  }
 }

@@ -193,6 +193,7 @@ textarea.input { min-height: 6.5em; padding-block: var(--s2); line-height: 1.45;
 .question h1 { font-size: var(--text-6); line-height: 1.05; letter-spacing: -.035em; overflow-wrap: anywhere; }
 .question p { margin-top: var(--s3); }
 .question .actions { margin-top: var(--s5); }
+.question .form { gap: 0; margin-top: var(--s4); }
 
 @media (width < 900px) {
   .switch { width: 116px; }

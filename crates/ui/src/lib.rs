@@ -16,7 +16,7 @@
 //! * Numbers and words: `count`, `plural(one, many)`, `seconds`, `duration` (milliseconds), `nobreak`, `tie`,
 //!   `lower_first`, `whole("e-wallet")` (this word is never broken), `lit` (a line of code with its strings marked).
 //! * Times, all in the zone of the page: `time`, `clock`, `day`, `weekday`, `day_number`, `day_long`, `day_head`,
-//!   `day_word`, `date`, `short_date`, `iso`, `is_today`, `when`, `at`, `on`, `ago`, `left_until`, `lasts`.
+//!   `day_word`, `date`, `last_day`, `short_date`, `iso`, `is_today`, `when`, `at`, `on`, `ago`, `left_until`, `lasts`.
 //!
 //! # Functions
 //!

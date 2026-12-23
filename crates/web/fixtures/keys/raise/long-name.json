@@ -91,5 +91,7 @@
   "error": null,
   "chosen": false
  },
- "balance_idr_micro": "Rp 999.999.999"
+ "balance_idr_micro": "Rp 999.999.999",
+ "problem": null,
+ "proof": null
 }

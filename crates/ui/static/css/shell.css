@@ -74,7 +74,8 @@ dialog::backdrop { background: #0a1322b0; }
   .places a { padding-inline: var(--s2); }
 }
 @media (width < 900px) {
-  /* The five places move to the bottom, within reach of the thumb. */
+  /* The five places move to the bottom, within reach of the thumb. They never lie over what has the focus. */
+  html { scroll-padding-bottom: 80px; }
   body:has(> .top > .places:not(.is-site)) { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
   .top { gap: var(--s2); height: 60px; }
   .top .brand { margin-right: auto; }

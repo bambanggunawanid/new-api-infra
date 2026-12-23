@@ -25,44 +25,52 @@
   "expires_at": "2026-12-31T23:59:00+07:00",
   "last_used_at": "2026-12-23T11:15:00+07:00",
   "created_at": "2026-12-04T10:12:00+07:00",
-  "version": 3
+  "version": 3,
+  "stopped_at": null,
+  "refused": 0,
+  "running": 0,
+  "pace_idr_micro": "Rp 874",
+  "reaches_on": null,
+  "made_by": null
  },
  "raise": null,
- "stopped_at": null,
- "refused": 0,
- "running": 0,
- "pace_idr_micro": "Rp 874",
- "reaches_on": null,
  "secret": null,
  "created": false,
  "days": [
   {
    "date": "2026-12-17T00:00:00+07:00",
-   "amount_idr_micro": "Rp 1.741"
+   "amount_idr_micro": "Rp 1.741",
+   "day": "2026-12-17"
   },
   {
    "date": "2026-12-18T00:00:00+07:00",
-   "amount_idr_micro": "Rp 2.400"
+   "amount_idr_micro": "Rp 2.400",
+   "day": "2026-12-18"
   },
   {
    "date": "2026-12-19T00:00:00+07:00",
-   "amount_idr_micro": 0
+   "amount_idr_micro": 0,
+   "day": "2026-12-19"
   },
   {
    "date": "2026-12-20T00:00:00+07:00",
-   "amount_idr_micro": 0
+   "amount_idr_micro": 0,
+   "day": "2026-12-20"
   },
   {
    "date": "2026-12-21T00:00:00+07:00",
-   "amount_idr_micro": 0
+   "amount_idr_micro": 0,
+   "day": "2026-12-21"
   },
   {
    "date": "2026-12-22T00:00:00+07:00",
-   "amount_idr_micro": 0
+   "amount_idr_micro": 0,
+   "day": "2026-12-22"
   },
   {
    "date": "2026-12-23T00:00:00+07:00",
-   "amount_idr_micro": 0
+   "amount_idr_micro": 0,
+   "day": "2026-12-23"
   }
  ],
  "spent_idr_micro": "Rp 6.120",
@@ -90,7 +98,6 @@
   }
  ],
  "models": [],
- "models_unit": "Rp 2.000",
  "failures": [],
  "page": {
   "title": "playground",

@@ -3,7 +3,8 @@
   "is": "working",
   "running": 22,
   "last_answer_at": "2026-12-23T16:54:26+07:00",
-  "since": null
+  "since": null,
+  "says": null
  },
  "keys_by_id": {
   "key_auFbMojDSB93mdbr": {
@@ -54,7 +55,8 @@
    "first_token_ms": null,
    "total_ms": null,
    "estimated": false,
-   "so_far_idr_micro": null
+   "so_far_idr_micro": null,
+   "waits": true
   },
   {
    "id": "req_JUMiW278myEQOChf",
@@ -76,7 +78,8 @@
    "first_token_ms": 400,
    "total_ms": null,
    "estimated": false,
-   "so_far_idr_micro": "Rp 134,56"
+   "so_far_idr_micro": "Rp 134,56",
+   "waits": false
   },
   {
    "id": "req_MFpQrCzDye7e9dFM",
@@ -98,7 +101,8 @@
    "first_token_ms": 400,
    "total_ms": null,
    "estimated": false,
-   "so_far_idr_micro": "Rp 102,79"
+   "so_far_idr_micro": "Rp 102,79",
+   "waits": false
   },
   {
    "id": "req_zZJWHiAGCeAx2z9L",
@@ -120,7 +124,8 @@
    "first_token_ms": 400,
    "total_ms": null,
    "estimated": false,
-   "so_far_idr_micro": "Rp 208,07"
+   "so_far_idr_micro": "Rp 208,07",
+   "waits": false
   },
   {
    "id": "req_rB9ky2kQttuAJSfw",
@@ -142,7 +147,8 @@
    "first_token_ms": null,
    "total_ms": null,
    "estimated": false,
-   "so_far_idr_micro": null
+   "so_far_idr_micro": null,
+   "waits": true
   },
   {
    "id": "req_q0ValeB8F7j9vS3I",
@@ -164,7 +170,8 @@
    "first_token_ms": 400,
    "total_ms": null,
    "estimated": false,
-   "so_far_idr_micro": "Rp 281,58"
+   "so_far_idr_micro": "Rp 281,58",
+   "waits": false
   },
   {
    "id": "req_0oZX2LpOCmXTEi4J",
@@ -186,7 +193,8 @@
    "first_token_ms": 400,
    "total_ms": null,
    "estimated": false,
-   "so_far_idr_micro": "Rp 191"
+   "so_far_idr_micro": "Rp 191",
+   "waits": false
   },
   {
    "id": "req_hy3DsTBBJiHyklrb",
@@ -208,7 +216,8 @@
    "first_token_ms": 400,
    "total_ms": null,
    "estimated": false,
-   "so_far_idr_micro": "Rp 355,10"
+   "so_far_idr_micro": "Rp 355,10",
+   "waits": false
   }
  ],
  "running_more": {
