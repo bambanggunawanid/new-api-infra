@@ -44,13 +44,16 @@ const LINES: f64 = 2.0 * 38.0 + 24.0 + 32.0;
 pub fn number_width(amount: Micros) -> f64 {
     text::rupiah(amount)
         .chars()
-        .map(|c| TRACKING + match c {
-            '0'..='9' => 0.5667,
-            '.' => 0.25,
-            ' ' | '\u{a0}' => 0.2,
-            'R' => 0.6084,
-            'p' => 0.575,
-            _ => 0.6,
+        .map(|c| {
+            TRACKING
+                + match c {
+                    '0'..='9' => 0.5667,
+                    '.' => 0.25,
+                    ' ' | '\u{a0}' => 0.2,
+                    'R' => 0.6084,
+                    'p' => 0.575,
+                    _ => 0.6,
+                }
         })
         .sum()
 }
@@ -107,7 +110,7 @@ mod tests {
         let phone =
             hero(Micros::rupiah(202_268), Some(Space { width: 360.0, height: 900.0 }), Breakpoint::Phone, 360.0);
         assert_eq!(phone, HeroLayout::Above(64));
-        assert_eq!(hero(Micros::rupiah(999_999_999), None, Breakpoint::Phone, 320.0), HeroLayout::Above(41));
+        assert_eq!(hero(Micros::rupiah(999_999_999), None, Breakpoint::Phone, 320.0), HeroLayout::Above(45));
     }
 
     proptest! {

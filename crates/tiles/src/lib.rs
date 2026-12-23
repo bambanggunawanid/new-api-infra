@@ -32,8 +32,8 @@ pub use add::{AddError, Adding};
 pub use colour::{Colour, Rgb, Swatch, Theme};
 pub use day::{Day, Lang};
 pub use floor::{
-    Account, DayRow, Floor, Forecast, KeyId, Label, LabelRule, MAX_DAYS, OWN_PATTERNS, Place, Run, Share, Spend, UNNAMED,
-    When, first_day,
+    Account, DayRow, Floor, Forecast, KeyId, Label, LabelRule, MAX_DAYS, OWN_PATTERNS, Place, Run, Share, Spend,
+    UNNAMED, When, first_day,
 };
 pub use hero::{Breakpoint, HeroLayout, Space, hero, number_width};
 pub use lay::{Area, Rect, Way, lay, outline};
