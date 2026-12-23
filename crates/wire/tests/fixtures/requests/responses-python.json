@@ -1,0 +1,1 @@
+{"model":"gpt-6.2-sol","include":["reasoning.encrypted_content"],"input":[{"role":"user","content":[{"type":"input_text","text":"Halo"}]}],"instructions":"Be brief.","max_output_tokens":256,"reasoning":{"effort":"medium"},"store":false}

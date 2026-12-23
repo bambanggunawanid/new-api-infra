@@ -395,6 +395,12 @@ dependencies = [
  "blance-common",
  "blance-money",
  "blance-shapes",
+ "bytes",
+ "memchr",
+ "proptest",
+ "serde_json",
+ "smallvec",
+ "thiserror",
 ]
 
 [[package]]
