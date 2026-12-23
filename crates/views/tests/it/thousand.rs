@@ -59,20 +59,20 @@ async fn par_062_a_thousand_busy_keys_are_read_nearly_once_for_every_page() {
     assert_eq!(db.one::<i64>("SELECT count(*) FROM usage_hours").await, 168_000);
     let who = rina.customer.clone();
     let id = first.id;
-    // Smaller accounts are measured in `large`. One walk through these rows takes about 10 ms.
+    // Smaller accounts are measured in `large`. The limits lie half above what it was when this was written.
     macro_rules! walks {
         ($most:literal, $name:literal, $ask:expr) => {{
             let who = who.clone();
             speed::walks(&db, $name, $most, move |c| $ask(c, &who)).await
         }};
     }
-    walks!(12.0, "frame", blance_views::frame);
-    walks!(12.0, "floor", blance_views::floor);
-    walks!(12.0, "home", blance_views::home);
-    walks!(12.0, "keys", |c, who| blance_views::keys(c, who, &KeyFilter::default()));
-    walks!(0.5, "one key", |c, who| blance_views::key(c, who, id, 7));
-    walks!(0.5, "key floor", |c, who| blance_views::key_floor(c, who, id));
-    walks!(12.0, "statement", |c, who| blance_views::statement(c, who, Period::Last(7)));
-    walks!(12.0, "requests", |c, who| blance_views::requests(c, who, &RequestFilter::default(), None, 25));
-    walks!(12.0, "find", |c, who| blance_views::find(c, who, "key 7"));
+    walks!(8.0, "frame", blance_views::frame);
+    walks!(8.0, "floor", blance_views::floor);
+    walks!(8.0, "home", blance_views::home);
+    walks!(8.0, "keys", |c, who| blance_views::keys(c, who, &KeyFilter::default()));
+    walks!(0.1, "one key", |c, who| blance_views::key(c, who, id, 7));
+    walks!(0.1, "key floor", |c, who| blance_views::key_floor(c, who, id));
+    walks!(8.0, "statement", |c, who| blance_views::statement(c, who, Period::Last(7)));
+    walks!(8.0, "requests", |c, who| blance_views::requests(c, who, &RequestFilter::default(), None, 25));
+    walks!(8.0, "find", |c, who| blance_views::find(c, who, "key 7"));
 }

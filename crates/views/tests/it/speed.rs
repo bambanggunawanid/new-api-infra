@@ -9,6 +9,8 @@ use blance_testkit::TestDb;
 /// A question of a page may take this long, all its statements together. The machine that runs the tests does other
 /// things too, so a slow question is asked again, and the best time counts.
 const FAST: Duration = Duration::from_millis(20);
+/// So many steps of SQLite's machine take a free computer half of that: more time is the fault of its neighbours.
+const FEW_STEPS: u64 = 1_000_000;
 const TRIES: usize = 12;
 
 static BEGIN: LazyLock<Instant> = LazyLock::new(Instant::now);
@@ -49,16 +51,17 @@ pub async fn fast<T: Send + 'static>(
         }
     }
     let slowest = ran.iter().max_by_key(|r| r.took).unwrap();
-    println!("{:>8.2} ms {:>4} statements  {name}", best.as_secs_f64() * 1e3, ran.len());
-    assert!(best < FAST, "{name} took {best:?}, most of it: {}", slowest.sql);
+    let steps: u64 = ran.iter().map(|r| r.steps).sum();
+    println!("{:>8.2} ms {steps:>8} steps {:>4} statements  {name}", best.as_secs_f64() * 1e3, ran.len());
+    assert!(best < FAST || steps < FEW_STEPS, "{name} took {best:?}, {steps} steps, most of it: {}", slowest.sql);
     for one in ran {
         plan(db, name, one.sql).await;
     }
     answer.unwrap()
 }
 
-/// Checks how many times as long as one walk through the hourly totals of the first customer an answer takes. Milliseconds
-/// say little about a question that reads very much: its speed is that of the memory, which all programs share.
+/// Checks how many times as much work as one walk through the hourly totals of the first customer an answer is. Time says
+/// little about a question that reads very much: its speed is that of the memory, which all programs share.
 pub async fn walks<T: Send + 'static>(
     db: &TestDb,
     name: &str,
@@ -69,29 +72,23 @@ pub async fn walks<T: Send + 'static>(
         let mut statement = c.prepare_cached("SELECT sum(cost) FROM usage_hours WHERE user_id = 1 AND hour > 0")?;
         Ok(statement.query_row((), |r| r.get::<_, i64>(0))?)
     };
-    let mut best = f64::MAX;
-    for _ in 0..TRIES {
-        let one = took(db, walk).await;
-        best = best.min(took(db, ask.clone()).await.as_secs_f64() / one.as_secs_f64());
-    }
-    println!("{best:>8.2} walks {name}");
-    assert!(best < most, "{name} takes as long as {best:.1} walks through all rows");
+    let times = steps(db, ask).await as f64 / steps(db, walk).await as f64;
+    println!("{times:>8.2} walks {name}");
+    assert!(times < most, "{name} is as much work as {times:.1} walks through all rows");
 }
 
-/// Time of the statements alone, as [`fast`] counts it.
-async fn took<T: Send + 'static>(
+/// Steps of SQLite's machine for all statements of a question. It is asked twice, because only the second time is exact.
+async fn steps<T: Send + 'static>(
     db: &TestDb,
-    ask: impl FnOnce(&Conn) -> Result<T, StoreError> + Send + 'static,
-) -> Duration {
-    trace::start();
-    let all = db
-        .read(move |c| {
-            let start = busy();
-            ask(c)?;
-            Ok(busy().saturating_sub(start))
-        })
-        .await;
-    all.min(trace::stop().iter().map(|r| r.took).sum()).max(Duration::from_micros(100))
+    ask: impl Fn(&Conn) -> Result<T, StoreError> + Clone + Send + 'static,
+) -> u64 {
+    let mut steps = 0;
+    for _ in 0..2 {
+        trace::start();
+        db.read(ask.clone()).await;
+        steps = trace::stop().iter().map(|r| r.steps).sum();
+    }
+    steps
 }
 
 /// Tables that stay small, or that are read whole on purpose: every row in them is of use.
