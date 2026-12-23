@@ -1,17 +1,20 @@
 {% extends "ui/layouts/base.html" %}
-{# One message and nothing else: what happened, what happened to the money, what to do. Needs no session and no database. #}
+{# One message and nothing else: what happened, what happened to the money, what to do. Needs no session and no database.
+   Blocks: beside (the ways to other pages in the header), head, says, more (between the text and the ways out), acts. #}
 {% block styles %}
 <link rel="stylesheet" href="{{ asset("message.css") }}">
 {% endblock %}
 {% block body %}
 <header class="top">
   <a class="brand" href="/" aria-label="{{ site.name }}, home">{{ mark(32) }}<span>{{ site.name }}</span></a>
+{% block beside %}{% endblock %}
 </header>
 <main id="main" class="message" tabindex="-1">
-  <div class="message-floor">{{ bare_floor(40, 6) }}</div>
+  <div class="message-floor">{{ bare_floor(40, 24) }}</div>
   <div class="page">
     <h1>{% block head %}{% endblock %}</h1>
     <div class="lead message-says">{% block says %}{% endblock %}</div>
+{% block more %}{% endblock %}
     <p class="actions">{% block acts %}{% endblock %}</p>
   </div>
 </main>

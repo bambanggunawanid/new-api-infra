@@ -1,6 +1,6 @@
 +++
 title = "Quickstart"
-summary = "Create an account, add credit, make a key and send your first request. If you already use an SDK, two settings change."
+summary = "From an account to your first request: credit, a key and a few lines of code. If you already use an SDK, two settings change."
 group = "Get started"
 order = 2
 updated = 2026-12-23
@@ -8,11 +8,11 @@ updated = 2026-12-23
 
 ## Create an account
 
-[Create an account](/signup) with your e-mail address. We send a code to that address. Type it in to finish.
+{% if open.sign_up %}[Create an account](/signup) with your e-mail address. We send a code to that address. Type it in to finish.{% else %}New accounts are created by our team at the moment. Write to [{{ support }}](mailto:{{ support }}) to ask for one.{% endif %}
 
 ## Add credit
 
-Open [Money](/app/money) and select **Add credit**. The smallest amount is {{ pay.min }}. You pay exactly the amount you choose, and the same amount is added to your balance. If you have a top-up code, redeem it on the same page.
+{% if open.pay %}Open [Money](/app/money) and select **Add credit**. The smallest amount is {{ pay.min }}. You pay exactly the amount you choose, and the same amount is added to your balance. If you have a top-up code, redeem it on the same page.{% else %}Online payment is not available at the moment. Write to [{{ support }}](mailto:{{ support }}) and we tell you how to buy credit. If you have a top-up code, redeem it on the page [Money](/app/money).{% endif %}
 
 ## Create a key
 

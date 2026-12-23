@@ -46,7 +46,7 @@ The rules:
 
 ### Never twice in a row
 
-If an answer was cut because we had lowered its limit, and the next request of the same key within two minutes would have to be lowered again, that request is refused with 402. The message says where the last answer was cut and what is left. A request that fits without lowering runs as usual. Without this rule a tool could ask for the rest again and again and pay for each try.
+If an answer was cut because we had lowered its limit, and the next request of the same key within two minutes would have to be lowered again, that request is refused with 402. The message says where the last answer was cut, and whether the key or the account has too little left. A request that fits without lowering runs as usual. Without this rule a tool could ask for the rest again and again and pay for each try.
 
 ### If you set no limit
 

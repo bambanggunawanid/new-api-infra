@@ -79,10 +79,10 @@ codes! {
         "Resume the key on its page.";
     KeyBlocked = "key_blocked", 403, "permission_error", "invalid_request_error", No, Models,
         "This key was stopped by our team. Contact support.",
-        "Contact support. The key may have appeared in public.";
+        "The key may have appeared in public.";
     AccountOnHold = "account_on_hold", 403, "permission_error", "invalid_request_error", No, Both,
         "This account is on hold. Contact support.",
-        "Contact support.";
+        "Write from the e-mail address of your account.";
     KeyCap = "api_key_spend_limit_exceeded", 402, "billing_error", "insufficient_quota", No, Models,
         "This key has reached its cap.",
         "Raise the cap of the key, or wait until its period starts again.";

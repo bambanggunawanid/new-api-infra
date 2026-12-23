@@ -39,7 +39,8 @@
 .axis { overflow: visible; font-size: var(--text-1); font-weight: 600; }
 .axis line { stroke: var(--edge); stroke-width: 2; }
 .axis text { fill: var(--ink-2); }
-.cap-end { fill: none; stroke: var(--stop); stroke-width: 16; }
+.cap-end, .cap-line { fill: none; stroke: var(--stop); stroke-width: 16; }
+.cap-line { stroke: var(--fill); }
 @container rows (width < 440px) {
   .facts > div { grid-template-columns: minmax(0, 1fr) auto; }
   .facts dt { grid-column: 1 / -1; font-size: var(--text-2); }
@@ -151,6 +152,20 @@ textarea.input { min-height: 6.5em; padding-block: var(--s2); line-height: 1.45;
   .data-table.is-list td[data-label]::before { content: attr(data-label) " "; color: var(--ink-2); font-weight: 400; }
   .data-table.is-list .num { white-space: normal; }
   .data-table.is-list .is-left { text-align: left; }
+}
+
+/* Prices of models. On phones they stand two beside each other, each with its name. */
+.is-prices th code { display: block; font-size: var(--text-3); font-weight: 600; }
+.is-prices th span { color: var(--ink-2); font-weight: 400; }
+.is-prices td small { display: block; color: var(--ink-2); font-size: var(--text-1); }
+.is-prices .is-long th { padding-top: 0; }
+@container table (width < 600px) {
+  .is-prices thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .is-prices tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px var(--s5); padding: var(--s3) var(--out); }
+  .data-table.is-prices tr > :is(th, td) { height: auto; padding: 0; text-align: left; }
+  .is-prices .num { white-space: normal; }
+  .is-prices th { grid-column: 1 / -1; }
+  .is-prices td[data-label]::before { content: attr(data-label) " "; color: var(--ink-2); font-weight: 400; }
 }
 
 /* The books: a day, what it was, the amount, the balance after it. */

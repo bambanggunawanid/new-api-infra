@@ -6,7 +6,7 @@ order = 9
 updated = 2026-12-23
 +++
 
-This format works with OpenAI models only. For another model it answers 400 and names the formats that work. The [price list](/docs/models#prices) shows which models are there.
+This format works with OpenAI models only. For another model it answers 400 and names the formats that work. The [model list](/docs/models#models) names the endpoints of each model.
 
 ## Request
 

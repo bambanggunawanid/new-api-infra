@@ -35,7 +35,6 @@ models = "Models and pricing"
 questions = "Questions"
 docs = "Docs"
 apps = "Apps"
-sign_in = "Sign in"
 
 [labels]
 example = "Example"
@@ -58,40 +57,47 @@ state = "State"
 # The headline is the promise that the tests E05, E06 and E09 of the gate must prove. Publish this page after they pass.
 [hero]
 title = "No key can spend past its cap."
-text = "{{ brand }} is one prepaid API for AI models. You give every key a cap in rupiah. Before a request runs, the most it can cost is held. If that does not fit under the cap, the answer limit is lowered or the request is refused."
+# What is sold, how it is paid, what is different. How a hold works stands in [cap].
+text = "One prepaid API for {% if makers %}models from {{ makers }}{% else %}AI models{% endif %}. Prices are in rupiah{% if can_pay %}, and you pay with {{ ways }}{% endif %}. Every key has a cap that you choose, and no request can pass it."
 primary = "Get an API key"
 secondary = "Copy setup prompt"
-note = "Prepaid credit. Prices and costs in rupiah."
+# Only variants say something here.
+note = ""
+# Behind the three prices, which lead to the whole list.
+prices_unit = "for 1M tokens in and out"
 credit_link = "How to buy credit"
 example_note = "Example key with example figures."
-switch_label = "Show the example key at"
+switch_label = "Show this key"
+# Beside the tiles that stand outside the cap.
+refused = "Refused, not charged"
 
 [hero.key]
-name = "production-backend"
-shown = "sk-blc-9f2c••••a41d"
+name = "nightly-reports"
+shown = "sk-blc-7hTq••••x2Lm"
+tile = 0
 cap_idr = 150000
 cap_label = "Cap, the amount you chose"
 
 [[hero.states]]
 id = "working"
-switch = "32%"
+switch = "Working"
 word = "Working"
 spent_idr = 48200
-sentence = "Rp 101.800 is left. Requests are answered."
+sentence = "Requests are answered."
 
 [[hero.states]]
 id = "near_cap"
-switch = "94%"
+switch = "Near its cap"
 word = "Near its cap"
 spent_idr = 141300
-sentence = "Rp 8.700 is left. A request runs only if the most it can cost fits in that."
+sentence = "A request runs only if the most it can cost fits in what is left."
 
 [[hero.states]]
 id = "at_cap"
 switch = "Stopped"
 word = "Stopped at its cap"
 spent_idr = 149640
-sentence = "Rp 360 is left. The last request could have cost Rp 412, so it was refused. It cost nothing. Raise the cap and the key answers again."
+sentence = "The last request could have cost Rp 412, so it was refused. It cost nothing. Raise the cap and the key answers again."
 
 # ── Change two lines ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -100,6 +106,8 @@ title = "Keep your code. Change two lines."
 text = "Set the address and the key. Requests in OpenAI's format and in Anthropic's format both work, with the official SDKs and with streaming."
 link = "Read the quickstart"
 link_to = "/docs/quickstart"
+tools_link = "Set up Claude Code, Codex and other coding tools"
+tools_link_to = "/docs/coding-tools"
 copy_note = "Copies the new code without the old lines."
 
 # In "diff" the first character of a line says what it is: "-" old line, "+" new line, " " unchanged.
@@ -150,7 +158,7 @@ diff = '''
 
 [[change.tabs]]
 id = "anthropic"
-label = "Anthropic SDK"
+label = "Anthropic"
 language = "python"
 diff = '''
  import os
@@ -161,6 +169,18 @@ diff = '''
 -    api_key=os.environ["ANTHROPIC_API_KEY"],
 +    api_key=os.environ["BLANCE_API_KEY"],
  )
+'''
+
+# Shown only while a Claude model is sold.
+[[change.tabs]]
+id = "claude-code"
+needs = "claude"
+label = "Claude Code"
+language = "bash"
+diff = '''
++export ANTHROPIC_BASE_URL="{{ api }}"
++export ANTHROPIC_AUTH_TOKEN="$BLANCE_API_KEY"
+ claude
 '''
 
 # The text behind "Copy setup prompt": the reader gives it to a coding assistant.
@@ -182,14 +202,15 @@ The documentation is at {{ site }}/docs/.
 [cap]
 title = "The key stops at the cap."
 text = "You set a cap when you create a key: one amount in total, or an amount for each day, week or month. Before a request goes out, the most it can cost is held from the key and from your balance. When the request ends, you pay its cost and the rest is returned."
-text_more = "Because the money is held first, neither the cap nor the balance can be passed. This is also true for a single large request and for many requests at the same time."
 list_label = "Three example keys"
 mark_80 = "80%"
 
+# The caps fill whole columns of a strip with four rows: 40, 12 and 6 of them at Rp 1.000 a tile.
 [[cap.keys]]
 name = "production-backend"
 shown = "sk-blc-9f2c••••a41d"
-cap_idr = 150000
+tile = 1
+cap_idr = 160000
 spent_idr = 48200
 period = "in total"
 state = "Working"
@@ -198,8 +219,9 @@ sentence = "Requests are answered."
 [[cap.keys]]
 name = "staging"
 shown = "sk-blc-kq4C••••Mern"
-cap_idr = 50000
-spent_idr = 45650
+tile = 2
+cap_idr = 48000
+spent_idr = 43650
 period = "a month"
 state = "Near its cap"
 sentence = "A long answer limit is lowered to what the key can still pay. A request that does not fit even then is refused."
@@ -207,8 +229,9 @@ sentence = "A long answer limit is lowered to what the key can still pay. A requ
 [[cap.keys]]
 name = "mobile-app-test"
 shown = "sk-blc-LIhi••••CvZ4"
-cap_idr = 25000
-spent_idr = 24790
+tile = 3
+cap_idr = 24000
+spent_idr = 23790
 period = "a day"
 state = "Stopped at its cap"
 sentence = "Requests get 402 until 00:00 WIB, when the next day begins, or until you raise the cap."
@@ -294,6 +317,22 @@ tokens_in = 96
 tokens_out = 41
 duration = "< 1 s"
 
+[[receipt.rows]]
+time = "14:28:51"
+model = "{{ sample.model_large }}"
+key = "staging"
+tokens_in = 2310
+tokens_out = 684
+duration = "3 s"
+
+[[receipt.rows]]
+time = "14:27:33"
+model = "{{ sample.model }}"
+key = "production-backend"
+tokens_in = 5120
+tokens_out = 1903
+duration = "6 s"
+
 # ── Models and prices ────────────────────────────────────────────────────────────────────────────────────
 
 [models]
@@ -302,45 +341,21 @@ text = "You pay for the tokens a request uses, at the price of its model. Prices
 search_label = "Search models"
 search_none = "No model with this name. Try a shorter word."
 column_input = "Input"
-column_cached = "Input read from the cache"
+column_cached = "Cached input"
 column_output = "Output"
 cache_note = "Writing to the cache and very long prompts can have their own prices. The full list shows them."
 date_note = "Prices of {{ date }}."
 link = "See all prices"
 link_to = "/docs/models"
 
+# The same example as on Home, for each of the three models that stand on the first screen.
 [buys]
 title = "What Rp 100.000 buys"
-text = "Three examples at the prices above. Your token counts will differ."
-column_example = "Example"
-column_tokens = "Tokens in + out"
-column_each = "Cost of one"
-column_times = "For Rp 100.000"
-each = "about {{ each }}"
-
-[[buys.examples]]
-id = "chat"
-name = "Short chat reply"
-model = "{{ sample.model }}"
-tokens_in = 500
-tokens_out = 300
-times = "about {{ times }} replies"
-
-[[buys.examples]]
-id = "summary"
-name = "Summary of a long document"
-model = "{{ sample.model }}"
-tokens_in = 20000
-tokens_out = 800
-times = "about {{ times }} summaries"
-
-[[buys.examples]]
-id = "review"
-name = "Code review"
-model = "{{ sample.model_large }}"
-tokens_in = 4000
-tokens_out = 1200
-times = "about {{ times }} reviews"
+tokens_in = 2705
+tokens_out = 1313
+times = "About {{ times }} answers"
+each = "{{ each }} each"
+text = "Counted with 2.705 tokens in and 1.313 tokens out for one answer. Your token counts will differ."
 
 # ── Buying credit ────────────────────────────────────────────────────────────────────────────────────────
 
@@ -351,9 +366,9 @@ amounts = "Choose {{ pay.packs }}, or your own amount from {{ pay.min }} to {{ p
 amounts_crypto = "With crypto the smallest amount is {{ pay.crypto_min }}."
 after = "The credit is added when the payment is confirmed. The page Money shows the state of every payment."
 code = "You can also redeem a top-up code there."
-no_cash = "Credit is not paid out in cash, except where the law requires it. The terms have the details."
-no_cash_link = "/terms"
-action = "Add credit"
+no_cash = "Credit is not paid out in cash, except where the law requires it."
+tile_note = "One tile is Rp 5.000."
+action = "Create an account to add credit"
 
 # amounts_crypto is shown only with the line bank_and_crypto. For a visitor who can pay only with crypto, pay.min is already
 # the smallest amount for crypto.
@@ -366,7 +381,7 @@ bank_and_crypto = "QRIS, bank transfer, an e-wallet or crypto (USDT or USDC)"
 # ── Three steps ──────────────────────────────────────────────────────────────────────────────────────────
 
 [steps]
-title = "Three steps to the first answer"
+title = "Four steps to the first answer"
 action = "Create an account"
 
 [[steps.items]]
@@ -375,14 +390,26 @@ title = "Create an account"
 text = "Sign up with your e-mail address. We send you a code to confirm it."
 
 [[steps.items]]
+id = "credit"
+title = "Add credit"
+text = "Pay with {{ ways }}, from {{ pay.min }}."
+
+[[steps.items]]
 id = "key"
-title = "Add credit and create a key"
-text = "Pay with {{ ways }}. Then create a key and set its cap."
+title = "Create a key"
+text = "Give it a name and a cap."
 
 [[steps.items]]
 id = "address"
-title = "Change the address"
+title = "Send a request"
 text = "Set the base URL to {{ api }}/v1, or to {{ api }} for the Anthropic SDK, and use your new key."
+
+# Below the code: what comes back, and what it costs at the price of today.
+[steps.answer]
+label = "Example answer"
+says = "Hello! How can I help you today?"
+tokens_in = 9
+tokens_out = 12
 
 [[steps.code]]
 id = "curl"
@@ -489,7 +516,7 @@ answer = "You add credit first, and each request is paid from it. Add credit on 
 [[questions]]
 id = "refund"
 question = "Can I get my money back?"
-answer = "Credit is not paid out in cash. If something went wrong with a payment, we put it right as credit on your account. Where the law requires that we return money, we do it by bank transfer. The [terms](/terms) have the details."
+answer = "Credit is not paid out in cash. If something went wrong with a payment, we put it right as credit on your account. Where the law requires that we return money, we do it by bank transfer.{% if '/terms' not in withheld %} The [terms](/terms) have the details.{% endif %}"
 
 [[questions]]
 id = "past_cap"
@@ -539,9 +566,9 @@ answer = "Yes. Open the key and select Reveal. We ask for your password or your 
 [[questions]]
 id = "prompts"
 question = "Do you store my prompts?"
-answer = "No. We store the time, the model, the token counts and the cost of a request, but not its text and not the answer. The text goes to the maker of the model you chose, or to the company that runs the model for it. Some of them keep it for 30 days. The [privacy policy](/privacy) says more."
+answer = "No. We store the time, the model, the token counts and the cost of a request, and the IP address and country it came from. We do not store its text or the answer. The text goes to the maker of the model you chose, or to the company that runs the model for it. Some of them keep it for 30 days.{% if '/privacy' not in withheld %} The [privacy policy](/privacy) says more.{% endif %}"
 
-# ── Closing and footer ───────────────────────────────────────────────────────────────────────────────────
+# ── Closing ───────────────────────────────────────────────────────────────────────────────────
 
 [closing]
 title = "Choose what a key may cost."
@@ -549,21 +576,6 @@ text = "Create a key, set its cap, change two lines of code."
 action = "Get an API key"
 example_spent = "Rp 0 spent"
 example_cap = "Your cap goes here"
-
-[footer]
-# home is shown with a session, sign_in without one.
-home = "Your account"
-sign_in = "Sign in"
-pricing = "Pricing"
-quickstart = "Quickstart"
-docs = "Docs"
-apps = "Apps"
-questions = "Questions"
-terms = "Terms"
-privacy = "Privacy"
-contact = "Contact"
-status = "Status"
-copyright = "© 2026 {{ operator.company }}"
 
 # ── Variants ─────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -576,6 +588,8 @@ create_account = "Request an account"
 [variants.signup_closed.hero]
 primary = "Sign in"
 note = "New accounts are created by our team at the moment. Write to {{ support }}."
+[variants.signup_closed.credit]
+action = "Sign in to add credit"
 [variants.signup_closed.steps]
 action = "Request an account"
 [variants.signup_closed.steps.items.account]
@@ -585,19 +599,19 @@ text = "New accounts are created by our team at the moment. Write to {{ support 
 text = "New accounts are created by our team at the moment. Write to {{ support }}."
 action = "Request an account"
 
-# The visitor has a session. get_key and steps.action lead to /app/keys/new, sign_in to /app.
+# The visitor has a session. get_key and steps.action lead to /app/keys/new.
 [variants.signed_in]
 [variants.signed_in.buttons]
 get_key = "Create a key"
 sign_in = "Your account"
 create_account = "Create a key"
-[variants.signed_in.nav]
-sign_in = "Your account"
 [variants.signed_in.hero]
 primary = "Create a key"
-note = "Prepaid credit. Prices and costs in rupiah."
+note = ""
+[variants.signed_in.credit]
+action = "Add credit"
 [variants.signed_in.steps]
-title = "Two steps to the first answer"
+title = "Three steps to the first answer"
 action = "Create a key"
 hide = ["account"]
 [variants.signed_in.closing]
@@ -625,8 +639,8 @@ amounts_crypto = ""
 after = ""
 code = "If you have a top-up code, redeem it on the page Money."
 action = "Contact us to buy credit"
-[variants.payments_off.steps.items.key]
-title = "Buy credit and create a key"
-text = "Contact us to buy credit. Then create a key and set its cap."
+[variants.payments_off.steps.items.credit]
+title = "Buy credit"
+text = "Online payment is not available at the moment. Write to {{ support }}."
 [variants.payments_off.questions.pay]
 answer = "You buy credit first, and each request is paid from it. Online payment is not available at the moment. Write to {{ support }}."

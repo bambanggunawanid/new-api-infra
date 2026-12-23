@@ -25,13 +25,13 @@ Prices are in rupiah per one million tokens.
 | Input | The text, images and tool definitions you send |
 | Output | What the model writes. Thinking counts as output, also when the answer does not show it. |
 | Cached input | Input that the model reads from its prompt cache. It never costs more than plain input. |
-| Cache write | Input that the model stores in its prompt cache. It can cost more than plain input. |
+| Cache write | Input that the model stores in its prompt cache. It can cost more than plain input. Input that is kept for one hour can have a price of its own. |
 
-- Some models have higher prices for long prompts. When the whole input, cache included, is above the size named in the table, those prices count for the whole request.
+- Some models have higher prices for long prompts. When the whole input, cache included, is above the size named in the table, those prices count for the whole request, for all its parts.
 - A model with a price per request costs the same for every request, whatever its length.
 - The price that applies when a request starts is the price you pay for it. A later change does not touch it.
 
-[Billing and credit](/docs/billing#an-example) works through an example. The [Changelog](/docs/changelog) lists changes of models and prices.
+[Billing and credit](/docs/billing#an-example) works through an example.{% if '/docs/changelog' not in withheld %} The [Changelog](/docs/changelog) lists changes of models and prices.{% endif %}
 
 ## Estimate your cost
 
@@ -108,12 +108,12 @@ The answer has the fields of both formats, so both SDK families can read it. An 
       "id": "{{ example_model }}",
       "object": "model",
       "created": 1797811200,
-      "owned_by": "anthropic",
+      "owned_by": "{{ example.maker }}",
       "type": "model",
       "display_name": "{{ example_model }}",
       "created_at": "2026-12-21T00:00:00Z",
-      "max_input_tokens": 1000000,
-      "max_tokens": 128000,
+      "max_input_tokens": {{ example.context }},
+      "max_tokens": {{ example.max_output }},
       "capabilities": null,
       "lifecycle": "active"
     }
@@ -147,4 +147,4 @@ A model that is only paused answers 503 [`model_paused`](/docs/errors#model_paus
 
 ## Where your data goes
 
-Your request goes to the maker of the model, or to the company that runs the model for it. Some of them keep inputs and answers for 30 days to check them for misuse. The [privacy page](/privacy) has the details.
+Your request goes to the maker of the model, or to the company that runs the model for it. Some of them keep inputs and answers for 30 days to check them for misuse.{% if '/privacy' not in withheld %} The [privacy policy](/privacy) has the details.{% endif %}

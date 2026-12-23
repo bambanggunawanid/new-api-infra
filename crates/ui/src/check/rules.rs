@@ -129,7 +129,7 @@ impl<'a> Check<'a> {
         let local = |address: &str| {
             (address.starts_with('/') && !address.starts_with("//")) || (has_box && address == BOT_CHECK)
         };
-        for element in self.all("link[href], script[src], img[src], source[src]") {
+        for element in self.all("link[href]:not([rel=canonical]), script[src], img[src], source[src]") {
             let address = element.attr("href").or(element.attr("src")).unwrap_or_default();
             self.expect(local(address), || format!("{} comes from elsewhere", sign(element)));
         }

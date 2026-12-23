@@ -1,0 +1,266 @@
+{% extends "site/layout.html" %}
+{% import "ui/parts/code.html" as code %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{# An e-wallet stays on one line. #}
+{% macro words(text) %}{{ text|whole("e-wallet") }}{% endmacro %}
+{% block title %}{{ t.meta.title }}{% endblock %}
+{% block robots %}{% endblock %}
+{% block about %}
+<meta name="description" content="{{ t.meta.description }}">
+<link rel="canonical" href="{{ canonical }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ site.name }}">
+<meta property="og:title" content="{{ t.meta.title }}">
+<meta property="og:description" content="{{ t.meta.description }}">
+<meta property="og:url" content="{{ canonical }}">
+<meta property="og:image" content="{{ site.url }}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{ t.hero.title }}">
+<meta name="twitter:card" content="summary_large_image">
+{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("landing.css") }}">
+{% endblock %}
+{% block scripts %}
+<script src="{{ asset("docs.js") }}" defer></script>
+{% endblock %}
+{% block places %}
+    <a href="#prices"><span class="wide-only">{{ t.nav.models }}</span><span class="phone-only">Prices</span></a>
+    <a class="is-extra" href="#cap">{{ t.nav.cap }}</a>
+    <a class="is-extra" href="#receipt">{{ t.nav.receipt }}</a>
+    <a class="is-extra" href="#questions">{{ t.nav.questions }}</a>
+    <a href="/docs/">{{ t.nav.docs }}</a>
+{% if frame.has_apps %}
+    <a class="is-extra" href="/apps">{{ t.nav.apps }}</a>
+{% endif %}
+{% endblock %}
+{% block main %}
+<section class="hero">
+  <div class="hero-words">
+    <h1>{{ t.hero.title }}</h1>
+    <div class="hero-side">
+      <p class="lead">{{ words(t.hero.text) }}</p>
+{% if t.hero.note %}
+      <p>{{ t.hero.note }}</p>
+{% endif %}
+      <p class="actions"><a class="button" href="{{ to.key }}">{{ t.hero.primary }}</a><button class="button is-line wide-only" type="button" data-copy="#setup-prompt" hidden>{{ t.hero.secondary }}</button><a href="#credit">{{ t.hero.credit_link }}</a></p>
+    </div>
+  </div>
+{% if prices %}
+  <ul class="hero-prices" aria-label="{{ t.models.title }}, {{ t.hero.prices_unit }}">
+{% for m in prices %}
+    <li><code>{{ m.id }}</code> <span>{{ m.price.input_idr_per_mtok|rate }} in, {{ m.price.output_idr_per_mtok|rate }} out</span></li>
+{% endfor %}
+    <li class="is-all"><span class="quiet">per 1M tokens</span> <a href="#prices">{{ t.buttons.all_prices }}</a></li>
+  </ul>
+{% endif %}
+{% include "site/landing/picture.html" %}
+</section>
+
+{% include "site/landing/prices.html" %}
+
+{% if buys %}
+<section class="buys" id="buys">
+  <h2>{{ t.buys.title }}</h2>
+  <ul>
+{% for b in buys %}
+    <li><p class="buys-times">{{ b.times }}</p><p class="buys-what"><code>{{ b.model }}</code> <span>{{ b.each }}</span></p></li>
+{% endfor %}
+  </ul>
+  <p>{{ t.buys.text }}</p>
+</section>
+{% endif %}
+
+<section class="change">
+  <div class="change-words">
+    <h2>{{ t.change.title }}</h2>
+    <p class="lead">{{ t.change.text }}</p>
+    <p class="actions"><a href="{{ t.change.link_to }}">{{ t.change.link }}</a> <a href="{{ t.change.tools_link_to }}">{{ t.change.tools_link }}</a></p>
+    <details class="prompt"><summary>For a coding assistant: the setup prompt</summary><pre id="setup-prompt" tabindex="0">{{ t.setup_prompt.text }}</pre></details>
+  </div>
+  <div class="code tabset" role="group" aria-label="{{ t.change.title }}">
+{% for c in changes %}
+    <input class="for-readers" type="radio" name="change" id="change-{{ c.id }}"{% if loop.first %} checked{% endif %}><label for="change-{{ c.id }}">{{ c.label }}</label>
+{% endfor %}
+    <div class="panels">
+{% for c in changes %}
+      <div>{{ c.html|safe }}{{ part.copy(text=c.copy, words=t.buttons.copy_code, class="button") }}</div>
+{% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="page" id="cap">
+  <div class="landing-head">
+    <h2>{{ t.cap.title }}</h2>
+    <p class="lead">{{ t.cap.text }}</p>
+  </div>
+{% set scale = cap_scale([t.cap["keys"][0].cap_idr * 1000000, t.cap["keys"][1].cap_idr * 1000000, t.cap["keys"][2].cap_idr * 1000000], 4, lines=true) %}
+  <ul class="slabs caps" aria-label="{{ t.cap.list_label }}">
+{% for k in t.cap["keys"] %}
+{% set state = {"Working": "working", "Near its cap": "near_cap"}[k.state] if k.state in ["Working", "Near its cap"] else "at_cap" %}
+    <li>
+      <span class="key-name">{{ tile(k.tile, 40) }}<span><b title="{{ k.name }}">{{ k.name }}</b><span>{{ show.key_state(state) }}</span></span></span>
+      <div class="caps-strip">{{ scale.cap(k.tile, k.cap_idr * 1000000, k.spent_idr * 1000000, 0).svg }}</div>
+      <p class="caps-left"><b>{{ (k.cap_idr - k.spent_idr)|idr }}</b> left of {{ k.cap_idr|idr }} {{ k.period }}</p>
+      <p class="caps-says">{{ k.sentence }}</p>
+    </li>
+{% endfor %}
+  </ul>
+  <p class="quiet small caps-unit">One tile is {{ scale.unit|rupiah }}.</p>
+  <div class="leak">
+{% for f in t.cap.facts %}
+{% if loop.first %}
+    <div class="leak-first"><h3>{{ f.title }}</h3><p class="lead">{{ f.text }}</p></div>
+    <dl class="leak-more">
+{% else %}
+      <div><dt>{{ f.title }}</dt><dd>{{ f.text }}</dd></div>
+{% endif %}
+{% endfor %}
+    </dl>
+  </div>
+</section>
+
+<section class="receipts" id="receipt">
+  <div class="page">
+    <div class="landing-head">
+      <h2>{{ t.receipt.title }}</h2>
+      <p class="lead">{{ t.receipt.text }}</p>
+    </div>
+{% if receipt %}
+    <div class="receipt">
+      <div class="receipt-list">
+      <ul class="slabs" aria-label="{{ t.receipt.list_label }}">
+{% for r in receipt.rows %}
+        <li class="request-row is-example{{ " is-open" if r.open }}">
+          <time>{{ r.time }}</time>{{ tile(r.tile, 28) }}
+          <span class="request-name"><b title="{{ r.key }}">{{ r.key }}</b><code>{{ r.model }}</code></span>
+{% if r.refused %}
+          <span class="request-why"><span class="state is-stop">{{ show.shape("stopped") }}{{ r.refused }}</span></span><span class="request-cost is-none">{{ t.receipt.refused_word }}</span>
+{% else %}
+          <span class="request-flow">{{ r.tokens_in|count }} in, {{ r.tokens_out|count }} out</span><span class="request-took">{{ r.duration|nobreak }}</span><span class="request-cost">{{ r.cost|rupiah }}</span>
+{% endif %}
+        </li>
+{% endfor %}
+      </ul>
+      <p class="quiet small receipt-note">{{ t.receipt.list_label }} {{ t.receipt.small_note }}</p>
+      </div>
+      <div class="slip">
+        <p class="slip-cost"><b>{{ receipt.cost|rupiah }}</b> {{ t.receipt.cost_line|lower }}</p>
+{% set strip = request_strip(receipt.tile, receipt.held, receipt.cost, settled=true) %}
+        <h3>{{ t.receipt.held_title }}</h3>
+        <div class="slip-strip">{{ strip.svg }}</div>
+        <p class="small quiet">One tile is {{ strip.unit|rupiah }}.</p>
+        <dl class="sums">
+          <div><dt>{{ t.receipt.held_line }}</dt><dd>{{ receipt.held|rupiah_exact }}</dd></div>
+          <div><dt>{{ t.receipt.charged_line }}</dt><dd>{{ receipt.cost|rupiah_exact }}</dd></div>
+          <div class="is-sum"><dt>{{ t.receipt.returned_line }}</dt><dd>{{ (receipt.held - receipt.cost)|rupiah_exact }}</dd></div>
+        </dl>
+        <p class="small quiet">{{ t.receipt.held_note }}</p>
+        <h3>{{ t.receipt.open_title }}</h3>
+        <dl class="sums">
+{% for l in receipt.lines %}
+          <div><dt>{{ l.words }}</dt><dd>{{ l.cost|rupiah_exact }}</dd></div>
+{% endfor %}
+          <div class="is-sum"><dt>{{ t.receipt.cost_line }}</dt><dd>{{ receipt.cost|rupiah_exact }}</dd></div>
+        </dl>
+      </div>
+    </div>
+{% elif not models_all %}
+    <p class="quiet">{{ t.receipt.list_label }}</p>
+{% endif %}
+  </div>
+</section>
+
+<section class="page credit-section" id="credit">
+  <div class="landing-head">
+    <h2>{{ t.credit.title }}</h2>
+    <p class="lead">{{ words(t.credit.text) }}</p>
+  </div>
+  <div class="credit-body">
+{% if packs %}
+    <div>
+      <ul class="pack-row" aria-label="Amounts">
+{% for p in packs %}
+{% if page.person %}
+        <li><a class="pack" href="{{ with_query(to.credit, amount=p) }}">{{ gold(p, 5000, 10, loose=true, px=30) }}<b>{{ p|idr }}</b></a></li>
+{% else %}
+        <li class="pack">{{ gold(p, 5000, 10, loose=true, px=30) }}<b>{{ p|idr }}</b></li>
+{% endif %}
+{% endfor %}
+      </ul>
+      <p class="quiet small">{{ t.credit.tile_note }}</p>
+    </div>
+{% endif %}
+    <div class="credit-words">
+{% if t.credit.amounts %}<p>{{ t.credit.amounts }} {{ t.credit.amounts_crypto }}</p>{% endif %}
+      <p>{{ t.credit.after }} {{ t.credit.code }}</p>
+      <p class="quiet">{{ t.credit.no_cash }}{% if "/terms" not in frame.withheld %} <a href="/terms">Terms</a>{% endif %}</p>
+      <p class="actions"><a class="button is-line" href="{{ to.credit }}">{{ t.credit.action }}</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="change is-steps" id="steps">
+  <div class="change-words">
+    <h2>{{ t.steps.title }}</h2>
+    <ol class="steps">
+{% for s in t.steps["items"] %}
+      <li><span class="number">{{ loop.index }}</span><div><h3>{{ s.title }}</h3><p>{{ words(s.text) }}</p></div></li>
+{% endfor %}
+    </ol>
+    <p class="actions"><a class="button" href="{{ to.account }}">{{ t.steps.action }}</a></p>
+  </div>
+  <div class="code first">
+  <div class="tabset" role="group" aria-label="The first request">
+{% for c in first %}
+    <input class="for-readers" type="radio" name="first" id="first-{{ c.id }}"{% if loop.first %} checked{% endif %}><label for="first-{{ c.id }}">{{ c.label }}</label>
+{% endfor %}
+    <div class="panels">
+{% for c in first %}
+      <div>{{ code.block(c.lines, "first-code-" ~ c.id) }}{{ part.copy(from="first-code-" ~ c.id, words=t.buttons.copy_code, class="button") }}</div>
+{% endfor %}
+    </div>
+  </div>
+{% if first_cost is not none %}
+    <div class="first-answer">
+      <p>{{ t.steps.answer.label }}</p>
+      <p class="first-says">{{ t.steps.answer.says }}</p>
+      <p class="first-cost"><span>{{ t.steps.answer.tokens_in }} tokens in, {{ t.steps.answer.tokens_out }} out</span> <b>{{ first_cost|rupiah }}</b></p>
+    </div>
+{% endif %}
+  </div>
+</section>
+
+{% if apps %}
+<section class="page" id="apps">
+  <div class="landing-head"><h2>{{ t.apps.title }}</h2><p class="lead">{{ t.apps.text }}</p></div>
+  <ul class="slabs app-list">
+{% for a in apps %}
+    <li><h3>{{ a.title }}</h3><p>{{ a.text }}</p><a href="{{ a.link_to }}">{{ a.link }}</a></li>
+{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="page questions" id="questions">
+  <div class="questions-head"><h2>{{ t.questions_head.title }}</h2><p>{{ t.questions_head.text }}</p></div>
+  <div class="slabs">
+{% for q in questions %}
+    <details name="question" id="q-{{ q.id }}"><summary><h3>{{ q.question }}</h3></summary><div class="answer">{{ q.html|safe }}</div></details>
+{% endfor %}
+  </div>
+</section>
+
+<section class="closing">
+  <div class="closing-words">
+    <h2>{{ t.closing.title }}</h2>
+    <p class="lead">{{ t.closing.text }}</p>
+    <p class="actions"><a class="button" href="{{ to.account }}">{{ t.closing.action }}</a></p>
+  </div>
+  <div class="closing-floor"><span class="wide-only">{{ bare_floor(30, 4) }}</span><span class="phone-only">{{ bare_floor(10, 3) }}</span><p class="closing-spent">{{ t.closing.example_spent }}</p><p class="closing-cap">{{ t.closing.example_cap }}</p></div>
+</section>
+{% endblock %}

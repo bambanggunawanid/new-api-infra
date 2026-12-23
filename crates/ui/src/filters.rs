@@ -33,6 +33,10 @@ pub(crate) fn register(env: &mut Environment<'static>) {
     env.add_filter("seconds", |millis: i64| nb(&text::seconds(millis)));
     env.add_filter("nobreak", |words: &str| nb(words));
     env.add_filter("tie", tie);
+    env.add_filter("whole", |words: &str, word: &str| {
+        let (words, word) = (escape(words), escape(word));
+        Value::from_safe_string(words.replace(&word, &format!("<span class=\"no-wrap\">{word}</span>")))
+    });
     env.add_filter("lower_first", |words: &str| {
         let mut chars = words.chars();
         chars.next().map_or_else(String::new, |first| first.to_lowercase().chain(chars).collect::<String>())
@@ -168,6 +172,28 @@ mod tests {
     use minijinja::context;
 
     use super::*;
+
+    #[test]
+    fn a_whole_word_is_never_broken_and_nothing_else_becomes_html() {
+        let mut env = Environment::new();
+        super::register(&mut env);
+        env.set_auto_escape_callback(|_| minijinja::AutoEscape::Html);
+        let made = env.render_str("{{ words|whole('e-wallet') }}", minijinja::context! { words => "<b> an e-wallet" });
+        assert_eq!(made.unwrap(), "&lt;b&gt; an <span class=\"no-wrap\">e-wallet</span>");
+    }
+
+    #[test]
+    fn a_page_about_caps_draws_the_line_of_every_cap() {
+        let mut env = Environment::new();
+        crate::draw::register(&mut env);
+        let draw = |options: &str| {
+            let text = format!(
+                "{{% set s = cap_scale([160000000000, 24000000000], 4{options}) %}}{{{{ s.cap(0, 24000000000, 23000000000, 0).svg }}}}"
+            );
+            env.render_str(&text, ()).unwrap()
+        };
+        assert!(draw(", lines=true").contains("class=\"cap-line\"") && !draw("").contains("cap-line"));
+    }
 
     #[test]
     fn code_is_escaped_and_marked() {

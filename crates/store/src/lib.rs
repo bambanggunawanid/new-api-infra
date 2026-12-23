@@ -22,6 +22,7 @@ mod checkpoint;
 mod compare;
 mod conn;
 mod connect;
+pub mod endpoints;
 mod error;
 pub mod facts;
 mod gate;

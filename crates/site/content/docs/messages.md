@@ -71,7 +71,7 @@ The base URL for the Anthropic SDKs has no `/v1` at the end. The SDK adds `/v1/m
 | Field | Type | What it does |
 |---|---|---|
 | `model` | string, required | A model ID from the [price list](/docs/models#prices) |
-| `max_tokens` | integer, required | The most tokens the answer may have, thinking included. A number above the model's maximum answers 400. |
+| `max_tokens` | integer, required | The most tokens the answer may have, thinking included. A number above the model's maximum answers 400 for a Claude model. For an OpenAI model it is lowered to the maximum and named in `x-blance-max-tokens`. |
 | `messages` | array, required | The conversation, with the roles `user` and `assistant`, and `system` where the model allows it |
 | `system` | string or array | Instructions for the model |
 | `stream` | boolean | Sends the answer as events. See [Streaming](/docs/streaming#messages). |

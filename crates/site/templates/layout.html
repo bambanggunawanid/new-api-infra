@@ -1,0 +1,50 @@
+{% extends "ui/layouts/site.html" %}
+{# Header and foot of every public page. `frame` says what there is today: a page that is not published and a program that
+   nobody can get yet are linked from nowhere. #}
+{% block places %}
+    <a href="/docs/"{% if frame.here == "docs" %} aria-current="page"{% endif %}>Docs</a>
+    <a{% if frame.here == "apps" %} class="is-extra"{% endif %} href="/docs/models"><span class="wide-only">Models and pricing</span><span class="phone-only">Prices</span></a>
+{% if frame.has_apps or frame.here == "apps" %}
+    <a{% if frame.here == "apps" %} aria-current="page"{% else %} class="is-extra"{% endif %} href="/apps">Apps</a>
+{% endif %}
+{% endblock %}
+{% block doors %}
+{% if frame.is_open %}
+  <a class="enter" href="/login">Sign in</a>
+  <a class="button" href="/signup">Get an API key</a>
+{% else %}
+  <a class="button is-line" href="/login">Sign in</a>
+{% endif %}
+{% endblock %}
+{% block foot %}
+  <a class="brand" href="/" aria-label="{{ site.name }}">{{ mark(24) }}</a>
+  <nav aria-label="More">
+{% if page.person %}
+    <a href="/app">Your account</a>
+{% else %}
+    <a href="/login">Sign in</a>
+{% endif %}
+    <a href="/docs/models">Models and pricing</a>
+    <a href="/docs/quickstart">Quickstart</a>
+    <a href="/docs/">Docs</a>
+{% if frame.has_apps %}
+    <a href="/apps">Apps</a>
+{% endif %}
+    <a href="/#questions">Questions</a>
+{% if "/terms" not in frame.withheld %}
+    <a href="/terms">Terms</a>
+{% endif %}
+{% if "/privacy" not in frame.withheld %}
+    <a href="/privacy">Privacy</a>
+{% endif %}
+{% if site.support_email %}
+    <a href="mailto:{{ site.support_email }}">Contact</a>
+{% endif %}
+{% if site.status_url %}
+    <a href="{{ site.status_url }}">Status</a>
+{% endif %}
+  </nav>
+{% if frame.company %}
+  <p>© {{ (page.now|iso)[:4] }} {{ frame.company }}</p>
+{% endif %}
+{% endblock %}

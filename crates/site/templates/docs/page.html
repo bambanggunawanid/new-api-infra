@@ -1,0 +1,77 @@
+{% extends "site/docs/frame.html" %}
+{% import "site/docs/tables.html" as tables %}
+{% import "ui/parts/page.html" as part %}
+{% block title %}{{ doc.title }} · {{ site.name }} docs{% endblock %}
+{% block robots %}{% endblock %}
+{% block about %}
+<meta name="description" content="{{ doc.summary }}">
+<link rel="canonical" href="{{ canonical }}">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="{{ site.name }}">
+<meta property="og:title" content="{{ doc.title }}">
+<meta property="og:description" content="{{ doc.summary }}">
+<meta property="og:url" content="{{ canonical }}">
+<meta property="og:image" content="{{ site.url }}/og.png">
+{% endblock %}
+{% macro contents(entries) %}
+<ol>
+{% for e in entries %}
+  <li{% if e.level == 3 %} class="is-inner"{% endif %}><a href="#{{ e.anchor }}">{{ e.text }}</a></li>
+{% endfor %}
+</ol>
+{% endmacro %}
+{% macro sample(s, open, path) %}
+<div class="code sample" id="{{ s.id }}">
+{% if s.tabs|length > 1 or s.title %}
+  <div class="code-bar">
+{% if s.tabs|length > 1 %}
+    <div role="group" aria-label="Language">{% for t in s.tabs %}<a href="{{ path }}?lang={{ t.id }}#{{ s.id }}" rel="nofollow" data-lang="{{ t.id }}"{% if loop.index0 == open %} aria-current="true"{% endif %}>{{ t.name }}</a>{% endfor %}</div>
+{% else %}
+    <p>{{ s.title }}</p>
+{% endif %}
+  </div>
+{% endif %}
+{% for t in s.tabs %}
+  <div class="sample-text" id="{{ s.id }}-{{ loop.index }}"{% if loop.index0 != open %} hidden{% endif %}>{{ t.html|safe }}{% if t.copy %}{{ part.copy(text=t.copy, class="button") }}{% else %}{{ part.copy(from=s.id ~ "-" ~ loop.index ~ " pre", class="button") }}{% endif %}</div>
+{% endfor %}
+</div>
+{% endmacro %}
+{% block article %}
+<article class="docs-text">
+  <p class="docs-where">{{ doc.group }}</p>
+  <h1>{{ doc.title }}</h1>
+  <p class="lead">{{ doc.summary }}</p>
+{% if doc.contents|length > 2 %}
+  <details class="docs-menu docs-here-short"><summary>On this page</summary><nav aria-label="On this page">{{ contents(doc.contents) }}</nav></details>
+{% endif %}
+{% for p in doc.parts %}
+{% if p.is == "text" %}
+{{ p.html|safe }}
+{% elif p.is == "code" %}
+{{ sample(p.sample, open[loop.index0], doc.path) }}
+{% elif p.name == "models_list" %}
+{{ tables.models(listed) }}
+{% elif p.name == "prices_table" %}
+{{ tables.prices(listed, date) }}
+{% elif p.name == "errors_table" %}
+{{ tables.errors(errors, in_stream) }}
+{% elif p.name == "change_log" %}
+{{ tables.changes(changes) }}
+{% elif p.name == "estimator" %}
+{% include "site/docs/estimator.html" %}
+{% endif %}
+{% endfor %}
+  <nav class="docs-on" aria-label="Pages before and after">
+{% if before %}
+    <a href="{{ before.path }}" rel="prev"><small>Previous</small> <b>{{ before.title }}</b></a>
+{% endif %}
+{% if after %}
+    <a class="is-next" href="{{ after.path }}" rel="next"><small>Next</small> <b>{{ after.title }}</b></a>
+{% endif %}
+  </nav>
+  <p class="quiet small">Last changed on <time datetime="{{ doc.updated }}">{{ doc.updated_words }}</time>. <a href="/docs/{{ doc.name }}.md">This page as Markdown</a></p>
+</article>
+{% if doc.contents|length > 2 %}
+<nav class="docs-here" aria-label="On this page"><p class="docs-group">On this page</p>{{ contents(doc.contents) }}</nav>
+{% endif %}
+{% endblock %}

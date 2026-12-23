@@ -327,11 +327,17 @@ fn credit_line(state: &mut State, money: Serde<crate::Money>) -> Value {
     safe(svg::line(&line, &title))
 }
 
-/// `cap_scale(amounts, 4)`: one scale for all caps of a list. Its methods draw the strips.
+/// `cap_scale(amounts, 4)`: one scale for all caps of a list. Its methods draw the strips. With `lines=true` a thick line
+/// stands at the end of every strip, for pages that explain what a cap is.
 #[derive(Debug)]
-struct CapScale(Scale);
+struct CapScale {
+    scale: Scale,
+    lines: bool,
+}
 
-fn cap_scale(amounts: Vec<i64>, across: Option<u32>) -> Value {
+fn cap_scale(amounts: Vec<i64>, across: Option<u32>, options: Kwargs) -> Result<Value, Error> {
+    let lines = options.get::<Option<bool>>("lines")?.unwrap_or(false);
+    options.assert_all_used()?;
     let amounts: Vec<Micros> = amounts.into_iter().map(Micros::new).collect();
     let across = across.unwrap_or(4);
     // The number of columns that uses the width best, so that tiles are as large as they can be.
@@ -342,13 +348,13 @@ fn cap_scale(amounts: Vec<i64>, across: Option<u32>) -> Value {
     let best = (20..=26)
         .map(|half| Scale::new(&amounts, across, half * 2))
         .reduce(|a, b| if used(&b) > used(&a) { b } else { a });
-    best.map_or(Value::from(()), |scale| Value::from_object(CapScale(scale)))
+    Ok(best.map_or(Value::from(()), |scale| Value::from_object(CapScale { scale, lines })))
 }
 
 impl CapScale {
     /// Long numbers would touch each other above the strips, so round millions are written as `200`.
     fn in_millions(&self) -> bool {
-        self.0.ticks.get(1).is_some_and(|t| t.amount.whole_rupiah() % 1_000_000 == 0 && t.amount.is_positive())
+        self.scale.ticks.get(1).is_some_and(|t| t.amount.whole_rupiah() % 1_000_000 == 0 && t.amount.is_positive())
     }
 }
 
@@ -359,10 +365,10 @@ impl Object for CapScale {
 
     fn get_value(self: &Arc<Self>, key: &Value) -> Option<Value> {
         match key.as_str()? {
-            "unit" => Some(Value::from(self.0.unit.get())),
+            "unit" => Some(Value::from(self.scale.unit.get())),
             "millions" => Some(Value::from(self.in_millions())),
             "ticks" => {
-                let ticks = &self.0.ticks;
+                let ticks = &self.scale.ticks;
                 let last = ticks.len().saturating_sub(1);
                 // The last name stands to the left of its mark, so the one before it has less room.
                 let end = ticks.last().is_some_and(|t| t.at > 0.85);
@@ -387,13 +393,15 @@ impl Object for CapScale {
             "cap" => {
                 let (slot, cap, spent, held): (u32, i64, i64, i64) = from_args(args)?;
                 let cap = Cap { cap: Micros::new(cap), spent: Micros::new(spent), held: Micros::new(held) };
-                let strip = self.0.cap(&cap, Fill::Key(Slot(slot)));
+                let strip = self.scale.cap(&cap, Fill::Key(Slot(slot)));
                 let title = format!("{} of {} spent", text::rupiah(cap.spent), text::rupiah(cap.cap));
                 let mut svg = svg::strip(&strip, &title, Paint::Classes);
-                if cap.spent.saturating_add(cap.held) >= cap.cap {
+                let is_full = cap.spent.saturating_add(cap.held) >= cap.cap;
+                if is_full || (self.lines && strip.broken.is_none()) {
                     // Nothing is left: the cap itself closes the strip.
+                    let class = if is_full { "cap-end" } else { "cap-line" };
                     let x = f64::from(strip.along) * 40.0 * strip.end() + 8.0;
-                    let mark = format!("<path class=\"cap-end\" d=\"M{x:.0} -16V{}\"/></svg>", strip.across * 40 + 16);
+                    let mark = format!("<path class=\"{class}\" d=\"M{x:.0} -16V{}\"/></svg>", strip.across * 40 + 16);
                     svg = svg.replacen("</svg>", &mark, 1);
                 }
                 note_strip(state, &strip);
@@ -401,7 +409,7 @@ impl Object for CapScale {
             }
             "credit" => {
                 let (balance, held): (i64, i64) = from_args(args)?;
-                let strip = self.0.credit(Micros::new(balance), Micros::new(held));
+                let strip = self.scale.credit(Micros::new(balance), Micros::new(held));
                 note_strip(state, &strip);
                 let title = format!("{} left", text::rupiah(Micros::new(balance)));
                 let svg = svg::strip(&strip, &title, Paint::Classes);

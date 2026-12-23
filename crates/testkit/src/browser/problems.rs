@@ -110,10 +110,18 @@ fn console(event: &EventConsoleApiCalled) -> Option<Seen> {
     bad.then(|| Seen::Problem(Problem::Console(values(&event.args))))
 }
 
-fn exception(event: &EventExceptionThrown) -> Seen {
+/// What Chromium says when a busy machine shows the next page before its crossfade could begin (`@view-transition` in the
+/// style sheet). It then shows the page without one. No script of the page has a part in it.
+const NO_CROSSFADE: &str = "InvalidStateError: Transition was aborted because of invalid state. Page already revealed";
+
+fn is_from_the_page(text: &str) -> bool {
+    !text.starts_with(NO_CROSSFADE)
+}
+
+fn exception(event: &EventExceptionThrown) -> Option<Seen> {
     let details = &event.exception_details;
     let text = details.exception.as_ref().and_then(|e| e.description.clone()).unwrap_or_else(|| details.text.clone());
-    Seen::Problem(Problem::Exception(text))
+    is_from_the_page(&text).then_some(Seen::Problem(Problem::Exception(text)))
 }
 
 fn entry(event: &EventEntryAdded) -> Option<Seen> {
@@ -136,7 +144,7 @@ impl Listener {
         }
         let mut events = SelectAll::new();
         events.push(note(page.event_listener::<EventConsoleApiCalled>().await?, console));
-        events.push(note(page.event_listener::<EventExceptionThrown>().await?, |event| Some(exception(event))));
+        events.push(note(page.event_listener::<EventExceptionThrown>().await?, exception));
         events.push(note(page.event_listener::<EventEntryAdded>().await?, entry));
         events.push(note(page.event_listener::<EventRequestWillBeSent>().await?, |event| {
             Some(Seen::Asked(event.request_id.inner().clone(), event.request.url.clone()))
@@ -281,5 +289,19 @@ async fn weigh(page: &chromiumoxide::Page, seen: Seen, notes: &mut Notes, reques
             let _ = page.execute(HandleJavaScriptDialogParams::new(true)).await;
             Some(Problem::Dialog(text))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_from_the_page;
+
+    #[test]
+    fn only_the_crossfade_that_the_browser_left_out_is_no_problem() {
+        assert!(!is_from_the_page(
+            "InvalidStateError: Transition was aborted because of invalid state. Page already revealed"
+        ));
+        assert!(is_from_the_page("InvalidStateError: the object is in an invalid state."));
+        assert!(is_from_the_page("TypeError: x is not a function"));
     }
 }

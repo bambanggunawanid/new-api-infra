@@ -1,0 +1,30 @@
+{% extends "site/layout.html" %}
+{# Three columns: all pages, the page, what is on it. Blocks: about, article, aside. #}
+{% import "ui/parts/state.html" as show %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("docs.css") }}">
+{% endblock %}
+{% block scripts %}
+<script src="{{ asset("docs.js") }}" defer></script>
+{% endblock %}
+{% macro list(groups, here) %}
+{% for g in groups %}
+  <p class="docs-group">{{ g.name }}</p>
+  <ul>
+{% for p in g.pages %}
+    <li><a href="{{ p.path }}"{% if p.name == here %} aria-current="page"{% endif %}>{{ p.title }}</a></li>
+{% endfor %}
+  </ul>
+{% endfor %}
+{% endmacro %}
+{% block main %}
+<div class="docs">
+  <div class="docs-side">
+    <form class="input-group docs-search" method="get" action="/docs/search" role="search"><input class="input" type="search" name="q" value="{{ q }}" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" maxlength="100" data-search><button class="link">Search</button></form>
+    <nav class="docs-pages wide-only" aria-label="Documentation">{{ list(groups, doc.name if doc is defined else "") }}</nav>
+    <details class="docs-menu phone-only"><summary>All pages</summary><nav aria-label="Documentation">{{ list(groups, doc.name if doc is defined else "") }}</nav></details>
+  </div>
+  {% block article %}{% endblock %}
+</div>
+{% endblock %}

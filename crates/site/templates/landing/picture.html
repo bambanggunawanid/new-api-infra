@@ -1,0 +1,37 @@
+{# The example key in front of its cap. Laid tiles are money that is spent, gold is what is left, and the thick line is the
+   cap: requests that do not fit stay outside. The three switches show one moment each; without a choice the requests
+   follow each other once, and with less motion the last moment stands still. No script is needed. #}
+{% set k = t.hero.key %}
+{% set sums = [t.hero.states[0].spent_idr, t.hero.states[1].spent_idr, t.hero.states[2].spent_idr] %}
+{% set said = k.name ~ ". " ~ t.hero.states[2].word ~ ". " ~ ((k.cap_idr - sums[2])|idr) ~ " left. " ~ t.hero.states[2].sentence %}
+{% set wide = capped(k.tile, k.cap_idr, sums, unit=500, rows=10, title=said) %}
+{% set small = capped(k.tile, k.cap_idr, sums, unit=2500, rows=6, title=said) %}
+<figure class="scene">
+  <figcaption class="scene-head">
+    <span class="key-name">{{ tile(k.tile, 40) }}<span><b title="{{ k.name }}">{{ k.name }}</b><span>{{ t.labels.example_key }}<span class="wide-only">, <code>{{ k.shown }}</code></span></span></span></span>
+    <span class="scene-cap"><span>{{ k.cap_label }}</span> <b>{{ k.cap_idr|idr }}</b></span>
+  </figcaption>
+  <div class="scene-floor">
+    <div class="wide-only">{{ wide.svg }}</div>
+    <div class="phone-only">{{ small.svg }}</div>
+  </div>
+  <div class="scene-out">
+    <p class="scene-count" aria-hidden="true">{% for s in wide.steps %}<b class="n-{{ s.n }}">{{ s.left_idr|idr }}</b>{% endfor %}</p>
+{% for s in t.hero.states %}
+    <div class="{{ classes("moment is-" ~ loop.index, "state-stop" if s.id == "at_cap") }}">
+      <p class="scene-left"><b>{{ (k.cap_idr - s.spent_idr)|idr }}</b> {{ t.labels.left|lower }}</p>
+      <p class="scene-word">{{ show.key_state(s.id) }}</p>
+      <p class="scene-says">{{ s.sentence }}</p>
+    </div>
+{% endfor %}
+    <p class="queue"><span class="queue-tiles" aria-hidden="true">{% for n in range(5) %}{{ tile("stopped", 40) }}{% endfor %}</span><span class="queue-words">{{ t.hero.refused }}</span></p>
+  </div>
+  <div class="scene-foot">
+    <fieldset class="moments"><legend>{{ t.hero.switch_label }}</legend>
+{% for s in t.hero.states %}
+      <label><input type="radio" name="moment" autocomplete="off" class="moment-{{ loop.index }}"><span>{{ s.switch }}</span></label>
+{% endfor %}
+    </fieldset>
+    <p class="quiet small">{{ t.hero.example_note }} One tile is <span class="wide-only">{{ wide.unit_idr|idr }}</span><span class="phone-only">{{ small.unit_idr|idr }}</span>.</p>
+  </div>
+</figure>

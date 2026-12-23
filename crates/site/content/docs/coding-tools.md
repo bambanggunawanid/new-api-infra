@@ -1,6 +1,6 @@
 +++
 title = "Coding tools"
-summary = "Use Claude Code, Codex, OpenCode, Zed, VS Code, Continue, Cline, Aider and llm with your key: with one command, or by hand."
+summary = "Use Claude Code, Codex, OpenCode, Zed, VS Code, Continue, Cline, Aider and llm with your key. You set an address and a key."
 group = "Get started"
 order = 5
 updated = 2026-12-23
@@ -10,7 +10,7 @@ updated = 2026-12-23
 
 A coding tool needs three things: a base URL, a key and a model ID.
 
-| | Value |
+| What | Value |
 |---|---|
 | Base URL for tools that use the Anthropic format | `{{ api }}` |
 | Base URL for tools that use the OpenAI format | `{{ api }}/v1` |
@@ -19,34 +19,39 @@ A coding tool needs three things: a base URL, a key and a model ID.
 
 Make one key per tool. Each tool then has its own cap, and you can pause one without stopping the others.
 
-A model works only in a tool whose endpoint it supports. The model list names the endpoints of each model. Two cases are common:
+A model works only in a tool whose endpoint it supports. The [model list](/docs/models#models) names the endpoints of each model. Two cases are common:
 
 - Codex uses `/v1/responses`. Claude models do not work there.
 - OpenAI's current models refuse tools on `/v1/chat/completions`. In a tool that uses this endpoint, choose another model, for example a Claude model.
 
-## Set up with one command
+{% set with_one_command %}## Set up with one command
 
-The [command line](/docs/command-line) can set up a tool for you. Sign in once, then name the tool:
+{% if released.cli %}The [command line](/docs/command-line) can set up a tool for you. Sign in once, then name the tool:{% else %}The command line is not released yet. When it is, it can set up a tool for you: you sign in once, then name the tool.{% endif %}
 
 ```bash
 blance login
 blance setup claude-code
 ```
 
-If you sign in with `blance login --device`, tick the box that lets this computer change keys. Without it, `blance setup` cannot create a key.
-
 `blance setup` does this:
 
-1. It asks for a cap and creates a key for this tool, named for example "claude-code on budi-laptop".
-2. It stores the key in the keychain of your system.
-3. It shows the exact change and asks before it writes.
-4. It makes a copy of the file, with the date, and changes only its own entries.
+1. It takes the key of this computer, which `blance login` made. All tools that you set up this way spend from this one key and share its cap.
+2. It shows the exact change and asks before it writes.
+3. It makes a copy of the file, with the date, and changes only its own entries.
+
+To give a tool a cap of its own, add `--cap`:
+
+```bash
+blance setup claude-code --cap 50000
+```
+
+This makes a key for the tool, named for example "claude-code on budi-laptop", with a cap of Rp 50.000 a month, and stores it in the keychain of your system. The new key has to fit into the amount you allowed at sign-in. If it does not, the command shows an address, and you confirm the key there in the browser. The rule is explained under [Allowance](/docs/account-api#allowance). If you sign in with `blance login --device`, tick the box that lets this computer change keys, or `--cap` cannot make one.
 
 | Option | What it does |
 |---|---|
-| `--cap 50000` | Sets the cap in rupiah, without asking. |
+| `--cap 50000` | Makes a key for this tool, with this cap in rupiah for each month. |
 | `--print` | Shows the change and writes nothing. |
-| `--undo` | Removes the entries that `blance setup` made, and nothing else. |
+| `--undo` | Removes the entries that `blance setup` made, and nothing else. A key that `--cap` made stays: the command prints the line that deletes it. |
 
 What it does for each tool:
 
@@ -57,18 +62,15 @@ What it does for each tool:
 | OpenCode | Changes `~/.config/opencode/opencode.json`, or `opencode.jsonc`. |
 | Zed | Changes Zed's `settings.json`. You enter the key in Zed. |
 | Continue | Changes Continue's `config.yaml`. |
-| llm | Uses llm's own command to add the endpoint. |
-| Aider | Prints the lines for your shell. |
+| llm, Aider | Prints the lines for your shell. |
 | VS Code, Cline | Prints the steps. These tools keep the key themselves. |
 | OpenAI and Anthropic SDKs | Prints the environment variables. |
 
 Claude Code and Codex do not get the key itself. They get the command `blance token`, which prints the key when the tool asks for it. The key stays in the keychain and is not in the settings file.
 
-The new key has to fit into the amount you allowed at sign-in. If it does not, the command shows an address, and you confirm the key there in the browser. The rule is explained under [Allowance](/docs/account-api#allowance).
+{% endset %}{% if released.cli %}{{ with_one_command }}{% endif %}## Claude Code
 
-## Claude Code
-
-### Set up Claude Code with blance
+{% set claude_with_blance %}### Set up Claude Code with blance
 
 `blance setup claude-code` writes these entries to `~/.claude/settings.json`:
 
@@ -93,7 +95,7 @@ To use these settings once, without changing a file:
 blance run claude
 ```
 
-### Set up Claude Code by hand
+{% endset %}{% if released.cli %}{{ claude_with_blance }}{% endif %}### Set up Claude Code by hand
 
 To try it in one terminal window:
 
@@ -121,19 +123,19 @@ To keep it, put the same names into the `env` block of `~/.claude/settings.json`
 - With model discovery on, `/model` in Claude Code lists the Claude models that your key may use.
 - Do not put the key into `.claude/settings.json` inside a project. That file is often committed.
 
-### What is different in Claude Code
+{% if not released.cli %}{{ claude_with_blance }}{% endif %}### What is different in Claude Code
 
 Tools that run at the model's maker, such as its web search, are not offered here. A request that contains one is refused with [`feature_not_offered`](/docs/errors#feature_not_offered). The message names the tool. The full list is under [Refused fields and tools](/docs/messages#refused-fields-and-tools).
 
 ### Undo the Claude Code setup
 
-Run `blance setup claude-code --undo`. By hand: remove the lines above from `~/.claude/settings.json`, or close the terminal window if you used `export`.
+By hand: remove the lines above from `~/.claude/settings.json`, or close the terminal window if you used `export`. With the command line: `blance setup claude-code --undo`.
 
 ## Codex
 
 Codex uses `/v1/responses`. Choose an OpenAI model from the model list.
 
-### Set up Codex with blance
+{% set codex_with_blance %}### Set up Codex with blance
 
 `blance setup codex` writes this to `~/.codex/config.toml`:
 
@@ -155,7 +157,7 @@ args = ["token", "codex"]
 
 The web search of the model's maker is not offered here, so it is switched off.
 
-### Set up Codex by hand
+{% endset %}{% if released.cli %}{{ codex_with_blance }}{% endif %}### Set up Codex by hand
 
 Without the command line, Codex can read the key from an environment variable. Use `env_key` and leave the `auth` table out. The two do not work together.
 
@@ -185,9 +187,9 @@ To leave your own `config.toml` as it is, save the same text as `~/.codex/blance
 codex --profile blance
 ```
 
-### Undo the Codex setup
+{% if not released.cli %}{{ codex_with_blance }}{% endif %}### Undo the Codex setup
 
-Run `blance setup codex --undo`. By hand: remove the lines at the top and the `[model_providers.blance]` tables from `config.toml`, or delete `blance.config.toml`.
+By hand: remove the lines at the top and the `[model_providers.blance]` tables from `config.toml`, or delete `blance.config.toml`. With the command line: `blance setup codex --undo`.
 
 ## OpenCode
 
@@ -325,7 +327,7 @@ llm -m YOUR_MODEL "Say hello"
 
 A tool works when you can set its base URL and its key, and when it uses one of the formats in [SDKs and compatibility](/docs/sdks). Gemini CLI uses Google's format, which is not offered here.
 
-## Long answers and your balance
+{% if not released.cli %}{{ with_one_command }}{% endif %}## Long answers and your balance
 
 Coding tools ask for long answers. Claude Code asks for up to 128.000 output tokens in one request, and the most a request can cost is [held](/docs/billing#what-is-held) while it runs.
 

@@ -1,7 +1,9 @@
-/* A page with one message, above a floor on which nothing is laid. */
-.message { display: flex; flex-direction: column; justify-content: flex-end; }
-.message-floor { order: 2; overflow: hidden; border-top: 3px solid var(--band); }
-.message-floor .bare-floor { width: 100%; min-width: 720px; height: auto; }
-.message .page { width: 100%; padding-block: var(--s9) var(--s8); }
+/* A page with one message, above a floor on which nothing is laid. The floor takes what is left of the screen. */
+.message { display: flex; flex-direction: column; }
+.message-floor { order: 2; flex: 1 0 clamp(120px, 20vh, 240px); height: 0; overflow: hidden; border-top: 3px solid var(--band); }
+.message-floor .bare-floor { display: block; width: 100%; min-width: 720px; height: auto; }
+.message .page { width: 100%; padding-block: var(--s8) var(--s8); }
 .message h1 { max-width: 12em; font-size: clamp(38px, 7.4vw, 104px); line-height: .94; }
 .message-says { display: grid; gap: var(--s3); max-width: 34em; margin-block: var(--s6); }
+.message-search { max-width: 34em; margin-bottom: var(--s5); }
+@media (width < 900px) { .message .page { padding-block: var(--s7); } }

@@ -3,9 +3,10 @@
 use blance_accounts::Customer;
 use blance_common::{Country, Ms};
 use blance_money::{MAX_AMOUNT, Micros, Price as Rates, Usage as Tokens};
-use blance_shapes::{Endpoint, ModelCard, Price};
+use blance_shapes::{ModelCard, Price};
 use blance_store::catalogue::{Countries, Model, Provider};
-use blance_store::names::{ModelKind, ModelState, ProviderState, Wire};
+use blance_store::endpoints::endpoints;
+use blance_store::names::{ModelState, ProviderState};
 use blance_store::switches::Target;
 use blance_store::{Conn, StoreError};
 use serde::Serialize;
@@ -44,7 +45,11 @@ pub fn models(c: &Conn, who: &Customer, visitor: Option<Country>) -> Result<Vec<
                 && !stopped(Target::CustomerProvider(who.id, provider.id))
         };
         let available = providers.iter().any(works) && !stopped(Target::All) && !stopped(Target::Model(model.id));
-        cards.push(card(model, &price.price, &providers, available));
+        let card = card(model, &price.price, &providers, available);
+        // A model that answers nowhere is not for sale.
+        if !card.endpoints.is_empty() {
+            cards.push(card);
+        }
     }
     Ok(cards)
 }
@@ -72,13 +77,6 @@ impl Buyer<'_> {
 fn card(model: &Model, price: &Rates, providers: &[&Provider], available: bool) -> ModelCard {
     let input = [("text", true), ("image", model.has("vision")), ("pdf", model.has("pdf"))];
     let shown = ["tools", "json", "thinking"];
-    let endpoints = match model.kind {
-        ModelKind::Embedding => vec![Endpoint::Embeddings],
-        ModelKind::Chat if providers.iter().any(|p| p.wire == Wire::OpenAi) => {
-            vec![Endpoint::Messages, Endpoint::Chat, Endpoint::Responses]
-        }
-        ModelKind::Chat => vec![Endpoint::Messages, Endpoint::Chat],
-    };
     ModelCard {
         id: model.slug.clone(),
         name: model.name.clone(),
@@ -88,7 +86,7 @@ fn card(model: &Model, price: &Rates, providers: &[&Provider], available: bool) 
         max_output_tokens: model.max_output,
         input: input.into_iter().filter(|(_, has)| *has).map(|(kind, _)| kind.to_owned()).collect(),
         features: shown.into_iter().filter(|f| model.has(f)).map(str::to_owned).collect(),
-        endpoints,
+        endpoints: endpoints(model.kind, providers.iter().copied()),
         price: shown_price(price),
         retires_at: model.retires_at,
         available,
@@ -109,6 +107,9 @@ pub fn shown_price(price: &Rates) -> Price {
             long_over_tokens: long.map(|l| l.over),
             long_input_idr_per_mtok: long.map(|l| l.rates.input),
             long_output_idr_per_mtok: long.map(|l| l.rates.output),
+            long_cache_write_5m_idr_per_mtok: long.map(|l| l.rates.write_5m),
+            long_cache_write_1h_idr_per_mtok: long.map(|l| l.rates.write_1h),
+            long_cache_read_idr_per_mtok: long.map(|l| l.rates.read),
         },
     }
 }

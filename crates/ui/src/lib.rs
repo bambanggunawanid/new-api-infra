@@ -14,7 +14,7 @@
 //!   `axis` ("26 rb"), `percent(of)`, `size_class` (a class such as `len-9` for large type). Whole rupiah: `idr`,
 //!   `idr_signed`, `idr_digits`, `rate`.
 //! * Numbers and words: `count`, `plural(one, many)`, `seconds`, `duration` (milliseconds), `nobreak`, `tie`,
-//!   `lower_first`, `lit` (a line of code with its strings marked).
+//!   `lower_first`, `whole("e-wallet")` (this word is never broken), `lit` (a line of code with its strings marked).
 //! * Times, all in the zone of the page: `time`, `clock`, `day`, `weekday`, `day_number`, `day_long`, `day_head`,
 //!   `day_word`, `date`, `short_date`, `iso`, `is_today`, `when`, `at`, `on`, `ago`, `left_until`, `lasts`.
 //!
@@ -22,10 +22,11 @@
 //!
 //! * `asset(name)`, `form_token()`, `classes(…)`, `with_query(path, name=value)`, `zone_label()`.
 //! * Tiles: `tile(slot or "gold", px)`, `home_floor`, `bare_floor`, `credit_line`, `cap_scale`, `runner`, `request_strip`,
-//!   `day_columns`, `adding`, `gold`, `arrived`, `month_floor`, `share_strip`, `letter`, `mark`.
+//!   `day_columns`, `adding`, `gold`, `arrived`, `month_floor`, `share_strip`, `capped`, `letter`, `mark`.
 //! * Charts: `skyline`, `takings`, `reached`, `time_bar`, `time_line`, `spark`, `squares`, `qr`.
 
 mod assets;
+mod capped;
 mod charts;
 #[cfg(feature = "check")]
 pub mod check;

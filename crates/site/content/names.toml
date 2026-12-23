@@ -30,8 +30,18 @@ support = { means = "settings brand.support_email", sample = "support@example.co
 "keys.default_cap" = { means = "settings keys.default_cap_idr", sample = "Rp 100.000" }
 "keys.max" = { means = "settings keys.max", sample = "1.000" }
 
+"open.sign_up" = { means = "whether people can make an account by themselves", sample = true }
+"open.pay" = { means = "whether this visitor can pay on the site", sample = true }
+"released.cli" = { means = "whether the command line can be installed", sample = true }
+"released.desktop" = { means = "whether the desktop app can be downloaded", sample = true }
+"released.telegram" = { means = "whether our bot is connected", sample = true }
+withheld = { means = "the addresses of pages that are not published yet; links to them become plain words by themselves, so a text only has to leave out a sentence that needs the page", sample = [] }
+
 # Model IDs for the code samples, chosen from the models that are listed today.
 example_model = { means = "the cheapest Claude chat model; YOUR_MODEL when none is listed", sample = "YOUR_MODEL" }
+"example.maker" = { means = "the maker of example_model as the API writes it", sample = "anthropic" }
+"example.context" = { means = "how many tokens example_model takes", sample = 200000 }
+"example.max_output" = { means = "the longest answer of example_model, in tokens", sample = 64000 }
 example_openai_model = { means = "the cheapest OpenAI model with the endpoint responses; YOUR_OPENAI_MODEL when none is listed", sample = "YOUR_OPENAI_MODEL" }
 example_embedding_model = { means = "the cheapest embedding model; YOUR_EMBEDDING_MODEL when none is listed", sample = "YOUR_EMBEDDING_MODEL" }
 
@@ -45,6 +55,8 @@ moved_on = { means = "the day customers of an earlier system were moved over, su
 
 # Only in landing.toml.
 ways = { means = "how this visitor can pay: the fitting line of [credit.ways]", sample = "QRIS, bank transfer or an e-wallet" }
+can_pay = { means = "whether this visitor can pay on the site", sample = true }
+makers = { means = "the makers of the listed models, at most four, then \"and more\"; empty when none is listed", sample = "Anthropic and OpenAI" }
 "sample.model" = { means = "a cheap text model that is listed; YOUR_MODEL when there is none", sample = "YOUR_MODEL" }
 "sample.model_large" = { means = "a large text model that is listed; the same as sample.model when there is only one", sample = "YOUR_MODEL" }
 each = { means = "in [buys]: what one example costs at today's prices", sample = "Rp 5" }

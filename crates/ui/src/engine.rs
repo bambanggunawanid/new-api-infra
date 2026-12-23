@@ -11,7 +11,7 @@ use serde::Serialize;
 use crate::assets::Assets;
 use crate::draw::{self, Used};
 use crate::page::{Page, Site};
-use crate::{RenderError, charts, dates, filters};
+use crate::{RenderError, capped, charts, dates, filters};
 
 /// The templates of one crate, compiled into it. Made with [`templates!`](crate::templates).
 #[derive(Debug)]
@@ -104,6 +104,7 @@ impl Engine {
         dates::register(&mut env);
         draw::register(&mut env);
         charts::register(&mut env);
+        capped::register(&mut env);
         Ok(Self { env })
     }
 

@@ -8,7 +8,9 @@ updated = 2026-12-23
 
 ## Install
 
-The page [Apps](/apps) has the install line and the download for your system, with checksums. It also says what your system shows when a file is not signed.
+{% if not released.cli %}The command line is not released yet, so there is nothing to install today. This page describes the program that is coming. Until then, use the [API](/docs/quickstart) directly.
+
+{% endif %}The page [Apps](/apps) has the install line and the download for your system, with checksums. It also says what your system shows when a file is not signed.
 
 Check that it works:
 
@@ -138,7 +140,7 @@ You can also type `/file`, `/model`, `/new`, `/save` and `/cost`.
 
 ### Where conversations are
 
-Conversations stay on your computer, one file per conversation. We do not store them. The [desktop app](/docs/desktop) uses the same folder.
+Conversations stay on your computer, one file per conversation. We do not store them.{% if '/docs/desktop' not in withheld %} The [desktop app](/docs/desktop) uses the same folder.{% endif %}
 
 ```bash
 blance history list
@@ -187,7 +189,7 @@ You can pause, delete, rename and limit every key. Creating a key, raising a cap
 
 ## Coding tools
 
-`blance setup claude-code` and `blance setup codex` set up a tool with its own key. `blance run claude` starts a tool with our settings and changes no file. `blance token NAME` prints one stored key, for tools that call it. See [Coding tools](/docs/coding-tools).
+`blance setup claude-code` and `blance setup codex` set up a tool with the key of this computer. With `--cap 50000` the tool gets a key of its own, with that cap for each month. `blance run claude` starts a tool with our settings and changes no file. `blance token NAME` prints one stored key, for tools that call it. See [Coding tools](/docs/coding-tools).
 
 ## Settings
 
@@ -247,4 +249,4 @@ Once a day at most, the program looks for a new version and prints one line. It 
 
 `blance doctor` checks the address, the clock, the connection, your sign-in, the keychain and the tools you set up.
 
-The program sends no usage statistics. Requests carry its version, your operating system and the processor type. The name of your computer is sent once, at sign-in. You see it before it is sent and can change it.
+The program sends no usage statistics. Requests carry its version, your operating system and the processor type. The name of your computer is sent once, at sign-in. `blance login --name NAME` sends another one.

@@ -8,7 +8,7 @@ updated = 2026-12-23
 
 The account API is for your account: balance, usage, requests and keys. Requests to models go to a different address with an API key. See [Quickstart](/docs/quickstart).
 
-| | Address | Sign in with |
+| What | Address | Sign in with |
 |---|---|---|
 | Account API | `{{ site }}/api/v1` | A personal token, `blc_pt_…` |
 | Models | `{{ api }}/v1` | An API key, `sk-…` |
@@ -66,7 +66,7 @@ Use the token only on your own server or computer. Never put it into a web page 
 
 > **Money.** Removing a token stops the keys that were made with it.
 
-The [command line](/docs/command-line) and the [desktop app](/docs/desktop) use the same API. They sign in through the browser and get a token of their own.
+The [command line](/docs/command-line){% if '/docs/desktop' not in withheld %} and the [desktop app](/docs/desktop) use the same API. They sign in through the browser and get a token of their own.{% else %} uses the same API. It signs in through the browser and gets a token of its own.{% endif %}
 
 ## Scopes
 
@@ -234,7 +234,8 @@ All paths stand behind `{{ site }}/api/v1`. The values in the examples are examp
 
 A list contains only the part `request` of each entry.
 
-- `lines` is the arithmetic: tokens × price = cost. The lines add up to `cost_idr_micro`. The kinds are `input`, `cache_write_5m`, `cache_write_1h`, `cache_read`, `output` and `request`, a fixed price per request.
+- `lines` is the arithmetic: for most lines, tokens × price = cost. All lines add up to `cost_idr_micro`. The kinds are `input`, `cache_write_5m`, `cache_write_1h`, `cache_read` and `output`.
+- Three kinds carry only a cost, and their tokens and price are 0. `request` is a fixed price per request. `parts` is what single parts of the answer cost beyond the lines above, when the model's maker prices them one by one. `not_charged` is below zero: tokens that were used, but not charged, because key and balance did not have that much left.
 - `held_first_idr_micro` was held when the request started. `returned_idr_micro` is the part that was not used.
 - `limit_sent` is lower than `limit_asked` when the answer was shortened to what you could pay.
 - `estimated` is `true` when the model's maker did not report the numbers and we counted them.
@@ -288,7 +289,7 @@ Requests that were refused before they began are not charged and are not in this
 
 - `available` is `false` while the model is paused or its maker does not answer.
 - `retires_at` is set when the maker will switch the model off.
-- A model with higher prices for long input also has `long_over_tokens`, `long_input_idr_per_mtok` and `long_output_idr_per_mtok`. When the input is longer than `long_over_tokens`, these prices count for the whole request.
+- A model with higher prices for long input also has `long_over_tokens` and its own price for each part: `long_input_idr_per_mtok`, `long_output_idr_per_mtok`, `long_cache_write_5m_idr_per_mtok`, `long_cache_write_1h_idr_per_mtok` and `long_cache_read_idr_per_mtok`. When the input is longer than `long_over_tokens`, these prices count for the whole request.
 - A model with a fixed price has `per_request_idr_micro`.
 
 ## Floor
@@ -356,6 +357,7 @@ The numbers add up: opening balance + credit = spending + held + free. `before_i
   "expires_at": null,
   "last_used_at": "2026-12-23T07:00:00.000Z",
   "created_at": "2026-11-20T04:30:00.000Z",
+  "made_by": null,
   "version": 4
 }
 ```
@@ -375,6 +377,7 @@ If several are true, you see the first one in this order.
 - `spent_idr_micro` is what the key spent in the current period. `left_idr_micro` is the cap less spent and held.
 - `cap_period` is `total`, `day`, `week` or `month`. `total` never starts again. The others start again at 00:00 WIB, a week on Monday, a month on the 1st.
 - `models` and `addresses` are `null` when the key has no such limit.
+- `made_by` names the device or personal token that made the key. It is `null` for a key made on the website. `name` is `null` when that device or token ended more than 90 days ago.
 - `kind` is `normal`, `playground`, `device` or `telegram`.
 - `tile` is the number of the key's pattern and colour.
 
@@ -450,6 +453,7 @@ The answer has the status `201`:
     "expires_at": null,
     "last_used_at": null,
     "created_at": "2026-12-23T07:00:00.000Z",
+    "made_by": { "id": "tok_4Hs9Lq2VbN7xKd0R", "name": "deploy script" },
     "version": 1
   },
   "secret": "sk-blc-..."

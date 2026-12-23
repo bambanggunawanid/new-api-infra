@@ -41,7 +41,7 @@ On `/v1/messages`:
 
 - Decide by the status first, then by the code. The code is `error.code` in the OpenAI shape and `error.details.error_code` in the Anthropic shape.
 - Do not compare the text of `message`. It is written for people and can change.
-- When a part of your request is the problem, its place is named: in `param` in the OpenAI shape, in the message in the Anthropic shape, for example `tools.12`.
+- When a part of your request is the problem, its place is named, for example `tools[1].type`: in `error.param` in the OpenAI shape, in `error.details.param` in the Anthropic shape.
 
 ## Were you charged?
 

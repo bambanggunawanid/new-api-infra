@@ -93,6 +93,12 @@ pub struct Price {
     pub long_input_idr_per_mtok: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub long_output_idr_per_mtok: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub long_cache_write_5m_idr_per_mtok: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub long_cache_write_1h_idr_per_mtok: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub long_cache_read_idr_per_mtok: Option<i64>,
 }
 
 /// Sums over many requests.

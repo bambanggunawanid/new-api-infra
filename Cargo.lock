@@ -891,6 +891,8 @@ dependencies = [
 name = "blance-site"
 version = "0.1.0"
 dependencies = [
+ "arc-swap",
+ "axum",
  "blance-accounts",
  "blance-common",
  "blance-markdown",
@@ -898,7 +900,29 @@ dependencies = [
  "blance-pay",
  "blance-shapes",
  "blance-store",
+ "blance-testkit",
+ "blance-tiles",
  "blance-ui",
+ "futures-util",
+ "http",
+ "http-body-util",
+ "minijinja",
+ "minisign",
+ "minisign-verify",
+ "percent-encoding",
+ "proptest",
+ "reqwest",
+ "scraper",
+ "semver",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "toml",
+ "tower",
+ "tracing",
+ "url",
 ]
 
 [[package]]

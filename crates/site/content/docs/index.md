@@ -22,8 +22,8 @@ The two SDK families add different paths to the base URL. That is why one needs 
 
 You need three things:
 
-1. An account. [Create one](/signup) with your e-mail address.
-2. Credit on your balance. See [Billing and credit](/docs/billing#add-credit).
+1. An account. {% if open.sign_up %}[Create one](/signup) with your e-mail address.{% else %}New accounts are created by our team at the moment. Write to [{{ support }}](mailto:{{ support }}).{% endif %}
+2. Credit on your balance. {% if open.pay %}See [Billing and credit](/docs/billing#add-credit).{% else %}Online payment is not available at the moment. Write to us, and we tell you how to buy credit.{% endif %}
 3. An API key. Every key has a cap in rupiah that you set. See [Authentication and keys](/docs/authentication#cap).
 
 The [Quickstart](/docs/quickstart) takes you through all three and your first request.

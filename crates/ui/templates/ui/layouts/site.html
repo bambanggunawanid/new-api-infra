@@ -1,5 +1,5 @@
 {% extends "ui/layouts/base.html" %}
-{# Pages for visitors who are not signed in: landing, docs, legal texts, sign-in. Blocks: styles, main, places. #}
+{# Pages for visitors who are not signed in: landing, docs, legal texts, sign-in. Blocks: styles, main, places, doors, foot. #}
 {% import "ui/parts/state.html" as show %}
 {% block body %}
 <header class="top">
@@ -11,7 +11,7 @@
 {% endblock %}
   </nav>
 {% if page.person %}
-  <a class="button is-line" href="/app">Open the console</a>
+  <a class="button is-line" href="/app">Your account</a>
 {% else %}
 {% block doors %}
   <a class="button is-line" href="/login">Sign in</a>
@@ -23,6 +23,7 @@
 {% endblock %}
 </main>
 <footer class="foot">
+{% block foot %}
   <a class="brand" href="/" aria-label="{{ site.name }}">{{ mark(24) }}</a>
   <nav aria-label="More">
     <a href="/docs/">Docs</a>
@@ -30,6 +31,7 @@
     <a href="/terms">Terms</a>
     <a href="/privacy">Privacy</a>
   </nav>
+{% endblock %}
 </footer>
 <p class="for-readers" id="said" role="status"></p>
 {% endblock %}

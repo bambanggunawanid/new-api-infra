@@ -3,9 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>{{ page.title }} · {{ site.name }}</title>
+<title>{% block title %}{{ page.title }} · {{ site.name }}{% endblock %}</title>
 {% block robots %}
 <meta name="robots" content="noindex">
+{% endblock %}
+{% block about %}
 {% endblock %}
 <link rel="preload" href="{{ asset("familjen-grotesk.woff2") }}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ asset("ui.css") }}">

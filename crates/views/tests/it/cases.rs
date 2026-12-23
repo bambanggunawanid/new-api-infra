@@ -337,3 +337,39 @@ async fn a_statement_of_all_time_knows_gifts_imports_and_what_was_taken() {
     );
     assert_eq!(statement.closing_idr_micro, RP(105_500));
 }
+
+#[tokio::test]
+async fn a_model_is_listed_with_the_endpoints_that_answer_and_with_every_price_it_charges() {
+    use blance_shapes::Endpoint::{Chat, Messages, Responses};
+    let shop = shop().await;
+    let db = &shop.db;
+    for (slug, preset, options) in [
+        ("only-chat", "gemini", json!({})),
+        ("everywhere", "openai", json!({})),
+        ("nowhere", "openai", json!({"endpoints": ["embeddings"]})),
+    ] {
+        let provider = db
+            .provider_with(slug, |new| (new.wire, new.preset, new.options) = ("openai", preset.into(), options.clone()))
+            .await;
+        db.model(slug, provider).await;
+    }
+    db.sql(
+        "INSERT INTO prices (model_id, starts_at, input, output, write_5m, write_1h, read, long_over, long_input, long_output,
+                             long_write_5m, long_write_1h, long_read, created_at, created_by)
+         SELECT id, 1, 2, 9, 3, 4, 1, 100000, 6, 18, 8, 9, 5, 0, 'operator:test' FROM models WHERE slug = 'only-chat'",
+    )
+    .await;
+    let who = shop.rina.customer.clone();
+    let cards = db.read(move |c| blance_views::models(c, &who, who.country)).await;
+    let endpoints = |id: &str| cards.iter().find(|c| c.id == id).map(|c| c.endpoints.clone());
+    assert_eq!(endpoints("only-chat"), Some(vec![Chat]));
+    assert_eq!(endpoints("everywhere"), Some(vec![Messages, Chat, Responses]));
+    assert_eq!(endpoints("nowhere"), None, "a model that answers nowhere is not for sale");
+    let price = &cards.iter().find(|c| c.id == "only-chat").unwrap().price;
+    let long = [
+        price.long_cache_write_5m_idr_per_mtok,
+        price.long_cache_write_1h_idr_per_mtok,
+        price.long_cache_read_idr_per_mtok,
+    ];
+    assert_eq!(long, [Some(8), Some(9), Some(5)]);
+}

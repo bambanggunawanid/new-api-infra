@@ -49,6 +49,7 @@ If you send personal data of other people in your requests, for example data of 
 | Access logs of our web server: IP address, address of the page, status, time | to find faults and misuse | 14 days |
 | Backups of the database | to repair the service after a fault | 30 days |
 | After a ban: a code made from your e-mail address or Telegram user id, from which the address cannot be read | so that a ban cannot be avoided with a new account | 3 years |
+| After a welcome gift: a code made from your e-mail address, from which the address cannot be read | so that one address gets the gift only once | 1 year |
 
 After your account has been erased, the records that stay (requests, payments, the history of your credit, the log of our staff) carry only an account number. Your name, your contacts and your IP addresses are removed from them. With the account number we keep the country and the day the account was created.
 

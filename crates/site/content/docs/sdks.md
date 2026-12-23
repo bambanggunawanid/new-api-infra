@@ -10,7 +10,7 @@ updated = 2026-12-23
 
 The OpenAI SDKs and compatible tools need `{{ api }}/v1`. The Anthropic SDKs and compatible tools need `{{ api }}` without `/v1`.
 
-If you mix the two forms up, the request still works: `/v1/v1/messages` and `/chat/completions` are treated as the right path. Correct the address anyway. Other paths are not repaired.
+If you mix the two forms up, the request still works: a doubled `/v1/v1` and a missing `/v1` are treated as the right path, for every endpoint. Correct the address anyway.
 
 ## Set up a client
 

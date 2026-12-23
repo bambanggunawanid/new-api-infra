@@ -81,6 +81,9 @@ mod tests {
         long_over_tokens: Some(100_000),
         long_input_idr_per_mtok: Some(97_800),
         long_output_idr_per_mtok: Some(366_750),
+        long_cache_write_5m_idr_per_mtok: None,
+        long_cache_write_1h_idr_per_mtok: None,
+        long_cache_read_idr_per_mtok: None,
     };
 
     #[test]

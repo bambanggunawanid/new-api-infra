@@ -84,7 +84,7 @@ console.log(completion.choices[0].message.content);
 
 For OpenAI models we always send `store` as `false`, so no conversation is stored under our account. Other makers do not get this field.
 
-These fields are refused with 400 [`feature_not_offered`](/docs/errors#feature_not_offered) because their cost cannot be known before the request starts, or because they are not offered: `modalities`, `audio`, `prediction`, `moderation`, `web_search_options`, `functions` and `function_call`. A field we do not know is refused too. The error names it in `param`.
+These fields are refused with 400 [`feature_not_offered`](/docs/errors#feature_not_offered) because their cost cannot be known before the request starts, or because they are not offered: `modalities` with anything but `["text"]`, `audio`, `prediction`, `moderation`, `web_search_options`, `functions` and `function_call`. A field we do not know is refused too. The error names it in `param`.
 
 ## Answer
 
@@ -335,7 +335,7 @@ Put them into the `content` of a user message as parts:
 ```
 
 - Images: a public http or https address, or a `data:` address with the image in base64. Claude models take PNG, JPEG, GIF and WebP.
-- PDF files: only inside the request, in base64. An address or a stored file (`file_id`) is refused.
+- PDF files: only with Claude models that read them, and only inside the request, in base64. An address or a stored file (`file_id`) is refused. OpenAI models take PDF files in [Responses](/docs/responses).
 - Sound (`input_audio`) is refused.
 - Base64 makes a file about a third larger. The whole request may be up to 32 MB.
 

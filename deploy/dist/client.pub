@@ -1,0 +1,1 @@
+untrusted comment: Public key of the programs for customers. Not made yet. On your own computer: minisign -G -W -s client.key -p client.pub, then replace this file. Not the same key as for the server.
