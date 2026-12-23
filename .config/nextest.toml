@@ -6,3 +6,8 @@ fail-fast = false
 [profile.ci]
 retries = 0
 fail-fast = false
+
+# Comparisons of time say nothing while other tests use the processor.
+[[profile.default.overrides]]
+filter = 'package(blance-accounts) & (test(/people::neutral::.*_the_same/) | test(/people::guessing::.*_the_same_time/))'
+threads-required = "num-cpus"

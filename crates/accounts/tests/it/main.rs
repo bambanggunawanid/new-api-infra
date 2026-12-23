@@ -3,4 +3,5 @@
 
 mod audit;
 mod house;
+mod people;
 mod staff;

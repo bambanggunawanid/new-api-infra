@@ -92,6 +92,7 @@ hmac = "0.13"
 hkdf = "0.13"
 subtle = "2.6"                                                      # comparisons in constant time
 zeroize = { version = "1.9", features = ["derive"] }
+unicode-normalization = "0.1"                                       # the same password typed on two systems is the same text
 argon2 = { version = "0.6", features = ["zeroize"] }                # passwords
 bcrypt = "0.19"                                                     # passwords imported from the old gateway
 chacha20poly1305 = "0.11"                                           # sealed values
@@ -99,7 +100,7 @@ data-encoding = "2.11"
 crc32fast = "1.5"                                                   # checksum inside API keys
 
 # Pages, mails, documents
-minijinja = { version = "3.1", features = ["json", "macros", "multi_template", "builtins", "loop_controls"] } # templates
+minijinja = { version = "3.1", features = ["serde", "json", "macros", "multi_template", "builtins", "loop_controls"] } # templates
 pulldown-cmark = { version = "0.13", default-features = false }     # Markdown
 qrcode = { version = "0.15", default-features = false, features = ["svg"] } # payment QR codes, set-up of the second factor
 lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "aws-lc-rs", "webpki-roots", "pool", "hostname"] } # mail

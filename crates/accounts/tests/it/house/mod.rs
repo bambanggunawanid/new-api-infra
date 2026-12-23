@@ -1,7 +1,7 @@
 //! Keys, programs, Telegram and operators on a real database.
 
 mod catalogue;
-mod common;
+pub(crate) mod common;
 mod customers;
 mod import;
 mod keys;

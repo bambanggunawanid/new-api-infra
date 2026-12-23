@@ -34,7 +34,7 @@ pub(super) fn hours(count: u64) -> Duration {
     minutes(count * 60)
 }
 
-pub(super) fn config() -> Config {
+pub(crate) fn config() -> Config {
     let door = |text: &str| Origin::parse(text).unwrap();
     Config {
         loopback_providers: true,
@@ -76,7 +76,7 @@ impl Shop {
     }
 
     pub fn on(db: TestDb) -> Self {
-        let accounts = Accounts::new(db.store.clone(), people::Config::default(), config());
+        let accounts = Accounts::new(db.store.clone(), people::Config::new(config().site), config());
         Self { db, accounts }
     }
 

@@ -7,6 +7,8 @@ use blance_common::{Country, Id, Ms, Network, OperatorId, UserId, Usr, Zone};
 use blance_store::{Conn, StoreError};
 use rusqlite::OptionalExtension as _;
 
+use crate::SetCookie;
+
 /// A signed-in customer, or the customer whose token or Telegram link was checked. Only this crate can make one.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
@@ -15,6 +17,8 @@ pub struct Customer {
     pub id: Id<Usr>,
     pub username: String,
     pub display_name: String,
+    /// Whether there is a confirmed address. An imported customer is asked for one before anything else.
+    pub has_email: bool,
     pub zone: Zone,
     pub language: Language,
     pub theme: Theme,
@@ -30,16 +34,18 @@ impl Customer {
     pub(crate) fn load(c: &Conn, user: UserId) -> Result<Option<Self>, StoreError> {
         let unreadable = |column: &str| StoreError::Unreadable(format!("users.{column}"));
         let mut statement = c.prepare_cached(
-            "SELECT public_id, username, display_name, time_zone, language, theme, country, state, internal
+            "SELECT public_id, username, display_name, time_zone, language, theme, country, state, internal,
+                    email_key IS NOT NULL AND email_verified_at IS NOT NULL
              FROM users WHERE id = ?1",
         )?;
         let row = statement
             .query_row([user], |r| {
                 let words: (String, String, String, String) = (r.get(3)?, r.get(4)?, r.get(5)?, r.get(7)?);
-                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(6)?, r.get(8)?, words))
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(6)?, r.get(8)?, r.get(9)?, words))
             })
             .optional()?;
-        let Some((id, username, display_name, country, internal, (zone, language, theme, state))) = row else {
+        let Some((id, username, display_name, country, internal, has_email, (zone, language, theme, state))) = row
+        else {
             return Ok(None);
         };
         Ok(Some(Self {
@@ -47,6 +53,7 @@ impl Customer {
             id,
             username,
             display_name,
+            has_email,
             zone: Zone::parse(&zone).map_err(|_| unreadable("time_zone"))?,
             language: Language::parse(&language).ok_or_else(|| unreadable("language"))?,
             theme: Theme::parse(&theme).ok_or_else(|| unreadable("theme"))?,
@@ -138,7 +145,7 @@ pub struct Visit {
     pub auth_at: Ms,
     pub network: Network,
     /// `Set-Cookie` values that the answer must carry: how a session changes its secret without signing anybody out.
-    pub set_cookies: Vec<String>,
+    pub set_cookies: Vec<SetCookie>,
 }
 
 impl Visit {
@@ -226,7 +233,7 @@ pub struct OpsVisit {
     /// Where they come from inside the private network.
     pub tailnet_ip: String,
     pub tailnet_login: Option<String>,
-    pub set_cookies: Vec<String>,
+    pub set_cookies: Vec<SetCookie>,
 }
 
 /// Proof that an operator typed a fresh code of their second factor for this one action. Dangerous functions take it by
@@ -247,6 +254,7 @@ pub(crate) mod samples {
             id: Id::random(),
             username: format!("user{user}"),
             display_name: String::new(),
+            has_email: true,
             zone: Zone::jakarta(),
             language: Language::English,
             theme: Theme::System,

@@ -58,6 +58,7 @@ CREATE TABLE users (
     state_reason        TEXT,
     state_at            INTEGER,
     close_after         INTEGER,
+    on_hold             TEXT,                         -- while closing: why it was frozen before. Signing in does not open it then
     internal            INTEGER NOT NULL DEFAULT 0 CHECK (internal IN (0, 1)),  -- the owner's own account
     country             TEXT CHECK (country IS NULL OR length(country) = 2),
     account_kind        TEXT CHECK (account_kind IN ('person', 'company')),
@@ -167,6 +168,7 @@ CREATE TABLE sessions (
     cur_hash     BLOB NOT NULL UNIQUE CHECK (length(cur_hash) = 32),
     next_hash    BLOB UNIQUE,                         -- offered to the browser, not yet confirmed
     next_at      INTEGER,
+    offers       INTEGER NOT NULL DEFAULT 0,          -- offered in a row and never taken: somebody else holds this secret too
     prev_hash    BLOB UNIQUE,
     prev_until   INTEGER,
     created_at   INTEGER NOT NULL,

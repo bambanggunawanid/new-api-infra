@@ -52,6 +52,8 @@ pub enum Domain {
     OneTimeCode,
     Csrf,
     KnownBrowser,
+    /// What somebody typed to sign in: the name of its counter of wrong passwords.
+    TypedName,
     TopupCode,
     /// `_once` fields and `Idempotency-Key`.
     FormToken,
@@ -71,6 +73,7 @@ impl Domain {
             Self::OneTimeCode => "one-time-code",
             Self::Csrf => "csrf",
             Self::KnownBrowser => "known-browser",
+            Self::TypedName => "typed-name",
             Self::TopupCode => "topup-code",
             Self::FormToken => "form-token",
             Self::Email => "email",
@@ -372,6 +375,7 @@ mod tests {
             Domain::OneTimeCode,
             Domain::Csrf,
             Domain::KnownBrowser,
+            Domain::TypedName,
             Domain::TopupCode,
             Domain::FormToken,
             Domain::Email,

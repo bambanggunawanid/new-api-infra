@@ -93,6 +93,8 @@ notices! {
     PasswordChanged = "password_changed", CustomerMail, 72 { at: Ms }
     /// Many wrong passwords for this account.
     SignInAttack = "sign_in_attack", CustomerMail, 24 { tries: u32 }
+    /// Somebody typed the right password and then wrong codes of the second factor.
+    WrongCodes = "wrong_codes", CustomerMail, 24 { tries: u32 }
     /// An old copy of a session cookie was used; the session was ended.
     SessionReused = "session_reused", CustomerMail, 72 { at: Ms, place: String }
     TotpOn = "totp_on", CustomerMail, 72 { at: Ms }

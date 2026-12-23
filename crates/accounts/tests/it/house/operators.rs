@@ -11,7 +11,7 @@ use super::common::{PASSWORD, Shop, hours, minutes, peer, says, secret, sent_bac
 
 pub(super) async fn signed_in(shop: &Shop, cookie: &str, login: &str) -> Option<Vec<String>> {
     let visit = shop.accounts.ops_visit(&sent_back(cookie), &peer(login)).await.unwrap();
-    visit.map(|visit| visit.set_cookies)
+    visit.map(|visit| visit.set_cookies.iter().map(|cookie| cookie.value().to_owned()).collect())
 }
 
 pub(super) async fn ticket(shop: &Shop, name: &str) -> Ticket {

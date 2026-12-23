@@ -14,6 +14,7 @@ use rusqlite::OptionalExtension as _;
 
 use super::sign_in::is_own_device;
 use super::{OPS_COOKIE, OpsPeer};
+use crate::people::cookie::SetCookie;
 use crate::{Accounts, Actor, Entry, Operator, OpsVisit, SessionId, audit};
 
 const IDLE: Duration = Duration::from_secs(30 * 60);
@@ -204,7 +205,7 @@ impl Accounts {
         let is_due = found.which == Which::Current && now.since(found.rotated_at) >= RENEW;
         if found.which == Which::Next || is_due || now.since(found.last_seen_at) >= TOUCH {
             let offered = self.store().write(move |tx| keep(tx, &found, is_due)).await?;
-            visit.set_cookies.extend(offered.map(|value| set_cookie(OPS_COOKIE, &value)));
+            visit.set_cookies.extend(offered.map(|value| SetCookie::written(set_cookie(OPS_COOKIE, &value))));
         }
         Ok(Some(visit))
     }

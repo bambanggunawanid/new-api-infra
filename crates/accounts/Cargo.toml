@@ -12,12 +12,21 @@ test-support = []
 
 [dependencies]
 argon2.workspace = true
+bcrypt.workspace = true
+bytes.workspace = true
 crc32fast.workspace = true
+csv.workspace = true
 data-encoding.workspace = true
+futures-util.workspace = true
 hmac.workspace = true
 http.workspace = true
 ipnet.workspace = true
+lettre.workspace = true
+minijinja.workspace = true
+percent-encoding.workspace = true
+reqwest.workspace = true
 rusqlite.workspace = true
+rustls.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha1.workspace = true
@@ -25,7 +34,10 @@ sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+unicode-normalization.workspace = true
 url.workspace = true
+webpki-roots.workspace = true
+zip.workspace = true
 blance-common.workspace = true
 blance-money.workspace = true
 blance-vault.workspace = true
@@ -36,8 +48,9 @@ blance-ui.workspace = true
 
 [dev-dependencies]
 blance-testkit.workspace = true
-tokio.workspace = true
+axum.workspace = true
 proptest.workspace = true
+tracing-subscriber.workspace = true
 
 [lints]
 workspace = true
