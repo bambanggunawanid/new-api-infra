@@ -1,0 +1,70 @@
+{
+ "days": [],
+ "q": "",
+ "filters": [],
+ "compact": false,
+ "balance": "Rp 96.588",
+ "held": 0,
+ "paging": null,
+ "page": {
+  "title": "Keys",
+  "section": "keys",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 96.588",
+   "held_idr_micro": 0,
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 3.412"
+    }
+   ]
+  },
+  "keys_stopped": 0
+ },
+ "summary": {
+  "keys": 1,
+  "words": "First used today."
+ },
+ "caps": [
+  "Rp 100.000",
+  "Rp 96.588"
+ ],
+ "rows": [
+  {
+   "id": "key_AQe1j5hefCAaEsYJ",
+   "name": "production-backend",
+   "kind": "normal",
+   "tile": 0,
+   "prefix": "sk-blc-8EZV",
+   "last4": "u91P",
+   "state": "working",
+   "cap_idr_micro": "Rp 100.000",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 3.412",
+   "held_idr_micro": "Rp 0",
+   "left_idr_micro": "Rp 96.588",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": "2026-12-23T16:41:02+07:00",
+   "created_at": "2026-12-23T14:02:00+07:00",
+   "version": 3,
+   "pace_idr_micro": 0,
+   "reaches_on": null,
+   "running": 0,
+   "stopped_at": null,
+   "refused": 0,
+   "open": null
+  }
+ ],
+ "may_spend": "Rp 96.588"
+}

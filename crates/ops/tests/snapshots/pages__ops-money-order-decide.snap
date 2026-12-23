@@ -1,0 +1,51 @@
+---
+source: crates/ops/tests/pages.rs
+expression: "check::reading(&sample.render(&engine).unwrap())"
+---
+[Skip to content](#main)
+[Operator](/)
+BlanceAI
+[Today](/) [Money 2 to do](/money) [Customers](/customers) [Service 1 to do](/service/providers) [Log](/log)
+[Find or do](/find)
+Signed in as [ayu](/me)
+<Sign out>
+Private network, times are WIB
+[All payments](/money)
+# Rp 57.000 arrived for a Rp 60.000 order. Decide what to credit.
+[picture: Rp 57.000 of Rp 60.000 arrived]
+One tile is Rp 1.000. Gold arrived, Rp 3.000 did not.
+State
+Being checked, less arrived than was asked
+Customer
+[canvas-buyer](/customers/usr_hiXdr4IHSgcxZJV1), balance Rp 12.400
+Asked
+Rp 60.000 by crypto (USDT), on 20 Dec at 10:12
+Arrived
+Rp 57.000, on 20 Dec at 10:31
+Order
+TU-20261220-BK3649 <Copy>
+OxaPay
+says “Underpaid” for 184402771, asked today at 16:40
+<Ask again>
+## What happened
+Oldest first
+20 Dec 10:12
+Order made
+by canvas-buyer
+20 Dec 10:31
+A payment of Rp 57.000 arrived
+2,85 USDT of 3,00
+20 Dec 10:31
+Put aside for a decision
+less arrived than was asked
+20 Dec 10:32
+The customer was told that we look at it
+## What do you credit?
+What arrived, Rp 57.000 (x) Exactly what came in.
+The whole order, Rp 60.000 () Rp 3.000 of it is a gift from you.
+Nothing, close the order () You can open it again later.
+Was it already added by hand?
+[choice of 2: No]
+Why
+Only operators see it.
+<Review the decision>

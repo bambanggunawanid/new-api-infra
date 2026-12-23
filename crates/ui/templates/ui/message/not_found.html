@@ -1,0 +1,4 @@
+{% extends "ui/layouts/message.html" %}
+{% block head %}There is nothing at this address.{% endblock %}
+{% block says %}<p>The page may have moved, or the address has a typing error. Your keys, your credit and running requests are not touched.</p>{% endblock %}
+{% block acts %}<a class="button" href="{{ "/app" if page.person else "/" }}">{{ "Home" if page.person else "Go to the first page" }}</a>{% if page.person %}<a href="/app/find">Find a key, a request or a page</a>{% endif %}{% endblock %}

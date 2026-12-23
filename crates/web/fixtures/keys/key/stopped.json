@@ -1,0 +1,216 @@
+{
+ "key": {
+  "id": "key_auFbMojDSB93mdbr",
+  "name": "batch-import",
+  "kind": "normal",
+  "tile": 1,
+  "prefix": "sk-blc-hnJM",
+  "last4": "73DL",
+  "state": "at_cap",
+  "cap_idr_micro": "Rp 48.900",
+  "cap_period": "total",
+  "spent_idr_micro": "Rp 48.900",
+  "held_idr_micro": "Rp 0",
+  "left_idr_micro": "Rp 0",
+  "period_started_at": "2026-12-04T10:12:00+07:00",
+  "period_ends_at": null,
+  "models": null,
+  "addresses": null,
+  "expires_at": null,
+  "last_used_at": "2026-12-22T21:40:08+07:00",
+  "created_at": "2026-12-21T08:55:00+07:00",
+  "version": 3
+ },
+ "raise": [
+  {
+   "cap": 73900,
+   "add": 25000,
+   "days": "1 day",
+   "chosen": false
+  },
+  {
+   "cap": 98900,
+   "add": 50000,
+   "days": "2 days",
+   "chosen": true
+  },
+  {
+   "cap": 148900,
+   "add": 100000,
+   "days": "4 days",
+   "chosen": false
+  },
+  {
+   "cap": 298900,
+   "add": 250000,
+   "days": "10 days",
+   "chosen": false
+  }
+ ],
+ "stopped_at": "2026-12-22T21:40:08+07:00",
+ "refused": 14,
+ "running": 0,
+ "pace_idr_micro": 0,
+ "reaches_on": null,
+ "secret": null,
+ "created": false,
+ "days": [
+  {
+   "date": "2026-12-17T00:00:00+07:00",
+   "amount_idr_micro": 0
+  },
+  {
+   "date": "2026-12-18T00:00:00+07:00",
+   "amount_idr_micro": 0
+  },
+  {
+   "date": "2026-12-19T00:00:00+07:00",
+   "amount_idr_micro": 0
+  },
+  {
+   "date": "2026-12-20T00:00:00+07:00",
+   "amount_idr_micro": 0
+  },
+  {
+   "date": "2026-12-21T00:00:00+07:00",
+   "amount_idr_micro": "Rp 26.049"
+  },
+  {
+   "date": "2026-12-22T00:00:00+07:00",
+   "amount_idr_micro": "Rp 22.851"
+  },
+  {
+   "date": "2026-12-23T00:00:00+07:00",
+   "amount_idr_micro": 0
+  }
+ ],
+ "spent_idr_micro": "Rp 48.900",
+ "latest": [
+  {
+   "id": "req_qJqmY6bBk7tHn5M3",
+   "at": "2026-12-23T16:53:20+07:00",
+   "first_at": "2026-12-23T16:51:12+07:00",
+   "key_id": "key_auFbMojDSB93mdbr",
+   "key_name": "batch-import",
+   "tile": 1,
+   "model": "gpt-5-mini",
+   "code": "api_key_spend_limit_exceeded",
+   "times": 2,
+   "http_status": 402,
+   "left_idr_micro": 0,
+   "needed_idr_micro": "Rp 17"
+  },
+  {
+   "id": "req_Wn6LYUGIuzwt3VaX",
+   "at": "2026-12-23T13:11:29+07:00",
+   "first_at": "2026-12-23T13:11:29+07:00",
+   "key_id": "key_auFbMojDSB93mdbr",
+   "key_name": "batch-import",
+   "tile": 1,
+   "model": "gpt-5-mini",
+   "code": "api_key_spend_limit_exceeded",
+   "times": 1,
+   "http_status": 402,
+   "left_idr_micro": 0,
+   "needed_idr_micro": "Rp 17"
+  },
+  {
+   "id": "req_03s3x4zENK5Lfyx8",
+   "at": "2026-12-22T21:39:58+07:00",
+   "key_id": "key_auFbMojDSB93mdbr",
+   "key_name": "batch-import",
+   "tile": 1,
+   "model": "gpt-5-mini",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 11402,
+   "cached_tokens": 0,
+   "output_tokens": 3018,
+   "cost_idr_micro": "Rp 57,39",
+   "held_idr_micro": 0,
+   "first_token_ms": 900,
+   "total_ms": 31000,
+   "estimated": false
+  },
+  {
+   "id": "req_lPEZqRVc6YNUMlOh",
+   "at": "2026-12-22T21:39:11+07:00",
+   "key_id": "key_auFbMojDSB93mdbr",
+   "key_name": "batch-import",
+   "tile": 1,
+   "model": "gpt-5-mini",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 10977,
+   "cached_tokens": 0,
+   "output_tokens": 2854,
+   "cost_idr_micro": "Rp 54,75",
+   "held_idr_micro": 0,
+   "first_token_ms": 800,
+   "total_ms": 29000,
+   "estimated": false
+  }
+ ],
+ "models": [
+  {
+   "name": "gpt-5-mini",
+   "requests": 1274,
+   "amount_idr_micro": "Rp 47.922"
+  },
+  {
+   "name": "claude-haiku-5-5",
+   "requests": 12,
+   "amount_idr_micro": "Rp 978"
+  }
+ ],
+ "models_unit": "Rp 2.000",
+ "failures": [
+  {
+   "code": "api_key_spend_limit_exceeded",
+   "times": 14,
+   "at": "2026-12-23T16:53:20+07:00",
+   "model": "gpt-5-mini",
+   "left_idr_micro": 0
+  }
+ ],
+ "page": {
+  "title": "batch-import",
+  "section": "keys",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1
+ }
+}

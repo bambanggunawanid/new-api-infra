@@ -58,11 +58,11 @@ fn everything_is_well_formed() {
         let rp = Micros::rupiah;
         let scale = Scale::new(&[rp(8_150), rp(202_268), rp(50_000_000)], 4, 48);
         let cap = Cap { cap: rp(50_000_000), spent: rp(100_000), held: rp(10_000) };
-        check(&strip(&scale.cap(&cap, Fill::Key(Slot(0))), "", true, paint), &defs);
-        check(&strip(&runner(&cap, Fill::Key(Slot(3)), 16, 400), "", true, paint), &defs);
-        check(&strip(&request(rp(1_240), rp(300), false, Fill::Key(Slot(1)), rp(1_240)), "", true, paint), &defs);
+        check(&strip(&scale.cap(&cap, Fill::Key(Slot(0))), "", paint), &defs);
+        check(&strip(&runner(&cap, Fill::Key(Slot(3)), 16, 400), "", paint), &defs);
+        check(&strip(&request(rp(1_240), rp(300), false, Fill::Key(Slot(1)), rp(1_240)), "", paint), &defs);
         let month = Month { spent: rp(900), provider_cost: rp(500), fees: rp(50), refunds: rp(1) };
-        check(&strip(&month.lay(8, 240), "", false, paint), &defs);
+        check(&strip(&month.lay(8, 240), "", paint), &defs);
         let more = Adding::lay(&account, rp(100_000), &Place::money(10)).unwrap();
         check(&super::adding(&more, "", paint), &defs);
         check(&line(&Line::new(&account), "Rp 202.268 left"), &defs);

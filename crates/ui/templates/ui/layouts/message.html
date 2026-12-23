@@ -1,0 +1,24 @@
+{% extends "ui/layouts/base.html" %}
+{# One message and nothing else: what happened, what happened to the money, what to do. Needs no session and no database. #}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("message.css") }}">
+{% endblock %}
+{% block body %}
+<header class="top">
+  <a class="brand" href="/" aria-label="{{ site.name }}, home">{{ mark(32) }}<span>{{ site.name }}</span></a>
+</header>
+<main id="main" class="message" tabindex="-1">
+  <div class="message-floor">{{ bare_floor(40, 6) }}</div>
+  <div class="page">
+    <h1>{% block head %}{% endblock %}</h1>
+    <div class="lead message-says">{% block says %}{% endblock %}</div>
+    <p class="actions">{% block acts %}{% endblock %}</p>
+  </div>
+</main>
+<footer class="foot">
+  <nav aria-label="More"><a href="/docs/">Docs</a><a href="mailto:{{ site.support_email }}">Support</a>{% if site.status_url %}<a href="{{ site.status_url }}">Status</a>{% endif %}</nav>
+{% if request_id is defined and request_id %}
+  <p>Request ID <code>{{ request_id }}</code></p>
+{% endif %}
+</footer>
+{% endblock %}

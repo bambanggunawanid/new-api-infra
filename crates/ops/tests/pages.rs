@@ -1,0 +1,23 @@
+//! Every page of the operator with every sample.
+
+use blance_ops::TEMPLATES;
+use blance_ui::check;
+
+#[test]
+fn every_template_is_listed_and_used() {
+    assert_eq!(check::folder(&TEMPLATES), Vec::<String>::new());
+}
+
+#[test]
+fn every_page_keeps_the_rules_in_every_state() {
+    assert!(check::samples(&TEMPLATES).len() >= 8);
+    assert_eq!(check::all(&TEMPLATES), Vec::<String>::new());
+    assert_eq!(check::hostile(&TEMPLATES), Vec::<String>::new());
+}
+
+#[test]
+fn main_pages_read_as_before() {
+    for slug in ["ops-today-busy", "ops-money-order-decide", "ops-money-order-review-with-proof"] {
+        insta::assert_snapshot!(slug, check::reading(&check::html(&TEMPLATES, slug).unwrap()));
+    }
+}

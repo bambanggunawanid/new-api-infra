@@ -1,0 +1,27 @@
+{
+ "page": {
+  "title": "Sign in",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ },
+ "door": "",
+ "head": "One more step",
+ "says": "Enter the code from your authenticator app.",
+ "action": "/login/code",
+ "label": "Code",
+ "digits": true,
+ "code": {
+  "value": "",
+  "error": null
+ },
+ "button": "Sign in",
+ "resend": "",
+ "resend_words": "",
+ "other": {
+  "href": "/login/code?recovery",
+  "words": "Use a recovery code"
+ }
+}

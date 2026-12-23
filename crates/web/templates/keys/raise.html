@@ -1,0 +1,37 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/key.html" as keys %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("key.css") }}">
+{% endblock %}
+{% block main %}
+{% set k = key %}
+{% set scale = cap_scale([options[-1].value * 1000000], 4) %}
+<div class="page">
+  <a class="back" href="/app/keys/{{ k.id }}">{{ k.name }}</a>
+  {{ part.title("Raise the cap.", words) }}
+  <form class="raise-page" method="post" action="/app/keys/{{ k.id }}/raise">
+    <div class="raise-picture">
+{% for o in options %}
+      <figure class="for-{{ loop.index }}">
+        {{ scale.cap(k.tile, o.value * 1000000, k.spent_idr_micro, k.held_idr_micro).svg }}
+        <figcaption><b>{{ (o.value * 1000000 - k.spent_idr_micro - k.held_idr_micro)|rupiah }}</b> to spend, {{ o.days }} at its pace</figcaption>
+      </figure>
+{% endfor %}
+      <figure class="for-5">
+        {{ scale.cap(k.tile, k.cap_idr_micro, k.spent_idr_micro, k.held_idr_micro).svg }}
+        <figcaption><b>{{ k.left_idr_micro|rupiah }}</b> left of the present cap of {{ k.cap_idr_micro|rupiah }}</figcaption>
+      </figure>
+      <p class="unit">One tile is {{ scale.unit|rupiah }}.</p>
+    </div>
+    {{ form.hidden() }}<input type="hidden" name="version" value="{{ k.version }}">
+    {{ form.amounts("cap", options, own, own_note="any amount", own_label="New cap", own_hint="In whole rupiah. It counts everything this key has spent since " ~ k.period_started_at|date ~ ".", label="Raise the cap by") }}
+    <button class="button is-wide"><span>Raise the cap to {% for o in options %}<span class="for-{{ loop.index }}">{{ o.value|idr }}</span>{% endfor %}<span class="for-5" data-own-words>this amount</span></span></button>
+    <p class="actions"><a href="/app/keys/{{ k.id }}">Leave it as it is</a></p>
+  </form>
+  <p class="quiet raise-note">The new cap counts at once. A cap is a limit, not a payment: you have {{ balance_idr_micro|rupiah }} of credit for all keys together.</p>
+</div>
+{% endblock %}

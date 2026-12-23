@@ -1,0 +1,43 @@
+{
+ "days": [
+  "Thu 17",
+  "Fri 18",
+  "Sat 19",
+  "Sun 20",
+  "Mon 21",
+  "Tue 22",
+  "Wed 23"
+ ],
+ "q": "",
+ "filters": [],
+ "compact": false,
+ "balance": "Rp 100.000",
+ "held": 0,
+ "paging": null,
+ "page": {
+  "title": "Keys",
+  "section": "keys",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 100.000",
+   "held_idr_micro": 0,
+   "spent": []
+  },
+  "keys_stopped": 0
+ },
+ "summary": {
+  "keys": 0,
+  "words": ""
+ },
+ "caps": [
+  "Rp 100.000"
+ ],
+ "rows": [],
+ "may_spend": 0
+}

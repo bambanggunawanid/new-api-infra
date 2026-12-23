@@ -1,0 +1,3 @@
+{# The money that running requests hold, in the legend of Home. It is always there and hidden while nothing runs, so the live
+   update can show it. held, running: amount and number. #}
+<li id="held-entry"{% if not held %} hidden{% endif %}>{% if held %}<span>{{ tile("held", 56) }}<span><b>held for now</b><strong>{{ held|rupiah }}</strong><small>by {{ running|plural("running request", "running requests") }}</small></span></span>{% endif %}</li>

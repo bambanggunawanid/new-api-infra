@@ -1,0 +1,1746 @@
+{
+ "status": {
+  "is": "working",
+  "running": 0,
+  "last_answer_at": "2026-12-23T16:54:20+07:00",
+  "since": null
+ },
+ "keys_by_id": {
+  "key_u2t59f6arTL4ucxW": {
+   "state": "working",
+   "left_idr_micro": "Rp 600.000"
+  },
+  "key_2fCutKEudV6R2LY8": {
+   "state": "working",
+   "left_idr_micro": "Rp 599.999"
+  },
+  "key_8BPraIE75gO4HE2Q": {
+   "state": "working",
+   "left_idr_micro": "Rp 599.998"
+  },
+  "key_ih7C1Pm3otOKu2ZJ": {
+   "state": "working",
+   "left_idr_micro": "Rp 599.997"
+  },
+  "key_PwYaN0SxEFz16beO": {
+   "state": "working",
+   "left_idr_micro": "Rp 599.996"
+  },
+  "key_vKmUqgkWqvw0sqct": {
+   "state": "working",
+   "left_idr_micro": "Rp 599.995"
+  },
+  "key_podJx2spqgt4221J": {
+   "state": "working",
+   "left_idr_micro": "Rp 599.994"
+  },
+  "key_sNIGqy248TR07htk": {
+   "state": "working",
+   "left_idr_micro": "Rp 599.993"
+  },
+  "key_pk3DMdAcQ0XYU3FH": {
+   "state": "working",
+   "left_idr_micro": "Rp 599.992"
+  },
+  "key_FWMy3rj4kkvoLLZy": {
+   "state": "working",
+   "left_idr_micro": "Rp 599.991"
+  },
+  "key_ExmjZoR7Zl318L2q": {
+   "state": "working",
+   "left_idr_micro": "Rp 599.990"
+  },
+  "key_XT6UJMpmKTmoeV7r": {
+   "state": "working",
+   "left_idr_micro": "Rp 599.989"
+  }
+ },
+ "alert": null,
+ "problems": [],
+ "running": [],
+ "running_more": null,
+ "finished": [
+  {
+   "id": "req_H1zUJ6rMj0G25m8q",
+   "at": "2026-12-23T16:54:26+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "claude-sonnet-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 2705,
+   "cached_tokens": 0,
+   "output_tokens": 1313,
+   "cost_idr_micro": "Rp 453,30",
+   "held_idr_micro": "Rp 1.240",
+   "first_token_ms": 400,
+   "total_ms": 13000,
+   "estimated": false
+  },
+  {
+   "id": "req_zoQpMLB6ujxpkkBx",
+   "at": "2026-12-23T16:54:02+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "gpt-5-mini",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 7809,
+   "cached_tokens": 0,
+   "output_tokens": 1890,
+   "cost_idr_micro": "Rp 37,58",
+   "held_idr_micro": 0,
+   "first_token_ms": 600,
+   "total_ms": 22000,
+   "estimated": false
+  },
+  {
+   "id": "req_oNBCEujwUynawG5k",
+   "at": "2026-12-23T16:53:41+07:00",
+   "key_id": "key_OvV5KPIkpsd2su4N",
+   "key_name": "staging",
+   "tile": 2,
+   "model": "claude-haiku-5-5",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 1214,
+   "cached_tokens": 0,
+   "output_tokens": 283,
+   "cost_idr_micro": "Rp 42,85",
+   "held_idr_micro": 0,
+   "first_token_ms": 300,
+   "total_ms": 2000,
+   "estimated": false
+  },
+  {
+   "id": "req_qJqmY6bBk7tHn5M3",
+   "at": "2026-12-23T16:53:20+07:00",
+   "first_at": "2026-12-23T16:51:12+07:00",
+   "key_id": "key_auFbMojDSB93mdbr",
+   "key_name": "batch-import",
+   "tile": 1,
+   "model": "gpt-5-mini",
+   "code": "api_key_spend_limit_exceeded",
+   "times": 2,
+   "http_status": 402,
+   "left_idr_micro": 0,
+   "needed_idr_micro": "Rp 17"
+  }
+ ],
+ "models": [
+  {
+   "name": "claude-sonnet-5-6",
+   "amount_idr_micro": "Rp 79.878",
+   "by": [
+    [
+     0,
+     "Rp 79.878"
+    ]
+   ]
+  },
+  {
+   "name": "gpt-5-mini",
+   "amount_idr_micro": "Rp 57.402",
+   "by": [
+    [
+     1,
+     "Rp 47.922"
+    ],
+    [
+     0,
+     "Rp 4.361"
+    ],
+    [
+     3,
+     "Rp 4.141"
+    ],
+    [
+     2,
+     "Rp 978"
+    ]
+   ]
+  },
+  {
+   "name": "claude-opus-5-6",
+   "amount_idr_micro": "Rp 21.300",
+   "by": [
+    [
+     0,
+     "Rp 21.300"
+    ]
+   ]
+  },
+  {
+   "name": "claude-haiku-5-5",
+   "amount_idr_micro": "Rp 15.243",
+   "by": [
+    [
+     2,
+     "Rp 14.265"
+    ],
+    [
+     1,
+     "Rp 978"
+    ]
+   ]
+  },
+  {
+   "name": "gemini-2.5-flash",
+   "amount_idr_micro": "Rp 10.381",
+   "by": [
+    [
+     0,
+     "Rp 10.381"
+    ]
+   ]
+  },
+  {
+   "name": "deepseek-chat",
+   "amount_idr_micro": "Rp 4.000",
+   "by": [
+    [
+     0,
+     "Rp 4.000"
+    ]
+   ]
+  }
+ ],
+ "offers": [],
+ "broken": {},
+ "table": false,
+ "page": {
+  "title": "Home",
+  "section": "home",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": 0,
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 0,
+  "live": "/app/live?view=home"
+ },
+ "floor": {
+  "start": "2026-11-23T00:00:00+07:00",
+  "now": "2026-12-23T16:54:30+07:00",
+  "time_zone": "Asia/Jakarta",
+  "opening_idr_micro": "Rp 0",
+  "credits": [
+   {
+    "at": "2026-11-23T08:00:00+07:00",
+    "amount_idr_micro": "Rp 996.261"
+   }
+  ],
+  "before_idr_micro": "Rp 50.000",
+  "days": [
+   {
+    "date": "2026-11-23",
+    "starts_at": "2026-11-23T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 14.835"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 9.424"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 6.148"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 2.328"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 3.003"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 1.340"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 1.359"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 29"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 558"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 266"
+     }
+    ]
+   },
+   {
+    "date": "2026-11-24",
+    "starts_at": "2026-11-24T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 2.775"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 1.266"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 5.809"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 1.077"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 2.747"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 1.694"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 2.091"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 1.933"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 601"
+     }
+    ]
+   },
+   {
+    "date": "2026-11-25",
+    "starts_at": "2026-11-25T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 2.914"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 3.013"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 22"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 1.689"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 3.274"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 1.052"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 2.013"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 2.437"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 1.666"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 1.432"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 964"
+     }
+    ]
+   },
+   {
+    "date": "2026-11-26",
+    "starts_at": "2026-11-26T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 934"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 9.551"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 5.038"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 1.182"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 2.216"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 1.870"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 1.910"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 1.891"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 619"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 1.530"
+     }
+    ]
+   },
+   {
+    "date": "2026-11-27",
+    "starts_at": "2026-11-27T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 18.483"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 3.124"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 1.183"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 744"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 3.986"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 161"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 1.014"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 1.319"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 766"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 1.526"
+     }
+    ]
+   },
+   {
+    "date": "2026-11-28",
+    "starts_at": "2026-11-28T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 9.871"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 4.877"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 3.152"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 1.448"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 2.413"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 1.132"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 813"
+     }
+    ]
+   },
+   {
+    "date": "2026-11-29",
+    "starts_at": "2026-11-29T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 9.580"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 4.037"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 2.513"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 1.664"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 254"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 1.955"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 1.572"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 1.262"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 1.266"
+     }
+    ]
+   },
+   {
+    "date": "2026-11-30",
+    "starts_at": "2026-11-30T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 14.089"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 4.856"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 4.605"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 4.727"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 2.322"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 1.823"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 1.918"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 2.041"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 1.772"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 1.288"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 1.505"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 1.404"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-01",
+    "starts_at": "2026-12-01T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 9.761"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 2.646"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 3.346"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 1.975"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 1.825"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 1.734"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 1.331"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 1.134"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 1.061"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-02",
+    "starts_at": "2026-12-02T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 552"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 4.410"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 1.460"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 3.154"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 1.886"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 180"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 906"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 483"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 1.034"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 1.223"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 432"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-03",
+    "starts_at": "2026-12-03T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 8.107"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 4.100"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 5.542"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 180"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 379"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 1.131"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 2.738"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 1.806"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 738"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 1.083"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 1.595"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-04",
+    "starts_at": "2026-12-04T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 3.511"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 539"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 2.460"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 2.098"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 1.079"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 647"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 1.747"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-05",
+    "starts_at": "2026-12-05T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 5.196"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 2.769"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 4.921"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 1.145"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 406"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 1.267"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 1.954"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 1.065"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 1.700"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 409"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-06",
+    "starts_at": "2026-12-06T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 3.095"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 4.053"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 3.224"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 2.973"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 2.534"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 1.524"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 742"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 1.031"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 1.490"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 66"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 759"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-07",
+    "starts_at": "2026-12-07T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 97"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 2.138"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 2.832"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 1.606"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 979"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 592"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 1.393"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-08",
+    "starts_at": "2026-12-08T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 8.656"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 7.807"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 2.392"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 1.990"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 511"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 2.319"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 575"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 1.327"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 1.313"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-09",
+    "starts_at": "2026-12-09T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 488"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 3.228"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 448"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 2.622"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 1.526"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 358"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 87"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 689"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 95"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-10",
+    "starts_at": "2026-12-10T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 14.846"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 2.877"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 3.001"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 3.754"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 185"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 431"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 1.264"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 1.241"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 1.003"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 1.250"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-11",
+    "starts_at": "2026-12-11T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 2.675"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 3.712"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 1.195"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 3.275"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 2.671"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 415"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 681"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 718"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 58"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 97"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 1.586"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-12",
+    "starts_at": "2026-12-12T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 4.461"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 9.726"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 5.470"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 3.123"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 940"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 2.045"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 1.102"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 2.077"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 1.787"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 1.703"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 1.077"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 1.233"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-13",
+    "starts_at": "2026-12-13T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 1.939"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 2.024"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 5.928"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 3.801"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 1.880"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 1.224"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 249"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 353"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 771"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 423"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-14",
+    "starts_at": "2026-12-14T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 3.230"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 2.351"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 213"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 3.751"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 2.246"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 2.701"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 1.671"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 1.498"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 326"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 45"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 130"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-15",
+    "starts_at": "2026-12-15T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 19.471"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 3.118"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 1.887"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 3.589"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 962"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 3.134"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 1.230"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 135"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 820"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 997"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-16",
+    "starts_at": "2026-12-16T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 7.000"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 712"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 4.678"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 973"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 1.324"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 729"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 764"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 83"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 924"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 885"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-17",
+    "starts_at": "2026-12-17T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 6.277"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 5.419"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 4.283"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 69"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 1.621"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 1.076"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 1.814"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 898"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 192"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-18",
+    "starts_at": "2026-12-18T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 1.752"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 8.194"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 865"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 1.224"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 1.714"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 817"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 2.001"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 499"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 830"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 841"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 1.367"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 1.493"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-19",
+    "starts_at": "2026-12-19T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 15.194"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 4.421"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 4.773"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 2.804"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 2.706"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 372"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 423"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 1.501"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 127"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 1.013"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 84"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-20",
+    "starts_at": "2026-12-20T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 7.142"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 1.155"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 1.449"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 41"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 2.362"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 238"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 380"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 892"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 197"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-21",
+    "starts_at": "2026-12-21T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 18.299"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 4.341"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 5.116"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 3.878"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 345"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 130"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 1.153"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 1.603"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 359"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-22",
+    "starts_at": "2026-12-22T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 4.023"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 3.569"
+     },
+     {
+      "key_id": "key_8BPraIE75gO4HE2Q",
+      "amount_idr_micro": "Rp 1.610"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 1.241"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 1.002"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 1.848"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 75"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 179"
+     },
+     {
+      "key_id": "key_XT6UJMpmKTmoeV7r",
+      "amount_idr_micro": "Rp 1.500"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-23",
+    "starts_at": "2026-12-23T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_u2t59f6arTL4ucxW",
+      "amount_idr_micro": "Rp 15.940"
+     },
+     {
+      "key_id": "key_2fCutKEudV6R2LY8",
+      "amount_idr_micro": "Rp 6.829"
+     },
+     {
+      "key_id": "key_ih7C1Pm3otOKu2ZJ",
+      "amount_idr_micro": "Rp 4.001"
+     },
+     {
+      "key_id": "key_PwYaN0SxEFz16beO",
+      "amount_idr_micro": "Rp 40"
+     },
+     {
+      "key_id": "key_vKmUqgkWqvw0sqct",
+      "amount_idr_micro": "Rp 1.955"
+     },
+     {
+      "key_id": "key_podJx2spqgt4221J",
+      "amount_idr_micro": "Rp 1.111"
+     },
+     {
+      "key_id": "key_sNIGqy248TR07htk",
+      "amount_idr_micro": "Rp 67"
+     },
+     {
+      "key_id": "key_pk3DMdAcQ0XYU3FH",
+      "amount_idr_micro": "Rp 850"
+     },
+     {
+      "key_id": "key_FWMy3rj4kkvoLLZy",
+      "amount_idr_micro": "Rp 1.406"
+     },
+     {
+      "key_id": "key_ExmjZoR7Zl318L2q",
+      "amount_idr_micro": "Rp 1.786"
+     }
+    ]
+   }
+  ],
+  "held_idr_micro": 0,
+  "running_requests": 0,
+  "free_idr_micro": "Rp 202.268",
+  "pace_idr_micro": "Rp 23.999",
+  "lasts_until": "2026-12-31T00:00:00+07:00",
+  "too_early": false,
+  "keys": [
+   {
+    "id": "key_u2t59f6arTL4ucxW",
+    "name": "production-backend",
+    "tile": 0
+   },
+   {
+    "id": "key_2fCutKEudV6R2LY8",
+    "name": "batch-import",
+    "tile": 1
+   },
+   {
+    "id": "key_8BPraIE75gO4HE2Q",
+    "name": "staging",
+    "tile": 2
+   },
+   {
+    "id": "key_ih7C1Pm3otOKu2ZJ",
+    "name": "mobile-app-test",
+    "tile": 3
+   },
+   {
+    "id": "key_PwYaN0SxEFz16beO",
+    "name": "my-app",
+    "tile": 4
+   },
+   {
+    "id": "key_vKmUqgkWqvw0sqct",
+    "name": "analytics-worker",
+    "tile": 5
+   },
+   {
+    "id": "key_podJx2spqgt4221J",
+    "name": "checkout-service",
+    "tile": 6
+   },
+   {
+    "id": "key_sNIGqy248TR07htk",
+    "name": "search-indexer",
+    "tile": 7
+   },
+   {
+    "id": "key_pk3DMdAcQ0XYU3FH",
+    "name": "billing-emails",
+    "tile": 8
+   },
+   {
+    "id": "key_FWMy3rj4kkvoLLZy",
+    "name": "chat-widget",
+    "tile": 9
+   },
+   {
+    "id": "key_ExmjZoR7Zl318L2q",
+    "name": "docs-assistant",
+    "tile": 10
+   },
+   {
+    "id": "key_XT6UJMpmKTmoeV7r",
+    "name": "image-captions",
+    "tile": 11
+   }
+  ]
+ }
+}

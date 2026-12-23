@@ -1,0 +1,82 @@
+{
+ "o": {
+  "id": "TU-20261218-3WZK8T",
+  "version": 4,
+  "state": "expired",
+  "partly": false,
+  "reason": "",
+  "amount_idr": 100000,
+  "arrived_idr": null,
+  "arrived_at": null,
+  "method": "BCA virtual account",
+  "started_at": "2026-12-18T20:02:00+07:00",
+  "provider": "Tripay",
+  "provider_ref": "T0184402",
+  "provider_state": "EXPIRED",
+  "checked_at": "2026-12-23T16:40:00+07:00",
+  "customer": {
+   "id": "usr_hiXdr4IHSgcxZJV1",
+   "name": "toko-sari",
+   "balance_idr_micro": "Rp 12.400"
+  }
+ },
+ "finding": "Nothing arrived for this Rp 100.000 order.",
+ "rest": "It has expired.",
+ "tile_idr": 2000,
+ "trail": [
+  {
+   "at": "2026-12-18T20:02:00+07:00",
+   "what": "Order made",
+   "note": "by toko-sari"
+  },
+  {
+   "at": "2026-12-18T21:02:00+07:00",
+   "what": "Expired",
+   "note": "nothing arrived in time"
+  }
+ ],
+ "review": {
+  "head": "Add Rp 100.000 to toko-sari?",
+  "decision": "whole",
+  "credit_idr": 100000,
+  "note": "The bank shows the transfer, the provider lost it. Screenshot in ticket 118.",
+  "linked": "",
+  "proof": {
+   "value": "",
+   "error": null
+  },
+  "button": "Add Rp 100.000"
+ },
+ "form_data": {
+  "decision": "arrived",
+  "note": {
+   "value": "",
+   "error": null
+  }
+ },
+ "by_hand": [
+  {
+   "id": "led_1",
+   "amount_idr_micro": "Rp 60.000",
+   "at": "2026-12-21T09:14:00+07:00",
+   "by": "ayu"
+  }
+ ],
+ "closed_words": "",
+ "page": {
+  "title": "TU-20261218-3WZK8T · Operator",
+  "section": "money",
+  "csrf": "opsSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "ayu"
+  },
+  "ops_counts": {
+   "today": 0,
+   "money": 2,
+   "service": 1
+  }
+ }
+}

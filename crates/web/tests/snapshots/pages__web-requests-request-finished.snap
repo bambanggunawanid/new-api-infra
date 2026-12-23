@@ -1,0 +1,44 @@
+---
+source: crates/web/tests/pages.rs
+expression: "check::reading(&check::html(&TEMPLATES, slug).unwrap())"
+---
+[Skip to content](#main)
+[BlanceAI, home](/app)
+[Home](/app) [Keys 1 stopped](/app/keys) [Requests](/app/requests) [Money](/app/money) [Build](/app/build)
+[Find or do](/app/find) [Balance Rp 202.268 Add credit](/app/money) [Account of Rina](/app/account)
+# Request req_H1zUJ6rMj0G25m8q
+[Requests](/app/requests)
+[production-backend](/app/keys/key_AQe1j5hefCAaEsYJ) asked claude-sonnet-5-6
+## Rp 453 for one answer in 13 s
+It finished normally.
+[picture: Rp 453 cost, Rp 787 returned]
+Rp 453 cost Rp 787 returned
+Rp 1.240 was held before it started: the most it could cost with up to 4.500 tokens out. So a key can never pass its cap.
+### What it cost
+2.705 tokens in × Rp 48.900 per 1M Rp 132,27
+1.313 tokens out × Rp 244.500 per 1M Rp 321,03
+Cost Rp 453,30
+### What happened
+0 s 13 s
+16:54:13
+Accepted, Rp 1.240 held
++ 0,4 s
+First token
++ 13 s
+Last token, 1.313 written, 104 a second
+16:54:26
+Settled, Rp 787 returned
+### Details
+Request ID
+req_H1zUJ6rMj0G25m8q <Copy>
+Endpoint
+/v1/chat/completions, streamed
+Limit sent
+4.500 tokens out
+From
+203.0.113.7
+Quote the request ID when you contact support.
+[Home](/app)
+[Docs](/docs/) [Support](mailto:support@blance.example) [Account](/app/account)
+<Sign out>
+Times are WIB.

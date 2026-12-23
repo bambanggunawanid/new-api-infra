@@ -1,0 +1,98 @@
+{# One request: beside the list on wide pages, and on its own page. `r` is a receipt (request, lines, held_…), or a
+   refusal. `level` is the heading level of its parts. #}
+{% import "ui/parts/key.html" as keys %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% if detail.refusal %}
+{% set f = detail.refusal %}
+<div class="detail" id="detail">
+ <div>
+  <p class="detail-who">{{ tile(f.tile, 28) }}<span><a href="/app/keys/{{ f.key_id }}">{{ f.key_name }}</a> asked <code>{{ f.model }}</code></span>{% if close %}<a class="detail-close" href="{{ close }}">Close</a>{% endif %}</p>
+  <h2 class="detail-sum is-refused"><b>Refused</b><span>at no cost{% if f.times > 1 %}, {{ f.times|count }} times{% endif %}</span></h2>
+  <p class="detail-says">{{ detail.says }}</p>
+  <h3>What happened</h3>
+{# Only a refusal about money speaks of tokens and amounts. #}
+  <ol class="slabs tale">
+{% if f.needed_idr_micro > 0 %}
+    <li><time>{{ f.at|clock }}</time><p><b>Arrived</b> with {{ detail.tokens|count }} tokens and room for {{ detail.limit|count }} out</p></li>
+    <li><time></time><p><b>Checked.</b> It could cost {{ f.needed_idr_micro|rupiah }} at least, {{ f.left_idr_micro|rupiah }} was left</p></li>
+{% else %}
+    <li><time>{{ f.at|clock }}</time><p><b>Arrived</b> for <code>{{ f.model }}</code></p></li>
+    <li><time></time><p><b>Checked.</b> {{ show.cause(f.code, f.left_idr_micro) }}</p></li>
+{% endif %}
+    <li><time></time><p class="state is-stop"><b>Refused</b> with status {{ f.http_status }}. Nothing was held, the model was not asked</p></li>
+  </ol>
+  <h3>How to fix it</h3>
+{% if detail.raise %}
+  {{ keys.raise(detail.key, detail.raise) }}
+{% else %}
+{% if detail.advice %}
+  <p class="detail-says">{{ detail.advice }}</p>
+{% endif %}
+  <p class="actions">{{ show.repair(f.code, f.key_id, f.left_idr_micro) }}</p>
+{% endif %}
+ </div>
+ <div>
+{% if detail.story %}
+  <h3>What used up the cap</h3>
+  {{ keys.story(f.tile, detail.story, words=false) }}
+{% endif %}
+  <h3>Details</h3>
+  <dl class="slabs facts">
+    <div><dt>Code</dt><dd><code>{{ f.code }}</code></dd></div>
+    <div><dt>Request ID</dt><dd><code id="detail-id">{{ f.id }}</code></dd><dd>{{ part.copy(from="detail-id") }}</dd></div>
+  </dl>
+ </div>
+</div>
+{% else %}
+{% set r = detail.request %}
+{% set bar = request_strip(r.tile, detail.held_first_idr_micro, r.cost_idr_micro, settled=true) %}
+<div class="detail" id="detail">
+ <div>
+  <p class="detail-who">{{ tile(r.tile, 28) }}<span><a href="/app/keys/{{ r.key_id }}">{{ r.key_name }}</a> asked <code>{{ r.model }}</code></span>{% if close %}<a class="detail-close" href="{{ close }}">Close</a>{% endif %}</p>
+{% set charged = r.state not in ["failed", "lost"] %}
+{% set whole = r.state == "ok" and not detail.lowered %}
+  <h2 class="{{ classes("detail-sum", r.cost_idr_micro|size_class) }}"><b>{{ r.cost_idr_micro|rupiah }}</b><span>{% if not charged %}No answer, not charged{% elif r.state == "ok" %}for one answer in {{ r.total_ms|duration }}{% else %}for the part that was written, {{ r.total_ms|duration }}{% endif %}</span></h2>
+  <p class="detail-says">{% if whole %}It finished normally.{% elif detail.lowered %}The answer stopped at its limit of {{ detail.limit_sent|count }} tokens. The limit was lowered from {{ detail.limit_asked|count }}, because the key had {{ detail.lowered|rupiah }} left. <a href="/app/keys/{{ r.key_id }}/raise">Raise the cap</a>{% else %}{{ show.request_end(r) }}.{% endif %}{% if r.estimated %} The tokens were counted by us, because the model’s maker did not report them.{% endif %}</p>
+  <div class="detail-held">{{ bar.svg }}
+    <p><span><b>{{ r.cost_idr_micro|rupiah }}</b> cost</span><span><b>{{ detail.returned_idr_micro|rupiah }}</b> returned</span></p>
+    <p class="quiet small">{{ detail.held_first_idr_micro|rupiah }} was held before it started: the most it could cost with up to {{ detail.limit_sent|count }} tokens out. So a key can never pass its cap.</p>
+  </div>
+{% if detail.lines %}
+  <h3>What it cost</h3>
+  <table class="data-table sum">
+    <tbody>
+{% for l in detail.lines %}
+      <tr><th scope="row">{{ l.tokens|count }} {{ {"input": "tokens in", "cache_read": "read from cache", "cache_write_5m": "written to cache", "cache_write_1h": "written to cache, 1 h", "output": "tokens out", "request": "request"}[l.kind] }}</th><td class="num">× {{ l.rate_idr_per_mtok|rate }} per 1M</td><td class="num">{{ l.cost_idr_micro|rupiah_exact }}</td></tr>
+{% endfor %}
+    </tbody>
+    <tfoot><tr><th scope="row" colspan="2">Cost</th><td class="num">{{ r.cost_idr_micro|rupiah_exact }}</td></tr></tfoot>
+  </table>
+{% else %}
+  <h3>What you can do</h3>
+  <p>{{ show.repair(r.error_code or "internal_error", r.key_id) }}</p>
+{% endif %}
+ </div>
+ <div>
+{% if r.first_token_ms %}
+{% set line = time_line(r.first_token_ms, r.total_ms, r.tile) %}
+  <h3>What happened</h3>
+  <div class="detail-time">{{ line.svg }}<p><span>{{ "0 s"|nobreak }}</span><span>{{ r.total_ms|duration }}</span></p></div>
+  <ol class="slabs tale">
+    <li><time>{{ detail.started_at|clock }}</time><p><b>Accepted</b>, {{ detail.held_first_idr_micro|rupiah }} held</p></li>
+    <li><time>+ {{ r.first_token_ms|seconds }}</time><p><b>First token</b></p></li>
+    <li><time>+ {{ r.total_ms|seconds }}</time><p><b>Last token</b>, {{ r.output_tokens|count }} written{% if detail.per_second %}, {{ detail.per_second|count }} a second{% endif %}</p></li>
+    <li><time>{{ r.at|clock }}</time><p><b>Settled</b>, {{ detail.returned_idr_micro|rupiah }} returned</p></li>
+  </ol>
+{% endif %}
+  <h3>Details</h3>
+  <dl class="slabs facts">
+    <div><dt>Request ID</dt><dd><code id="detail-id">{{ r.id }}</code></dd><dd>{{ part.copy(from="detail-id") }}</dd></div>
+    <div><dt>Endpoint</dt><dd><code>{{ detail.path }}</code>{% if r.streamed %}, streamed{% endif %}</dd></div>
+    <div><dt>Limit sent</dt><dd>{{ detail.limit_sent|count }} tokens out</dd></div>
+    <div><dt>From</dt><dd>{% if detail.address %}<code>{{ detail.address }}</code>{% else %}not kept any more{% endif %}</dd></div>
+  </dl>
+  <p class="quiet small detail-note">Quote the request ID when you contact support.</p>
+ </div>
+</div>
+{% endif %}

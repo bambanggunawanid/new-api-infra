@@ -1,0 +1,6 @@
+{% extends "ui/layouts/mail.html" %}
+{% block body %}
+    <p>{{ says }}</p>
+    <p class="code">{{ code }}</p>
+    <p>It works for {{ valid|nobreak }}. We never ask for it on the phone or in a chat.</p>
+{% endblock %}

@@ -1,0 +1,50 @@
+{
+ "page": {
+  "title": "Live",
+  "section": "home",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1
+ },
+ "r": {
+  "id": "req_8A9bwuMNxtk3uxrq",
+  "at": "2026-12-23T16:54:40+07:00",
+  "first_at": "2026-12-23T16:54:40+07:00",
+  "key_id": "key_auFbMojDSB93mdbr",
+  "key_name": "batch-import",
+  "tile": 1,
+  "model": "gpt-5-mini",
+  "code": "api_key_spend_limit_exceeded",
+  "times": 2,
+  "http_status": 402,
+  "left_idr_micro": 0,
+  "needed_idr_micro": "Rp 17"
+ }
+}

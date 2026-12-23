@@ -142,7 +142,10 @@ fn quiet_days_share_a_name() {
 fn golden_phone() {
     let floor = check(&sample(), &Place::phone());
     assert_eq!((floor.unit, floor.tiles, floor.size()), (rp(2_000), 195, (14, 14)));
-    assert_eq!((texts(&floor)[2], floor.labels[2].short.as_str()), ("Sat 19 to Mon 21", "19\u{2013}21"));
+    assert_eq!(texts(&floor)[..4], ["Thu 17, Fri 18", "Sat 19 to Mon 21", "Tue 22", "Today"]);
+    assert_eq!(floor.labels[1].short, "19\u{2013}21");
+    // Every name has the height of a line, and the days ahead begin below the name of today.
+    assert!(floor.labels.iter().filter(|l| !l.short.is_empty()).all(|l| (l.end - l.start) * 14.0 > 1.09));
     let id = Floor::lay(&sample(), &Place::phone().in_language(Lang::Id));
     assert!(id.labels.iter().any(|l| l.text == "Hari ini"));
     assert!(id.labels.iter().any(|l| l.text == "Sab 19 s.d. Sen 21"));
@@ -237,7 +240,7 @@ fn forecasts() {
     assert_eq!(f(10, Some(0)), Forecast::Quiet);
     assert_eq!(f(10, Some(100)), Forecast::Until(today));
     assert_eq!(f(202_268, Some(26_886)), Forecast::Until(Day::from_ymd(2026, 12, 30)));
-    assert_eq!(f(999_999_999, Some(1)), Forecast::OverAYear);
+    assert_eq!(f(999_999_999, Some(1)), Forecast::OverAMonth);
     for forecast in [f(0, None), f(1, None), f(1, Some(0)), f(1, Some(1)), f(1_000, Some(1))] {
         assert_ne!(forecast.sentence(Lang::En), forecast.sentence(Lang::Id));
     }

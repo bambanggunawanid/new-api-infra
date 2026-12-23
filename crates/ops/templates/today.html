@@ -1,0 +1,74 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block main %}
+<div class="page">
+  <p class="service-line" id="service" role="status"><span class="{{ classes("state", {"near": "is-near", "stopped": "is-stop"}[service.level] if service.level != "working" else "") }}">{{ show.shape(service.level) }}{{ service.words }}</span> <span><b>{{ service.per_minute|count }}</b> requests a minute</span> <span><b>{{ service.running|count }}</b> running</span> <span><b>{{ service.held_idr_micro|rupiah }}</b> held</span></p>
+{% set day = takings(came_in.hours) %}
+  <section class="came-in" aria-label="Money of today">
+    <h1><span class="{{ classes("came-number", came_in.sum_idr_micro|size_class) }}">{{ came_in.sum_idr_micro|rupiah }}</span> <span class="came-words">came in today{% if came_in.payments %} from {{ came_in.payments|plural("payment", "payments") }}{% endif %}. {{ came_in.new_customers|plural("new customer", "new customers") if came_in.new_customers else "No new customers" }}.</span></h1>
+{% for size in ["wide", "tall"] %}
+{% set d = day[size] %}
+    <div class="{{ "wide-only" if size == "wide" else "phone-only" }}">
+      <div class="takings">{{ d.svg }}<svg class="takings-names" width="100%" height="100%" aria-hidden="true">{% for s in d.names %}<text x="{{ s.x }}" y="{{ s.y }}" dy="-6">{{ s.name }}</text>{% endfor %}{% if size == "wide" %}<line x1="{{ d.now }}" x2="{{ d.now }}" y2="100%"/><text class="is-now" x="{{ d.now }}" dx="8" y="13">Now {{ day.time }}</text>{% endif %}</svg></div>
+      <svg class="axis takings-hours" width="100%" height="24" aria-hidden="true">{% for t in d.marks %}<line x1="{{ t.x }}" x2="{{ t.x }}" y2="24"/><text x="{{ t.x }}" dx="6" y="17">{{ t.name }}</text>{% endfor %}</svg>
+      <p class="unit">{% if came_in.payments %}In thousands of rupiah, by hour. One tile is {{ d.unit|idr }}.{% endif %} <a href="/money">All payments</a></p>
+    </div>
+{% endfor %}
+  </section>
+
+  <section aria-labelledby="needs">
+{% if tasks %}
+    {{ part.head(tasks|length|plural("thing needs you", "things need you"), id="needs") }}
+    <ul class="slabs tasks">
+{% for t in tasks %}
+      <li><span class="{{ "state is-stop" if t.level == "stopped" else "state is-near" }}">{{ show.shape(t.level) }}</span>
+        <div><h3>{{ t.head }}</h3><p>{{ t.detail }}</p></div>
+        <p class="task-sum">{% if t.amount_idr_micro is not none %}<b>{{ t.amount_idr_micro|rupiah }}</b>{% endif %}<span>{{ t.note }}</span></p>
+        <a class="{{ classes("button", "" if loop.first else "is-line") }}" href="{{ t.href }}">{{ t.action }}</a></li>
+{% endfor %}
+    </ul>
+{% else %}
+    <h2 id="needs">Nothing needs you.</h2>
+    <p class="quiet">Payments, providers, models, mail, backups and the ledger were checked {{ checked_at|at }}.</p>
+{% endif %}
+  </section>
+
+{% set m = month_floor(month.spent_idr_micro, month.cost_idr_micro, month.fees_idr_micro, month.refunds_idr_micro) %}
+  <section class="month" aria-labelledby="month">
+    {{ part.head(month.name ~ ": " ~ month.spent_idr_micro|rupiah ~ " spent by customers", id="month", href="/money/margin", link="By model") }}
+    <div class="month-floor phone-only">{{ m.tall }}</div>
+    <div class="month-floor wide-only">{{ m.wide }}
+{% if m.on_gold %}
+      <div class="month-over"><svg width="{{ m.gold_from }}" height="1" aria-hidden="true"></svg><p class="month-kept"><b>{{ m.kept|rupiah }}</b> kept, {{ m.kept|percent(month.spent_idr_micro) }}</p></div>
+{% endif %}
+    </div>
+    <dl class="month-parts">
+{% for p in [["cost", "Provider cost", month.cost_idr_micro], ["fee", "Payment fees", month.fees_idr_micro], ["refund", "Refunds", month.refunds_idr_micro], ["gold", "Kept", m.kept] if m.kept >= 0 else ["empty", "Lost", 0 - m.kept]] %}
+      <div>{{ tile(p[0], 48) }}<dt>{{ p[1] }}</dt><dd>{{ p[2]|rupiah }}</dd><dd>{{ p[2]|percent(month.spent_idr_micro) }}</dd></div>
+{% endfor %}
+    </dl>
+    <p class="unit month-unit">One tile is <span class="wide-only">{{ m.unit|rupiah }}</span><span class="phone-only">{{ m.tall_unit|rupiah }}</span>.{% if month.cost_guessed %} Provider cost is counted from our own price table.{% endif %}</p>
+  </section>
+
+  <section class="providers" aria-labelledby="providers">
+    {{ part.head("Providers", id="providers", note="Money in " ~ month.name ~ ", answers in the last 24 hours", href="/service/providers", link="Service") }}
+{% set most = providers|map(attribute="paid_idr_micro")|max if providers else 1 %}
+{% set slowest = providers|map(attribute="first_token_hours")|map("max")|max if providers else 1 %}
+    <div class="slabs-table"><table class="data-table is-list">
+      <thead><tr><th scope="col">Provider</th><th scope="col" class="num">Answered</th><th scope="col" class="num">First token</th><th class="is-extra" scope="col">Cost, then what is kept</th><th scope="col" class="num">Costs you</th><th scope="col" class="num">Customers paid</th><th scope="col" class="num">Kept</th></tr></thead>
+      <tbody>
+{% for p in providers %}
+        <tr><th scope="row"><a href="/service/providers/{{ p.id }}">{{ p.name }}</a> {% if p.level != "working" %}<small class="{{ "state is-stop" if p.level == "stopped" else "state is-near" }}">{{ show.shape(p.level) }}{{ p.words }}</small>{% endif %}</th>
+          <td class="num" data-label="Answered">{{ p.answered }}</td>
+          <td class="num is-left" data-label="First token"><span class="{{ classes("first-token", "is-late" if p.level != "working" else "") }}">{{ spark(p.first_token_hours, slowest, p.level != "working") }}<b>{{ p.first_token_ms|seconds }}</b></span></td>
+          <td class="is-extra">{{ share_strip([["cost", p.cost_idr_micro], ["gold", p.paid_idr_micro - p.cost_idr_micro]], most, 44) }}</td>
+          <td class="num" data-label="Costs you">{{ p.cost_idr_micro|rupiah }}</td>
+          <td class="num is-left" data-label="Paid">{{ p.paid_idr_micro|rupiah }}</td>
+          <td class="num" data-label="Kept"><b>{{ (p.paid_idr_micro - p.cost_idr_micro)|percent(p.paid_idr_micro) }}</b></td></tr>
+{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</div>
+{% endblock %}

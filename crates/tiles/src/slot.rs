@@ -54,7 +54,8 @@ pub enum Fill {
     Other,
     /// Money that is left.
     Gold,
-    /// Money set aside for running requests: gold in an ink frame.
+    /// Money set aside for running requests: gold with an ink ring laid into every tile. A strip draws it as plain gold in
+    /// one frame, because a row of small rings is louder than the money it stands for.
     Held,
     /// A key that stopped at its cap.
     Stopped,
@@ -105,24 +106,27 @@ impl Fill {
             Self::Key(slot) => slot.motif().figure(detail),
             Self::Other => four(Tone::Body, &other(detail), [0, 1, 3, 2]),
             Self::Gold => vec![Shape::rect(Tone::Gold, 0.0, 0.0, 80.0, 80.0)],
-            // At small sizes one framed square instead of four, so the frame survives.
+            // At small sizes one ring instead of four, so it survives.
             Self::Held if detail == Detail::Small => vec![
-                Shape::rect(Tone::Frame, 0.0, 0.0, 80.0, 80.0),
-                Shape::rect(Tone::Ink, 5.0, 5.0, 70.0, 70.0),
-                Shape::rect(Tone::Gold, 18.0, 18.0, 44.0, 44.0),
+                Shape::rect(Tone::Gold, 0.0, 0.0, 80.0, 80.0),
+                Shape::rect(Tone::Ink, 9.0, 9.0, 62.0, 62.0),
+                Shape::rect(Tone::Gold, 21.0, 21.0, 38.0, 38.0),
             ],
-            Self::Held => four(Tone::Frame, &[square(Tone::Ink, 2.0), square(Tone::Gold, 7.5)], [0; 4]),
+            Self::Held => four(Tone::Gold, &[square(Tone::Ink, 4.5), square(Tone::Gold, 9.5)], [0; 4]),
             Self::Stopped => {
                 vec![Shape::rect(Tone::Stop, 0.0, 0.0, 80.0, 80.0), Shape::rect(Tone::StopPale, 14.0, 29.0, 52.0, 22.0)]
             }
             Self::Empty => four(Tone::Bed, &[square(Tone::BedLine, 3.5), square(Tone::Bed, 6.0)], [0; 4]),
             Self::Loose => four(Tone::Bed, &[square(Tone::GoldEdge, 2.5), square(Tone::Gold, 5.5)], [0; 4]),
             Self::Cost => {
-                let stripe =
-                    |x: f32| Shape::poly(Tone::Dark, &[(x, 80.0), (x + 80.0, 0.0), (x + 94.0, 0.0), (x + 14.0, 80.0)]);
-                let mut out = vec![Shape::rect(Tone::Body, 0.0, 0.0, 80.0, 80.0)];
-                out.extend([-80.0, -40.0, 0.0, 40.0].map(stripe));
-                out
+                // Stripes from edge to edge, cut at the frame, because not every client clips a drawing.
+                vec![
+                    Shape::rect(Tone::Body, 0.0, 0.0, 80.0, 80.0),
+                    Shape::poly(Tone::Dark, &[(0.0, 0.0), (14.0, 0.0), (0.0, 14.0)]),
+                    Shape::poly(Tone::Dark, &[(40.0, 0.0), (54.0, 0.0), (0.0, 54.0), (0.0, 40.0)]),
+                    Shape::poly(Tone::Dark, &[(80.0, 0.0), (80.0, 14.0), (14.0, 80.0), (0.0, 80.0)]),
+                    Shape::poly(Tone::Dark, &[(80.0, 40.0), (80.0, 54.0), (54.0, 80.0), (40.0, 80.0)]),
+                ]
             }
             Self::Fee => {
                 let checker =

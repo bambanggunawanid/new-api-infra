@@ -1,0 +1,27 @@
+{
+ "page": {
+  "title": "Check your e-mail",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ },
+ "door": "",
+ "head": "Check your e-mail",
+ "says": "We sent a 6-digit code to r…@example.com. It works for 15 minutes.",
+ "action": "/signup/verify",
+ "label": "Code",
+ "digits": true,
+ "code": {
+  "value": "418203",
+  "error": "That code is wrong. You have 3 tries left."
+ },
+ "button": "Create my account",
+ "resend": "/signup/resend",
+ "resend_words": "",
+ "other": {
+  "href": "/signup",
+  "words": "The address is wrong"
+ }
+}

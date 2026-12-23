@@ -1,0 +1,62 @@
+{% extends "ui/layouts/base.html" %}
+{# The customer's console. Blocks: styles, main. A page puts its text into <div class="page"> and lets floors run from edge to edge. #}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/state.html" as show %}
+{% macro place(section, href, name) %}
+<a href="{{ href }}"{% if page.section == section %} aria-current="page"{% endif %}>{{ name }}{% if section == "keys" and page.keys_stopped %} <span class="count" id="keys-stopped">{{ page.keys_stopped }}<span> stopped</span></span>{% endif %}</a>
+{% endmacro %}
+{% block body %}
+<header class="top">
+  <a class="brand" href="/app" aria-label="{{ site.name }}, home">{{ mark(32) }}<span>{{ site.name }}</span></a>
+  <nav class="places" aria-label="Main">
+{{ place("home", "/app", "Home") }}
+{{ place("keys", "/app/keys", "Keys") }}
+{{ place("requests", "/app/requests", "Requests") }}
+{{ place("money", "/app/money", "Money") }}
+{{ place("build", "/app/build", "Build") }}
+  </nav>
+  <a class="find-link" href="/app/find" data-find aria-label="Find or do"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 1.5h9v9h-9zM10 10l5 5"/></svg><span class="find-words">Find or do</span><kbd>/</kbd></a>
+{% if page.money %}
+{% set add = "Add credit" if page.buy == "online" else "Contact us to buy credit" %}
+  <a class="credit" href="/app/money" aria-label="Balance {{ page.money.balance_idr_micro|rupiah }}{% if page.section != "money" %} {{ add }}{% endif %}">{% if page.section != "home" %}<span class="credit-sum">{{ tile("gold", 14) }}<span id="balance">{{ page.money.balance_idr_micro|rupiah }}</span></span>{% endif %}{% if page.section != "money" %}<span class="credit-add">{% if page.section != "home" %}<span class="phone-only">+</span>{% endif %}<span{% if page.section != "home" %} class="wide-only"{% endif %}>{% if page.buy == "online" %}{{ add }}{% else %}<span class="credit-long">{{ add }}</span><span class="credit-short">Contact us</span>{% endif %}</span></span>{% endif %}</a>
+{% endif %}
+{% if page.person %}
+  <a class="me" href="/app/account" aria-label="Account of {{ page.person.name }}"{% if page.section == "account" %} aria-current="page"{% endif %}>{{ page.person.name|first|upper }}</a>
+{% endif %}
+</header>
+{% block line %}
+{% if page.money %}
+<a class="credit-line" href="/app" tabindex="-1" aria-hidden="true">{{ credit_line(page.money) }}</a>
+{% endif %}
+{% endblock %}
+{% if page.flash %}
+<p class="flash" role="status">{{ show.shape("done" if page.flash.ok else "stopped") }}{{ page.flash.text }}</p>
+{% endif %}
+{% if page.banner %}
+<p class="banner">
+{% if page.banner.is == "empty" %}
+  <span class="state is-stop">{{ show.shape("stopped") }}Your balance is empty. Requests are refused until you add credit.</span>
+{% elif page.banner.days == 0 %}
+  <span class="state is-near">{{ show.shape("near") }}Less than a day of credit left at this week’s pace.</span>
+{% else %}
+  <span class="state is-near">{{ show.shape("near") }}About {{ page.banner.days|plural("day", "days") }} of credit left at this week’s pace.</span>
+{% endif %}
+  <a href="/app/money">{{ "Add credit" if page.buy == "online" else "Contact us to buy credit" }}</a>
+</p>
+{% endif %}
+<main id="main" tabindex="-1">
+{% block main %}
+{% endblock %}
+</main>
+<footer class="foot">
+  <a class="brand" href="/app" aria-label="Home">{{ mark(24) }}</a>
+  <nav aria-label="More">
+    <a href="/docs/">Docs</a>
+    <a href="mailto:{{ site.support_email }}">Support</a>
+    <a href="/app/account">Account</a>
+    <form method="post" action="/logout">{{ form.hidden() }}<button class="link">Sign out</button></form>
+  </nav>
+  <p><span id="live-state" role="status"></span> Times are {{ zone_label() }}.</p>
+</footer>
+<p class="for-readers" id="said" role="status"></p>
+{% endblock %}

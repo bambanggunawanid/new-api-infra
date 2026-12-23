@@ -3,7 +3,7 @@ use serde::Serialize;
 
 use crate::day::Day;
 use crate::floor::{Account, DayStrip, Forecast, Label, Place};
-use crate::lay::{Area, Way};
+use crate::lay::{Area, Rect, Way};
 use crate::share::{MOST_TILES, Steps, unit};
 
 /// Why credit cannot be drawn.
@@ -26,7 +26,8 @@ pub struct Adding {
     /// What is added, loose. As long as a round unit allows it, tiles × unit is exactly the amount.
     pub added: Area,
     pub bare: Area,
-    /// The days the money covers, today not included.
+    /// The days the money covers. Today comes first and counts as a whole day, as it does in the forecast: so the front
+    /// edge of the gold lies in the day that the words name.
     pub labels: Vec<Label>,
     /// How long everything together lasts.
     pub forecast: Forecast,
@@ -54,10 +55,10 @@ impl Adding {
         let tiles = now + added;
         let along = (tiles.div_ceil(across * 2) * 2).max(place.min_along.min(MOST_TILES / across).next_multiple_of(2));
         let forecast = Forecast::new(whole, account.pace, account.today);
-        let labels = match forecast {
-            Forecast::Until(until) => DayStrip::new(across, along, place).ahead(account, until, unit, (0, tiles), 0.0),
-            _ => Vec::new(),
-        };
+        let strip = DayStrip::new(across, along, place);
+        let labels = forecast
+            .last_named(account.today)
+            .map_or_else(Vec::new, |last| strip.ahead(account, (account.today, last), unit, (0, tiles), 0.0));
         Ok(Self {
             unit,
             way: place.way,
@@ -68,6 +69,15 @@ impl Adding {
             bare: Area::new(tiles, (along * across).saturating_sub(tiles), across, place.way),
             labels,
             forecast,
+        })
+    }
+
+    /// The largest rectangle of the gold that is there now, across the whole floor: the present balance may stand on it.
+    pub fn plain_gold(&self) -> Option<Rect> {
+        let lanes = self.now.tiles / (self.across * 2);
+        (lanes > 0).then(|| match self.way {
+            Way::Columns => Rect { x: 0, y: 0, w: lanes * 2, h: self.across },
+            Way::Rows => Rect { x: 0, y: 0, w: self.across, h: lanes * 2 },
         })
     }
 
@@ -114,8 +124,35 @@ mod tests {
         let adding = Adding::lay(&sample(), Micros::rupiah(100_000), &Place::money(10)).unwrap();
         assert_eq!((adding.unit, adding.now.tiles, adding.added.tiles), (Micros::rupiah(1_000), 202, 100));
         assert_eq!(adding.until(), Some(Day::from_ymd(2027, 1, 3)));
-        assert_eq!(adding.labels.first().map(|l| l.text.as_str()), Some("Thu 24"));
-        assert_eq!(adding.labels.last().map(|l| l.text.as_str()), Some("Sun 3"));
+        assert_eq!(adding.labels.first().map(|l| l.text.as_str()), Some("Today"));
+        assert_eq!(adding.labels.last().map(|l| l.text.as_str()), Some("Sat 2, Sun 3"));
+    }
+
+    /// The picture and the sentence say the same: the front edge of what is there, and the end of what is added, lie in the
+    /// day that the forecast names.
+    #[test]
+    fn the_edges_lie_in_the_days_that_the_words_name() {
+        for place in [Place::money(8), Place::phone()] {
+            for balance in [202_268, 54_320, 268_860, 30_000, 161_317] {
+                let mut account = sample();
+                account.balance = Micros::rupiah(balance);
+                let edge = |adding: &Adding, tiles: u32| f64::from(tiles) / f64::from(adding.across * adding.along);
+                for amount in [50_000, 100_000, 250_000, 500_000, 75_000] {
+                    let adding = Adding::lay(&account, Micros::rupiah(amount), &place).unwrap();
+                    let tile = edge(&adding, 1);
+                    let named = |forecast: Forecast, at: f64| {
+                        let Forecast::Until(day) = forecast else { return };
+                        let label = adding.labels.iter().find(|l| l.from <= day && day <= l.to).unwrap();
+                        assert!(
+                            label.start - tile <= at && at <= label.end + tile,
+                            "{balance} + {amount}: {label:?}, {at}"
+                        );
+                    };
+                    named(account.forecast(), edge(&adding, adding.now.tiles));
+                    named(adding.forecast, edge(&adding, adding.now.tiles + adding.added.tiles));
+                }
+            }
+        }
     }
 
     #[test]

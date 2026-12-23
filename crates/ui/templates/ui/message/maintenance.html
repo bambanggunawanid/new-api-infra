@@ -1,0 +1,4 @@
+{% extends "ui/layouts/message.html" %}
+{% block head %}We are back in a moment.{% endblock %}
+{% block says %}<p>The website and the API are being updated. Requests are answered with status 503 until then, and nothing is charged for them.</p><p>Your credit is safe. A payment that arrives now is added as soon as we are back.</p>{% endblock %}
+{% block acts %}<a class="button" href="{{ again }}">Try again</a>{% endblock %}

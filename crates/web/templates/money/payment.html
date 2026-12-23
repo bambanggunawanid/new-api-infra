@@ -1,0 +1,66 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("money.css") }}">
+{% endblock %}
+{% block main %}
+{% set o = order %}
+<div class="page payment" id="payment" data-state="{{ o.state }}">
+  <a class="back" href="/app/money">Money</a>
+{% if o.state in ["created", "pending"] %}
+  <div class="pay-now">
+    <div>
+      <h1>Pay {{ o.amount_idr|idr }} with {{ o.short_method }}.</h1>
+      <p class="pay-time"><b data-until="{{ o.expires_at|iso }}">{{ o.expires_at|left_until }}</b> left, to {{ o.expires_at|time }}</p>
+    </div>
+    <section class="pay-picture" aria-label="How to pay">
+{% if o.qr_text %}
+      {{ qr(o.qr_text) }}
+{% elif o.pay_code %}
+      <div class="slab pay-code"><h2>{{ o.method }}</h2><p class="pay-number" id="pay-number">{{ o.pay_code }}</p>{{ part.copy(from="pay-number", words="Copy the number", class="button is-line") }}
+        <h2>Amount</h2><p class="pay-number">{{ o.amount_idr|idr }}</p>{{ part.copy(text=o.amount_idr, words="Copy the amount", class="button is-line") }}</div>
+{% endif %}
+    </section>
+    <section aria-label="Steps">
+      <ol class="slabs steps">
+{% for s in steps %}
+        <li><b>{{ loop.index }}</b><p>{{ s }}</p></li>
+{% endfor %}
+      </ol>
+      <p class="pay-watch" role="status" id="pay-watch">{{ gold(o.amount_idr * 1000000, unit, 2, loose=true) }}<span>This page watches for the money. These tiles are laid when it arrives, also when you pay late.</span></p>
+      <div class="actions"><a class="button is-line" href="/app/money/{{ o.id }}">Check again</a>{% if o.checkout_url %}<a href="{{ o.checkout_url }}" rel="noreferrer">Open the payment page</a>{% endif %}<form method="post" action="/app/money/{{ o.id }}/cancel">{{ form.hidden() }}<button class="link">Cancel this payment</button></form></div>
+    </section>
+  </div>
+{% else %}
+  <div class="pay-now">
+    <section>
+      <h1>{{ words.head }}</h1>
+      <p class="lead pay-says">{{ words.says }}</p>
+      <p class="actions">
+{% if o.state == "credited" %}<a class="button" href="/app">See it on Home</a><a href="/app/money">All payments</a>
+{% elif o.state in ["expired", "cancelled", "failed"] %}<a class="button" href="{{ with_query("/app/money", amount=o.amount_idr) }}">Pay {{ o.amount_idr|idr }} again</a><a href="/app/money/{{ o.id }}">Check again</a>
+{% elif o.state == "needs_review" %}<a class="button is-line" href="mailto:{{ site.support_email }}?subject={{ o.id }}">Contact support</a>
+{% else %}<a class="button is-line" href="/app/money">All payments</a>{% endif %}</p>
+      <dl class="slabs facts pay-facts">
+        <div><dt>State</dt><dd>{{ show.order_state(o.state, o.partly) }}</dd></div>
+        <div><dt>Payment</dt><dd><code>{{ o.id }}</code></dd></div>
+        <div><dt>You paid</dt><dd>{{ paid_idr|idr if paid_idr else "nothing yet" }}</dd></div>
+        <div><dt>Credit added</dt><dd>{{ credited_idr|idr if credited_idr else "none" }}{% if taken_idr %}, {{ taken_idr|idr }} taken back{% endif %}</dd></div>
+        <div><dt>With</dt><dd>{{ o.method }}</dd></div>
+        <div><dt>Started</dt><dd>{{ o.started_at|date }}, {{ o.started_at|time }}</dd></div>
+{% if o.credited_at %}
+        <div><dt>Credited</dt><dd>{{ o.credited_at|date }}, {{ o.credited_at|time }}</dd></div>
+{% endif %}
+      </dl>
+    </section>
+    <section class="pay-picture" aria-hidden="true">
+      {{ arrived([{"credited": o.amount_idr, "reversed": kept_idr, "needs_review": paid_idr}[o.state] if o.state in ["credited", "reversed", "needs_review"] else 0, o.amount_idr], unit // 1000000, 10, o.state == "needs_review") }}
+      <p class="unit">One tile is {{ unit|rupiah }}.</p>
+    </section>
+  </div>
+{% endif %}
+</div>
+{% endblock %}

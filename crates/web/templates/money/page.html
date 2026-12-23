@@ -1,0 +1,159 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/money.html" as money %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("money.css") }}">
+{% endblock %}
+
+{# The headline of one amount. #}
+{% macro promise(amount, drawn) %}
+{% if drawn.lasts == "until" %}{{ amount|idr }} more lasts to {{ drawn.until|lasts }}.{% elif drawn.lasts == "over_a_month" %}With {{ amount|idr }} more it lasts over 30 days.{% else %}Add {{ amount|idr }} of credit.{% endif %}
+{%- endmacro %}
+
+{# The wide floor under its days. What is there now stands on its gold when that is large enough. #}
+{% macro wide(drawn) %}
+  <div class="adding-days wide-only">{% if drawn.lasts in ["until", "over_a_month"] %}{{ drawn.wide_days }}{% else %}<p class="adding-early">Days show here after two days of use.</p>{% endif %}</div>
+  <div class="adding-wide wide-only">{{ drawn.wide }}{% if drawn.on_gold %}<p class="adding-now"><b>{{ balance_idr_micro|rupiah }}</b> there now{% if lasts_until %}, to {{ lasts_until|lasts }}{% endif %}</p>{% endif %}</div>
+{% endmacro %}
+
+{# The floor with one amount added to it. #}
+{% macro picture(place, drawn) %}
+<div class="adding for-{{ place }}">
+{{ wide(drawn) }}
+  <div class="adding-days phone-only">{{ drawn.tall_days }}</div>
+  <div class="phone-only">{{ drawn.tall }}</div>
+</div>
+{% endmacro %}
+
+{% macro legend(place, amount, drawn) %}
+<div class="adding-legend for-{{ place }}">
+  <p{% if drawn.on_gold %} class="phone-only"{% endif %}>{{ tile("gold", 56) }}<span><b>there now</b><strong>{{ balance_idr_micro|rupiah }}</strong><small>{% if lasts_until %}lasts to {{ lasts_until|short_date }}{% elif balance_idr_micro %}too early to say how long{% else %}nothing is left{% endif %}</small></span></p>
+  <p class="adding-more">{{ tile("loose", 56) }}<span><b>added when it is paid</b><strong>+ {{ amount|idr }}</strong><small>{% if drawn.until %}lasts to {{ drawn.until|short_date }}{% elif drawn.lasts == "over_a_month" %}lasts more than 30 days{% else %}all of it becomes credit{% endif %}</small></span></p>
+  <p class="unit"><span class="wide-only">One tile is {{ drawn.unit|rupiah }}.</span><span class="phone-only">One tile is {{ drawn.tall_unit|rupiah }}.</span>{% if pace_idr_micro %} The date uses this week’s pace, {{ pace_idr_micro|rupiah }} a day.{% endif %}</p>
+</div>
+{% endmacro %}
+
+{% block main %}
+{% if waiting %}
+{% set drawn = adding(floor, waiting.amount_idr * 1000000) %}
+<section class="waiting" aria-labelledby="waiting-head">
+  <div class="page waiting-top">
+    <div><h1 id="waiting-head">{{ waiting.amount_idr|idr }} is not paid yet.</h1>
+    <p class="lead">{{ waiting.method }}, started {{ waiting.started_at|at }}. These loose tiles are laid as soon as the money reaches us, also when you pay late.</p></div>
+    <div class="waiting-acts"><p class="waiting-left"><b data-until="{{ waiting.expires_at|iso }}">{{ waiting.expires_at|left_until }}</b> left to pay</p>
+    <div class="actions"><a class="button" href="/app/money/{{ waiting.id }}">Show how to pay</a><form method="post" action="/app/money/{{ waiting.id }}/cancel">{{ form.hidden() }}<button class="link">Cancel it</button></form></div></div>
+  </div>
+  <div class="adding">{{ wide(drawn) }}</div>
+  <div class="waiting-tall phone-only"><div class="adding-days">{{ drawn.tall_days }}</div><div class="adding">{{ drawn.tall }}</div></div>
+</section>
+{% endif %}
+{% if page.buy == "online" %}
+{% if waiting %}
+<details class="another"{% if own.error %} open{% endif %}><summary><span class="button is-line">Start another payment</span></summary>
+{% endif %}
+<form class="pay" method="post" action="/app/money">
+  {{ form.hidden() }}
+{% set drawings = [] %}
+  <div class="page pay-top">
+    <{{ "h2" if waiting else "h1" }} class="promise">{% for o in amounts %}<span class="for-{{ loop.index }}">{{ promise(o.idr, adding(floor, o.idr * 1000000)) }}</span>{% endfor %}<span class="for-5" id="own-promise">{{ promise(own_amount, adding(floor, own_amount * 1000000)) if own_amount else "Any amount from " ~ limits.least|idr ~ " to " ~ limits.most|idr ~ "." }}</span></{{ "h2" if waiting else "h1" }}>
+    <fieldset class="amounts" aria-label="Amount">
+{% for o in amounts %}
+{% set drawn = adding(floor, o.idr * 1000000) %}
+      <label class="amount"><b>{{ o.idr|idr }}</b><input class="pick-{{ loop.index }}" type="radio" name="amount" value="{{ o.idr }}"{% if o.chosen %} checked{% endif %}><small>{% if drawn.until %}to {{ drawn.until|short_date }}{% elif drawn.lasts == "over_a_month" %}more than 30 days{% else %}of credit{% endif %}</small></label>
+{% endfor %}
+      <div class="amount is-own"><label><b>Other</b><input class="pick-5" type="radio" name="amount" value="own"{% if own_amount or own.error %} checked{% endif %}></label><span aria-hidden="true">Rp</span><input name="own" inputmode="numeric" autocomplete="off" value="{{ own.value }}" placeholder="{{ limits.least|idr_digits }} to {{ limits.most|idr_digits }}" aria-label="Another amount in rupiah" data-amount data-own data-preview="/app/money"{% if own.error %} aria-invalid="true" aria-describedby="own-error"{% endif %}></div>
+    </fieldset>
+    {{ form.error_line("own", own.error) }}
+  </div>
+{% for o in amounts %}
+{% set drawn = adding(floor, o.idr * 1000000) %}
+  {{ picture(loop.index, drawn) }}
+  {{ legend(loop.index, o.idr, drawn) }}
+{% endfor %}
+  <div id="own-picture">
+{% if own_amount %}
+{% set drawn = adding(floor, own_amount * 1000000) %}
+  {{ picture(5, drawn) }}
+  {{ legend(5, own_amount, drawn) }}
+{% endif %}
+  </div>
+  <div class="page split is-list-first pay-how">
+    <section aria-labelledby="how-head">
+      {{ part.head("Pay with", id="how-head") }}
+      <div class="methods">
+{% set count = namespace(n=0) %}
+{% for g in methods %}
+        <fieldset class="method-group"><legend>{{ g.name }}</legend><div class="choices">
+{% for m in g.items %}
+{% set count.n = count.n + 1 %}
+          <label class="choice"><b>{{ m.name }}</b><input class="{{ classes("method-" ~ count.n, "wants-phone" if m.phone else "", "is-crypto" if m.crypto else "") }}" type="radio" name="method" value="{{ m.value }}"{% if m.chosen %} checked{% endif %}>{% if m.note %}<small>{{ m.note }}</small>{% endif %}</label>
+{% endfor %}
+        </div></fieldset>
+{% endfor %}
+      </div>
+      {{ form.error_line("method", method_error) }}
+      <div class="phone-field">{{ form.field("phone", "Phone number of that wallet", phone, type="tel", inputmode="tel", autocomplete="tel", required=false, hint="Only this payment method needs it. We pass it to the payment company and do not keep it.") }}</div>
+{% if crypto %}
+      <div class="slab crypto-notice">
+        <h3>Before you pay with crypto</h3>
+        <ul>
+          <li>The payment is handled by a company outside Indonesia.</li>
+          <li>Send the exact amount, over the named network, before the time runs out.</li>
+          <li>A payment over a wrong network, too late or with a different amount can be lost, or needs a check by hand.</li>
+          <li>Credit is added after the network has confirmed the payment. It is not paid back in crypto.</li>
+        </ul>
+        {{ form.check("crypto_notice", "I have read this notice. I do not live in Indonesia, and paying with crypto is allowed where I live.", crypto.notice) }}
+      </div>
+{% endif %}
+    </section>
+    <section class="pay-sum" aria-label="What you pay">
+      <dl class="slabs">
+        <div><dt>You pay</dt><dd>{% for o in amounts %}<span class="for-{{ loop.index }}">{{ o.idr|idr }}</span>{% endfor %}<span class="for-5" data-own-words>{{ own_amount|idr if own_amount else "the amount" }}</span></dd></div>
+        <div><dt>Credit added</dt><dd>{% for o in amounts %}<span class="for-{{ loop.index }}">{{ o.idr|idr }}</span>{% endfor %}<span class="for-5" data-own-words>{{ own_amount|idr if own_amount else "all of it" }}</span></dd></div>
+        <div><dt>Balance after</dt><dd>{% for o in amounts %}<span class="for-{{ loop.index }}">{{ (balance_idr_micro + o.idr * 1000000)|rupiah }}</span>{% endfor %}<span class="for-5" data-own-words data-plus="{{ balance_idr_micro }}">{{ (balance_idr_micro + own_amount * 1000000)|rupiah if own_amount else "your balance and all of it" }}</span></dd></div>
+      </dl>
+{% set count = namespace(n=0) %}
+      <button class="button is-wide"><span>Pay {% for o in amounts %}<span class="for-{{ loop.index }}">{{ o.idr|idr }}</span>{% endfor %}<span class="for-5" data-own-words>{{ own_amount|idr if own_amount else "this amount" }}</span>{% for g in methods %}{% for m in g.items %}{% set count.n = count.n + 1 %}<span class="with-{{ count.n }}"> with {{ m.name }}</span>{% endfor %}{% endfor %}</span></button>
+      <p class="unit">You pay exactly this amount; the fees are ours. {% if room_idr < limits.most %}You can add {{ room_idr|idr }} more today.{% endif %}</p>
+    </section>
+  </div>
+</form>
+{% if waiting %}
+</details>
+{% endif %}
+{% else %}
+<div class="page contact-buy">
+  {% call part.title("Contact us to buy credit.", "Online payment is not open for this account.") %}<a class="button" href="{{ site.sales_url or "mailto:" ~ site.support_email }}">Contact us</a>{% endcall %}
+  <p class="lead">Write to <a href="mailto:{{ site.support_email }}">{{ site.support_email }}</a> with your user name and the amount.{% if note %} {{ note }}{% endif %}</p>
+  {{ money.offers(packs, 5000000000, 5) }}
+</div>
+{% endif %}
+<div class="page split is-even money-lists">
+  <section aria-labelledby="payments-head">
+    {{ part.head("Payments", id="payments-head", href=payments_more if payments else none, link="Older") }}
+{% if payments %}
+    <ul class="slabs">
+{% for o in payments %}
+      {{ money.payment(o) }}
+{% endfor %}
+    </ul>
+{% else %}
+    <div class="slab"><p>No payment yet.</p></div>
+{% endif %}
+    <form class="redeem" method="post" action="/app/money/redeem" id="code">
+      {{ form.hidden() }}
+      <div class="field"><label for="code-field">Top-up code</label>
+        <div class="redeem-row"><input class="input mono" id="code-field" name="code" value="{{ code.value }}" autocomplete="off" spellcheck="false" placeholder="BLC-XXXX-XXXX-XXXX-XXXX"{% if code.error %} aria-invalid="true" aria-describedby="code-error"{% endif %}><button class="button is-line">Redeem</button></div>
+        {{ form.error_line("code", code.error) }}
+      </div>
+    </form>
+  </section>
+  <section aria-labelledby="statement-head">
+    {{ part.head("Statement", id="statement-head", note=statement.words, href=statement.other_href, link=statement.other) }}
+    {{ money.ledger(statement, balance_idr_micro, held_idr_micro) }}
+  </section>
+</div>
+{% endblock %}

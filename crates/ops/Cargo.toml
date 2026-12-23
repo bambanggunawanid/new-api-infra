@@ -18,5 +18,9 @@ blance-pay.workspace = true
 blance-views.workspace = true
 blance-tiles.workspace = true
 
+[dev-dependencies]
+blance-ui = { workspace = true, features = ["check"] }
+insta.workspace = true
+
 [lints]
 workspace = true

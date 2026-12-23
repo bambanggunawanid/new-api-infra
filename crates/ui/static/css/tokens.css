@@ -1,0 +1,92 @@
+/* Every size, distance and colour of the pages. Nothing outside this file names a raw value twice.
+   The operator's console has other colours under the same names: they stand first in pages/ops.css.
+   A colour has its light and its dark value in one place; the attribute data-theme decides, or else the system. */
+@font-face {
+  font-family: Familjen;
+  src: url(asset:familjen-grotesk.woff2) format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Atkinson;
+  src: url(asset:atkinson-hyperlegible-mono.woff2) format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+:root {
+  color-scheme: light dark;
+  --sans: Familjen, system-ui, sans-serif;
+  --mono: Atkinson, ui-monospace, monospace;
+
+  /* Seven sizes of text. The largest three shrink on phones. */
+  --text-1: 13px;
+  --text-2: 15px;
+  --text-3: 17px;
+  --text-4: 21px;
+  --text-5: 28px;
+  --text-6: 40px;
+  --text-7: 64px;
+  /* Money that leads a row, a section, a panel. */
+  --money-1: 26px;
+  --money-2: 44px;
+  --money-3: 88px;
+
+  /* One scale of distances. */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+  --s9: 96px;
+
+  /* Margin of the page, and how far slabs reach into it so that their text lines up with everything else. */
+  --page: 48px;
+  --out: 24px;
+  --gap: 72px;
+  --control: 40px;
+  --bar: 40px;
+
+  /* The room: a quiet wall, slabs for lists and forms, one deep ink. */
+  --wall: light-dark(#d9ede6, #0a1322);
+  --slab: light-dark(#f5fcf9, #132038);
+  --press: light-dark(#c9e2d9, #1c2c4c);
+  --ink: light-dark(#111c3d, #eaf8f2);
+  --ink-2: light-dark(#3d5365, #a4bac5);
+  --line: light-dark(#c3dcd3, #26364f);
+  --edge: light-dark(#527379, #6e87a0);
+  --fill: light-dark(#111c3d, #eaf8f2);
+  --on-fill: light-dark(#f5fcf9, #0a1322);
+  /* The band above floors, the foot of the page, code. */
+  --band: light-dark(#111c3d, #1b2a4a);
+  --on-band: #eaf8f2;
+  --on-band-2: light-dark(#a9c2cc, #a9c0ce);
+  --band-line: light-dark(#3a4870, #3d5078);
+  --on-code: #9fe3c5;
+  --band-press: light-dark(#26376b, #2b3f6b);
+  /* Gold is money that is there. Text on it is always ink. */
+  --gold: #ffb81c;
+  --gold-edge: #8a5c00;
+  --on-gold: #111c3d;
+  /* Words of warning. */
+  --stop: light-dark(#a11b17, #ff9384);
+  --near: light-dark(#7a4500, #ffc26b);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+@media (width < 900px) {
+  :root {
+    --text-5: 24px;
+    --text-6: 27px;
+    --text-7: 38px;
+    --money-2: 36px;
+    --money-3: 60px;
+    --page: 16px;
+    --out: 16px;
+    --gap: 48px;
+    --control: 44px;
+  }
+}

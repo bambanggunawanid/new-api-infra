@@ -1,0 +1,89 @@
+{
+ "o": {
+  "id": "TU-20261220-BK3649",
+  "version": 4,
+  "state": "needs_review",
+  "partly": false,
+  "reason": "less arrived than was asked",
+  "amount_idr": 60000,
+  "arrived_idr": 57000,
+  "arrived_at": "2026-12-20T10:31:00+07:00",
+  "method": "crypto (USDT)",
+  "started_at": "2026-12-20T10:12:00+07:00",
+  "provider": "OxaPay",
+  "provider_ref": "184402771",
+  "provider_state": "Underpaid",
+  "checked_at": "2026-12-23T16:40:00+07:00",
+  "customer": {
+   "id": "usr_hiXdr4IHSgcxZJV1",
+   "name": "canvas-buyer",
+   "balance_idr_micro": "Rp 12.400"
+  }
+ },
+ "finding": "Rp 57.000 arrived for a Rp 60.000 order.",
+ "rest": "Decide what to credit.",
+ "tile_idr": 1000,
+ "trail": [
+  {
+   "at": "2026-12-20T10:12:00+07:00",
+   "what": "Order made",
+   "note": "by canvas-buyer"
+  },
+  {
+   "at": "2026-12-20T10:31:00+07:00",
+   "what": "A payment of Rp 57.000 arrived",
+   "note": "2,85 USDT of 3,00"
+  },
+  {
+   "at": "2026-12-20T10:31:00+07:00",
+   "what": "Put aside for a decision",
+   "note": "less arrived than was asked"
+  },
+  {
+   "at": "2026-12-20T10:32:00+07:00",
+   "what": "The customer was told that we look at it",
+   "note": ""
+  }
+ ],
+ "review": {
+  "head": "Add Rp 57.000 to canvas-buyer?",
+  "decision": "arrived",
+  "credit_idr": 57000,
+  "note": "Underpaid by the network fee of the wallet.",
+  "linked": "",
+  "proof": null,
+  "button": "Add Rp 57.000"
+ },
+ "form_data": {
+  "decision": "arrived",
+  "note": {
+   "value": "",
+   "error": null
+  }
+ },
+ "by_hand": [
+  {
+   "id": "led_1",
+   "amount_idr_micro": "Rp 60.000",
+   "at": "2026-12-21T09:14:00+07:00",
+   "by": "ayu"
+  }
+ ],
+ "closed_words": "",
+ "page": {
+  "title": "TU-20261220-BK3649 · Operator",
+  "section": "money",
+  "csrf": "opsSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "ayu"
+  },
+  "ops_counts": {
+   "today": 0,
+   "money": 2,
+   "service": 1
+  }
+ }
+}

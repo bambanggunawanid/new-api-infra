@@ -1,0 +1,60 @@
+---
+source: crates/web/tests/pages.rs
+expression: "check::reading(&check::html(&TEMPLATES, slug).unwrap())"
+---
+[Skip to content](#main)
+[BlanceAI, home](/app)
+[Home](/app) [Keys 1 stopped](/app/keys) [Requests](/app/requests) [Money](/app/money) [Build](/app/build)
+[Find or do](/app/find) [Balance Rp 202.268 Add credit](/app/money) [Account of Rina](/app/account)
+[Connect](/app/build) [Try](/app/build/try) [Prices](/app/build/prices)
+# Connect your code.
+Change the base URL and the key. The rest of your code stays as it is.
+## Which key?
+[analytics-worker Rp 163.000 left, not used yet](/app/build?key=key_pGKcu3TIzIjwOyqn&lang=python&model=claude-sonnet-5-6)
+[production-backend Rp 109.536 left](/app/build?key=key_AQe1j5hefCAaEsYJ&lang=python&model=claude-sonnet-5-6)
+[staging Rp 3.749 left, near its cap](/app/build?key=key_OvV5KPIkpsd2su4N&lang=python&model=claude-sonnet-5-6)
+[my-app Rp 16.170 left](/app/build?key=key_OWTCYys9F6vBqK3q&lang=python&model=claude-sonnet-5-6)
+[New key](/app/keys/new) batch-import is at its cap and mobile-app-test is paused, so they are not listed.
+Which model?
+[choice of 6: claude-sonnet-5-6]
+Rp 48.900 per 1M tokens in, Rp 244.500 out. This request holds up to Rp 50 while it runs.
+<Show>
+[Python](/app/build?key=key_pGKcu3TIzIjwOyqn&lang=python&model=claude-sonnet-5-6) [Node.js](/app/build?key=key_pGKcu3TIzIjwOyqn&lang=node&model=claude-sonnet-5-6) [curl](/app/build?key=key_pGKcu3TIzIjwOyqn&lang=curl&model=claude-sonnet-5-6) [Anthropic SDK](/app/build?key=key_pGKcu3TIzIjwOyqn&lang=anthropic&model=claude-sonnet-5-6)
+<Copy>
+from openai import OpenAI client = OpenAI( base_url= "https://api.blance.example/v1", api_key= "sk-blc-YgBT…s9oM",) answer = client.chat.completions.create( model= "claude-sonnet-5-6", max_tokens=200, messages=[{ "role": "user", "content": "Say hello" }],) print(answer.choices[0].message.content)
+The marked lines are the change. The key is shown in short; reveal it on its page and put it in. [Reveal the key](/app/keys/key_pGKcu3TIzIjwOyqn#secret)
+## Or once for every tool
+Most SDKs and coding tools read these. <Copy all four>
+OPENAI_BASE_URL=https://api.blance.example/v1 OPENAI_API_KEY=sk-blc-YgBT…s9oM ANTHROPIC_BASE_URL=https://api.blance.example ANTHROPIC_API_KEY=sk-blc-YgBT…s9oM
+## Waiting for the first request from analytics-worker
+Run the code. The request appears here while it runs, with its time and its cost, and lays the first tile.
+## If it does not work
+[All errors](/docs/errors)
+401
+The key is wrong, deleted or expired
+Copy it again from its page.
+[Reveal the key](/app/keys/key_pGKcu3TIzIjwOyqn#secret)
+402
+The key is at its cap, or the credit is used up
+The message says which one, and how much was needed.
+[Raise the cap](/app/keys/key_pGKcu3TIzIjwOyqn/raise)
+403
+The key is paused or may not use this model
+Its page says what it may do.
+[Open the key](/app/keys/key_pGKcu3TIzIjwOyqn)
+404
+The model ID or the path does not exist
+The address ends in /v1 for OpenAI’s SDK, without it for Anthropic’s.
+[See the model IDs](/app/build/prices)
+429
+Too many requests at once
+Wait as long as the header retry-after says.
+[See the limits](/docs/limits)
+503
+The model’s maker did not answer
+Sending it again is safe, and nothing was charged.
+[See the request](/app/requests?state=failed)
+[Home](/app)
+[Docs](/docs/) [Support](mailto:support@blance.example) [Account](/app/account)
+<Sign out>
+Times are WIB.

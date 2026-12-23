@@ -19,6 +19,8 @@ pub const UNNAMED: KeyId = -1;
 pub const OWN_PATTERNS: usize = 4;
 /// Longest period on the floor, today included.
 pub const MAX_DAYS: i32 = 31;
+/// The furthest day a forecast names, counted from today.
+pub const AHEAD: i32 = 30;
 
 /// What one key spent on one day.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,8 +71,8 @@ pub enum Forecast {
     Quiet,
     /// The last day that is fully covered.
     Until(Day),
-    /// Longer than a year; a date would only pretend to know.
-    OverAYear,
+    /// Longer than [`AHEAD`] days. One week of use does not carry a date further than that.
+    OverAMonth,
 }
 
 impl Forecast {
@@ -82,9 +84,18 @@ impl Forecast {
             None => Self::TooEarly,
             Some(pace) if !pace.is_positive() => Self::Quiet,
             Some(pace) => match i32::try_from(balance.get() / pace.get()) {
-                Ok(days) if days <= 365 => Self::Until(today.plus(days)),
-                _ => Self::OverAYear,
+                Ok(days) if days <= AHEAD => Self::Until(today.plus(days)),
+                _ => Self::OverAMonth,
             },
+        }
+    }
+
+    /// The last day that a drawing gives a name.
+    pub(crate) fn last_named(self, today: Day) -> Option<Day> {
+        match self {
+            Self::Until(day) => Some(day),
+            Self::OverAMonth => Some(today.plus(AHEAD)),
+            _ => None,
         }
     }
 
@@ -101,8 +112,8 @@ impl Forecast {
             (Self::Until(day), Lang::Id) => {
                 format!("Dengan pemakaian minggu ini, cukup sampai {}.", day.long(lang))
             }
-            (Self::OverAYear, Lang::En) => "At this week\u{2019}s pace it lasts more than a year.".to_owned(),
-            (Self::OverAYear, Lang::Id) => "Dengan pemakaian minggu ini, cukup lebih dari setahun.".to_owned(),
+            (Self::OverAMonth, Lang::En) => "At this week\u{2019}s pace it lasts more than 30 days.".to_owned(),
+            (Self::OverAMonth, Lang::Id) => "Dengan pemakaian minggu ini, cukup lebih dari 30 hari.".to_owned(),
         }
     }
 }
@@ -200,7 +211,8 @@ impl Place {
             max_tiles: 196,
             min_along: 8,
             door: (2, 6),
-            labels: LabelRule::Below { rows: 0.7 },
+            // 24 px on a phone 390 px wide, 20 px at 320.
+            labels: LabelRule::Below { rows: 1.1 },
             lang: Lang::En,
         }
     }
@@ -468,7 +480,7 @@ impl Floor {
         }
         // Today always has its name, even when nothing was spent yet; it takes the room from its neighbours.
         let gold = self.free.start;
-        let text = if place.lang == Lang::En { "Today" } else { "Hari ini" };
+        let text = today_name(place.lang);
         let width = need(text).min(1.0);
         let start = part(today_starts).min(1.0 - width);
         let end = part(gold).max(start + width).min(1.0);
@@ -498,9 +510,17 @@ impl Floor {
             short: text.to_owned(),
         });
 
-        let Forecast::Until(until) = self.forecast else { return labels };
-        labels.extend(strip.ahead(account, until, self.unit, (gold, self.tiles), end));
+        if let Some(until) = self.forecast.last_named(account.today) {
+            labels.extend(strip.ahead(account, (account.today.plus(1), until), self.unit, (gold, self.tiles), end));
+        }
         labels
+    }
+}
+
+const fn today_name(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => "Today",
+        Lang::Id => "Hari ini",
     }
 }
 
@@ -533,11 +553,12 @@ impl DayStrip {
         columns / self.along
     }
 
-    /// The days after today, each one pace wide, on the tiles from `gold.0` to `gold.1`. None starts before `taken`.
+    /// The days from `days.0` to `days.1`, each one pace wide, on the tiles from `gold.0` to `gold.1`. None starts before
+    /// `taken`.
     pub(crate) fn ahead(
         &self,
         account: &Account,
-        until: Day,
+        days: (Day, Day),
         unit: Micros,
         gold: (u32, u32),
         taken: f64,
@@ -550,21 +571,35 @@ impl DayStrip {
         let wide = self.need("Wed 30");
         let columns = day_tiles / self.across / self.along;
         let step = [1, 2, 7, 14, 28, 56, 112].into_iter().find(|&n| columns * f64::from(n) >= wide).unwrap_or(364);
-        let last = until.since(account.today);
+        let last = days.1.since(days.0);
         let mut labels = Vec::new();
-        let mut ahead = 1;
+        let mut ahead = 0;
         while ahead <= last {
-            let days = ahead.saturating_add(step - 1).min(last);
-            let (from, to) = (account.today.plus(ahead), account.today.plus(days));
-            let start = at(ahead - 1).max(taken).min(1.0);
-            let end = at(days).max(start);
+            let next = ahead.saturating_add(step - 1).min(last);
+            let (from, to) = (days.0.plus(ahead), days.0.plus(next));
+            let start = at(ahead).max(taken).min(1.0);
+            let end = at(next + 1).max(start);
             let text = match step {
                 _ if end - start < wide => String::new(),
+                _ if from == account.today => today_name(self.lang).to_owned(),
                 1 | 2 => from.short(self.lang),
                 _ => from.date(self.lang),
             };
-            labels.push(Label { when: When::Future, from, to, start, end, short: text.clone(), text });
+            let when = if from == account.today { When::Today } else { When::Future };
+            labels.push(Label { when, from, to, start, end, short: text.clone(), text });
             ahead += step;
+        }
+        // The last day is the one that matters. When its stretch is too narrow, it shares the name of the day before.
+        if let [.., before, last] = &mut labels[..]
+            && last.text.is_empty()
+            && step == 1
+            && !before.text.is_empty()
+        {
+            let both = format!("{}, {}", before.text, last.from.short(self.lang));
+            let name = if self.need(&both) <= last.end - before.start { both } else { last.from.short(self.lang) };
+            (before.to, before.end) = (last.to, last.end);
+            (before.text, before.short) = (name.clone(), name);
+            labels.pop();
         }
         labels
     }
@@ -613,7 +648,8 @@ fn name(from: Option<Day>, to: Option<Day>, first: Day, start: f64, end: f64, la
         None => {
             let day = last.plus(1).date(lang);
             let text = if lang == Lang::En { format!("Before {day}") } else { format!("Sebelum {day}") };
-            (When::Before, text.clone(), text)
+            // Beside a tall floor there is room for one word.
+            (When::Before, text, if lang == Lang::En { "Earlier" } else { "Dulu" }.to_owned())
         }
         Some(day) if day == last => (When::Past, day.short(lang), day.short(lang)),
         Some(day) => {

@@ -1,0 +1,166 @@
+{
+ "page": {
+  "title": "Prices",
+  "section": "build",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1
+ },
+ "tab": "prices",
+ "finding": "about 220 answers of claude-sonnet-5-6.",
+ "sizes": [
+  {
+   "href": "/app/build/prices?size=short",
+   "name": "A question",
+   "note": "",
+   "on": false
+  },
+  {
+   "href": "/app/build/prices",
+   "name": "A page of code",
+   "note": "",
+   "on": true
+  },
+  {
+   "href": "/app/build/prices?size=long",
+   "name": "A long document",
+   "note": "",
+   "on": false
+  }
+ ],
+ "size_words": "2.705 tokens in, 1.313 out",
+ "q": "",
+ "models": [
+  {
+   "id": "claude-haiku-5-5",
+   "maker": "Anthropic",
+   "available": true,
+   "answers": 660,
+   "price": {
+    "input_idr_per_mtok": 16300,
+    "cache_read_idr_per_mtok": 1630,
+    "output_idr_per_mtok": 81500
+   }
+  },
+  {
+   "id": "claude-sonnet-5-6",
+   "maker": "Anthropic",
+   "available": true,
+   "answers": 220,
+   "price": {
+    "input_idr_per_mtok": 48900,
+    "cache_read_idr_per_mtok": 4890,
+    "output_idr_per_mtok": 244500
+   }
+  },
+  {
+   "id": "claude-opus-5-6",
+   "maker": "Anthropic",
+   "available": true,
+   "answers": 130,
+   "price": {
+    "input_idr_per_mtok": 81500,
+    "cache_read_idr_per_mtok": 8150,
+    "output_idr_per_mtok": 407500
+   }
+  },
+  {
+   "id": "deepseek-chat",
+   "maker": "DeepSeek",
+   "available": true,
+   "answers": 2820,
+   "price": {
+    "input_idr_per_mtok": 4401,
+    "cache_read_idr_per_mtok": 440,
+    "output_idr_per_mtok": 17930
+   }
+  },
+  {
+   "id": "gemini-2.5-flash",
+   "maker": "Google",
+   "available": false,
+   "answers": 1490,
+   "price": {
+    "input_idr_per_mtok": 4890,
+    "cache_read_idr_per_mtok": 489,
+    "output_idr_per_mtok": 40750
+   }
+  },
+  {
+   "id": "gpt-5-mini",
+   "maker": "OpenAI",
+   "available": true,
+   "answers": 5140,
+   "price": {
+    "input_idr_per_mtok": 2445,
+    "cache_read_idr_per_mtok": 245,
+    "output_idr_per_mtok": 9780
+   }
+  }
+ ],
+ "answers_unit": 100,
+ "today": "23 Dec 2026",
+ "model_options": [
+  {
+   "value": "claude-sonnet-5-6",
+   "name": "claude-sonnet-5-6"
+  },
+  {
+   "value": "claude-haiku-5-5",
+   "name": "claude-haiku-5-5"
+  },
+  {
+   "value": "claude-opus-5-6",
+   "name": "claude-opus-5-6"
+  },
+  {
+   "value": "deepseek-chat",
+   "name": "deepseek-chat"
+  },
+  {
+   "value": "gemini-2.5-flash",
+   "name": "gemini-2.5-flash"
+  },
+  {
+   "value": "gpt-5-mini",
+   "name": "gpt-5-mini"
+  }
+ ],
+ "estimate": {
+  "model": "claude-sonnet-5-6",
+  "requests": "100",
+  "tokens_in": "2.000",
+  "tokens_out": "600",
+  "each_idr_micro": "Rp 244,50",
+  "day_idr_micro": "Rp 24.450",
+  "month_idr_micro": "Rp 733.500",
+  "cap_idr": 740000
+ }
+}

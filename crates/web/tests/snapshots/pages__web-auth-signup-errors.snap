@@ -1,0 +1,35 @@
+---
+source: crates/web/tests/pages.rs
+expression: "check::reading(&check::html(&TEMPLATES, slug).unwrap())"
+---
+[Skip to content](#main)
+[BlanceAI, home](/)
+[Docs](/docs/) [Prices](/#prices)
+[Sign in](/login)
+# Create an account
+You pay first, so there is never a bill later. Every key has a cap it cannot pass.
+User name
+[text: ri]
+Use 3 to 20 letters, digits, - or _.
+3 to 20 letters, digits, - or _. You sign in with it.
+E-mail
+[email: rina@example]
+Enter a full e-mail address, such as name@example.com.
+Password
+[password:] <Show>
+This password appears in known data leaks. Choose another one.
+At least 12 characters. A sentence is easy to remember.
+Country where you live or your company is registered
+[choice of 4: Indonesia]
+This account is for
+A person ()
+A company (x)
+() I accept the [Terms](/terms) and have read the [Privacy notice](/privacy).
+Accept the terms to continue.
+<Create an account>
+[I have an account](/login)
+[picture: Rp 88.000 of its cap of Rp 160.000 spent]
+Rp 72.000 left of its Rp 160.000 cap
+An example key. One tile is Rp 1.000. A key never spends more than its cap.
+[BlanceAI](/)
+[Docs](/docs/) [Support](mailto:support@blance.example) [Terms](/terms) [Privacy](/privacy)

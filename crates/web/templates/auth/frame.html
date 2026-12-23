@@ -1,0 +1,20 @@
+{% extends "ui/layouts/site.html" %}
+{# The form at the left, an example key at the right. Blocks: form. #}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("auth.css") }}">
+{% endblock %}
+{% block doors %}{% if door == "signup" %}<a class="button is-line" href="/signup">Create an account</a>{% elif door == "login" %}<a class="button is-line" href="/login">Sign in</a>{% endif %}{% endblock %}
+{% block main %}
+<div class="auth">
+  <div class="auth-form">
+{% block form %}{% endblock %}
+  </div>
+{% set example = {"tile": 0, "cap_idr_micro": 160000000000, "spent_idr_micro": 88000000000, "held_idr_micro": 0} %}
+{% set drawn = runner(example, 10, 160, true) %}
+  <aside class="auth-example" aria-label="Example key">{{ drawn.svg }}
+    <div class="auth-left"><p><b>{{ 72000|idr }}</b> left of its {{ 160000|idr }} cap</p>
+    <p class="auth-about">An example key. One tile is {{ drawn.unit|rupiah }}. A key never spends more than its cap.</p></div>
+  </aside>
+</div>
+{% endblock %}

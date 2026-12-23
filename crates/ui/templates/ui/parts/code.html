@@ -1,0 +1,6 @@
+{# Code on the band. Lines that a customer has to change are marked. #}
+
+{# lines: [{text, new}]: plain text, escaped and tinted here. `id` names the block for part.copy(from=id). #}
+{% macro block(lines, id) %}
+<pre id="{{ id }}" tabindex="0">{% for l in lines %}{% if l.new %}<span class="code-new">{{ l.text|lit }}</span>{% else %}{{ l.text|lit }}{% endif %}{{ "\n" if not loop.last }}{% endfor %}</pre>
+{%- endmacro %}

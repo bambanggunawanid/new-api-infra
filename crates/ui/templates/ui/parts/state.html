@@ -1,0 +1,116 @@
+{# Shapes and words of states. One table per kind of thing; every page takes its words from here. #}
+
+{# Twelve pixels, one colour. A shape never stands without its word. #}
+{% macro shape(name) %}
+{% set d = {
+  "working": "M0 0h12v12H0z",
+  "done": "M0 0h12v12H0z",
+  "near": "M6 0l6 6-6 6-6-6z",
+  "stopped": "M0 1h12L6 11z",
+  "paused": "M1 0h4v12H1zM7 0h4v12H7z",
+  "unused": "M0 0h12v12H0zM2 2v8h8V2z",
+  "expired": "M0 0h12L8 6l4 6H0l4-6z",
+  "blocked": "M0 0h12v12H0zM2 4.5v3h8v-3z",
+  "running": "M0 0h12v12H0zM3 3v6h6V3z",
+}[name] %}
+<svg width="12" height="12" viewBox="0 0 12 12" fill-rule="evenodd" aria-hidden="true"><path d="{{ d }}"/></svg>
+{%- endmacro %}
+
+{# key.state of the account API -> shape, words, class #}
+{% set key_states = {
+  "working": ["working", "Working", ""],
+  "near_cap": ["near", "Near its cap", "is-near"],
+  "at_cap": ["stopped", "Stopped at its cap", "is-stop"],
+  "paused": ["paused", "Paused by you", ""],
+  "expired": ["expired", "Expired", "is-stop"],
+  "blocked": ["blocked", "Stopped by us", "is-stop"],
+  "unused": ["unused", "Not used yet", ""],
+} %}
+{% macro key_state(state) %}
+{% set s = key_states[state] %}
+<span class="{{ classes("state", s[2]) }}">{{ shape(s[0]) }}{{ s[1] }}</span>
+{%- endmacro %}
+
+{# order.state -> shape, word, class. "reversed" is whole or part, see order_state(). #}
+{% set order_states = {
+  "created": ["unused", "Waiting for payment", ""],
+  "pending": ["unused", "Waiting for payment", ""],
+  "credited": ["done", "Credit added", ""],
+  "expired": ["expired", "Expired", ""],
+  "cancelled": ["paused", "Cancelled", ""],
+  "failed": ["stopped", "Failed", "is-stop"],
+  "needs_review": ["near", "Being checked", "is-near"],
+  "closed": ["blocked", "Closed", ""],
+  "reversed": ["blocked", "Reversed", ""],
+} %}
+{% macro order_state(state, partly=false) %}
+{% set s = order_states[state] %}
+<span class="{{ classes("state", s[2]) }}">{{ shape(s[0]) }}{{ "Partly reversed" if partly and state == "reversed" else s[1] }}</span>
+{%- endmacro %}
+
+{# Why a request was refused or failed: short words for rows and lists. Codes are those of the API documentation. #}
+{% set causes = {
+  "api_key_spend_limit_exceeded": "Cap reached",
+  "credit_balance_exhausted": "Not enough credit",
+  "credit_reserved": "Other requests held the credit",
+  "input_larger_than_reserved": "More input than the credit covers",
+  "model_not_allowed": "This key may not use that model",
+  "model_not_found": "Model ID does not exist",
+  "ip_not_allowed": "Address not allowed",
+  "country_not_supported": "Not offered in that country",
+  "key_paused": "Key was paused",
+  "key_expired": "Key has expired",
+  "key_blocked": "Key was stopped by us",
+  "account_on_hold": "Account is on hold",
+  "rate_limited": "Too many requests in a minute",
+  "too_many_running": "Too many requests at once",
+  "provider_busy": "The model’s maker was overloaded",
+  "provider_timeout": "The model did not answer in time",
+  "provider_unreachable": "The model could not be reached",
+  "provider_refused": "The model’s maker refused it",
+  "model_unavailable": "The model was not answering",
+  "model_paused": "The model was paused",
+  "service_paused": "Requests were paused",
+  "invalid_request": "Not in the expected form",
+  "feature_not_offered": "Uses something that is not offered",
+  "internal_error": "Our own fault",
+} %}
+{% macro cause(code, left=0) %}
+{% if code == "api_key_spend_limit_exceeded" and left >= 1000000 %}Too little left for this request{% else %}{{ causes[code] if code in causes else "Failed" }}{% endif %}
+{%- endmacro %}
+
+{# One thing to do about a cause: words and address. "Sending it again is safe" stands only where a second try can work. #}
+{% macro repair(code, key_id, left=0) %}
+{% if code == "api_key_spend_limit_exceeded" %}<a href="/app/keys/{{ key_id }}/raise">Raise the cap</a>
+{%- elif code in ["credit_balance_exhausted", "input_larger_than_reserved"] %}<a href="/app/money">Add credit</a>
+{%- elif code == "model_not_allowed" %}<a href="/app/keys/{{ key_id }}/edit#models">Change its models</a>
+{%- elif code == "model_not_found" %}<a href="/app/build/prices">See the model IDs</a>
+{%- elif code == "ip_not_allowed" %}<a href="/app/keys/{{ key_id }}/edit#addresses">Change its addresses</a>
+{%- elif code == "key_paused" %}<a href="/app/keys/{{ key_id }}">Resume the key</a>
+{%- elif code == "key_expired" %}<a href="/app/keys/{{ key_id }}/edit#expires">Set a new date</a>
+{%- elif code in ["rate_limited", "too_many_running", "credit_reserved"] %}<a href="/docs/limits">See the limits</a>
+{%- elif code in ["invalid_request", "feature_not_offered"] %}<a href="/docs/errors#{{ code }}">See what is wrong</a>
+{%- elif code in ["account_on_hold", "key_blocked"] %}<a href="mailto:{{ site.support_email }}">Contact support</a>
+{%- elif code == "country_not_supported" %}<a href="/docs/errors#country_not_supported">See where it is offered</a>
+{%- elif code == "model_paused" %}<a href="/app/build/prices">Use another model</a>
+{%- elif code == "provider_refused" %}<span class="quiet">Change the request, the same one is refused again.</span>
+{%- elif code == "service_paused" %}<span class="quiet">It works again when the pause is over.</span>
+{%- elif code in ["provider_timeout", "provider_busy", "provider_unreachable", "model_unavailable", "internal_error"] %}<span class="quiet">Sending it again is safe.</span>
+{%- else %}<a href="/docs/errors">See the list of errors</a>
+{%- endif %}
+{%- endmacro %}
+
+{# How a finished request ended, when that is worth a word in a row. #}
+{% macro request_end(r) %}
+{% if r.state == "failed" %}
+<span class="state is-stop">{{ shape("stopped") }}{{ cause(r.error_code) }}</span>
+{%- elif r.state == "cut" %}
+<span class="state is-near">{{ shape("near") }}Cut off by the model’s maker</span>
+{%- elif r.state == "left" %}
+<span class="state">{{ shape("paused") }}You disconnected</span>
+{%- elif r.state == "stopped" %}
+<span class="state">{{ shape("paused") }}Stopped</span>
+{%- elif r.state == "lost" %}
+<span class="state">{{ shape("expired") }}Lost by us, not charged</span>
+{%- endif %}
+{%- endmacro %}

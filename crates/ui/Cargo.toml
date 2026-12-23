@@ -6,10 +6,33 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+# The rules every page has to pass and the reader of sample data. Only for tests and the preview.
+check = ["dep:flate2", "dep:scraper"]
+
 [dependencies]
 blance-common.workspace = true
 blance-money.workspace = true
+# The floor and the keys come in the shapes that the account API sends, so pages and programs show the same facts.
+blance-shapes.workspace = true
 blance-tiles.workspace = true
+# Templates. Named here and not in the workspace, because version 3 has no feature "loader" any more.
+minijinja = { version = "3.1", default-features = false, features = ["adjacent_loop_items", "builtins", "debug", "macros", "multi_template", "serde", "std_collections"] }
+qrcode.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+flate2 = { workspace = true, optional = true }
+scraper = { workspace = true, optional = true }
+
+[dev-dependencies]
+blance-ui = { path = ".", features = ["check"] }
+insta.workspace = true
+proptest.workspace = true
+
+[[example]]
+name = "preview"
+required-features = ["check"]
 
 [lints]
 workspace = true

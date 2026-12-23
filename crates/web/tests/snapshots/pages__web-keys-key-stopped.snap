@@ -1,0 +1,75 @@
+---
+source: crates/web/tests/pages.rs
+expression: "check::reading(&check::html(&TEMPLATES, slug).unwrap())"
+---
+[Skip to content](#main)
+[BlanceAI, home](/app)
+[Home](/app) [Keys 1 stopped](/app/keys) [Requests](/app/requests) [Money](/app/money) [Build](/app/build)
+[Find or do](/app/find) [Balance Rp 202.268 Add credit](/app/money) [Account of Rina](/app/account)
+[picture: Rp 48.900 of its cap of Rp 48.900 spent]
+Rp 0 left of its Rp 48.900 cap
+One tile is Rp 200.
+[Keys](/app/keys)
+# batch-import
+Stopped at its cap. It spent its cap yesterday at 21:40. 14 requests have been refused since and cost nothing.
++ 25.000 () 1 day
++ 50.000 (x) 2 days
++ 100.000 () 4 days
++ 250.000 () 10 days
+<Raise the cap to Rp 73.900 Rp 98.900 Rp 148.900 Rp 298.900>
+[Another cap](/app/keys/key_auFbMojDSB93mdbr/raise)
+<batch-import may send requests: Allowed>
+sk-blc-hnJM…73DL
+<Reveal>
+[Connect your code](/app/build?key=key_auFbMojDSB93mdbr)
+## Rp 48.900 since Thu 17 Dec
+One tile is Rp 2.000.
+[0 Thu 17](/app/requests?day=2026-12-17&key=key_auFbMojDSB93mdbr)
+[0 Fri 18](/app/requests?day=2026-12-18&key=key_auFbMojDSB93mdbr)
+[0 Sat 19](/app/requests?day=2026-12-19&key=key_auFbMojDSB93mdbr)
+[0 Sun 20](/app/requests?day=2026-12-20&key=key_auFbMojDSB93mdbr)
+[26.049 Mon 21](/app/requests?day=2026-12-21&key=key_auFbMojDSB93mdbr)
+[22.851 Tue 22](/app/requests?day=2026-12-22&key=key_auFbMojDSB93mdbr)
+[0 Today](/app/requests?day=2026-12-23&key=key_auFbMojDSB93mdbr)
+Show as table
+Day Spent
+[Thu 17 Dec](/app/requests?day=2026-12-17&key=key_auFbMojDSB93mdbr) Rp 0
+[Fri 18 Dec](/app/requests?day=2026-12-18&key=key_auFbMojDSB93mdbr) Rp 0
+[Sat 19 Dec](/app/requests?day=2026-12-19&key=key_auFbMojDSB93mdbr) Rp 0
+[Sun 20 Dec](/app/requests?day=2026-12-20&key=key_auFbMojDSB93mdbr) Rp 0
+[Mon 21 Dec](/app/requests?day=2026-12-21&key=key_auFbMojDSB93mdbr) Rp 26.049
+[Tue 22 Dec](/app/requests?day=2026-12-22&key=key_auFbMojDSB93mdbr) Rp 22.851
+[Wed 23 Dec](/app/requests?day=2026-12-23&key=key_auFbMojDSB93mdbr) Rp 0
+## Its latest requests
+[All of this key](/app/requests?key=key_auFbMojDSB93mdbr)
+[16:53:20 gpt-5-mini Refused 2 times: cap reached Rp 0](/app/requests/req_qJqmY6bBk7tHn5M3)
+[13:11:29 gpt-5-mini Refused: cap reached Rp 0](/app/requests/req_Wn6LYUGIuzwt3VaX)
+[21:39:58 yesterday gpt-5-mini 11.402 in, 3.018 out 31 s Rp 57](/app/requests/req_03s3x4zENK5Lfyx8)
+[21:39:11 yesterday gpt-5-mini 10.977 in, 2.854 out 29 s Rp 55](/app/requests/req_lPEZqRVc6YNUMlOh)
+## By model
+since Thu 17 Dec
+gpt-5-mini 1.274 requests Rp 47.922
+claude-haiku-5-5 12 requests Rp 978
+## What it may do
+[Change](/app/keys/key_auFbMojDSB93mdbr/edit)
+Cap
+Rp 48.900 in all
+Models
+All models
+Addresses
+Any IP address
+Works until
+No end date
+Created
+21 Dec 2026
+## Why 14 failed
+They cost nothing.
+14
+Cap reached
+Last today at 16:53, gpt-5-mini
+[Raise the cap](/app/keys/key_auFbMojDSB93mdbr/raise) [See them](/app/requests?cause=api_key_spend_limit_exceeded&key=key_auFbMojDSB93mdbr&state=failed)
+[Delete this key](/app/keys/key_auFbMojDSB93mdbr/delete)
+[Home](/app)
+[Docs](/docs/) [Support](mailto:support@blance.example) [Account](/app/account)
+<Sign out>
+Times are WIB.

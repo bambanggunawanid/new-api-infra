@@ -1,0 +1,35 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% import "ui/parts/table.html" as tables %}
+{% block main %}
+<div class="page">
+  {% call part.title(total|plural("customer.", "customers."), finding) %}<a class="button is-line" href="/customers/new">New customer</a>{% endcall %}
+  <div class="filters">
+    {{ form.segments(views, "Which customers") }}
+    <form method="get" action="/customers" role="search">{% if view %}<input type="hidden" name="view" value="{{ view }}">{% endif %}<div class="input-group"><input class="input" type="search" name="q" value="{{ q }}" placeholder="Name, e-mail or ID" aria-label="Name, e-mail or ID"><button class="link">Find</button></div></form>
+  </div>
+{% if rows %}
+  <div class="slabs-table"><table class="data-table is-list customers">
+    {{ tables.head(columns, by, down) }}
+    <tbody>
+{% for c in rows %}
+      <tr><th scope="row"><a href="/customers/{{ c.id }}" title="{{ c.name }}" data-row>{{ c.name }}</a></th>
+        <td>{% if c.state == "active" %}<span class="quiet no-wrap">{{ c.keys|plural("key", "keys") }}{% if c.keys_stopped %}, {{ c.keys_stopped }} stopped{% endif %}</span>{% elif c.state == "frozen" %}<span class="state is-stop">{{ show.shape("stopped") }}On hold</span>{% else %}<span class="state">{{ show.shape("paused") }}Closing</span>{% endif %}</td>
+        <td class="num is-left" data-label="Balance">{{ c.balance_idr_micro|rupiah }}</td>
+        <td class="num" data-label="Spent"><b>{{ c.spent_idr_micro|rupiah }}</b></td>
+        <td class="is-extra">{% if c.spent_idr_micro %}{{ squares(c.spent_idr_micro, unit_idr_micro) }}{% endif %}</td>
+        <td class="num is-left" data-label="Requests">{{ c.requests|count }}</td>
+        <td class="num" data-label="Last">{{ c.last_request_at|when if c.last_request_at else "never" }}</td>
+        <td class="num is-extra">{{ c.joined_at|date }}</td></tr>
+{% endfor %}
+    </tbody>
+  </table></div>
+  {{ part.pages(from, to, total, newer, older, back="Previous", on="Next") }}
+  <p class="unit">Spent and requests in the last 30 days. One square is {{ unit_idr_micro|rupiah }}.</p>
+{% else %}
+  {{ part.empty("No customer matches " ~ (q or "this filter") ~ ".", "/customers", "Show all customers") }}
+{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,235 @@
+{
+ "floor": {
+  "start": "2026-12-23T00:00:00+07:00",
+  "now": "2026-12-23T16:54:30+07:00",
+  "time_zone": "Asia/Jakarta",
+  "opening_idr_micro": 0,
+  "credits": [],
+  "before_idr_micro": 0,
+  "days": [
+   {
+    "date": "2026-12-23",
+    "starts_at": "2026-12-23T00:00:00+07:00",
+    "spent": []
+   }
+  ],
+  "held_idr_micro": 0,
+  "running_requests": 0,
+  "free_idr_micro": 0,
+  "pace_idr_micro": 0,
+  "lasts_until": null,
+  "too_early": true,
+  "keys": []
+ },
+ "steps": [
+  {
+   "is": "credit",
+   "done": false
+  },
+  {
+   "is": "key",
+   "done": false
+  },
+  {
+   "is": "request",
+   "done": false
+  }
+ ],
+ "offers": [
+  {
+   "idr": 50000,
+   "note": "about 110 answers"
+  },
+  {
+   "idr": 100000,
+   "note": "about 220 answers"
+  },
+  {
+   "idr": 250000,
+   "note": "about 550 answers"
+  }
+ ],
+ "answer": {
+  "model": "claude-sonnet-5-6",
+  "tokens_in": 2705,
+  "tokens_out": 1313,
+  "cost_idr_micro": "Rp 453,30"
+ },
+ "least_idr": 20000,
+ "example": {
+  "start": "2026-12-17T00:00:00+07:00",
+  "now": "2026-12-23T16:54:30+07:00",
+  "time_zone": "Asia/Jakarta",
+  "opening_idr_micro": "Rp 140.472",
+  "credits": [
+   {
+    "at": "2026-12-17T08:02:00+07:00",
+    "amount_idr_micro": "Rp 250.000"
+   }
+  ],
+  "before_idr_micro": 0,
+  "days": [
+   {
+    "date": "2026-12-17",
+    "starts_at": "2026-12-17T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 14.100"
+     },
+     {
+      "key_id": "key_OvV5KPIkpsd2su4N",
+      "amount_idr_micro": "Rp 3.400"
+     },
+     {
+      "key_id": "key_K0GlJiLxQarbwYSQ",
+      "amount_idr_micro": "Rp 1.741"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-18",
+    "starts_at": "2026-12-18T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 24.600"
+     },
+     {
+      "key_id": "key_OvV5KPIkpsd2su4N",
+      "amount_idr_micro": "Rp 4.103"
+     },
+     {
+      "key_id": "key_K0GlJiLxQarbwYSQ",
+      "amount_idr_micro": "Rp 2.400"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-19",
+    "starts_at": "2026-12-19T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 6.900"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-20",
+    "starts_at": "2026-12-20T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 4.120"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-21",
+    "starts_at": "2026-12-21T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 27.100"
+     },
+     {
+      "key_id": "key_auFbMojDSB93mdbr",
+      "amount_idr_micro": "Rp 26.049"
+     },
+     {
+      "key_id": "key_OvV5KPIkpsd2su4N",
+      "amount_idr_micro": "Rp 3.400"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-22",
+    "starts_at": "2026-12-22T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 24.900"
+     },
+     {
+      "key_id": "key_auFbMojDSB93mdbr",
+      "amount_idr_micro": "Rp 22.851"
+     },
+     {
+      "key_id": "key_OvV5KPIkpsd2su4N",
+      "amount_idr_micro": "Rp 1.849"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-23",
+    "starts_at": "2026-12-23T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 18.200"
+     },
+     {
+      "key_id": "key_OvV5KPIkpsd2su4N",
+      "amount_idr_micro": "Rp 2.491"
+     }
+    ]
+   }
+  ],
+  "held_idr_micro": 0,
+  "running_requests": 0,
+  "free_idr_micro": "Rp 202.268",
+  "pace_idr_micro": "Rp 26.886",
+  "lasts_until": "2026-12-30T00:00:00+07:00",
+  "too_early": false,
+  "keys": [
+   {
+    "id": "key_AQe1j5hefCAaEsYJ",
+    "name": "production-backend",
+    "tile": 0
+   },
+   {
+    "id": "key_auFbMojDSB93mdbr",
+    "name": "batch-import",
+    "tile": 1
+   },
+   {
+    "id": "key_OvV5KPIkpsd2su4N",
+    "name": "staging",
+    "tile": 2
+   },
+   {
+    "id": "key_K0GlJiLxQarbwYSQ",
+    "name": "mobile-app-test",
+    "tile": 3
+   }
+  ]
+ },
+ "status": {
+  "is": "ready",
+  "running": 0,
+  "last_answer_at": null,
+  "since": null
+ },
+ "keys_by_id": {},
+ "alert": null,
+ "table": false,
+ "page": {
+  "title": "Home",
+  "section": "home",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": 0,
+   "held_idr_micro": 0,
+   "spent": []
+  },
+  "keys_stopped": 0,
+  "live": "/app/live?view=home"
+ }
+}

@@ -1,0 +1,50 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("build.css") }}">
+{% endblock %}
+{% block main %}
+<div class="page prices-page">
+  {% include "web/build/tabs.html" %}
+  {{ part.title(100000|idr ~ " buys", finding) }}
+  <div class="filters prices-filter">
+    {{ form.segments(sizes, "Size of one answer") }}
+    <p class="quiet small">{{ size_words }}</p>
+    <form class="input-group" method="get" action="/app/build/prices" role="search"><input class="input" type="search" name="q" value="{{ q }}" placeholder="Model or maker" aria-label="Model or maker"></form>
+  </div>
+  <div class="slabs-table"><table class="data-table is-list prices">
+    <thead><tr><th scope="col">Model</th><th scope="col">{{ 100000|idr }} buys</th><th scope="col" class="num">Tokens in</th><th scope="col" class="num">Read from cache</th><th scope="col" class="num">Tokens out</th><th scope="col"><span class="for-readers">Use it</span></th></tr></thead>
+    <tbody>
+{% set most_answers = models|map(attribute="answers")|max if models else 1 %}
+{% for m in models %}
+      <tr id="{{ m.id }}"><th scope="row"><code>{{ m.id }}</code><span>{{ m.maker }}</span></th>
+        <td><b>about {{ m.answers|count }}</b> answers{{ gold_bar(m.answers, answers_unit, most_answers) }}</td>
+        <td class="num is-left" data-label="Tokens in">{{ m.price.input_idr_per_mtok|rate }}</td><td class="num">{{ m.price.cache_read_idr_per_mtok|rate if m.price.cache_read_idr_per_mtok else "no cache" }}</td><td class="num" data-label="Tokens out">{{ m.price.output_idr_per_mtok|rate }}</td>
+        <td class="num">{% if m.available %}<a href="{{ with_query("/app/build", model=m.id) }}">Connect</a>{% else %}<span class="quiet">paused</span>{% endif %}</td></tr>
+{% endfor %}
+    </tbody>
+  </table></div>
+  <p class="unit prices-unit">Prices are for 1M tokens, {{ today }}. One tile is {{ answers_unit|count }} answers.</p>
+</div>
+<section class="estimate">
+  <div class="page split is-even">
+    <form class="form" method="get" action="/app/build/prices#estimate" id="estimate">
+      <h2>What would it cost a month?</h2>
+      {{ form.select("model", "Model", model_options, estimate.model) }}
+      <div class="estimate-row">
+        {{ form.field("requests", "Requests a day", {"value": estimate.requests, "error": none}, inputmode="numeric") }}
+        {{ form.field("tokens_in", "Tokens in", {"value": estimate.tokens_in, "error": none}, inputmode="numeric") }}
+        {{ form.field("tokens_out", "Tokens out", {"value": estimate.tokens_out, "error": none}, inputmode="numeric") }}
+      </div>
+      <p><button class="button is-line">Work it out</button></p>
+    </form>
+    <div class="estimate-sum" role="status">
+      <p class="{{ classes("estimate-big", estimate.month_idr_micro|size_class) }}"><b>{{ estimate.month_idr_micro|rupiah }}</b> in 30 days</p>
+      <p class="lead">{{ estimate.day_idr_micro|rupiah }} a day, {{ estimate.each_idr_micro|rupiah_exact }} for one request.</p>
+      <p><a class="button" href="{{ with_query("/app/keys/new", cap=estimate.cap_idr, period="month") }}">Create a key with a cap of {{ estimate.cap_idr|idr }} a month</a></p>
+    </div>
+  </div>
+</section>
+{% endblock %}

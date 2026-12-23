@@ -1,0 +1,263 @@
+{
+ "key": {
+  "id": "key_AQe1j5hefCAaEsYJ",
+  "name": "production-backend",
+  "kind": "normal",
+  "tile": 0,
+  "prefix": "sk-blc-8EZV",
+  "last4": "u91P",
+  "state": "working",
+  "cap_idr_micro": "Rp 407.500",
+  "cap_period": "total",
+  "spent_idr_micro": "Rp 295.484",
+  "held_idr_micro": "Rp 2.480",
+  "left_idr_micro": "Rp 109.536",
+  "period_started_at": "2026-12-04T10:12:00+07:00",
+  "period_ends_at": null,
+  "models": null,
+  "addresses": null,
+  "expires_at": null,
+  "last_used_at": "2026-12-23T16:54:26+07:00",
+  "created_at": "2026-11-02T09:30:00+07:00",
+  "version": 3
+ },
+ "raise": null,
+ "stopped_at": null,
+ "refused": 0,
+ "running": 2,
+ "pace_idr_micro": "Rp 17.131",
+ "reaches_on": "2026-12-29",
+ "secret": null,
+ "created": false,
+ "days": [
+  {
+   "date": "2026-12-17T00:00:00+07:00",
+   "amount_idr_micro": "Rp 14.100"
+  },
+  {
+   "date": "2026-12-18T00:00:00+07:00",
+   "amount_idr_micro": "Rp 24.600"
+  },
+  {
+   "date": "2026-12-19T00:00:00+07:00",
+   "amount_idr_micro": "Rp 6.900"
+  },
+  {
+   "date": "2026-12-20T00:00:00+07:00",
+   "amount_idr_micro": "Rp 4.120"
+  },
+  {
+   "date": "2026-12-21T00:00:00+07:00",
+   "amount_idr_micro": "Rp 27.100"
+  },
+  {
+   "date": "2026-12-22T00:00:00+07:00",
+   "amount_idr_micro": "Rp 24.900"
+  },
+  {
+   "date": "2026-12-23T00:00:00+07:00",
+   "amount_idr_micro": "Rp 18.200"
+  }
+ ],
+ "spent_idr_micro": "Rp 119.920",
+ "latest": [
+  {
+   "id": "req_H1zUJ6rMj0G25m8q",
+   "at": "2026-12-23T16:54:26+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "claude-sonnet-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 2705,
+   "cached_tokens": 0,
+   "output_tokens": 1313,
+   "cost_idr_micro": "Rp 453,30",
+   "held_idr_micro": "Rp 1.240",
+   "first_token_ms": 400,
+   "total_ms": 13000,
+   "estimated": false
+  },
+  {
+   "id": "req_zoQpMLB6ujxpkkBx",
+   "at": "2026-12-23T16:54:02+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "gpt-5-mini",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 7809,
+   "cached_tokens": 0,
+   "output_tokens": 1890,
+   "cost_idr_micro": "Rp 37,58",
+   "held_idr_micro": 0,
+   "first_token_ms": 600,
+   "total_ms": 22000,
+   "estimated": false
+  },
+  {
+   "id": "req_kX2RmEsG7Locaava",
+   "at": "2026-12-23T16:52:58+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "gemini-2.5-flash",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 4216,
+   "cached_tokens": 0,
+   "output_tokens": 453,
+   "cost_idr_micro": "Rp 39,08",
+   "held_idr_micro": 0,
+   "first_token_ms": 2400,
+   "total_ms": 6000,
+   "estimated": false
+  },
+  {
+   "id": "req_8EClmbRL4JNjTEuq",
+   "at": "2026-12-23T16:52:31+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "claude-opus-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 1823,
+   "cached_tokens": 0,
+   "output_tokens": 212,
+   "cost_idr_micro": "Rp 234,96",
+   "held_idr_micro": 0,
+   "first_token_ms": 700,
+   "total_ms": 3000,
+   "estimated": false
+  },
+  {
+   "id": "req_qw37aXvAt1NVLr7H",
+   "at": "2026-12-23T16:51:40+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "claude-sonnet-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 3310,
+   "cached_tokens": 0,
+   "output_tokens": 842,
+   "cost_idr_micro": "Rp 367,73",
+   "held_idr_micro": 0,
+   "first_token_ms": 500,
+   "total_ms": 9000,
+   "estimated": false
+  },
+  {
+   "id": "req_yNIMCFH3pIoJNl1f",
+   "at": "2026-12-23T16:50:55+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "gemini-2.5-flash",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 12480,
+   "cached_tokens": 0,
+   "output_tokens": 230,
+   "cost_idr_micro": "Rp 70,40",
+   "held_idr_micro": 0,
+   "first_token_ms": 3100,
+   "total_ms": 5000,
+   "estimated": false
+  }
+ ],
+ "models": [
+  {
+   "name": "claude-sonnet-5-6",
+   "requests": 412,
+   "amount_idr_micro": "Rp 79.878"
+  },
+  {
+   "name": "claude-opus-5-6",
+   "requests": 61,
+   "amount_idr_micro": "Rp 21.300"
+  },
+  {
+   "name": "gemini-2.5-flash",
+   "requests": 402,
+   "amount_idr_micro": "Rp 10.381"
+  },
+  {
+   "name": "gpt-5-mini",
+   "requests": 1187,
+   "amount_idr_micro": "Rp 4.361"
+  },
+  {
+   "name": "deepseek-chat",
+   "requests": 172,
+   "amount_idr_micro": "Rp 4.000"
+  }
+ ],
+ "models_unit": "Rp 2.000",
+ "failures": [
+  {
+   "code": "provider_timeout",
+   "times": 9,
+   "at": "2026-12-23T16:48:02+07:00",
+   "model": "gemini-2.5-flash",
+   "left_idr_micro": 0
+  }
+ ],
+ "page": {
+  "title": "production-backend",
+  "section": "keys",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1,
+  "live": "/app/live?view=key"
+ }
+}

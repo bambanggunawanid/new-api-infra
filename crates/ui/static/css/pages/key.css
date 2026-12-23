@@ -1,0 +1,93 @@
+/* One key: a tall runner of its own tiles, gold at the end. Also "New key" and "Raise the cap". */
+.key-top { margin-bottom: var(--s8); }
+.runner { container-type: inline-size; }
+.runner-floor { position: relative; }
+.runner .tile-strip { width: 100%; height: auto; }
+.runner-left { margin-top: var(--s3); font-size: var(--text-4); font-weight: 600; }
+.runner-left b { display: block; margin: 0 0 var(--s3) -.04em; font-size: min(96px, calc(88cqw / var(--em))); letter-spacing: -.045em !important; line-height: 1; white-space: nowrap; }
+/* The amount stands on the gold when that is high enough; two empty drawings push it there. */
+.has-words .runner-left { position: absolute; inset: 0; display: flex; flex-direction: column; margin: 0; color: var(--on-gold); }
+.has-words .runner-left p { display: grid; flex: 1; align-content: center; padding-inline: 5cqw; }
+.runner .unit { margin-top: var(--s3); }
+.key-words { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s5); }
+.key-words .back { margin: 0; justify-self: start; }
+.key-words h1 { margin-top: calc(-1 * var(--s4)); overflow-wrap: anywhere; font-size: min(var(--text-7), 10.4vw); }
+.key-words h1.is-long { font-size: var(--text-6); line-height: 1.05; }
+.key-lead { color: var(--ink-2); }
+.key-lead .state { color: var(--ink); font-weight: 700; }
+.key-lead .state.is-stop { color: var(--stop); }
+.key-lead .state.is-near { color: var(--near); }
+.key-hidden { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5); }
+.key-hidden code { font-size: var(--text-3); }
+.key-secret { display: grid; gap: var(--s3); }
+.secret-line { display: flex; gap: var(--s3); }
+.secret-line code { flex: 1; min-width: 0; padding: var(--s2) var(--s3); background: var(--press); font-size: var(--text-2); overflow-wrap: anywhere; }
+.secret-lines { padding: var(--s3) var(--s4); background: var(--band); color: var(--on-band); font-size: var(--text-1); line-height: 1.7; overflow-x: auto; }
+
+.days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: var(--s4); padding-top: var(--s3); }
+.days li > * { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; text-decoration: none; }
+.days b { white-space: nowrap; font-size: var(--text-2); line-height: 1.6; }
+.days .day-column { width: 100%; height: auto; max-width: 72px; }
+.days span { width: 100%; margin-right: calc(-1 * var(--s4)); padding-top: var(--s1); border-top: 3px solid var(--ink); color: var(--ink-2); font-size: var(--text-2); white-space: nowrap; }
+.days a:hover span { color: var(--ink); text-decoration: underline; }
+.days b > span, .days b > span:hover { padding: 0; border: 0; color: inherit; font-size: inherit; }
+.days-table { margin-top: var(--s3); font-size: var(--text-2); }
+.days-table summary { width: max-content; font-weight: 600; }
+
+.key-side, .key-models { display: grid; gap: var(--s7); align-content: start; }
+.key-models { display: block; margin-top: var(--s7); }
+.key-models .models > li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: var(--s2) var(--s5); }
+.models .tile-strip { grid-column: 1 / -1; width: 100%; max-width: 528px; height: auto; }
+@container rows (width < 440px) {
+  .key-models .models > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .key-models .models > li > .quiet { grid-row: 2; }
+}
+.key-delete a { color: var(--stop); font-weight: 600; }
+
+/* A month: thirty-one narrow columns, names once a week. */
+.days.is-many { gap: 3px; }
+.is-many b { width: 0; font-size: var(--text-1); white-space: nowrap; }
+.is-many li:last-child b, .is-many li:nth-last-child(-n + 4) b { justify-self: end; direction: rtl; }
+.is-many span { margin: 0; overflow: visible; }
+.days.is-many div > span { min-height: 28px; }
+.is-many li:last-child span { display: flex; justify-content: flex-end; }
+
+/* Raise the cap */
+.raise-page { display: grid; gap: var(--s5); max-width: 860px; }
+.raise-page .button { min-height: 48px; }
+.form-pair { display: grid; gap: var(--s2); }
+.form-pair .hint { color: var(--ink-2); font-size: var(--text-2); }
+.raise-picture { min-height: 150px; }
+@media (width < 900px) { .raise-picture { min-height: 0; } }
+.raise-picture .tile-strip { width: 100%; height: auto; }
+.raise-picture figcaption { margin-top: var(--s3); font-size: var(--text-4); }
+.raise-note { max-width: 40em; margin-top: var(--s6); }
+
+/* New key */
+.new-key .back { margin-bottom: var(--s2); }
+.new-key fieldset.field { gap: var(--s3); }
+.new-picture { position: sticky; top: var(--s5); display: grid; align-self: start; gap: var(--s5); }
+.new-picture .gold-block { width: 100%; height: auto; max-width: calc(40px * 20); }
+.new-picture figcaption { margin-top: var(--s3); }
+.new-picture .lead { max-width: 24em; }
+.model-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--s2); }
+.more .form { padding-top: var(--s5); }
+.more[open] summary { margin-bottom: var(--s2); }
+@media (width < 1080px) {
+  .runner { max-width: 420px; }
+  .key-words { order: -1; }
+}
+@media (width < 900px) {
+  .key-words h1 { margin-top: calc(-1 * var(--s3)); }
+  .days { gap: var(--s2); }
+  .days b { font-size: var(--text-1); }
+  .days b.is-end { width: 100%; direction: rtl; }
+  .days span { margin-right: calc(-1 * var(--s2)); font-size: var(--text-1); }
+  .secret-line { flex-wrap: wrap; }
+  .secret-line code { flex-basis: 100%; }
+  .new-picture { display: none; }
+}
+/* A day takes two lines where seven of them do not fit beside each other. */
+@media (width < 380px) {
+  .days li > * > span { min-height: calc(2.5em + 7px); margin-right: 0; line-height: 1.25; white-space: normal; }
+}

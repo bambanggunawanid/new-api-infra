@@ -1,0 +1,78 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/key.html" as keys %}
+{% import "ui/parts/list.html" as needs %}
+{% import "ui/parts/money.html" as money %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/request.html" as requests %}
+{% import "ui/parts/state.html" as show %}
+{% set drawn = home_floor(floor) %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("home.css") }}">
+{% endblock %}
+{# The floor itself is the line of credit here. #}
+{% block line %}{% endblock %}
+{% block main %}
+{% include "web/home/floor.html" %}
+
+{# The shorter column takes "By model", and columns of about the same height leave it the whole width below them. Rows of
+   requests are 58 px high, an open problem about 250, a closed one 90. #}
+{% set left = 60 + (250 if problems and problems[0].raise is defined else 150) + 90 * (problems|length - 1) if problems else 0 %}
+{% set right = 60 + 58 * (finished|length) + (110 + 96 * ([running|length, 4]|min) if running else 0) %}
+<div class="page split home-lists {{ "" if left == 0 or right - left > 200 else ("is-models-right" if left - right > 200 else "is-models-below") }}">
+{% if problems %}
+  <section class="home-needs" aria-labelledby="needs">
+    {{ part.head("Needs you", id="needs", number=problems|length) }}
+    <ul class="slabs">
+{% for p in problems %}
+      {{ needs.problem(p, first=loop.first, n=loop.index) }}
+{% endfor %}
+    </ul>
+  </section>
+{% endif %}
+  <section class="home-requests" aria-labelledby="running-head">
+    <div class="live-part" id="running-part">
+      {{ part.head("Running now", note="A request holds the most it can cost. What it does not use comes back.", id="running-head") }}
+      <ul class="slabs" id="running" data-keep="8">
+{% set largest = running|map(attribute="held_idr_micro")|max if running else 0 %}
+{% for r in running %}
+        {{ requests.running(r, largest) }}
+{% endfor %}
+      </ul>
+      <p class="running-more" id="running-more"{% if not running_more %} hidden{% endif %}>{% if running_more %}<a href="/app/requests">{{ running_more.count|count }} more, {{ running_more.held_idr_micro|rupiah }} held</a>{% endif %}</p>
+{% if running %}
+      <p class="unit home-unit">One tile is {{ request_strip(0, largest, 0).unit|rupiah }}. Gold in a frame is held.</p>
+{% endif %}
+    </div>
+    {{ part.head("Just finished", href="/app/requests", link="All requests") }}
+{% if broken.finished is defined %}
+    {{ part.broken("The finished requests", broken.finished, "/app") }}
+{% elif finished %}
+{% set longest = finished|selectattr("total_ms")|map(attribute="total_ms")|max %}
+    <ul class="slabs" id="finished" data-keep="8">
+{% for r in finished %}
+      <li id="req-{{ r.id }}" data-into="finished">{{ requests.refused(r) if r.code is defined else requests.row(r, longest) }}</li>
+{% endfor %}
+    </ul>
+{% else %}
+    {{ part.empty("No request has finished yet.", "/app/build", "Connect your code") }}
+{% endif %}
+  </section>
+{% if broken.models is defined %}
+  <section class="home-models" aria-labelledby="models">
+    {{ part.head("By model", id="models") }}
+    {{ part.broken("The sums by model", broken.models, "/app") }}
+  </section>
+{% elif models %}
+  <section class="home-models" aria-labelledby="models">
+    {{ part.head("By model", note="since " ~ floor.start|day, id="models") }}
+    <ul class="slabs models">
+{% set most = models|map(attribute="amount_idr_micro")|max %}
+{% for m in models %}
+      <li><code class="one-line">{{ m.name }}</code><b>{{ m.amount_idr_micro|rupiah }}</b>{{ split_bar(m.by, most) }}</li>
+{% endfor %}
+    </ul>
+    <p class="unit home-unit">The colours are those of the keys that asked.</p>
+  </section>
+{% endif %}
+</div>
+{% endblock %}

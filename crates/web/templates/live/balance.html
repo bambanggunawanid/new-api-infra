@@ -1,0 +1,7 @@
+{# balance: every place that shows it. A page takes the parts it has. #}
+<span id="balance">{{ balance_idr_micro|rupiah }}</span>
+<span class="{{ classes("hero-number", balance_idr_micro|size_class) }}" id="hero-number">{{ balance_idr_micro|rupiah }}</span>
+<p class="hero-held" id="held">{% if held_idr_micro %}<b>{{ (balance_idr_micro - held_idr_micro)|rupiah }}</b> is free. {{ held_idr_micro|rupiah }} is held by {{ running|plural("running request", "running requests") }}.{% endif %}</p>
+{% with held = held_idr_micro %}{% include "web/home/held.html" %}{% endwith %}
+<p class="running-more" id="running-more"{% if not running_more %} hidden{% endif %}>{% if running_more %}<a href="/app/requests">{{ running_more.count|count }} more, {{ running_more.held_idr_micro|rupiah }} held</a>{% endif %}</p>
+{% include "web/home/status.html" %}

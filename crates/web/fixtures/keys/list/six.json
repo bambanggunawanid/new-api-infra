@@ -1,0 +1,351 @@
+{
+ "days": [],
+ "q": "",
+ "filters": [],
+ "compact": false,
+ "balance": "Rp 202.268",
+ "held": "Rp 2.880",
+ "paging": null,
+ "page": {
+  "title": "Keys",
+  "section": "keys",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1,
+  "live": "/app/live?view=keys"
+ },
+ "summary": {
+  "keys": 6,
+  "words": "1 stopped, 1 near its cap."
+ },
+ "caps": [
+  "Rp 48.900",
+  "Rp 32.600",
+  "Rp 407.500",
+  "Rp 163.000",
+  "Rp 16.300",
+  "Rp 8.150",
+  "Rp 202.268"
+ ],
+ "rows": [
+  {
+   "id": "key_auFbMojDSB93mdbr",
+   "name": "batch-import",
+   "kind": "normal",
+   "tile": 1,
+   "prefix": "sk-blc-hnJM",
+   "last4": "73DL",
+   "state": "at_cap",
+   "cap_idr_micro": "Rp 48.900",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 48.900",
+   "held_idr_micro": "Rp 0",
+   "left_idr_micro": "Rp 0",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": "2026-12-22T21:40:08+07:00",
+   "created_at": "2026-12-21T08:55:00+07:00",
+   "version": 3,
+   "pace_idr_micro": 0,
+   "reaches_on": null,
+   "running": 0,
+   "stopped_at": "2026-12-22T21:40:08+07:00",
+   "refused": 14,
+   "open": {
+    "cap_idr_micro": "Rp 48.900",
+    "from": "2026-12-21T00:00:00+07:00",
+    "to": "2026-12-23T17:00:00+07:00",
+    "steps": [
+     {
+      "at": "2026-12-21T00:00:00+07:00",
+      "spent_idr_micro": 0
+     },
+     {
+      "at": "2026-12-21T09:00:00+07:00",
+      "spent_idr_micro": "Rp 1.900"
+     },
+     {
+      "at": "2026-12-21T10:00:00+07:00",
+      "spent_idr_micro": "Rp 4.600"
+     },
+     {
+      "at": "2026-12-21T11:00:00+07:00",
+      "spent_idr_micro": "Rp 8.100"
+     },
+     {
+      "at": "2026-12-21T13:00:00+07:00",
+      "spent_idr_micro": "Rp 11.900"
+     },
+     {
+      "at": "2026-12-21T14:00:00+07:00",
+      "spent_idr_micro": "Rp 15.800"
+     },
+     {
+      "at": "2026-12-21T15:00:00+07:00",
+      "spent_idr_micro": "Rp 19.800"
+     },
+     {
+      "at": "2026-12-21T16:00:00+07:00",
+      "spent_idr_micro": "Rp 23.100"
+     },
+     {
+      "at": "2026-12-21T18:00:00+07:00",
+      "spent_idr_micro": "Rp 26.049"
+     },
+     {
+      "at": "2026-12-22T08:00:00+07:00",
+      "spent_idr_micro": "Rp 27.900"
+     },
+     {
+      "at": "2026-12-22T09:00:00+07:00",
+      "spent_idr_micro": "Rp 31.200"
+     },
+     {
+      "at": "2026-12-22T10:00:00+07:00",
+      "spent_idr_micro": "Rp 34.600"
+     },
+     {
+      "at": "2026-12-22T11:00:00+07:00",
+      "spent_idr_micro": "Rp 37.100"
+     },
+     {
+      "at": "2026-12-22T13:00:00+07:00",
+      "spent_idr_micro": "Rp 40.300"
+     },
+     {
+      "at": "2026-12-22T14:00:00+07:00",
+      "spent_idr_micro": "Rp 42.600"
+     },
+     {
+      "at": "2026-12-22T16:00:00+07:00",
+      "spent_idr_micro": "Rp 44.900"
+     },
+     {
+      "at": "2026-12-22T18:00:00+07:00",
+      "spent_idr_micro": "Rp 46.800"
+     },
+     {
+      "at": "2026-12-22T20:00:00+07:00",
+      "spent_idr_micro": "Rp 48.100"
+     }
+    ],
+    "stopped_at": "2026-12-22T21:40:08+07:00",
+    "refused": [
+     "2026-12-22T21:41:00+07:00",
+     "2026-12-22T21:44:00+07:00",
+     "2026-12-22T21:52:00+07:00",
+     "2026-12-22T22:10:00+07:00",
+     "2026-12-22T23:30:00+07:00",
+     "2026-12-23T00:12:00+07:00",
+     "2026-12-23T07:14:00+07:00",
+     "2026-12-23T09:12:00+07:00",
+     "2026-12-23T09:48:00+07:00",
+     "2026-12-23T11:05:00+07:00",
+     "2026-12-23T11:42:00+07:00",
+     "2026-12-23T13:11:00+07:00",
+     "2026-12-23T16:51:00+07:00",
+     "2026-12-23T16:53:00+07:00"
+    ],
+    "refused_count": 14,
+    "words": "1.286 requests in two days, 98% of it for gpt-5-mini. The largest cost Rp 212.",
+    "raise": [
+     {
+      "cap": 73900,
+      "add": 25000,
+      "days": "1 day",
+      "chosen": false
+     },
+     {
+      "cap": 98900,
+      "add": 50000,
+      "days": "2 days",
+      "chosen": true
+     },
+     {
+      "cap": 148900,
+      "add": 100000,
+      "days": "4 days",
+      "chosen": false
+     },
+     {
+      "cap": 298900,
+      "add": 250000,
+      "days": "10 days",
+      "chosen": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "key_OvV5KPIkpsd2su4N",
+   "name": "staging",
+   "kind": "normal",
+   "tile": 2,
+   "prefix": "sk-blc-R2Od",
+   "last4": "R5Cw",
+   "state": "near_cap",
+   "cap_idr_micro": "Rp 32.600",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 28.451",
+   "held_idr_micro": "Rp 400",
+   "left_idr_micro": "Rp 3.749",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": "2026-12-23T16:54:29+07:00",
+   "created_at": "2026-11-02T09:41:00+07:00",
+   "version": 3,
+   "pace_idr_micro": "Rp 2.177",
+   "reaches_on": "2026-12-24",
+   "running": 1,
+   "stopped_at": null,
+   "refused": 0,
+   "open": null
+  },
+  {
+   "id": "key_AQe1j5hefCAaEsYJ",
+   "name": "production-backend",
+   "kind": "normal",
+   "tile": 0,
+   "prefix": "sk-blc-8EZV",
+   "last4": "u91P",
+   "state": "working",
+   "cap_idr_micro": "Rp 407.500",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 295.484",
+   "held_idr_micro": "Rp 2.480",
+   "left_idr_micro": "Rp 109.536",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": "2026-12-23T16:54:26+07:00",
+   "created_at": "2026-11-02T09:30:00+07:00",
+   "version": 3,
+   "pace_idr_micro": "Rp 17.131",
+   "reaches_on": "2026-12-29",
+   "running": 2,
+   "stopped_at": null,
+   "refused": 0,
+   "open": null
+  },
+  {
+   "id": "key_pGKcu3TIzIjwOyqn",
+   "name": "analytics-worker",
+   "kind": "normal",
+   "tile": 5,
+   "prefix": "sk-blc-YgBT",
+   "last4": "s9oM",
+   "state": "unused",
+   "cap_idr_micro": "Rp 163.000",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 0",
+   "held_idr_micro": "Rp 0",
+   "left_idr_micro": "Rp 163.000",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": null,
+   "created_at": "2026-12-23T09:05:00+07:00",
+   "version": 3,
+   "pace_idr_micro": 0,
+   "reaches_on": null,
+   "running": 0,
+   "stopped_at": null,
+   "refused": 0,
+   "open": null
+  },
+  {
+   "id": "key_OWTCYys9F6vBqK3q",
+   "name": "my-app",
+   "kind": "normal",
+   "tile": 4,
+   "prefix": "sk-blc-8IxI",
+   "last4": "Uupi",
+   "state": "working",
+   "cap_idr_micro": "Rp 16.300",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 130",
+   "held_idr_micro": "Rp 0",
+   "left_idr_micro": "Rp 16.170",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": "2026-12-12T20:14:00+07:00",
+   "created_at": "2026-12-12T19:58:00+07:00",
+   "version": 3,
+   "pace_idr_micro": 0,
+   "reaches_on": null,
+   "running": 0,
+   "stopped_at": null,
+   "refused": 0,
+   "open": null
+  },
+  {
+   "id": "key_K0GlJiLxQarbwYSQ",
+   "name": "mobile-app-test",
+   "kind": "normal",
+   "tile": 3,
+   "prefix": "sk-blc-hWiI",
+   "last4": "9vag",
+   "state": "paused",
+   "cap_idr_micro": "Rp 8.150",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 7.759",
+   "held_idr_micro": "Rp 0",
+   "left_idr_micro": "Rp 391",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": "2026-12-18T15:02:00+07:00",
+   "created_at": "2026-11-20T11:20:00+07:00",
+   "version": 3,
+   "pace_idr_micro": 0,
+   "reaches_on": null,
+   "running": 0,
+   "stopped_at": "2026-12-18T15:20:00+07:00",
+   "refused": 0,
+   "open": null
+  }
+ ],
+ "may_spend": "Rp 292.455"
+}

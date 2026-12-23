@@ -80,12 +80,12 @@ impl Colour {
     /// Body, pale and dark tone in a theme.
     pub const fn swatch(self, theme: Theme) -> Swatch {
         let (body, pale, dark) = match (theme, self) {
-            (Theme::Light, Self::Red) => (0xA2_1F11, 0xFC_D9C3, 0x4A_0F26),
+            (Theme::Light, Self::Red) => (0xA6_3C10, 0xFB_D3B8, 0x43_112A),
             (Theme::Light, Self::Blue) => (0x24_47C8, 0xC6_E4F8, 0x0E_1B57),
             (Theme::Light, Self::Green) => (0x0B_8D62, 0xCD_F2D4, 0x06_3A38),
             (Theme::Light, Self::Orchid) => (0xA8_368E, 0xFC_DDEE, 0x4B_114D),
             (Theme::Light, Self::Sky) => (0x00_8CC4, 0xD6_F1F8, 0x08_3458),
-            (Theme::Light, Self::Orange) => (0xC0_6312, 0xFF_E6C4, 0x55_230C),
+            (Theme::Light, Self::Orange) => (0xEE_4C00, 0xFF_E6C4, 0x55_230C),
             (Theme::Light, Self::Grey) => (0x5A_5856, 0xE3_E2DD, 0x2B_2A2E),
             (Theme::Light, Self::Stone) => (0x1D_191A, 0xF1_ECE4, 0x6E_6765),
             (Theme::Dark, Self::Red) => (0xC7_4027, 0xFF_D5B8, 0x4C_1026),

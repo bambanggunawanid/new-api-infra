@@ -1,0 +1,13 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/page.html" as part %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+{% endblock %}
+{% block main %}
+<div class="page">
+  {% call part.question("Delete " ~ k.name ~ "?", "/app/keys/" ~ k.id ~ "/delete", "Delete the key", "/app/keys/" ~ k.id, slot=k.tile, version=k.version) %}
+    <p class="lead">{% if k.running %}{{ k.running|plural("request is", "requests are") }} running with it now and will finish. {% endif %}Every new request with this key is refused at once. This cannot be undone.</p>
+    <p class="quiet">What it spent stays in your statement and in the list of requests{% if k.left_idr_micro %}. The {{ k.left_idr_micro|rupiah }} left of its cap were never taken from your credit{% endif %}.</p>
+  {% endcall %}
+</div>
+{% endblock %}

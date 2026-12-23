@@ -1,0 +1,61 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/code.html" as code %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/key.html" as keys %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("build.css") }}">
+{% endblock %}
+{% block main %}
+<div class="connect">
+  <section class="connect-side">
+    {% include "web/build/tabs.html" %}
+    <h1>Connect your code.</h1>
+    <p class="lead quiet">Change the base URL and the key. The rest of your code stays as it is.</p>
+    <h2 class="label">Which key?</h2>
+{% if usable %}
+    <ul class="slabs pick">
+{% for k in usable %}
+      <li><a class="key-name" href="{{ with_query("/app/build", key=k.id, model=model, lang=lang) }}"{% if k.id == key.id %} aria-current="true"{% endif %}>{{ tile(k.tile, 40) }}<span><b title="{{ k.name }}">{{ k.name }}</b><span>{{ k.left_idr_micro|rupiah }} left{% if k.state == "unused" %}, not used yet{% elif k.state == "near_cap" %}, near its cap{% endif %}</span></span></a></li>
+{% endfor %}
+    </ul>
+    <p class="actions small"><a href="/app/keys/new">New key</a>{% if hidden_words %}<span class="quiet">{{ hidden_words }}</span>{% endif %}</p>
+{% else %}
+    <p class="actions"><a class="button" href="/app/keys/new">Create your first key</a></p>
+{% endif %}
+    <form class="connect-form" method="get" action="/app/build">
+      <input type="hidden" name="key" value="{{ key.id }}"><input type="hidden" name="lang" value="{{ lang }}">
+      {{ form.select("model", "Which model?", model_options, model, submit=true) }}
+      <p class="hint">{{ price.input_idr_per_mtok|rate }} per 1M tokens in, {{ price.output_idr_per_mtok|rate }} out. This request holds up to {{ hold_idr_micro|rupiah }} while it runs.</p>
+      <button class="button is-line" data-hide>Show</button>
+    </form>
+  </section>
+  <section class="code connect-code" aria-label="The code">
+    <div class="code-bar"><nav aria-label="Language">{% for l in langs %}<a href="{{ with_query("/app/build", key=key.id, model=model, lang=l.id) }}"{% if l.id == lang %} aria-current="true"{% endif %}>{{ l.name }}</a>{% endfor %}</nav>{{ part.copy(from="sample", words="Copy", class="button") }}</div>
+    {{ code.block(sample, "sample") }}
+    <p class="code-note">The marked lines are the change. {{ "The key is shown in short; reveal it on its page and put it in." if not key_shown else "The key is complete." }} <a href="/app/keys/{{ key.id }}#secret">Reveal the key</a></p>
+    <div class="connect-env">
+      <h2>Or once for every tool</h2>
+      <p>Most SDKs and coding tools read these. {{ part.copy(from="env", words="Copy all four") }}</p>
+      {{ code.block(env, "env") }}
+    </div>
+    {% include "web/build/first_call.html" %}
+  </section>
+</div>
+<section class="page connect-wrong" aria-labelledby="wrong-head">
+  {{ part.head("If it does not work", id="wrong-head", href="/docs/errors", link="All errors") }}
+  <ul class="slabs wrong">
+{% for w in [
+  ["401", "The key is wrong, deleted or expired", "Copy it again from its page.", "/app/keys/" ~ key.id ~ "#secret", "Reveal the key"],
+  ["402", "The key is at its cap, or the credit is used up", "The message says which one, and how much was needed.", "/app/keys/" ~ key.id ~ "/raise", "Raise the cap"],
+  ["403", "The key is paused or may not use this model", "Its page says what it may do.", "/app/keys/" ~ key.id, "Open the key"],
+  ["404", "The model ID or the path does not exist", "The address ends in /v1 for OpenAI’s SDK, without it for Anthropic’s.", "/app/build/prices", "See the model IDs"],
+  ["429", "Too many requests at once", "Wait as long as the header retry-after says.", "/docs/limits", "See the limits"],
+  ["503", "The model’s maker did not answer", "Sending it again is safe, and nothing was charged.", "/app/requests?state=failed", "See the request"]] %}
+    <li><code>{{ w[0] }}</code><div><b>{{ w[1] }}</b><p>{{ w[2] }}</p></div><a href="{{ w[3] }}">{{ w[4] }}</a></li>
+{% endfor %}
+  </ul>
+</section>
+{% endblock %}

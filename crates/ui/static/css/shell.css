@@ -1,0 +1,105 @@
+/* What stands around every page: header, line of credit, banner, foot. */
+.top {
+  display: flex;
+  align-items: stretch;
+  gap: var(--s4);
+  height: 72px;
+  padding-inline: var(--page);
+}
+.top > * { align-self: center; }
+.brand { display: flex; min-height: var(--control); align-items: center; gap: var(--s3); font-size: var(--text-4); font-weight: 700; letter-spacing: -.02em; text-decoration: none; }
+.mark-ink { fill: var(--ink); }
+.mark-gold { fill: var(--gold); }
+.places { display: flex; align-self: stretch; margin-inline: var(--s4) auto; }
+.places a { display: flex; align-items: center; gap: var(--s2); padding-inline: var(--s4); font-weight: 600; text-decoration: none; }
+.places a:hover { background: var(--press); }
+.places a[aria-current] { background: var(--band); color: var(--on-band); }
+.count { padding: 1px var(--s2) 2px; background: var(--stop); color: var(--wall); font-size: var(--text-1); font-weight: 700; line-height: 1.4; white-space: nowrap; }
+.find-link {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: var(--control);
+  padding-inline: var(--s3);
+  border: 2px solid var(--edge);
+  color: var(--ink-2);
+  font-size: var(--text-2);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.find-link:hover { border-color: var(--ink); color: var(--ink); }
+.find-link svg { fill: none; stroke: currentColor; stroke-width: 2.5; }
+.find-link kbd { margin-left: var(--s6); font-weight: 700; }
+.credit { display: flex; align-items: stretch; min-height: var(--control); border: 2px solid var(--fill); font-size: var(--text-2); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.credit > span { display: flex; align-items: center; gap: var(--s2); padding-inline: var(--s3); }
+.credit-sum + .credit-add { border-left: 2px solid var(--fill); }
+.credit:hover .credit-add { background: var(--fill); color: var(--on-fill); }
+.me { display: grid; flex: none; place-items: center; width: var(--control); height: var(--control); background: var(--press); font-weight: 700; text-decoration: none; }
+.me:hover { background: var(--fill); color: var(--on-fill); }
+.credit-line { display: block; border-block: 3px solid var(--band); background: var(--band); }
+.credit-line .tile-line { height: 10px; }
+
+.banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5); padding: var(--s3) var(--page); background: var(--slab); font-weight: 600; }
+.flash svg { fill: currentColor; }
+.flash { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); padding: var(--s3) var(--page); background: var(--fill); color: var(--on-fill); font-weight: 600; }
+
+.page { display: block; padding: var(--s7) var(--page) var(--s9); outline: 0; }
+/* The window of the script: finding, and questions that are pages too. */
+dialog { width: min(720px, 100vw - 2 * var(--page)); max-height: 82vh; margin-top: 9vh; padding: var(--s5) calc(var(--out) + var(--s2)) var(--s6); border: 4px solid var(--fill); background: var(--wall); color: var(--ink); overscroll-behavior: contain; }
+dialog::backdrop { background: #0a1322b0; }
+
+.foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s6); padding: var(--s6) var(--page); background: var(--band); color: var(--on-band); font-size: var(--text-2); }
+.foot .mark-ink { fill: var(--on-band); }
+.foot nav { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); }
+.foot a, .foot button { padding-block: var(--s2); color: inherit; }
+.foot p { margin-left: auto; color: var(--on-band-2); }
+.foot :focus-visible { outline-color: var(--on-band); }
+
+.credit-short { display: none; }
+@media (width < 1280px) {
+  .credit-long { display: none; }
+  .credit-short { display: inline; }
+}
+@media (width < 1240px) {
+  .find-link kbd, .find-link .find-words { display: none; }
+  .places a { padding-inline: var(--s3); }
+}
+@media (width < 1024px) {
+  .top .brand span { position: absolute; clip-path: inset(50%); }
+  .places { margin-left: 0; }
+  .places a { padding-inline: var(--s2); }
+}
+@media (width < 900px) {
+  /* The five places move to the bottom, within reach of the thumb. */
+  body:has(> .top > .places:not(.is-site)) { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+  .top { gap: var(--s2); height: 60px; }
+  .top .brand { margin-right: auto; }
+  .places:not(.is-site) {
+    position: fixed;
+    z-index: 5;
+    inset: auto 0 0;
+    margin: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--band);
+    color: var(--on-band);
+  }
+  .places:not(.is-site) a { flex: 1; justify-content: center; gap: var(--s1); height: 56px; padding: 0; font-size: var(--text-2); }
+  .places:not(.is-site) a:hover { background: var(--band-press); }
+  .places a[aria-current] { background: var(--wall); color: var(--ink); box-shadow: inset 0 4px 0 var(--band); }
+  .places :focus-visible { outline-color: var(--on-band); outline-offset: -5px; }
+  .places a[aria-current]:focus-visible { outline-color: var(--ink); }
+  .count > span { position: absolute; clip-path: inset(50%); }
+  .credit > span { padding-inline: var(--s2); }
+  .find-link .find-words { display: none; }
+  .page { padding-top: var(--s6); padding-bottom: var(--s8); }
+  .places.is-site { margin-inline: 0; }
+  .places.is-site a { padding-inline: var(--s2); font-size: var(--text-2); }
+  .banner a { display: inline-flex; align-items: center; min-height: 44px; }
+  .foot a, .foot button { display: inline-flex; align-items: center; min-height: 44px; }
+  .foot p { margin-left: 0; flex-basis: 100%; }
+}
+@media (width < 360px) {
+  .top { gap: var(--s1); }
+  .top .credit .tile-icon { display: none; }
+}

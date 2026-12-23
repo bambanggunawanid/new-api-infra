@@ -143,22 +143,22 @@ fn panel(theme: Theme) -> (String, f64) {
     ];
     let amounts: Vec<Micros> = caps.iter().map(|c| rp(c.0)).chain([rp(202_268)]).collect();
     let scale = Scale::new(&amounts, 4, 48);
-    s.put(&svg::strip(&scale.credit(rp(202_268), rp(2_880)), "", false, s.paint), 30.0, y, 960.0, 80.0);
+    s.put(&svg::strip(&scale.credit(rp(202_268), rp(2_880)), "", s.paint), 30.0, y, 960.0, 80.0);
     for (i, (cap, spent, held)) in caps.into_iter().enumerate() {
         let i = u32::try_from(i).unwrap_or(0);
         let strip = scale.cap(
             &Cap { cap: rp(cap), spent: rp(spent), held: rp(held) },
             Fill::Key(Slot([0, 5, 1, 2, 4][usize::try_from(i).unwrap_or(0)])),
         );
-        s.put(&svg::strip(&strip, "", false, s.paint), 30.0, y + 96.0 * f64::from(i + 1), 960.0, 80.0);
+        s.put(&svg::strip(&strip, "", s.paint), 30.0, y + 96.0 * f64::from(i + 1), 960.0, 80.0);
     }
     let tall = runner(&Cap { cap: rp(407_500), spent: rp(297_964), held: rp(2_480) }, Fill::Key(Slot(0)), 16, 416);
-    s.put(&svg::strip(&tall, "", false, s.paint), 1_040.0, y, 352.0, 572.0);
+    s.put(&svg::strip(&tall, "", s.paint), 1_040.0, y, 352.0, 572.0);
     y += 600.0;
     for (i, (used, settled)) in [(0, false), (185, false), (453, true)].into_iter().enumerate() {
         let strip = request(rp(1_240), rp(used), settled, Fill::Key(Slot(0)), rp(1_240));
         s.put(
-            &svg::strip(&strip, "", false, s.paint),
+            &svg::strip(&strip, "", s.paint),
             30.0 + 460.0 * f64::from(u32::try_from(i).unwrap_or(0)),
             y,
             440.0,
@@ -167,7 +167,7 @@ fn panel(theme: Theme) -> (String, f64) {
     }
     y += 80.0;
     let month = Month { spent: rp(9_480_000), provider_cost: rp(6_120_000), fees: rp(341_000), refunds: rp(60_000) };
-    s.put(&svg::strip(&month.lay(8, 240), "", false, s.paint), 30.0, y, 720.0, 240.0);
+    s.put(&svg::strip(&month.lay(8, 240), "", s.paint), 30.0, y, 720.0, 240.0);
     if let Ok(more) = Adding::lay(&sample(), rp(100_000), &Place::money(10)) {
         s.put(&svg::adding(&more, "", s.paint), 780.0, y, 680.0, 200.0);
     }

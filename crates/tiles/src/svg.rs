@@ -89,8 +89,9 @@ pub fn stylesheet() -> String {
          .t-joint{fill:none;stroke:var(--tile-ink);stroke-opacity:.2}\
          .t-gold-joint{fill:none;stroke:var(--gold-joint)}\
          .t-front{fill:none;stroke:var(--tile-ink);stroke-width:4}\
-         .t-edge{fill:none;stroke:var(--tile-dark);stroke-width:2;vector-effect:non-scaling-stroke}\
-         .t-edge.is-gold{stroke:var(--tile-gold-edge)}.t-edge.is-held{stroke:var(--tile-frame)}\
+         .t-edge{fill:none;stroke:light-dark(var(--tile-dark),color-mix(in srgb,var(--tile-pale) 60%,transparent));\
+         stroke-width:1.5;vector-effect:non-scaling-stroke}\
+         .t-edge.is-gold{stroke:var(--tile-gold-edge)}.t-edge.is-held{stroke:var(--tile-frame);stroke-width:3}\
          .t-edge.is-bed{stroke:var(--tile-bed-line)}\
          .tile-defs{position:absolute}\n\
          @media(prefers-reduced-motion:no-preference){.tile-live{animation:tile-hold 1.2s steps(2,jump-none) infinite}}\
@@ -176,7 +177,6 @@ pub(crate) fn write_icon(out: &mut String, fill: Fill, detail: Detail, px: u32, 
         Paint::Classes => {
             let edge = match edge_tone(fill) {
                 Tone::GoldEdge => " is-gold",
-                Tone::Frame => " is-held",
                 Tone::BedLine => " is-bed",
                 _ => "",
             };
@@ -196,8 +196,7 @@ pub(crate) fn write_icon(out: &mut String, fill: Fill, detail: Detail, px: u32, 
 /// The line around an icon: a key's own deep tone, and for gold a dark edge, because gold on a light wall has none.
 const fn edge_tone(fill: Fill) -> Tone {
     match fill {
-        Fill::Gold | Fill::Loose => Tone::GoldEdge,
-        Fill::Held => Tone::Frame,
+        Fill::Gold | Fill::Loose | Fill::Held => Tone::GoldEdge,
         Fill::Empty => Tone::BedLine,
         Fill::Stopped => Tone::Stop,
         _ => Tone::Dark,
@@ -228,20 +227,35 @@ pub fn floor(floor: &Floor, title: &str, running: bool, paint: Paint) -> String 
     out
 }
 
-/// A cap strip, runner, request, daily columns or the operator's month.
-pub fn strip(strip: &Strip, title: &str, running: bool, paint: Paint) -> String {
+/// The pattern a fill has in a strip: held money is flat gold there, and one frame goes around it.
+pub fn strip_fill(fill: Fill) -> Fill {
+    if fill == Fill::Held { Fill::Gold } else { fill }
+}
+
+/// A cap strip, runner, request, daily columns or the operator's month. [`strip_fill`] says which patterns it needs.
+pub fn strip(strip: &Strip, title: &str, paint: Paint) -> String {
     let mut out = open(strip.size(), "tile-strip", title, paint);
     for part in &strip.parts {
-        let live = running && part.fill == Fill::Held && paint == Paint::Classes;
-        write_area(&mut out, paint, part.fill, &part.area.rects, if live { " class=\"tile-live\"" } else { "" });
+        let rects = &part.area.rects;
+        match part.fill {
+            // A quarter of a figure says nothing: a few tiles have the plain colour of their key.
+            Fill::Key(_) | Fill::Other if part.area.tiles < 4 => write_flat(&mut out, part.fill, rects, paint),
+            fill => write_area(&mut out, paint, strip_fill(fill), rects, ""),
+        }
+        write_run(&mut out, part.fill, rects, paint);
     }
-    let gold: Vec<Rect> = strip
-        .parts
-        .iter()
-        .filter(|p| matches!(p.fill, Fill::Gold | Fill::Held))
-        .flat_map(|p| p.area.rects.iter().copied())
-        .collect();
-    write_front(&mut out, &gold, paint);
+    let gold = strip.parts.iter().filter(|p| p.fill == Fill::Gold);
+    write_front(&mut out, &gold.flat_map(|p| p.area.rects.iter().copied()).collect::<Vec<_>>(), paint);
+    // Held money comes last: its frame lies over everything beside it.
+    for part in strip.parts.iter().filter(|p| p.fill == Fill::Held) {
+        let line = match paint {
+            Paint::Classes => " class=\"t-edge is-held\"".to_owned(),
+            Paint::Fixed(theme) => {
+                format!(" fill=\"none\" stroke=\"{}\" stroke-width=\"6\"", colour::tone(Tone::Frame, None, theme))
+            }
+        };
+        let _ = write!(out, "<path{line} d=\"{}\"/>", outline_path(&part.area.rects));
+    }
     if let Some(cut) = strip.broken {
         write_teeth(&mut out, strip, (cut.at, 1), paint);
         write_teeth(&mut out, strip, (cut.at + cut.columns, -1), paint);
@@ -267,7 +281,7 @@ fn write_teeth(out: &mut String, strip: &Strip, edge: (u32, i32), paint: Paint) 
             .find(|p| p.area.rects.iter().any(|r| (r.x..r.x + r.w).contains(&tile) && (r.y..r.y + r.h).contains(&row)));
         if let Some(part) = owner {
             let points = format!("M{back} {y}L{} {}L{back} {}z", number(x + tip), y + 20, y + 40);
-            let _ = write!(out, "<path fill=\"url(#{})\" d=\"{points}\"/>", pattern_id(part.fill));
+            let _ = write!(out, "<path fill=\"url(#{})\" d=\"{points}\"/>", pattern_id(strip_fill(part.fill)));
         }
         let start = if row == 0 { format!("M{} 0", number(x)) } else { String::new() };
         let _ = write!(line, "{start}L{} {}L{} {}", number(x + tip), y + 20, number(x), y + 40);
@@ -333,7 +347,7 @@ pub fn day_strip(labels: &[Label], way: Way) -> String {
                     write!(out, "<text{class} x=\"{start}%\" y=\"50%\" dx=\"8\">{}</text>", escape(&label.text))
                 }
                 Way::Rows => {
-                    write!(out, "<text{class} x=\"8\" y=\"{start}%\" dy=\"10\">{}</text>", escape(&label.short))
+                    write!(out, "<text{class} x=\"8\" y=\"{start}%\" dy=\"12\">{}</text>", escape(&label.short))
                 }
             };
         }
@@ -406,8 +420,7 @@ fn line_paint(paint: Paint) -> String {
     }
 }
 
-/// The ink line around money that is left: gold always has a dark edge.
-fn write_front(out: &mut String, rects: &[Rect], paint: Paint) {
+fn outline_path(rects: &[Rect]) -> String {
     let mut d = String::new();
     for corners in outline(rects) {
         for (i, (x, y)) in corners.into_iter().enumerate() {
@@ -415,6 +428,33 @@ fn write_front(out: &mut String, rects: &[Rect], paint: Paint) {
         }
         d.push('z');
     }
+    d
+}
+
+/// The line around a run of patterned tiles in a strip. Without it the pale corners of a figure melt into the slab.
+fn write_run(out: &mut String, fill: Fill, rects: &[Rect], paint: Paint) {
+    let Some(family) = fill.colour().filter(|_| !rects.is_empty()) else { return };
+    let line = match paint {
+        Paint::Classes => format!("class=\"t-edge tile-{}\"", family.name()),
+        Paint::Fixed(theme) => {
+            format!("fill=\"none\" stroke=\"{}\" stroke-width=\"3\"", colour::tone(Tone::Dark, fill.colour(), theme))
+        }
+    };
+    let _ = write!(out, "<path {line} d=\"{}\"/>", outline_path(rects));
+}
+
+fn write_flat(out: &mut String, fill: Fill, rects: &[Rect], paint: Paint) {
+    let Some(family) = fill.colour().filter(|_| !rects.is_empty()) else { return };
+    let colour = match paint {
+        Paint::Classes => format!("class=\"t-body tile-{}\"", family.name()),
+        Paint::Fixed(theme) => format!("fill=\"{}\"", colour::tone(Tone::Body, fill.colour(), theme)),
+    };
+    let _ = write!(out, "<path {colour} d=\"{}\"/>", rects_path(rects));
+}
+
+/// The ink line around money that is left: gold always has a dark edge.
+fn write_front(out: &mut String, rects: &[Rect], paint: Paint) {
+    let d = outline_path(rects);
     if !d.is_empty() {
         let _ = write!(out, "<path{} d=\"{d}\"/>", line_paint(paint));
     }

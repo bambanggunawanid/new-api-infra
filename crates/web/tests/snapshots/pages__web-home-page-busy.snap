@@ -1,0 +1,66 @@
+---
+source: crates/web/tests/pages.rs
+expression: "check::reading(&check::html(&TEMPLATES, slug).unwrap())"
+---
+[Skip to content](#main)
+[BlanceAI, home](/app)
+[Home](/app) [Keys 1 stopped](/app/keys) [Requests](/app/requests) [Money](/app/money) [Build](/app/build)
+[Find or do](/app/find) [Balance Rp 202.268 Add credit](/app/money) [Account of Rina](/app/account)
+Working. 3 requests running, last answer 4 s ago.
+# Rp 202.268 left. At this week’s pace it lasts to Wednesday 30 December.
+Rp 199.388 is free. Rp 2.880 is held by 3 running requests.
+batch-import has stopped. [Raise its cap](#need-1)
+[picture: Rp 390.472 of credit since Thu 17: Rp 188.204 spent, Rp 202.268 left. One tile is Rp 1.000.]
+[picture: Rp 390.472 of credit since Thu 17: Rp 188.204 spent, Rp 202.268 left. One tile is Rp 2.000.]
+Rp 390.472 of credit since Thu 17 Dec, Rp 188.204 spent. One tile is Rp 1.000. One tile is Rp 2.000.
+[Show as table](/app?table=1#table)
+[production-backend Rp 119.920 Rp 109.536 left of its cap](/app/keys/key_AQe1j5hefCAaEsYJ)
+[batch-import Rp 48.900 stopped at its cap](/app/keys/key_auFbMojDSB93mdbr)
+[staging Rp 15.243 Rp 3.749 left of its cap](/app/keys/key_OvV5KPIkpsd2su4N)
+[mobile-app-test Rp 4.141 paused by you](/app/keys/key_K0GlJiLxQarbwYSQ)
+held for now Rp 2.880 by 3 running requests
+## Needs you 3
+### batch-import has stopped
+It spent its Rp 48.900 cap yesterday at 21:40. 14 requests have been refused since and cost nothing.
++ 25.000 () 1 day
++ 50.000 (x) 2 days
++ 100.000 () 4 days
+<Raise the cap to Rp 73.900 Rp 98.900 Rp 148.900>
+### Rp 50.000 is not paid yet
+BNI virtual account, 41 min left.
+[How to pay](/app/money/TU-20261223-8QK4MZ)
+### staging is near its cap
+Rp 3.749 left, stops on Thu 24 Dec.
+[Raise the cap of staging](/app/keys/key_OvV5KPIkpsd2su4N/raise)
+## Running now
+A request holds the most it can cost. What it does not use comes back.
+production-backend claude-sonnet-5-6 Writing 214 tokens so far Rp 1.240 held Rp 185 used
+[picture: Rp 185 of Rp 1.240 held is used]
+production-backend claude-sonnet-5-6 Writing 66 tokens so far Rp 1.240 held Rp 71 used
+[picture: Rp 71 of Rp 1.240 held is used]
+staging claude-haiku-5-5 Waiting for the first token Rp 400 held nothing used yet
+[picture: Rp 0 of Rp 400 held is used]
+One tile is Rp 20. Gold in a frame is held.
+## Just finished
+[All requests](/app/requests)
+[16:54:26 production-backend claude-sonnet-5-6 2.705 in, 1.313 out 13 s Rp 453](/app/requests/req_H1zUJ6rMj0G25m8q)
+[16:54:02 production-backend gpt-5-mini 7.809 in, 1.890 out 22 s Rp 38](/app/requests/req_zoQpMLB6ujxpkkBx)
+[16:53:41 staging claude-haiku-5-5 1.214 in, 283 out 2 s Rp 43](/app/requests/req_oNBCEujwUynawG5k)
+[16:53:20 batch-import gpt-5-mini Refused 2 times: cap reached Rp 0](/app/requests/req_qJqmY6bBk7tHn5M3)
+[16:52:58 production-backend gemini-2.5-flash 4.216 in, 453 out 6 s Rp 39](/app/requests/req_kX2RmEsG7Locaava)
+[16:52:31 production-backend claude-opus-5-6 1.823 in, 212 out 3 s Rp 235](/app/requests/req_8EClmbRL4JNjTEuq)
+[16:52:07 staging claude-haiku-5-5 2.044 in, 512 out 4 s Rp 75](/app/requests/req_AbEZgN2mzFi0N7t9)
+[16:51:40 production-backend claude-sonnet-5-6 3.310 in, 842 out 9 s Rp 368](/app/requests/req_qw37aXvAt1NVLr7H)
+## By model
+since Thu 17 Dec
+claude-sonnet-5-6 Rp 79.878
+gpt-5-mini Rp 57.402
+claude-opus-5-6 Rp 21.300
+claude-haiku-5-5 Rp 15.243
+gemini-2.5-flash Rp 10.381
+deepseek-chat Rp 4.000
+The colours are those of the keys that asked.
+[Home](/app)
+[Docs](/docs/) [Support](mailto:support@blance.example) [Account](/app/account)
+<Sign out>
+Times are WIB.

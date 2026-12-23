@@ -1,0 +1,14 @@
+{% extends "ui/layouts/mail.txt" %}
+{% block body %}
+{% for s in says %}
+{{ s }}
+
+{% endfor %}
+{% for f in facts %}
+{{ f.name }}: {{ f.value }}
+{% endfor %}
+{% if page_of %}
+
+{{ page_of.words }}: {{ site.url }}{{ page_of.path }}
+{% endif %}
+{% endblock %}

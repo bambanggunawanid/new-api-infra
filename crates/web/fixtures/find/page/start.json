@@ -1,0 +1,118 @@
+{
+ "page": {
+  "title": "Find or do",
+  "section": "none",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1
+ },
+ "q": "",
+ "groups": [
+  {
+   "name": "Do",
+   "items": [
+    {
+     "name": "Add credit",
+     "href": "/app/money",
+     "note": "",
+     "tile": null,
+     "mark": "+",
+     "state": null
+    },
+    {
+     "name": "New key",
+     "href": "/app/keys/new",
+     "note": "",
+     "tile": null,
+     "mark": "+",
+     "state": null
+    },
+    {
+     "name": "Connect your code",
+     "href": "/app/build",
+     "note": "",
+     "tile": null,
+     "mark": ">",
+     "state": null
+    }
+   ]
+  },
+  {
+   "name": "Keys",
+   "items": [
+    {
+     "name": "batch-import",
+     "href": "/app/keys/key_auFbMojDSB93mdbr",
+     "note": "",
+     "tile": 1,
+     "mark": "",
+     "state": "at_cap"
+    },
+    {
+     "name": "staging",
+     "href": "/app/keys/key_OvV5KPIkpsd2su4N",
+     "note": ", Rp 3.749 left",
+     "tile": 2,
+     "mark": "",
+     "state": "near_cap"
+    },
+    {
+     "name": "production-backend",
+     "href": "/app/keys/key_AQe1j5hefCAaEsYJ",
+     "note": ", Rp 109.536 left",
+     "tile": 0,
+     "mark": "",
+     "state": "working"
+    }
+   ]
+  },
+  {
+   "name": "Pages",
+   "items": [
+    {
+     "name": "Docs",
+     "href": "/docs/",
+     "note": "",
+     "tile": null,
+     "mark": "?",
+     "state": null
+    },
+    {
+     "name": "Account",
+     "href": "/app/account",
+     "note": "",
+     "tile": null,
+     "mark": "R",
+     "state": null
+    }
+   ]
+  }
+ ]
+}

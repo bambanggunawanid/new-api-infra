@@ -1,0 +1,139 @@
+{
+ "days": [],
+ "q": "",
+ "filters": [],
+ "compact": false,
+ "balance": "Rp 999.999.999",
+ "held": "Rp 86.000",
+ "paging": null,
+ "page": {
+  "title": "Keys",
+  "section": "keys",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 999.999.999",
+   "held_idr_micro": "Rp 86.000",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1
+ },
+ "summary": {
+  "keys": 3,
+  "words": "1 stopped."
+ },
+ "caps": [
+  "Rp 250.000.000",
+  "Rp 900.000.000",
+  "Rp 999.999.999"
+ ],
+ "rows": [
+  {
+   "id": "key_PxWqhhkvYiCAu8fE",
+   "name": "nightly-translation-of-all-product-descriptions-v2",
+   "kind": "normal",
+   "tile": 9,
+   "prefix": "sk-blc-2e3k",
+   "last4": "4lr9",
+   "state": "at_cap",
+   "cap_idr_micro": "Rp 250.000.000",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 250.000.000",
+   "held_idr_micro": "Rp 0",
+   "left_idr_micro": "Rp 0",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": null,
+   "created_at": "2026-12-04T10:12:00+07:00",
+   "version": 3,
+   "pace_idr_micro": 0,
+   "reaches_on": null,
+   "running": 0,
+   "stopped_at": "2026-12-23T03:12:40+07:00",
+   "refused": 1204,
+   "open": null
+  },
+  {
+   "id": "key_uSztDCphrGM1cWUU",
+   "name": "layananpelanggantokodaringnusantaraserverutama2026",
+   "kind": "normal",
+   "tile": 8,
+   "prefix": "sk-blc-3EbW",
+   "last4": "QyDG",
+   "state": "working",
+   "cap_idr_micro": "Rp 900.000.000",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 512.340.000",
+   "held_idr_micro": "Rp 86.000",
+   "left_idr_micro": "Rp 387.574.000",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": "2026-12-23T16:54:28+07:00",
+   "created_at": "2026-12-04T10:12:00+07:00",
+   "version": 3,
+   "pace_idr_micro": "Rp 32.278.571",
+   "reaches_on": "2027-01-04",
+   "running": 12,
+   "stopped_at": null,
+   "refused": 0,
+   "open": null
+  },
+  {
+   "id": "key_p6vYTOd1MHKm4rRu",
+   "name": "b2",
+   "kind": "normal",
+   "tile": 2,
+   "prefix": "sk-blc-xdL2",
+   "last4": "j23B",
+   "state": "unused",
+   "cap_idr_micro": "Rp 999.999.999",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 0",
+   "held_idr_micro": "Rp 0",
+   "left_idr_micro": "Rp 999.999.999",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": null,
+   "created_at": "2026-12-04T10:12:00+07:00",
+   "version": 3,
+   "pace_idr_micro": 0,
+   "reaches_on": null,
+   "running": 0,
+   "stopped_at": null,
+   "refused": 0,
+   "open": null
+  }
+ ],
+ "may_spend": "Rp 999.999.999"
+}

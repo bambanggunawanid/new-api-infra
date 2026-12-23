@@ -1,0 +1,84 @@
+{
+ "page": {
+  "title": "Request",
+  "section": "requests",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1
+ },
+ "back": "/app/requests",
+ "detail": {
+  "refusal": null,
+  "request": {
+   "id": "req_H1zUJ6rMj0G25m8q",
+   "at": "2026-12-23T16:54:26+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "claude-sonnet-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "stopped",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 2705,
+   "cached_tokens": 0,
+   "output_tokens": 1313,
+   "cost_idr_micro": "Rp 453,30",
+   "held_idr_micro": "Rp 1.240",
+   "first_token_ms": 400,
+   "total_ms": 13000,
+   "estimated": false
+  },
+  "started_at": "2026-12-23T16:54:13+07:00",
+  "held_first_idr_micro": "Rp 1.240",
+  "returned_idr_micro": "Rp 786,70",
+  "lines": [
+   {
+    "kind": "input",
+    "tokens": 2705,
+    "rate_idr_per_mtok": 48900,
+    "cost_idr_micro": "Rp 132,27"
+   },
+   {
+    "kind": "output",
+    "tokens": 1313,
+    "rate_idr_per_mtok": 244500,
+    "cost_idr_micro": "Rp 321,03"
+   }
+  ],
+  "limit_asked": 4500,
+  "limit_sent": 4500,
+  "lowered": null,
+  "per_second": 104,
+  "path": "/v1/chat/completions",
+  "address": "203.0.113.7"
+ }
+}

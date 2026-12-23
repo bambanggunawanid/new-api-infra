@@ -1,0 +1,16 @@
+{# The first line of Home, and the live update of it. It is no live region: seconds count inside it. The script reads the
+   words aloud when the state in <b> has changed. #}
+{% import "ui/parts/state.html" as show %}
+<p class="hero-status" id="status">
+{%- if status.is == "working" -%}
+<b>Working.</b> {{ status.running|plural("request", "requests") ~ " running, last" if status.running else "Nothing is running. Last" }} answer <span data-ago="{{ status.last_answer_at|iso }}">{{ status.last_answer_at|ago }}</span>.
+{%- elif status.is == "refusing" -%}
+{{ show.shape("stopped") }} <b>Requests are refused.</b> There is no credit left.
+{%- elif status.is == "reserved" -%}
+<span class="state">{{ show.shape("near") }}</span><b>All credit is held.</b> New requests are refused until a running one ends.
+{%- elif status.is == "ready" -%}
+<b>Ready.</b> No request has come in yet.
+{%- elif status.is == "paused" -%}
+{{ show.shape("paused") }} <b>Requests are paused</b> for maintenance since {{ status.since|time }}. Nothing is charged.
+{%- endif -%}
+</p>

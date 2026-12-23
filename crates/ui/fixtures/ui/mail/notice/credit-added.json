@@ -1,0 +1,35 @@
+{
+ "page": {
+  "title": "Mail",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ },
+ "subject": "Rp 100.000 is in your balance",
+ "before": "The money arrived at 16:51.",
+ "head": "Rp 100.000 is in your balance.",
+ "says": [
+  "The money arrived today at 16:51 and all of it became credit."
+ ],
+ "facts": [
+  {
+   "name": "Payment",
+   "value": "TU-20261223-8QK4MZ"
+  },
+  {
+   "name": "With",
+   "value": "QRIS"
+  },
+  {
+   "name": "Balance now",
+   "value": "Rp 302.268"
+  }
+ ],
+ "page_of": {
+  "words": "See the payment",
+  "path": "/app/money/TU-20261223-8QK4MZ"
+ },
+ "why": "You get this mail for every payment. You can switch it off in your account."
+}

@@ -1,0 +1,161 @@
+{% extends "ui/layouts/console.html" %}
+{# Every component with the line that makes it. Only the preview and the tests render this page. #}
+{% import "ui/parts/code.html" as code %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/key.html" as keys %}
+{% import "ui/parts/list.html" as needs %}
+{% import "ui/parts/money.html" as money %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/request.html" as requests %}
+{% import "ui/parts/state.html" as show %}
+{% import "ui/parts/table.html" as tables %}
+{% macro call_line(text) %}<p class="guide-call"><code>{{ text }}</code></p>{% endmacro %}
+{% block styles %}
+{% for sheet in ["work.css", "keys.css", "requests.css", "money.css", "home.css", "find.css", "guide.css"] %}
+<link rel="stylesheet" href="{{ asset(sheet) }}">
+{% endfor %}
+{% endblock %}
+{% block main %}
+<div class="page guide">
+  {% call part.title("Components.", "Each with the line that makes it.") %}<a class="button is-line" href="/app">Button is-line</a><a class="button" href="/app">Button</a>{% endcall %}
+  {{ call_line('{% call part.title("Components.", "Each with …") %}…buttons…{% endcall %}') }}
+
+  <section>
+    {{ part.head("Section head", note="with a note", href="/app", link="and a link", number=3) }}
+    {{ call_line('{{ part.head("Section head", note="…", href="/app", link="and a link", number=3) }}') }}
+    <div class="split is-even">
+      <div>{{ part.notice("Something the reader should know.") }}{{ call_line('{{ part.notice(words, kind="near") }}') }}
+      {{ part.broken("The payments", "req_4f0c2a91b3d5e6f7", "/app/money") }}{{ call_line('{{ part.broken("The payments", request_id, again) }}') }}</div>
+      <div>{{ part.empty("Nothing here yet.", "/app/build", "Connect your code") }}{{ call_line('{{ part.empty(words, href, link) }}') }}</div>
+    </div>
+    {{ form.tabs(tabs, "keys", "Places") }}
+    {{ call_line('{{ form.tabs([{id, href, name}], on, label) }}') }}
+    <div class="filters">{{ form.segments(segments, "State") }}{{ form.chips(chips) }}</div>
+    {{ call_line('{{ form.segments([{href, name, note, on}], label) }} {{ form.chips([{words, href}]) }}') }}
+    {{ part.pages(26, 50, 4402, "/app/requests", "/app/requests?cursor=2") }}
+    {{ call_line('{{ part.pages(from, to, total, newer, older) }}') }}
+  </section>
+
+  <section>
+    {{ part.head("Fields") }}
+    <form class="split is-even" method="post" action="/app/guide">
+      {{ form.hidden() }}
+      <div class="form">
+        {{ form.field("name", "Name", fields.good, hint="What it is for.") }}{{ call_line('{{ form.field(name, label, {value, error}, hint="…") }}') }}
+        {{ form.field("mail", "E-mail", fields.bad, type="email") }}
+        {{ form.password("password", "Password", fields.empty) }}{{ call_line('{{ form.password(name, label, f) }}') }}
+        {{ form.amount("cap", "Cap", fields.amount, hint="In whole rupiah.") }}{{ call_line('{{ form.amount(name, label, f) }}') }}
+      </div>
+      <div class="form">
+        {{ form.amounts("new_cap", options, own) }}{{ call_line('{{ form.amounts(name, [{value, name, note, chosen}], {value, error, chosen}) }}') }}
+        {{ form.select("period", "The cap counts", periods, "month") }}{{ call_line('{{ form.select(name, label, [{value, name}], value) }}') }}
+        {{ form.check("terms", "I accept the terms.", fields.unticked) }}{{ call_line('{{ form.check(name, words, f) }}') }}
+        <p class="actions"><button class="button">Save</button><button class="button" disabled>Nothing to save</button><button class="link">Button as a link</button></p>
+      </div>
+    </form>
+    <div class="actions guide-row">{{ form.switch("/app/keys/key_a", true, "staging") }}{{ form.switch("/app/keys/key_a", false, "staging") }}</div>
+    {{ call_line('{{ form.switch("/app/keys/" ~ k.id, on, k.name) }}') }}
+    {{ form.theme_choice("/app/account/theme", page.theme) }}
+    {{ call_line('{{ form.theme_choice(action, page.theme) }}') }}
+  </section>
+
+  <section>
+    {{ part.head("Keys and states") }}
+    <div class="guide-row actions">{{ keys.name(rows[0], "with a quiet line", 40, "/app/keys/" ~ rows[0].id) }}{% for t in range(10) %}{{ tile(t, 40) }}{% endfor %}{% for t in ["other", "gold", "held", "loose", "empty", "stopped"] %}{{ tile(t, 40) }}{% endfor %}</div>
+    {{ call_line('{{ keys.name(k, note, px=40, href="…") }} {{ tile(k.tile, 40) }} {{ tile("held", 40) }}') }}
+    <p class="guide-row actions">{% for s in show.key_states %}{{ show.key_state(s) }}{% endfor %}</p>
+    <p class="guide-row actions">{% for s in show.order_states %}{{ show.order_state(s) }}{% endfor %}</p>
+    {{ call_line('{{ show.key_state(k.state) }} {{ show.order_state(o.state, o.partly) }}') }}
+{% set scale = cap_scale(rows|map(attribute="cap_idr_micro")|list, 4) %}
+    {{ keys.axis(scale) }}
+    <ul class="slabs keys">
+{% for k in rows %}
+      {{ keys.row(k, scale, "One sentence about its pace.") }}
+{% endfor %}
+    </ul>
+    {{ call_line('{% set scale = cap_scale(caps, 4) %} {{ keys.axis(scale) }} {{ keys.row(k, scale, words) }}') }}
+    <ul class="slabs keys is-compact">
+{% for k in compact_rows %}
+      {{ keys.row(k, scale, compact=true) }}
+{% endfor %}
+    </ul>
+  </section>
+
+  <section>
+    {{ part.head("Requests") }}
+    <ul class="slabs">
+{% for r in running %}
+      {{ requests.running(r, 1240000000) }}
+{% endfor %}
+      {{ requests.settled(done, 1240000000) }}
+      <li>{{ requests.row(done, 22000) }}</li>
+      <li>{{ requests.refused(refused) }}</li>
+    </ul>
+    {{ call_line('{{ requests.running(r, largest) }} {{ requests.settled(r, largest) }} {{ requests.row(r, longest) }} {{ requests.refused(r) }}') }}
+    <ul class="slabs causes">
+{% for c in causes %}
+      <li><b class="cause-count">{{ c.times|count }}</b><div><b>{{ show.cause(c.code) }}</b><p>{{ show.repair(c.code, "key_a") }}</p></div></li>
+{% endfor %}
+    </ul>
+    {{ call_line('{{ show.cause(code, left) }} {{ show.repair(code, key_id, left) }}') }}
+  </section>
+
+  <section>
+    {{ part.head("Needs you", number=problems|length) }}
+    <ul class="slabs guide-problems">
+{% for p in problems %}
+      {{ needs.problem(p, first=loop.first) }}
+{% endfor %}
+    </ul>
+    {{ call_line('{{ needs.problem(p, first=loop.first, n=loop.index) }}') }}
+  </section>
+
+  <section>
+    {{ part.head("Money") }}
+    <div class="split is-even">
+      <div><ul class="slabs">{% for o in payments %}{{ money.payment(o) }}{% endfor %}</ul>{{ call_line('{{ money.payment(o) }}') }}
+      {{ money.offers(offers, 5000000000, 5) }}{{ call_line('{{ money.offers([{idr, note}], unit, rows) }}') }}</div>
+      <div>{{ money.ledger(statement, 390472000000, 2880000000) }}{{ call_line('{{ money.ledger(statement, balance, held) }}') }}</div>
+    </div>
+  </section>
+
+  <section>
+    {{ part.head("Drawings beside text") }}
+    <div class="split is-even">
+      <div class="form"><p>{{ split_bar([[0, 57000], [1, 22000], ["other", 6000]], 100000) }}</p>{{ call_line('{{ split_bar([[tile, amount]], largest) }}') }}
+      <p>{{ gold_bar(660, 100, 5140) }}</p>{{ call_line('{{ gold_bar(count, unit, most) }}') }}</div>
+      <div class="form"><p>{{ share_strip([[0, 57000], [1, 22000]], 100000, 44) }}</p>{{ call_line('{{ share_strip([[tile, amount]], largest, along) }}') }}
+      <p>{{ time_bar(400, 13000, 22000) }}</p>{{ call_line('{{ time_bar(first_token_ms, total_ms, longest_ms) }}') }}</div>
+    </div>
+  </section>
+
+  <section>
+    {{ part.head("Causes and repairs", note="Every code, its short words, and the one thing to do") }}
+    <div class="slabs-table"><table class="data-table" id="causes-table">
+      <thead><tr><th scope="col">Code</th><th scope="col">Words</th><th scope="col">Repair</th></tr></thead>
+      <tbody>
+{% for code, words in show.causes|items %}
+        <tr><th scope="row"><code>{{ code }}</code></th><td>{{ words }}</td><td>{{ show.repair(code, "key_example") }}</td></tr>
+{% endfor %}
+      </tbody>
+    </table></div>
+    {{ call_line('{{ show.cause(code, left) }} {{ show.repair(code, key_id, left) }}') }}
+  </section>
+
+  <section>
+    {{ part.head("Table and code") }}
+    <div class="slabs-table"><table class="data-table is-list">
+      {{ tables.head(columns, "spent", true) }}
+      <tbody>{% for r in table %}<tr><th scope="row">{{ r.name }}</th><td class="num" data-label="Spent">{{ r.spent_idr_micro|rupiah }}</td><td class="is-extra">{{ squares(r.spent_idr_micro, 5000000000) }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {{ call_line('{{ tables.head([{id, name, num, extra, sort}], by, down) }}') }}
+    <div class="code">{{ code.block(lines, "guide-code") }}</div>
+    <p>{{ part.copy(from="guide-code", words="Copy", class="button is-line") }}</p>
+    {{ call_line('{{ code.block([{text, new}], id) }} {{ part.copy(from=id) }}') }}
+    <dl class="slabs facts"><div><dt>Name</dt><dd>A fact</dd></div><div><dt>Another</dt><dd>With an action</dd><dd><a href="/app">Change</a></dd></div></dl>
+    {{ call_line('<dl class="slabs facts"><div><dt>…</dt><dd>…</dd></div></dl>') }}
+  </section>
+</div>
+{{ part.bed(["Thu 17", "Fri 18", "Sat 19", "Sun 20", "Mon 21", "Tue 22", "Wed 23"], slot=0) }}
+<div class="page">{{ call_line('{{ part.bed(days, slot) }}, outside of <div class="page">') }}</div>
+{% endblock %}

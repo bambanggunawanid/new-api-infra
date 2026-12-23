@@ -1,0 +1,23 @@
+{
+ "page": {
+  "title": "Mail",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ },
+ "subject": "batch-import has stopped at its cap",
+ "before": "It spent its Rp 48.900.",
+ "head": "batch-import has stopped at its cap.",
+ "says": [
+  "It spent its Rp 48.900 yesterday at 21:40. Its requests have been refused since then and cost nothing.",
+  "Raise the cap and it answers again at once. Your other keys work as before."
+ ],
+ "facts": [],
+ "page_of": {
+  "words": "Open the key",
+  "path": "/app/keys/key_auFbMojDSB93mdbr"
+ },
+ "why": "You get this mail when a key reaches its cap. You can switch it off in your account."
+}

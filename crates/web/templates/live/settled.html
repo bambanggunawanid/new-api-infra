@@ -1,0 +1,4 @@
+{# settled: the hold shrinks to the cost, and the request goes to the finished ones. #}
+{% import "ui/parts/request.html" as requests %}
+{{ requests.settled(r, largest) }}
+<li id="req-{{ r.id }}" data-into="finished">{{ requests.row(r, longest) }}</li>

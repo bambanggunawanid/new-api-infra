@@ -15,7 +15,7 @@ pub enum Tone {
     GoldEdge,
     /// The deep ink around gold.
     Ink,
-    /// The outermost line of a held tile, so its frame also shows on a dark wall.
+    /// The line around held money in a strip: ink on light, white on dark.
     Frame,
     /// The floor before anything is laid.
     Bed,

@@ -1,0 +1,23 @@
+/* Find or do: one large field, results in groups. The window and the page show the same. */
+.find-page { max-width: 860px; }
+.find-form { display: flex; gap: var(--s3); border-bottom: 4px solid var(--ink); }
+.find-form input { flex: 1; min-width: 0; height: 72px; padding: 0; border: 0; outline: 0; background: none; font-size: var(--text-6); font-weight: 700; letter-spacing: -.03em; }
+.find-form input::placeholder { color: var(--ink-2); opacity: 1; }
+.find-form input::-webkit-search-cancel-button { display: none; }
+.find-form .button { align-self: center; }
+.found { display: grid; gap: var(--s6); padding-top: var(--s6); }
+.found h2 { padding-bottom: var(--s2); font-size: var(--text-3); letter-spacing: 0; }
+.found .slabs > li { padding: 0; }
+.found a { display: grid; grid-template-columns: 28px minmax(0, auto) minmax(0, 1fr); align-items: center; gap: var(--s4); min-height: 52px; padding-inline: var(--out); text-decoration: none; }
+.found a:hover, .found a:focus-visible, .found .is-first { background: var(--press); }
+.found a b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.found a > span:last-child { overflow: hidden; color: var(--ink-2); font-size: var(--text-2); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.found-mark { display: grid; place-items: center; width: 28px; height: 28px; background: var(--press); font-weight: 700; }
+.found .is-first .found-mark, .found a:hover .found-mark { background: var(--slab); }
+dialog .find-form input::-webkit-search-cancel-button { display: none; }
+.find-form .button { display: none; }
+@media (width < 900px) {
+  .find-form input { height: 60px; }
+  .found a { grid-template-columns: 28px minmax(0, 1fr); gap: 0 var(--s3); padding-block: var(--s2); }
+  .found a > span:last-child { grid-column: 2; text-align: left; }
+}

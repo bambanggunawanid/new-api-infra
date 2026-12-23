@@ -1,0 +1,75 @@
+{# "Needs you": one entry per problem, with the cause and the repair in place. #}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/key.html" as keys %}
+{% import "ui/parts/state.html" as show %}
+
+{# p.is decides the words. `first` is open, with its amounts and the filled button; the others are one row that leads to
+   the repair. `n` is the place in the list: the alert leads there. Order: what has stopped, then what has a deadline, then
+   what comes near. #}
+{% macro problem(p, first=false, n=0) %}
+{% if not first %}
+{% set key = p.is in ["key_at_cap", "key_near_cap"] %}
+{% set way = {
+  "key_at_cap": ["/raise", "Raise the cap"], "key_near_cap": ["/raise", "Raise the cap"], "payment_waiting": ["", "How to pay"],
+  "payment_checked": ["", "See it"], "no_email": ["/app/account/email", "Add one"], "model_down": ["/app/build/prices", "Other models"],
+}[p.is] %}
+<li class="problem is-closed"{% if n %} id="need-{{ n }}"{% endif %}>
+  {{ tile(p.key.tile if key else ("loose" if p.order is defined else "empty"), 40) }}
+  <div class="problem-words">
+{%- if p.is == "key_at_cap" %}<h3>{{ p.key.name }} has stopped</h3><p>Its {{ p.key.cap_idr_micro|rupiah }} cap was spent {{ p.stopped_at|at }}.{% if p.refused %} {{ p.refused|count }} refused since.{% endif %}</p>
+{%- elif p.is == "key_near_cap" %}<h3>{{ p.key.name }} is near its cap</h3><p>{{ p.key.left_idr_micro|rupiah }} left{% if p.reaches_on %}, stops on {{ p.reaches_on|short_date }}{% endif %}.</p>
+{%- elif p.is == "payment_waiting" %}<h3>{{ p.order.amount_idr|idr }} is not paid yet</h3><p>{{ p.order.method }}, <span data-until="{{ p.order.expires_at|iso }}">{{ p.order.expires_at|left_until }}</span> left.</p>
+{%- elif p.is == "payment_checked" %}<h3>{{ p.order.amount_idr|idr }} is being checked</h3><p>We look at it by hand and write to you.</p>
+{%- elif p.is == "no_email" %}<h3>No e-mail address</h3><p>Without one we cannot warn you.</p>
+{%- elif p.is == "model_down" %}<h3 class="one-line">{{ p.model }}</h3><p>Not answering since {{ p.since|time }}. The other models work.</p>
+{%- endif %}</div>
+  <a class="button is-line" href="{{ "/app/keys/" ~ p.key.id if key else ("/app/money/" ~ p.order.id if p.order is defined else "") }}{{ way[0] }}"{% if key %} aria-label="Raise the cap of {{ p.key.name }}"{% endif %}>{{ way[1] }}</a>
+</li>
+{% else %}
+<li class="problem"{% if n %} id="need-{{ n }}"{% endif %}>
+{% if p.is == "key_at_cap" %}
+  {{ tile(p.key.tile, 56) }}
+  <div>
+    <div class="problem-words"><h3>{{ p.key.name }} has stopped</h3>
+    <p>It spent its {{ p.key.cap_idr_micro|rupiah }} cap {{ p.stopped_at|at }}.{% if p.refused %} {{ p.refused|plural("request has", "requests have") }} been refused since and cost nothing.{% endif %}</p></div>
+    {{ keys.raise(p.key, p.raise, filled=first) }}
+  </div>
+{% elif p.is == "key_near_cap" %}
+  {{ tile(p.key.tile, 56) }}
+  <div>
+    <div class="problem-words"><h3>{{ p.key.name }} is near its cap</h3>
+    <p>{{ p.key.left_idr_micro|rupiah }} left of {{ p.key.cap_idr_micro|rupiah }}.{% if p.reaches_on %} At {{ p.pace_idr_micro|rupiah }} a day it stops on {{ p.reaches_on|short_date }}.{% endif %}</p></div>
+    {{ keys.raise(p.key, p.raise, filled=first) }}
+  </div>
+{% elif p.is == "payment_waiting" %}
+  {{ tile("loose", 56) }}
+  <div>
+    <div class="problem-words"><h3>{{ p.order.amount_idr|idr }} is not paid yet</h3>
+    <p>{{ p.order.method }}, <span data-until="{{ p.order.expires_at|iso }}">{{ p.order.expires_at|left_until }}</span> left to pay.</p></div>
+    <p class="actions"><a class="{{ classes("button", "" if first else "is-line") }}" href="/app/money/{{ p.order.id }}">Show how to pay</a></p>
+  </div>
+{% elif p.is == "payment_checked" %}
+  {{ tile("loose", 56) }}
+  <div>
+    <div class="problem-words"><h3>{{ p.order.amount_idr|idr }} is being checked</h3>
+    <p>What arrived does not match the payment. We look at it by hand and write to you. Nothing is lost.</p></div>
+    <p class="actions"><a href="/app/money/{{ p.order.id }}">See the payment</a></p>
+  </div>
+{% elif p.is == "no_email" %}
+  {{ tile("empty", 56) }}
+  <div>
+    <div class="problem-words"><h3>Your account has no e-mail address</h3>
+    <p>Without one you cannot reset your password and we cannot warn you.</p></div>
+    <p class="actions"><a class="{{ classes("button", "" if first else "is-line") }}" href="/app/account/email">Add an address</a></p>
+  </div>
+{% elif p.is == "model_down" %}
+  {{ tile("empty", 56) }}
+  <div>
+    <div class="problem-words"><h3>{{ p.model }} is not answering</h3>
+    <p>Since {{ p.since|time }}. Requests to it are refused and cost nothing. The other models work.</p></div>
+    <p class="actions"><a href="/app/build/prices">See the other models</a></p>
+  </div>
+{% endif %}
+</li>
+{% endif %}
+{% endmacro %}

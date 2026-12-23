@@ -1,0 +1,50 @@
+---
+source: crates/ops/tests/pages.rs
+expression: "check::reading(&check::html(&TEMPLATES, slug).unwrap())"
+---
+[Skip to content](#main)
+[Operator](/)
+BlanceAI
+[Today](/) [Money 2 to do](/money) [Customers](/customers) [Service 1 to do](/service/providers) [Log](/log)
+[Find or do](/find)
+Signed in as [ayu](/me)
+<Sign out>
+Private network, times are WIB
+Working, with one slow provider. 38 requests a minute 6 running Rp 41.200 held
+# Rp 1.420.000 came in today from 11 payments. 4 new customers.
+In thousands of rupiah, by hour. One tile is Rp 5.000. [All payments](/money)
+In thousands of rupiah, by hour. One tile is Rp 10.000. [All payments](/money)
+## 3 things need you
+### Rp 57.000 arrived for a Rp 60.000 order
+TU-20261220-BK3649 of canvas-buyer, paid with crypto. Decide what to credit.
+Rp 57.000 since 20 Dec
+[Decide](/money/TU-20261220-BK3649)
+### A payment came in for an order we do not know
+TU-20261219-7QX2WD by QRIS, from a phone number that ends in 88.
+Rp 100.000 since 19 Dec
+[Find the customer](/money/unknown)
+### The credit at Anthropic is running low
+At this pace it runs out on Sunday 27 December.
+Rp 1.840.000 left there
+[Open the provider](/service/providers/prv_a1)
+## December: Rp 9.480.000 spent by customers
+[By model](/money/margin)
+[picture: Rp 9.480.000 spent by customers, Rp 2.959.000 kept]
+[picture: Rp 9.480.000 spent by customers, Rp 2.959.000 kept]
+Rp 2.959.000 kept, 31%
+Provider cost
+Rp 6.120.000 65%
+Payment fees
+Rp 341.000 4%
+Refunds
+Rp 60.000 < 1%
+Kept
+Rp 2.959.000 31%
+One tile is Rp 20.000 Rp 50.000. Provider cost is counted from our own price table.
+## Providers
+Money in December, answers in the last 24 hours
+[Service](/service/providers)
+Provider Answered First token Cost, then what is kept Costs you Customers paid Kept
+[Anthropic](/service/providers/prv_a1) 99,8% 0,4 s Rp 3.910.000 Rp 5.880.000 34%
+[OpenAI](/service/providers/prv_b2) 99,9% 0,4 s Rp 1.640.000 Rp 2.510.000 35%
+[Google](/service/providers/prv_c3) Slow since 16:20 94,1% 2,9 s Rp 570.000 Rp 1.090.000 48%

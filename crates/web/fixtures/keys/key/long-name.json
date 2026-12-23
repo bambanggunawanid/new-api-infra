@@ -1,0 +1,129 @@
+{
+ "key": {
+  "id": "key_M3J7fPN8cdjc5HnL",
+  "name": "customer-support-assistant-production-jakarta-west",
+  "kind": "normal",
+  "tile": 8,
+  "prefix": "sk-blc-hEhL",
+  "last4": "42Gz",
+  "state": "working",
+  "cap_idr_micro": "Rp 900.000.000",
+  "cap_period": "total",
+  "spent_idr_micro": "Rp 512.340.000",
+  "held_idr_micro": "Rp 86.000",
+  "left_idr_micro": "Rp 387.574.000",
+  "period_started_at": "2026-12-04T10:12:00+07:00",
+  "period_ends_at": null,
+  "models": null,
+  "addresses": null,
+  "expires_at": null,
+  "last_used_at": "2026-12-23T16:54:28+07:00",
+  "created_at": "2026-12-04T10:12:00+07:00",
+  "version": 3
+ },
+ "raise": null,
+ "stopped_at": null,
+ "refused": 0,
+ "running": 2,
+ "pace_idr_micro": "Rp 32.278.571",
+ "reaches_on": "2027-01-04",
+ "secret": null,
+ "created": false,
+ "days": [
+  {
+   "date": "2026-12-17T00:00:00+07:00",
+   "amount_idr_micro": "Rp 41.200.000"
+  },
+  {
+   "date": "2026-12-18T00:00:00+07:00",
+   "amount_idr_micro": "Rp 39.800.000"
+  },
+  {
+   "date": "2026-12-19T00:00:00+07:00",
+   "amount_idr_micro": "Rp 12.400.000"
+  },
+  {
+   "date": "2026-12-20T00:00:00+07:00",
+   "amount_idr_micro": "Rp 9.900.000"
+  },
+  {
+   "date": "2026-12-21T00:00:00+07:00",
+   "amount_idr_micro": "Rp 44.700.000"
+  },
+  {
+   "date": "2026-12-22T00:00:00+07:00",
+   "amount_idr_micro": "Rp 46.100.000"
+  },
+  {
+   "date": "2026-12-23T00:00:00+07:00",
+   "amount_idr_micro": "Rp 31.850.000"
+  }
+ ],
+ "spent_idr_micro": "Rp 225.950.000",
+ "latest": [
+  {
+   "id": "req_Cyiv3dkZy0nCoV5q",
+   "at": "2026-12-23T16:54:20+07:00",
+   "key_id": "key_M3J7fPN8cdjc5HnL",
+   "key_name": "customer-support-assistant-production-jakarta-west",
+   "tile": 8,
+   "model": "claude-opus-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 181000,
+   "cached_tokens": 0,
+   "output_tokens": 4120,
+   "cost_idr_micro": "Rp 16.430,40",
+   "held_idr_micro": 0,
+   "first_token_ms": 2100,
+   "total_ms": 64000,
+   "estimated": false
+  }
+ ],
+ "models": [
+  {
+   "name": "claude-opus-5-6",
+   "requests": 14120,
+   "amount_idr_micro": "Rp 225.950.000"
+  }
+ ],
+ "models_unit": "Rp 10.000.000",
+ "failures": [],
+ "page": {
+  "title": "customer-support-assistant-production-jakarta-west",
+  "section": "keys",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 999.999.999",
+   "held_idr_micro": "Rp 86.000",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1
+ }
+}

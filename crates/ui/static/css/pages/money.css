@@ -1,0 +1,145 @@
+/* Money: the gold there is, loose tiles for what a payment would add, then how to pay, then the books. */
+.pay-top { padding-block: 40px 0; }
+/* The words stand on the amounts, whether they need one line or two. */
+.promise { display: grid; align-content: end; min-height: 1.96em; font-size: 56px; line-height: .98; letter-spacing: -.045em; }
+.amounts { display: grid; grid-template-columns: repeat(4, auto) minmax(0, 1.6fr); gap: 2px; margin-top: var(--s5); padding: 2px 2px 0; background: var(--ink); }
+.amount { position: relative; display: grid; align-content: center; min-height: 76px; padding: var(--s2) var(--s5) var(--s2) var(--s4); background: var(--wall); line-height: 1.2; cursor: pointer; }
+.amount b { font-size: min(var(--money-1), 6.8vw); letter-spacing: -.03em; white-space: nowrap; }
+.amount small { color: var(--ink-2); white-space: nowrap; }
+.amount:hover { background: var(--press); }
+/* The ink says which one is chosen, so there is no mark here. */
+.amount input[type="radio"] { position: absolute; opacity: 0; }
+.amount:has(:checked) { background: var(--band); color: var(--on-band); }
+.amount:has(:checked) small { color: var(--on-band-2); }
+.amount:has(:focus-visible) { z-index: 1; outline: 3px solid var(--ink); outline-offset: 2px; }
+.is-own { display: flex; align-items: center; gap: var(--s2); padding-right: var(--s5); }
+.is-own label { cursor: pointer; }
+.is-own label b { font-size: var(--text-3); letter-spacing: 0; }
+.is-own > span { margin-left: var(--s3); color: var(--ink-2); font-size: var(--money-1); }
+.is-own:has(:checked) > span { color: var(--on-band-2); }
+.is-own > input { width: 100%; min-width: 0; height: 52px; padding: 0; border: 0; border-bottom: 2px solid var(--edge); outline: 0; background: none; font-size: var(--money-1); font-weight: 700; letter-spacing: -.03em; }
+.is-own > input::placeholder { color: inherit; font-size: var(--text-2); font-weight: 400; letter-spacing: 0; opacity: .85; }
+.pay-top .error { display: flex; gap: var(--s2); margin-top: var(--s3); color: var(--stop); font-weight: 600; }
+.pay-top .error svg { margin-top: 7px; fill: currentColor; }
+
+.adding-days { height: var(--bar); background: var(--band); font-size: var(--text-2); font-weight: 600; }
+.adding-early { padding: var(--s2) var(--page); color: var(--on-band); font-weight: 400; }
+.pay-top:has(.pick-5:checked) .amounts { padding-bottom: 2px; }
+.adding .tile-floor { width: 100%; height: auto; }
+.adding-wide { position: relative; container-type: inline-size; }
+.adding-now { position: absolute; inset: auto auto 1.75cqw var(--page); color: var(--on-gold); font-size: max(15px, 1.25cqw); font-weight: 600; }
+.adding-now b { display: block; margin: 0 0 .7cqw -.04em; font-size: 4.7cqw; letter-spacing: -.045em; line-height: 1; }
+.adding-legend { padding: var(--s4) var(--page) 0; }
+form:has(.pick-1:checked) .adding-legend.for-1, form:has(.pick-2:checked) .adding-legend.for-2, form:has(.pick-3:checked) .adding-legend.for-3,
+form:has(.pick-4:checked) .adding-legend.for-4, form:has(.pick-5:checked) .adding-legend.for-5 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s8); }
+.adding-legend > p:not(.unit) { display: flex; align-items: center; gap: var(--s3); }
+.adding-legend span > * { display: block; line-height: 1.25; }
+.adding-legend b { font-weight: 600; }
+.adding-legend strong { font-size: var(--money-1); letter-spacing: -.025em; line-height: 1.15; white-space: nowrap; }
+.adding-legend small { color: var(--ink-2); }
+.adding-legend .unit { flex: 1; order: -1; }
+.adding-legend .adding-more { flex-direction: row-reverse; margin-left: auto; text-align: right; }
+.adding-legend .adding-more strong { font-size: var(--money-2); letter-spacing: -.04em; }
+
+.pay-how { padding-block: var(--s6) var(--s7); }
+.methods { margin-inline: calc(-1 * var(--out)); padding-inline: var(--out); background: var(--slab); }
+.method-group { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; padding-block: 10px; }
+.method-group + .method-group { border-top: 2px solid var(--line); }
+.method-group legend { float: left; color: var(--ink-2); }
+.method-group .choice { flex: 0 1 auto; min-width: 116px; }
+.phone-field, .crypto-notice { display: none; }
+.pay:has(.wants-phone:checked) .phone-field { display: block; margin-top: var(--s5); }
+.pay:has(.is-crypto:checked) .crypto-notice { display: grid; gap: var(--s3); margin-top: var(--s5); }
+.crypto-notice ul { display: grid; gap: var(--s2); }
+.crypto-notice li { padding-left: var(--s4); border-left: 3px solid var(--near); }
+[class*="with-"] { display: none; }
+.pay:has(.method-1:checked) .with-1, .pay:has(.method-2:checked) .with-2, .pay:has(.method-3:checked) .with-3,
+.pay:has(.method-4:checked) .with-4, .pay:has(.method-5:checked) .with-5, .pay:has(.method-6:checked) .with-6,
+.pay:has(.method-7:checked) .with-7, .pay:has(.method-8:checked) .with-8, .pay:has(.method-9:checked) .with-9,
+.pay:has(.method-10:checked) .with-10, .pay:has(.method-11:checked) .with-11, .pay:has(.method-12:checked) .with-12,
+.pay:has(.method-13:checked) .with-13, .pay:has(.method-14:checked) .with-14 { display: inline; }
+.pay-sum { display: grid; gap: var(--s4); align-content: start; }
+/* The first line of the sum stands beside the first method, below the headline of those. */
+@media (width >= 1080px) { .pay-sum { padding-top: calc(1.15 * var(--text-5) + var(--s3)); } }
+.pay-sum dl > div { display: flex; justify-content: space-between; }
+.pay-sum dd { font-weight: 700; }
+.pay-sum .button { min-height: 52px; font-size: var(--text-4); letter-spacing: -.01em; }
+
+.waiting { border-bottom: 3px solid var(--band); }
+.waiting-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s5) var(--gap); padding-bottom: var(--s5); }
+.waiting-top > div:first-child { flex: 1 1 480px; }
+.waiting-top .lead { max-width: 34em; margin-top: var(--s4); color: var(--ink-2); }
+.waiting-acts { display: grid; gap: var(--s4); }
+.waiting-left b { display: block; font-size: var(--money-2); letter-spacing: -.035em; line-height: 1; white-space: nowrap; }
+.waiting-tall { display: grid; grid-template-columns: 62px minmax(0, 1fr); }
+.another > summary { padding: var(--s5) var(--page) 0; }
+.another[open] > summary { display: none; }
+.contact-buy .lead { margin-bottom: var(--s6); max-width: 36em; }
+.contact-buy .offers { flex-wrap: wrap; justify-content: flex-start; gap: var(--s5) var(--s7); }
+
+.money-lists { padding-top: var(--s5); }
+.slabs > li:has(> .payment-row) { padding: 0; }
+.payment-row { display: flex; align-items: center; gap: var(--s4); min-height: 68px; padding: var(--s3) var(--out); text-decoration: none; }
+.payment-row:hover { background: var(--press); }
+.payment-row > span { display: grid; line-height: 1.35; }
+.payment-what { flex: 1; min-width: 0; }
+.payment-what span, .payment-state > span + span { color: var(--ink-2); font-size: var(--text-2); }
+.payment-state { justify-items: end; text-align: right; }
+.redeem { margin-top: var(--s6); }
+.redeem-row { display: flex; gap: var(--s3); }
+.redeem-row .input { min-width: 0; }
+/* One payment */
+.pay-now { display: grid; gap: var(--s5) var(--gap); }
+.pay-now > * { min-width: 0; }
+@media (width >= 1080px) {
+  .pay-now { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; row-gap: 0; }
+  .pay-now > .pay-picture { grid-area: 1 / 1 / 3 / 2; }
+}
+.payment .qr { width: 100%; max-width: 480px; height: auto; }
+.qr-ground { fill: #fff; }
+.qr-dark { fill: #111c3d; }
+.pay-time { margin-top: var(--s4); color: var(--ink-2); font-size: var(--text-4); }
+.pay-time b { display: block; color: var(--ink); font-size: var(--money-2); letter-spacing: -.035em; line-height: 1.1; }
+.steps { margin-top: var(--s5); }
+.steps li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--s3); }
+.pay-watch { display: grid; gap: var(--s3); margin-block: var(--s5); color: var(--ink-2); font-size: var(--text-2); }
+.pay-watch .gold-block { width: 100%; max-width: 500px; height: auto; }
+.pay-picture .tile-strip { width: auto; max-width: 100%; height: min(480px, 100vw - 2 * var(--page)); }
+.pay-picture .unit { margin-top: var(--s3); }
+.pay-says { margin-block: var(--s4) var(--s5); }
+.pay-facts { margin-top: var(--s6); }
+.pay-code { display: grid; gap: var(--s2); justify-items: start; }
+.pay-code h2 { font-size: var(--text-3); letter-spacing: 0; }
+.pay-code .button + h2 { margin-top: var(--s5); }
+.pay-number { font-family: var(--mono); font-size: min(var(--money-2), 7.4vw); font-weight: 600; letter-spacing: -.04em; line-height: 1.15; }
+
+@media (width < 1180px) {
+  .adding-days { font-size: var(--text-1); }
+  .is-own { padding-inline: var(--s3); }
+  .is-own > span { margin-left: 0; font-size: var(--text-4); }
+  .is-own > input::placeholder { font-size: var(--text-1); }
+  .amount { padding-inline: var(--s3) var(--s5); }
+  .is-own label b { display: none; }
+}
+@media (width < 900px) {
+  .pay-top { padding-top: var(--s6); }
+  .promise { min-height: 0; font-size: var(--text-7); }
+  .amounts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: var(--s4); padding-bottom: 2px; }
+  .amount { min-height: 64px; }
+  .is-own { grid-column: 1 / -1; }
+  .is-own label { padding-block: var(--s3); }
+  .is-own label b { display: block; }
+  .adding.for-1, .adding.for-2, .adding.for-3, .adding.for-4, .adding.for-5 { grid-template-columns: 62px minmax(0, 1fr); }
+  form:has(.pick-1:checked) .adding.for-1, form:has(.pick-2:checked) .adding.for-2, form:has(.pick-3:checked) .adding.for-3,
+  form:has(.pick-4:checked) .adding.for-4, form:has(.pick-5:checked) .adding.for-5 { display: grid; }
+  .adding-days { height: auto; }
+  .adding-legend .unit { flex-basis: 100%; order: 1; }
+  .adding-legend .adding-more { flex-direction: row; margin: 0; text-align: left; }
+  .adding-legend .adding-more strong { font-size: var(--money-1); }
+  .method-group { grid-template-columns: 1fr; gap: var(--s2); }
+  .method-group .choice { flex: 1 1 auto; min-width: 104px; }
+  .contact-buy .offers { gap: var(--s4); }
+}
+@media (width >= 1200px) {
+  .promise { min-height: 0; white-space: nowrap; }
+}

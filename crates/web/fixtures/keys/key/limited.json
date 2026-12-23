@@ -1,0 +1,129 @@
+{
+ "key": {
+  "id": "key_s0nQ7QMV60tqMert",
+  "name": "playground",
+  "kind": "playground",
+  "tile": 9,
+  "prefix": "sk-blc-8kqB",
+  "last4": "kpnd",
+  "state": "working",
+  "cap_idr_micro": "Rp 25.000",
+  "cap_period": "month",
+  "spent_idr_micro": "Rp 6.120",
+  "held_idr_micro": "Rp 0",
+  "left_idr_micro": "Rp 18.880",
+  "period_started_at": "2026-12-01T00:00:00+07:00",
+  "period_ends_at": "2027-01-01T00:00:00+07:00",
+  "models": [
+   "claude-sonnet-5-6",
+   "gpt-5-mini"
+  ],
+  "addresses": [
+   "203.0.113.7",
+   "2001:db8:1::/48"
+  ],
+  "expires_at": "2026-12-31T23:59:00+07:00",
+  "last_used_at": "2026-12-23T11:15:00+07:00",
+  "created_at": "2026-12-04T10:12:00+07:00",
+  "version": 3
+ },
+ "raise": null,
+ "stopped_at": null,
+ "refused": 0,
+ "running": 0,
+ "pace_idr_micro": "Rp 874",
+ "reaches_on": null,
+ "secret": null,
+ "created": false,
+ "days": [
+  {
+   "date": "2026-12-17T00:00:00+07:00",
+   "amount_idr_micro": "Rp 1.741"
+  },
+  {
+   "date": "2026-12-18T00:00:00+07:00",
+   "amount_idr_micro": "Rp 2.400"
+  },
+  {
+   "date": "2026-12-19T00:00:00+07:00",
+   "amount_idr_micro": 0
+  },
+  {
+   "date": "2026-12-20T00:00:00+07:00",
+   "amount_idr_micro": 0
+  },
+  {
+   "date": "2026-12-21T00:00:00+07:00",
+   "amount_idr_micro": 0
+  },
+  {
+   "date": "2026-12-22T00:00:00+07:00",
+   "amount_idr_micro": 0
+  },
+  {
+   "date": "2026-12-23T00:00:00+07:00",
+   "amount_idr_micro": 0
+  }
+ ],
+ "spent_idr_micro": "Rp 6.120",
+ "latest": [
+  {
+   "id": "req_axur7pnXqv1PQs9P",
+   "at": "2026-12-23T11:15:02+07:00",
+   "key_id": "key_s0nQ7QMV60tqMert",
+   "key_name": "playground",
+   "tile": 9,
+   "model": "claude-sonnet-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 402,
+   "cached_tokens": 0,
+   "output_tokens": 310,
+   "cost_idr_micro": "Rp 95,45",
+   "held_idr_micro": 0,
+   "first_token_ms": 400,
+   "total_ms": 4000,
+   "estimated": false
+  }
+ ],
+ "models": [],
+ "models_unit": "Rp 2.000",
+ "failures": [],
+ "page": {
+  "title": "playground",
+  "section": "keys",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1
+ }
+}

@@ -1,0 +1,22 @@
+{% extends "web/auth/frame.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/state.html" as show %}
+{% block form %}
+<h1>{{ head }}</h1>
+<p class="lead quiet">{{ says }}</p>
+<form class="form" method="post" action="{{ action }}">
+  {{ form.hidden() }}
+  <div class="field">
+    <label for="code">{{ label }}</label>
+    <input class="input code-field" id="code" name="code" inputmode="{{ "numeric" if digits else "text" }}" autocomplete="one-time-code" maxlength="{{ 6 if digits else 19 }}" value="{{ code.value }}" required autofocus{% if code.error %} aria-invalid="true" aria-describedby="code-error"{% endif %}>
+    {{ form.error_line("code", code.error) }}
+  </div>
+  <p><button class="button is-wide">{{ button }}</button></p>
+</form>
+{% if resend %}
+<form class="actions" method="post" action="{{ resend }}">{{ form.hidden() }}<button class="link">Send a new code</button><span class="quiet small">{{ resend_words }}</span></form>
+{% endif %}
+{% if other %}
+<p class="actions"><a href="{{ other.href }}">{{ other.words }}</a></p>
+{% endif %}
+{% endblock %}

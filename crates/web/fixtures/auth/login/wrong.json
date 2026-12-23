@@ -1,0 +1,26 @@
+{
+ "door": "signup",
+ "says": "The user name or password is wrong.",
+ "wrong": true,
+ "return_to": "/app/keys",
+ "fields": {
+  "login": {
+   "value": "rina",
+   "error": null
+  },
+  "password": {
+   "value": "",
+   "error": null
+  }
+ },
+ "mail_on": true,
+ "open": true,
+ "page": {
+  "title": "Sign in",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ }
+}

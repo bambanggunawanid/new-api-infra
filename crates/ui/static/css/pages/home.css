@@ -1,0 +1,141 @@
+/* Home: the floor from edge to edge, the balance on its gold. */
+.hero { container-type: inline-size; }
+.hero-days { font-weight: 600; }
+.hero-days .tile-days { font-size: var(--text-2); }
+.hero-floor { position: relative; }
+.tile-floor { width: 100%; height: auto; }
+.tile-floor path { transition: opacity .15s; }
+.tile-floor.is-asked path[data-day]:not(.is-on) { opacity: .25; }
+.hero-status { font-size: var(--text-2); }
+.hero-held:empty { display: none; }
+.hero-status svg { display: inline-block; margin-right: var(--s2); fill: currentColor; }
+.hero-repair { margin-top: var(--s5); }
+.hero-repair .button { min-height: 48px; padding-inline: var(--s5); }
+.hero-repair a:not(.button) { font-weight: 600; }
+.hero-number { display: block; white-space: nowrap; letter-spacing: -.045em !important; line-height: .95; }
+.hero-lasts { display: block; font-size: var(--text-6); font-weight: 600; letter-spacing: -.025em; line-height: 1.12; text-wrap: balance; }
+.door { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.door a { pointer-events: auto; }
+.door-ground { fill: var(--band); }
+.door-plus { fill: none; stroke: var(--gold); stroke-width: 5; }
+.door text { fill: var(--on-band); font-size: 19px; font-weight: 700; text-anchor: middle; }
+.door a:hover text { text-decoration: underline; }
+.door a:focus-visible { outline: 0; }
+.door a:focus-visible .door-ground { stroke: var(--on-band); stroke-width: 6; }
+
+@media (width >= 900px) {
+  .hero-days { height: var(--bar); }
+  .on-gold { display: grid; }
+  .on-gold > .hero-days { grid-area: 1 / 1; }
+  .on-gold > .hero-floor { grid-area: 2 / 1; }
+  .on-gold > .hero-over { z-index: 1; display: flex; grid-area: 2 / 1; pointer-events: none; }
+  /* Everything on the gold grows with the floor: 100cqw is its width, 1360 px the page it was counted for. */
+  .on-gold .hero-words { flex: 1; min-width: 0; align-self: center; padding-inline: 1.9cqw 0; color: var(--on-gold); pointer-events: auto; }
+  .on-gold .hero-status, .on-gold .hero-held { font-size: max(14px, 1.18cqw); }
+  .on-gold h1 { margin: .35cqw 0 .9cqw; }
+  .on-gold .hero-number { margin-left: -.045em; }
+  .on-gold .hero-lasts { margin-top: 1.2cqw; font-size: max(20px, 2.2cqw); }
+  .size-128 .hero-number { font-size: 9.41cqw; }
+  .size-120 .hero-number { font-size: 8.82cqw; }
+  .size-112 .hero-number { font-size: 8.23cqw; }
+  .size-104 .hero-number { font-size: 7.64cqw; }
+  .size-96 .hero-number { font-size: 7.05cqw; }
+  .size-88 .hero-number { font-size: 6.47cqw; }
+  .size-80 .hero-number { font-size: 5.88cqw; }
+  .above > .hero-over { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s6) var(--gap); padding: var(--s6) var(--page) var(--s6); }
+  .above .hero-space { display: none; }
+  .above .hero-words { flex: 0 1 auto; }
+  .above .hero-lasts { max-width: 17em; margin-top: var(--s4); font-size: var(--text-5); }
+  .above .hero-offer { flex: 0 1 540px; }
+  .new-words h1 { display: flex; align-items: flex-end; gap: var(--s6); }
+  .new-words .hero-number, .above .hero-number { margin-left: -.04em; font-size: min(128px, 9.4cqw); }
+  .new-words .hero-lasts { max-width: 15em; }
+  /* The bed is 40 tiles wide, so everything on it is placed in whole tiles. */
+  .new-bed { --tile: 2.5cqw; position: relative; }
+  .new-bed .pile { position: absolute; top: var(--tile); }
+  .new-bed li:nth-child(1) .pile { left: var(--tile); }
+  .new-bed li:nth-child(2) .pile { left: calc(8 * var(--tile)); }
+  .new-bed li:nth-child(3) .pile { left: calc(15 * var(--tile)); }
+  .new-bed .gold-block { width: auto; height: calc(5 * var(--tile)); }
+  .new-bed .pile-sign { width: max-content; min-width: calc(5 * var(--tile)); height: calc(2 * var(--tile)); padding-inline: var(--s3); background: var(--wall); }
+}
+.hero-offer h2 { margin-bottom: var(--s3); font-size: var(--text-4); }
+
+.legend { padding: var(--s3) var(--page) 0; }
+.legend-scale { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s1) var(--s5); color: var(--ink-2); font-size: var(--text-2); }
+.legend-scale > a { color: var(--ink); font-weight: 600; }
+.legend-table { flex-basis: 100%; max-height: 420px; margin: var(--s3) 0; overflow-y: auto; }
+.legend-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: var(--s4) var(--s5); padding-top: var(--s4); }
+.legend-keys li > * { display: flex; align-items: center; gap: var(--s3); min-width: 0; text-decoration: none; }
+.legend-keys li > * > span { display: grid; min-width: 0; line-height: 1.25; }
+.legend-keys b, .legend-keys small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.legend-keys strong { font-size: min(var(--money-1), 2.3vw); letter-spacing: -.025em; line-height: 1.15; white-space: nowrap; }
+.legend-keys small { color: var(--ink-2); font-weight: 400; }
+.legend-keys a:hover b { text-decoration: underline; }
+
+/* An account that is new: piles of loose gold on a bare floor. */
+.new-floor { container-type: inline-size; }
+.new-words { padding: var(--s5) var(--page); }
+.new-floor .bare-floor { width: 100%; height: auto; }
+.new-bed { border-block: 3px solid var(--band); }
+.pile { text-decoration: none; }
+.pile .gold-block { display: block; }
+.pile-sign { display: grid; align-content: center; line-height: 1.25; }
+.pile-sign span { color: var(--ink-2); font-size: var(--text-2); white-space: nowrap; }
+.pile:hover b { text-decoration: underline; }
+.new-unit { padding: var(--s3) var(--page) 0; }
+.steps > li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0 var(--s4); padding-block: var(--s5); }
+.step-number { display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid var(--edge); font-size: var(--text-4); font-weight: 700; }
+.steps .is-done { padding-block: var(--s3); }
+.steps .is-done .step-number { border-color: var(--gold-edge); background: var(--gold); color: var(--on-gold); }
+.steps p { color: var(--ink-2); }
+.steps p svg { display: inline-block; fill: currentColor; }
+.steps .actions { margin-top: var(--s4); }
+.example-floor { margin: 0 calc(-1 * var(--out)) var(--s4); border: solid var(--band); border-width: 3px 0; font-weight: 600; }
+.example-floor .tile-days { display: block; height: 28px; font-size: var(--text-1); }
+
+.home-unit { margin-top: var(--s3); }
+#running-part { margin-bottom: var(--s7); }
+.home-models .models > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2) var(--s4); }
+@media (width >= 1080px) {
+  .home-lists { padding-top: var(--s6); grid-template-rows: auto 1fr; }
+  .home-needs, .home-models { grid-column: 1; }
+  .home-requests { grid-column: 2; grid-row: 1 / span 2; }
+  .is-models-right .home-needs { grid-row: 1 / span 2; }
+  .is-models-right .home-requests { grid-row: 1; }
+  .is-models-right .home-models { grid-column: 2; }
+  .is-models-below { grid-template-rows: auto; }
+  .is-models-below > .home-requests { grid-row: 1; }
+  .is-models-below > .home-models { grid-column: 1 / -1; }
+  .is-models-below .models { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+  .is-models-below .models > li { margin: 0; }
+}
+@media (width < 1080px) {
+  .home-lists { padding-top: var(--s6); }
+}
+@media (width < 1180px) { .hero-days .tile-days { font-size: var(--text-1); } }
+@media (width < 900px) {
+  .hero { display: grid; grid-template-columns: 62px minmax(0, 1fr); }
+  .hero-over, .hero-alert { grid-column: 1 / -1; padding-inline: var(--page); }
+  .hero-over { padding-block: var(--s3) var(--s4); }
+  .hero-space { display: none; }
+  .hero-number { margin: var(--s1) 0 var(--s3) -.04em; font-size: min(120px, calc((100cqw - 2 * var(--page)) / var(--em))); }
+  .hero-held { margin-top: var(--s2); font-size: var(--text-2); text-wrap: balance; }
+  .hero-alert { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s4); min-height: 48px; background: var(--slab); }
+  .hero-alert .state { padding-top: var(--s1); }
+  .hero-alert a { font-weight: 700; }
+  .hero-offer { margin-top: var(--s5); }
+  .new-words { padding-block: var(--s3) var(--s4); }
+  .new-words .hero-number { font-size: 88px; }
+  .new-floor .slabs { margin: 0; }
+  .pile { display: grid; grid-template-columns: 134px minmax(0, 1fr); align-items: center; gap: var(--s4); min-height: 48px; }
+  .pile .gold-block { width: auto; height: 20px; }
+  /* One row for each key, as the requests below have them: tile, name and state, amount. */
+  .legend-keys { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .legend-keys li > * { min-height: 48px; padding-block: 0; }
+  .legend-keys .tile-icon { width: 32px; height: 32px; }
+  .legend-keys li > * > span { flex: 1; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s4); }
+  .legend-keys b { font-size: var(--text-3); }
+  .legend-keys strong { grid-area: 1 / 2 / 3; font-size: var(--text-4); }
+  .legend-keys small { grid-row: 2; font-size: var(--text-1); }
+}

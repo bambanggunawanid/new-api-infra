@@ -1,0 +1,17 @@
+{# The proof that the code works. The live message sends the same part again: waiting, running, worked. #}
+<div class="first-call" id="first-call" role="status">
+{% if first %}
+  {{ tile(key.tile, 120) }}
+  <div><h2>It worked: {{ first.cost_idr_micro|rupiah }}, {{ first.total_ms|seconds }}.</h2>
+  <p>{{ first.model }} answered with {{ first.output_tokens|count }} tokens. {{ first.held_idr_micro|rupiah }} was held while it ran, {{ (first.held_idr_micro - first.cost_idr_micro)|rupiah }} came back.</p>
+  <p class="actions"><a class="button" href="/app/requests/{{ first.id }}">See the request</a><a href="/app">Home</a></p></div>
+{% elif running %}
+  {{ tile("held", 120) }}
+  <div><h2>A request from {{ key.name }} is running</h2>
+  <p>{{ running.model }} is {{ "writing, " ~ running.output_tokens|count ~ " tokens so far" if running.output_tokens else "thinking about the first token" }}. {{ running.held_idr_micro|rupiah }} is held until it ends.</p></div>
+{% else %}
+  {{ tile("empty", 120) }}
+  <div><h2>Waiting for {{ "the first request" if key.state == "unused" else "a request" }} from {{ key.name }}</h2>
+  <p>Run the code. The request appears here while it runs, with its time and its cost, and lays the first tile.</p></div>
+{% endif %}
+</div>

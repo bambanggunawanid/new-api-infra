@@ -1,0 +1,2422 @@
+{
+ "totals": {
+  "requests": 4402,
+  "failed": 31,
+  "words": "4.402 requests this week.",
+  "failed_words": "31 failed, at no cost."
+ },
+ "hours": [
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 5,
+   "failed": 0,
+   "by": [
+    3,
+    0,
+    1,
+    1
+   ]
+  },
+  {
+   "requests": 11,
+   "failed": 0,
+   "by": [
+    8,
+    0,
+    1,
+    2
+   ]
+  },
+  {
+   "requests": 18,
+   "failed": 0,
+   "by": [
+    11,
+    0,
+    3,
+    4
+   ]
+  },
+  {
+   "requests": 25,
+   "failed": 0,
+   "by": [
+    16,
+    0,
+    4,
+    5
+   ]
+  },
+  {
+   "requests": 45,
+   "failed": 0,
+   "by": [
+    30,
+    0,
+    8,
+    7
+   ]
+  },
+  {
+   "requests": 38,
+   "failed": 0,
+   "by": [
+    25,
+    0,
+    5,
+    8
+   ]
+  },
+  {
+   "requests": 40,
+   "failed": 0,
+   "by": [
+    29,
+    0,
+    5,
+    6
+   ]
+  },
+  {
+   "requests": 34,
+   "failed": 0,
+   "by": [
+    25,
+    0,
+    4,
+    5
+   ]
+  },
+  {
+   "requests": 38,
+   "failed": 0,
+   "by": [
+    26,
+    0,
+    6,
+    6
+   ]
+  },
+  {
+   "requests": 29,
+   "failed": 0,
+   "by": [
+    20,
+    0,
+    5,
+    4
+   ]
+  },
+  {
+   "requests": 28,
+   "failed": 0,
+   "by": [
+    21,
+    0,
+    3,
+    4
+   ]
+  },
+  {
+   "requests": 22,
+   "failed": 0,
+   "by": [
+    17,
+    0,
+    2,
+    3
+   ]
+  },
+  {
+   "requests": 13,
+   "failed": 0,
+   "by": [
+    9,
+    0,
+    2,
+    2
+   ]
+  },
+  {
+   "requests": 9,
+   "failed": 0,
+   "by": [
+    7,
+    0,
+    1,
+    1
+   ]
+  },
+  {
+   "requests": 7,
+   "failed": 0,
+   "by": [
+    5,
+    0,
+    1,
+    1
+   ]
+  },
+  {
+   "requests": 4,
+   "failed": 0,
+   "by": [
+    2,
+    0,
+    1,
+    1
+   ]
+  },
+  {
+   "requests": 2,
+   "failed": 0,
+   "by": [
+    2,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 1,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 5,
+   "failed": 0,
+   "by": [
+    3,
+    0,
+    1,
+    1
+   ]
+  },
+  {
+   "requests": 9,
+   "failed": 0,
+   "by": [
+    6,
+    0,
+    2,
+    1
+   ]
+  },
+  {
+   "requests": 18,
+   "failed": 0,
+   "by": [
+    12,
+    0,
+    3,
+    3
+   ]
+  },
+  {
+   "requests": 36,
+   "failed": 0,
+   "by": [
+    24,
+    0,
+    5,
+    7
+   ]
+  },
+  {
+   "requests": 45,
+   "failed": 0,
+   "by": [
+    29,
+    0,
+    8,
+    8
+   ]
+  },
+  {
+   "requests": 59,
+   "failed": 0,
+   "by": [
+    35,
+    0,
+    12,
+    12
+   ]
+  },
+  {
+   "requests": 68,
+   "failed": 0,
+   "by": [
+    44,
+    0,
+    12,
+    12
+   ]
+  },
+  {
+   "requests": 61,
+   "failed": 0,
+   "by": [
+    35,
+    0,
+    14,
+    12
+   ]
+  },
+  {
+   "requests": 58,
+   "failed": 0,
+   "by": [
+    36,
+    0,
+    10,
+    12
+   ]
+  },
+  {
+   "requests": 74,
+   "failed": 0,
+   "by": [
+    48,
+    0,
+    11,
+    15
+   ]
+  },
+  {
+   "requests": 59,
+   "failed": 0,
+   "by": [
+    37,
+    0,
+    12,
+    10
+   ]
+  },
+  {
+   "requests": 49,
+   "failed": 0,
+   "by": [
+    31,
+    0,
+    11,
+    7
+   ]
+  },
+  {
+   "requests": 32,
+   "failed": 0,
+   "by": [
+    17,
+    0,
+    7,
+    8
+   ]
+  },
+  {
+   "requests": 23,
+   "failed": 0,
+   "by": [
+    14,
+    0,
+    4,
+    5
+   ]
+  },
+  {
+   "requests": 16,
+   "failed": 0,
+   "by": [
+    10,
+    0,
+    2,
+    4
+   ]
+  },
+  {
+   "requests": 9,
+   "failed": 0,
+   "by": [
+    5,
+    0,
+    2,
+    2
+   ]
+  },
+  {
+   "requests": 8,
+   "failed": 0,
+   "by": [
+    5,
+    0,
+    1,
+    2
+   ]
+  },
+  {
+   "requests": 5,
+   "failed": 0,
+   "by": [
+    3,
+    0,
+    1,
+    1
+   ]
+  },
+  {
+   "requests": 2,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 3,
+   "failed": 0,
+   "by": [
+    3,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 6,
+   "failed": 0,
+   "by": [
+    6,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 7,
+   "failed": 0,
+   "by": [
+    7,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 14,
+   "failed": 0,
+   "by": [
+    14,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 9,
+   "failed": 0,
+   "by": [
+    9,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 13,
+   "failed": 0,
+   "by": [
+    13,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 12,
+   "failed": 0,
+   "by": [
+    12,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 13,
+   "failed": 0,
+   "by": [
+    13,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 12,
+   "failed": 0,
+   "by": [
+    12,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 10,
+   "failed": 0,
+   "by": [
+    10,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 7,
+   "failed": 0,
+   "by": [
+    7,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 3,
+   "failed": 0,
+   "by": [
+    3,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 3,
+   "failed": 0,
+   "by": [
+    3,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 2,
+   "failed": 0,
+   "by": [
+    2,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 3,
+   "failed": 0,
+   "by": [
+    3,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 6,
+   "failed": 0,
+   "by": [
+    6,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 8,
+   "failed": 0,
+   "by": [
+    8,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 11,
+   "failed": 0,
+   "by": [
+    11,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 10,
+   "failed": 0,
+   "by": [
+    10,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 8,
+   "failed": 0,
+   "by": [
+    8,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 10,
+   "failed": 0,
+   "by": [
+    10,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 8,
+   "failed": 0,
+   "by": [
+    8,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 8,
+   "failed": 0,
+   "by": [
+    8,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 9,
+   "failed": 0,
+   "by": [
+    9,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 4,
+   "failed": 0,
+   "by": [
+    4,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 3,
+   "failed": 0,
+   "by": [
+    3,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 2,
+   "failed": 0,
+   "by": [
+    2,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 2,
+   "failed": 0,
+   "by": [
+    2,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 3,
+   "failed": 0,
+   "by": [
+    2,
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "requests": 4,
+   "failed": 0,
+   "by": [
+    3,
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "requests": 9,
+   "failed": 0,
+   "by": [
+    6,
+    0,
+    3,
+    0
+   ]
+  },
+  {
+   "requests": 18,
+   "failed": 0,
+   "by": [
+    14,
+    0,
+    4,
+    0
+   ]
+  },
+  {
+   "requests": 35,
+   "failed": 0,
+   "by": [
+    26,
+    0,
+    9,
+    0
+   ]
+  },
+  {
+   "requests": 114,
+   "failed": 0,
+   "by": [
+    32,
+    69,
+    13,
+    0
+   ]
+  },
+  {
+   "requests": 123,
+   "failed": 2,
+   "by": [
+    44,
+    67,
+    12,
+    0
+   ]
+  },
+  {
+   "requests": 149,
+   "failed": 0,
+   "by": [
+    55,
+    77,
+    17,
+    0
+   ]
+  },
+  {
+   "requests": 148,
+   "failed": 0,
+   "by": [
+    45,
+    86,
+    17,
+    0
+   ]
+  },
+  {
+   "requests": 144,
+   "failed": 0,
+   "by": [
+    39,
+    88,
+    17,
+    0
+   ]
+  },
+  {
+   "requests": 114,
+   "failed": 2,
+   "by": [
+    39,
+    62,
+    13,
+    0
+   ]
+  },
+  {
+   "requests": 132,
+   "failed": 0,
+   "by": [
+    46,
+    70,
+    16,
+    0
+   ]
+  },
+  {
+   "requests": 114,
+   "failed": 0,
+   "by": [
+    38,
+    62,
+    14,
+    0
+   ]
+  },
+  {
+   "requests": 86,
+   "failed": 0,
+   "by": [
+    31,
+    46,
+    9,
+    0
+   ]
+  },
+  {
+   "requests": 51,
+   "failed": 0,
+   "by": [
+    19,
+    26,
+    6,
+    0
+   ]
+  },
+  {
+   "requests": 33,
+   "failed": 0,
+   "by": [
+    10,
+    20,
+    3,
+    0
+   ]
+  },
+  {
+   "requests": 27,
+   "failed": 0,
+   "by": [
+    7,
+    17,
+    3,
+    0
+   ]
+  },
+  {
+   "requests": 7,
+   "failed": 0,
+   "by": [
+    5,
+    0,
+    2,
+    0
+   ]
+  },
+  {
+   "requests": 4,
+   "failed": 0,
+   "by": [
+    3,
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "requests": 3,
+   "failed": 0,
+   "by": [
+    2,
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 2,
+   "failed": 0,
+   "by": [
+    2,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 4,
+   "failed": 0,
+   "by": [
+    3,
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "requests": 9,
+   "failed": 0,
+   "by": [
+    8,
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "requests": 17,
+   "failed": 0,
+   "by": [
+    14,
+    0,
+    3,
+    0
+   ]
+  },
+  {
+   "requests": 28,
+   "failed": 0,
+   "by": [
+    24,
+    0,
+    4,
+    0
+   ]
+  },
+  {
+   "requests": 86,
+   "failed": 1,
+   "by": [
+    37,
+    42,
+    7,
+    0
+   ]
+  },
+  {
+   "requests": 128,
+   "failed": 0,
+   "by": [
+    49,
+    70,
+    9,
+    0
+   ]
+  },
+  {
+   "requests": 121,
+   "failed": 0,
+   "by": [
+    60,
+    51,
+    10,
+    0
+   ]
+  },
+  {
+   "requests": 135,
+   "failed": 0,
+   "by": [
+    50,
+    75,
+    10,
+    0
+   ]
+  },
+  {
+   "requests": 147,
+   "failed": 0,
+   "by": [
+    61,
+    77,
+    9,
+    0
+   ]
+  },
+  {
+   "requests": 131,
+   "failed": 2,
+   "by": [
+    43,
+    78,
+    10,
+    0
+   ]
+  },
+  {
+   "requests": 112,
+   "failed": 0,
+   "by": [
+    44,
+    57,
+    11,
+    0
+   ]
+  },
+  {
+   "requests": 95,
+   "failed": 0,
+   "by": [
+    34,
+    52,
+    9,
+    0
+   ]
+  },
+  {
+   "requests": 66,
+   "failed": 0,
+   "by": [
+    24,
+    38,
+    4,
+    0
+   ]
+  },
+  {
+   "requests": 51,
+   "failed": 0,
+   "by": [
+    22,
+    25,
+    4,
+    0
+   ]
+  },
+  {
+   "requests": 35,
+   "failed": 0,
+   "by": [
+    14,
+    19,
+    2,
+    0
+   ]
+  },
+  {
+   "requests": 21,
+   "failed": 0,
+   "by": [
+    8,
+    12,
+    1,
+    0
+   ]
+  },
+  {
+   "requests": 7,
+   "failed": 4,
+   "by": [
+    6,
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "requests": 5,
+   "failed": 1,
+   "by": [
+    4,
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "requests": 3,
+   "failed": 1,
+   "by": [
+    3,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 2,
+   "failed": 1,
+   "by": [
+    1,
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "requests": 2,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "requests": 2,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "requests": 2,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "requests": 2,
+   "failed": 0,
+   "by": [
+    1,
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "requests": 5,
+   "failed": 0,
+   "by": [
+    3,
+    0,
+    2,
+    0
+   ]
+  },
+  {
+   "requests": 11,
+   "failed": 0,
+   "by": [
+    7,
+    0,
+    4,
+    0
+   ]
+  },
+  {
+   "requests": 20,
+   "failed": 1,
+   "by": [
+    12,
+    0,
+    8,
+    0
+   ]
+  },
+  {
+   "requests": 38,
+   "failed": 0,
+   "by": [
+    19,
+    0,
+    19,
+    0
+   ]
+  },
+  {
+   "requests": 66,
+   "failed": 3,
+   "by": [
+    40,
+    0,
+    26,
+    0
+   ]
+  },
+  {
+   "requests": 73,
+   "failed": 0,
+   "by": [
+    47,
+    0,
+    26,
+    0
+   ]
+  },
+  {
+   "requests": 70,
+   "failed": 4,
+   "by": [
+    43,
+    0,
+    27,
+    0
+   ]
+  },
+  {
+   "requests": 79,
+   "failed": 0,
+   "by": [
+    43,
+    0,
+    36,
+    0
+   ]
+  },
+  {
+   "requests": 86,
+   "failed": 3,
+   "by": [
+    46,
+    0,
+    40,
+    0
+   ]
+  },
+  {
+   "requests": 81,
+   "failed": 1,
+   "by": [
+    47,
+    0,
+    34,
+    0
+   ]
+  },
+  {
+   "requests": 60,
+   "failed": 0,
+   "by": [
+    37,
+    0,
+    23,
+    0
+   ]
+  },
+  {
+   "requests": 47,
+   "failed": 4,
+   "by": [
+    27,
+    0,
+    20,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "sky_keys": [
+  {
+   "name": "production-backend",
+   "tile": 0,
+   "requests": 2234
+  },
+  {
+   "name": "batch-import",
+   "tile": 1,
+   "requests": 1286
+  },
+  {
+   "name": "staging",
+   "tile": 2,
+   "requests": 700
+  },
+  {
+   "name": "mobile-app-test",
+   "tile": 3,
+   "requests": 182
+  }
+ ],
+ "models": [],
+ "days": [
+  {
+   "at": "2026-12-17T00:00:00+07:00",
+   "requests": 372,
+   "href": "/app/requests?day=2026-12-17",
+   "on": false
+  },
+  {
+   "at": "2026-12-18T00:00:00+07:00",
+   "requests": 641,
+   "href": "/app/requests?day=2026-12-18",
+   "on": false
+  },
+  {
+   "at": "2026-12-19T00:00:00+07:00",
+   "requests": 118,
+   "href": "/app/requests?day=2026-12-19",
+   "on": false
+  },
+  {
+   "at": "2026-12-20T00:00:00+07:00",
+   "requests": 96,
+   "href": "/app/requests?day=2026-12-20",
+   "on": false
+  },
+  {
+   "at": "2026-12-21T00:00:00+07:00",
+   "requests": 1322,
+   "href": "/app/requests?day=2026-12-21",
+   "on": false
+  },
+  {
+   "at": "2026-12-22T00:00:00+07:00",
+   "requests": 1207,
+   "href": "/app/requests?day=2026-12-22",
+   "on": false
+  },
+  {
+   "at": "2026-12-23T00:00:00+07:00",
+   "requests": 646,
+   "href": "/app/requests?day=2026-12-23",
+   "on": false
+  }
+ ],
+ "only_failed": false,
+ "all_href": "/app/requests",
+ "failed_href": "/app/requests?state=failed",
+ "q": "",
+ "key_options": [
+  {
+   "value": "",
+   "name": "All keys"
+  },
+  {
+   "value": "key_auFbMojDSB93mdbr",
+   "name": "batch-import"
+  },
+  {
+   "value": "key_OvV5KPIkpsd2su4N",
+   "name": "staging"
+  },
+  {
+   "value": "key_AQe1j5hefCAaEsYJ",
+   "name": "production-backend"
+  },
+  {
+   "value": "key_pGKcu3TIzIjwOyqn",
+   "name": "analytics-worker"
+  },
+  {
+   "value": "key_OWTCYys9F6vBqK3q",
+   "name": "my-app"
+  },
+  {
+   "value": "key_K0GlJiLxQarbwYSQ",
+   "name": "mobile-app-test"
+  }
+ ],
+ "key_value": "",
+ "day_options": [
+  {
+   "value": "1",
+   "name": "Today"
+  },
+  {
+   "value": "7",
+   "name": "7 days"
+  },
+  {
+   "value": "30",
+   "name": "30 days"
+  },
+  {
+   "value": "all",
+   "name": "All time"
+  }
+ ],
+ "day_value": "7",
+ "running": [
+  {
+   "id": "req_wRBL3VyVWyQLpk9R",
+   "at": "2026-12-23T16:54:27+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "claude-sonnet-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "running",
+   "http_status": null,
+   "error_code": null,
+   "input_tokens": 2705,
+   "cached_tokens": 0,
+   "output_tokens": 214,
+   "cost_idr_micro": "Rp 1.240",
+   "held_idr_micro": "Rp 1.240",
+   "first_token_ms": 400,
+   "total_ms": null,
+   "estimated": false,
+   "so_far_idr_micro": "Rp 184,60"
+  },
+  {
+   "id": "req_sItpxqx64wkpBa8r",
+   "at": "2026-12-23T16:54:29+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "claude-sonnet-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "running",
+   "http_status": null,
+   "error_code": null,
+   "input_tokens": 1118,
+   "cached_tokens": 0,
+   "output_tokens": 66,
+   "cost_idr_micro": "Rp 1.240",
+   "held_idr_micro": "Rp 1.240",
+   "first_token_ms": 400,
+   "total_ms": null,
+   "estimated": false,
+   "so_far_idr_micro": "Rp 70,81"
+  },
+  {
+   "id": "req_ilns2C16nQS4yLFI",
+   "at": "2026-12-23T16:54:30+07:00",
+   "key_id": "key_OvV5KPIkpsd2su4N",
+   "key_name": "staging",
+   "tile": 2,
+   "model": "claude-haiku-5-5",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "running",
+   "http_status": null,
+   "error_code": null,
+   "input_tokens": 980,
+   "cached_tokens": 0,
+   "output_tokens": 0,
+   "cost_idr_micro": "Rp 400",
+   "held_idr_micro": "Rp 400",
+   "first_token_ms": null,
+   "total_ms": null,
+   "estimated": false,
+   "so_far_idr_micro": null
+  }
+ ],
+ "held_idr_micro": "Rp 2.880",
+ "groups": [
+  {
+   "at": "2026-12-23T00:00:00+07:00",
+   "words": "646 requests, Rp 20.691",
+   "rows": [
+    {
+     "id": "req_H1zUJ6rMj0G25m8q",
+     "at": "2026-12-23T16:54:26+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "claude-sonnet-5-6",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "ok",
+     "http_status": 200,
+     "error_code": null,
+     "input_tokens": 2705,
+     "cached_tokens": 0,
+     "output_tokens": 1313,
+     "cost_idr_micro": "Rp 453,30",
+     "held_idr_micro": "Rp 1.240",
+     "first_token_ms": 400,
+     "total_ms": 13000,
+     "estimated": false,
+     "open": true,
+     "href": "/app/requests?open=req_H1zUJ6rMj0G25m8q"
+    },
+    {
+     "id": "req_zoQpMLB6ujxpkkBx",
+     "at": "2026-12-23T16:54:02+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "gpt-5-mini",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "ok",
+     "http_status": 200,
+     "error_code": null,
+     "input_tokens": 7809,
+     "cached_tokens": 0,
+     "output_tokens": 1890,
+     "cost_idr_micro": "Rp 37,58",
+     "held_idr_micro": 0,
+     "first_token_ms": 600,
+     "total_ms": 22000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_zoQpMLB6ujxpkkBx"
+    },
+    {
+     "id": "req_oNBCEujwUynawG5k",
+     "at": "2026-12-23T16:53:41+07:00",
+     "key_id": "key_OvV5KPIkpsd2su4N",
+     "key_name": "staging",
+     "tile": 2,
+     "model": "claude-haiku-5-5",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "ok",
+     "http_status": 200,
+     "error_code": null,
+     "input_tokens": 1214,
+     "cached_tokens": 0,
+     "output_tokens": 283,
+     "cost_idr_micro": "Rp 42,85",
+     "held_idr_micro": 0,
+     "first_token_ms": 300,
+     "total_ms": 2000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_oNBCEujwUynawG5k"
+    },
+    {
+     "id": "req_qJqmY6bBk7tHn5M3",
+     "at": "2026-12-23T16:53:20+07:00",
+     "first_at": "2026-12-23T16:51:12+07:00",
+     "key_id": "key_auFbMojDSB93mdbr",
+     "key_name": "batch-import",
+     "tile": 1,
+     "model": "gpt-5-mini",
+     "code": "api_key_spend_limit_exceeded",
+     "times": 2,
+     "http_status": 402,
+     "left_idr_micro": 0,
+     "needed_idr_micro": "Rp 17",
+     "open": false,
+     "href": "/app/requests?open=req_qJqmY6bBk7tHn5M3"
+    },
+    {
+     "id": "req_kX2RmEsG7Locaava",
+     "at": "2026-12-23T16:52:58+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "gemini-2.5-flash",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "ok",
+     "http_status": 200,
+     "error_code": null,
+     "input_tokens": 4216,
+     "cached_tokens": 0,
+     "output_tokens": 453,
+     "cost_idr_micro": "Rp 39,08",
+     "held_idr_micro": 0,
+     "first_token_ms": 2400,
+     "total_ms": 6000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_kX2RmEsG7Locaava"
+    },
+    {
+     "id": "req_8EClmbRL4JNjTEuq",
+     "at": "2026-12-23T16:52:31+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "claude-opus-5-6",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "ok",
+     "http_status": 200,
+     "error_code": null,
+     "input_tokens": 1823,
+     "cached_tokens": 0,
+     "output_tokens": 212,
+     "cost_idr_micro": "Rp 234,96",
+     "held_idr_micro": 0,
+     "first_token_ms": 700,
+     "total_ms": 3000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_8EClmbRL4JNjTEuq"
+    },
+    {
+     "id": "req_AbEZgN2mzFi0N7t9",
+     "at": "2026-12-23T16:52:07+07:00",
+     "key_id": "key_OvV5KPIkpsd2su4N",
+     "key_name": "staging",
+     "tile": 2,
+     "model": "claude-haiku-5-5",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "ok",
+     "http_status": 200,
+     "error_code": null,
+     "input_tokens": 2044,
+     "cached_tokens": 0,
+     "output_tokens": 512,
+     "cost_idr_micro": "Rp 75,05",
+     "held_idr_micro": 0,
+     "first_token_ms": 500,
+     "total_ms": 4000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_AbEZgN2mzFi0N7t9"
+    },
+    {
+     "id": "req_qw37aXvAt1NVLr7H",
+     "at": "2026-12-23T16:51:40+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "claude-sonnet-5-6",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "ok",
+     "http_status": 200,
+     "error_code": null,
+     "input_tokens": 3310,
+     "cached_tokens": 0,
+     "output_tokens": 842,
+     "cost_idr_micro": "Rp 367,73",
+     "held_idr_micro": 0,
+     "first_token_ms": 500,
+     "total_ms": 9000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_qw37aXvAt1NVLr7H"
+    },
+    {
+     "id": "req_yNIMCFH3pIoJNl1f",
+     "at": "2026-12-23T16:50:55+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "gemini-2.5-flash",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "ok",
+     "http_status": 200,
+     "error_code": null,
+     "input_tokens": 12480,
+     "cached_tokens": 0,
+     "output_tokens": 230,
+     "cost_idr_micro": "Rp 70,40",
+     "held_idr_micro": 0,
+     "first_token_ms": 3100,
+     "total_ms": 5000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_yNIMCFH3pIoJNl1f"
+    },
+    {
+     "id": "req_0U0orqSygNnf2THj",
+     "at": "2026-12-23T16:50:31+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "deepseek-chat",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "ok",
+     "http_status": 200,
+     "error_code": null,
+     "input_tokens": 5120,
+     "cached_tokens": 0,
+     "output_tokens": 2204,
+     "cost_idr_micro": "Rp 62,05",
+     "held_idr_micro": 0,
+     "first_token_ms": 900,
+     "total_ms": 19000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_0U0orqSygNnf2THj"
+    },
+    {
+     "id": "req_wRbRqx5yb5tuYGAU",
+     "at": "2026-12-23T16:49:58+07:00",
+     "key_id": "key_OvV5KPIkpsd2su4N",
+     "key_name": "staging",
+     "tile": 2,
+     "model": "claude-haiku-5-5",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "ok",
+     "http_status": 200,
+     "error_code": null,
+     "input_tokens": 880,
+     "cached_tokens": 0,
+     "output_tokens": 97,
+     "cost_idr_micro": "Rp 22,25",
+     "held_idr_micro": 0,
+     "first_token_ms": 300,
+     "total_ms": 1000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_wRbRqx5yb5tuYGAU"
+    },
+    {
+     "id": "req_gUfLfbnko3pDKFY7",
+     "at": "2026-12-23T16:49:20+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "claude-sonnet-5-6",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "ok",
+     "http_status": 200,
+     "error_code": null,
+     "input_tokens": 1902,
+     "cached_tokens": 0,
+     "output_tokens": 1106,
+     "cost_idr_micro": "Rp 363,42",
+     "held_idr_micro": 0,
+     "first_token_ms": 400,
+     "total_ms": 11000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_gUfLfbnko3pDKFY7"
+    },
+    {
+     "id": "req_5SnPvvhPL8xfnM1z",
+     "at": "2026-12-23T16:48:47+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "gpt-5-mini",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "ok",
+     "http_status": 200,
+     "error_code": null,
+     "input_tokens": 6450,
+     "cached_tokens": 0,
+     "output_tokens": 310,
+     "cost_idr_micro": "Rp 18,80",
+     "held_idr_micro": 0,
+     "first_token_ms": 700,
+     "total_ms": 4000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_5SnPvvhPL8xfnM1z"
+    },
+    {
+     "id": "req_aVSf3KolR7UBYG7M",
+     "at": "2026-12-23T16:48:02+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "gemini-2.5-flash",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "failed",
+     "http_status": 503,
+     "error_code": "provider_timeout",
+     "input_tokens": 3120,
+     "cached_tokens": 0,
+     "output_tokens": 0,
+     "cost_idr_micro": 0,
+     "held_idr_micro": 0,
+     "first_token_ms": null,
+     "total_ms": 60000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_aVSf3KolR7UBYG7M"
+    },
+    {
+     "id": "req_fJnkQFUwu17CYWO2",
+     "at": "2026-12-23T16:47:36+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "claude-sonnet-5-6",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "ok",
+     "http_status": 200,
+     "error_code": null,
+     "input_tokens": 2210,
+     "cached_tokens": 0,
+     "output_tokens": 640,
+     "cost_idr_micro": "Rp 264,55",
+     "held_idr_micro": 0,
+     "first_token_ms": 500,
+     "total_ms": 7000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_fJnkQFUwu17CYWO2"
+    }
+   ]
+  },
+  {
+   "at": "2026-12-22T00:00:00+07:00",
+   "words": "1.207 requests, Rp 49.600",
+   "rows": [
+    {
+     "id": "req_03s3x4zENK5Lfyx8",
+     "at": "2026-12-22T21:39:58+07:00",
+     "key_id": "key_auFbMojDSB93mdbr",
+     "key_name": "batch-import",
+     "tile": 1,
+     "model": "gpt-5-mini",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "ok",
+     "http_status": 200,
+     "error_code": null,
+     "input_tokens": 11402,
+     "cached_tokens": 0,
+     "output_tokens": 3018,
+     "cost_idr_micro": "Rp 57,39",
+     "held_idr_micro": 0,
+     "first_token_ms": 900,
+     "total_ms": 31000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_03s3x4zENK5Lfyx8"
+    },
+    {
+     "id": "req_lPEZqRVc6YNUMlOh",
+     "at": "2026-12-22T21:39:11+07:00",
+     "key_id": "key_auFbMojDSB93mdbr",
+     "key_name": "batch-import",
+     "tile": 1,
+     "model": "gpt-5-mini",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "ok",
+     "http_status": 200,
+     "error_code": null,
+     "input_tokens": 10977,
+     "cached_tokens": 0,
+     "output_tokens": 2854,
+     "cost_idr_micro": "Rp 54,75",
+     "held_idr_micro": 0,
+     "first_token_ms": 800,
+     "total_ms": 29000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_lPEZqRVc6YNUMlOh"
+    },
+    {
+     "id": "req_hIo7S5E7ADfuwaR7",
+     "at": "2026-12-22T21:38:10+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "claude-opus-5-6",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "failed",
+     "http_status": 503,
+     "error_code": "provider_timeout",
+     "input_tokens": 2904,
+     "cached_tokens": 0,
+     "output_tokens": 0,
+     "cost_idr_micro": 0,
+     "held_idr_micro": 0,
+     "first_token_ms": null,
+     "total_ms": 60000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_hIo7S5E7ADfuwaR7"
+    },
+    {
+     "id": "req_rv8J39S3qaTa2eB4",
+     "at": "2026-12-22T21:37:33+07:00",
+     "key_id": "key_OvV5KPIkpsd2su4N",
+     "key_name": "staging",
+     "tile": 2,
+     "model": "claude-haiku-5-5",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "ok",
+     "http_status": 200,
+     "error_code": null,
+     "input_tokens": 1480,
+     "cached_tokens": 0,
+     "output_tokens": 512,
+     "cost_idr_micro": "Rp 65,85",
+     "held_idr_micro": 0,
+     "first_token_ms": 300,
+     "total_ms": 3000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_rv8J39S3qaTa2eB4"
+    }
+   ]
+  }
+ ],
+ "longest_ms": 60000,
+ "empty": {
+  "words": "",
+  "href": "",
+  "link": ""
+ },
+ "paging": {
+  "from": 1,
+  "to": 25,
+  "total": 4402,
+  "newer": null,
+  "older": "/app/requests?cursor=2"
+ },
+ "detail": {
+  "refusal": null,
+  "request": {
+   "id": "req_H1zUJ6rMj0G25m8q",
+   "at": "2026-12-23T16:54:26+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "claude-sonnet-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 2705,
+   "cached_tokens": 0,
+   "output_tokens": 1313,
+   "cost_idr_micro": "Rp 453,30",
+   "held_idr_micro": "Rp 1.240",
+   "first_token_ms": 400,
+   "total_ms": 13000,
+   "estimated": false
+  },
+  "started_at": "2026-12-23T16:54:13+07:00",
+  "held_first_idr_micro": "Rp 1.240",
+  "returned_idr_micro": "Rp 786,70",
+  "lines": [
+   {
+    "kind": "input",
+    "tokens": 2705,
+    "rate_idr_per_mtok": 48900,
+    "cost_idr_micro": "Rp 132,27"
+   },
+   {
+    "kind": "output",
+    "tokens": 1313,
+    "rate_idr_per_mtok": 244500,
+    "cost_idr_micro": "Rp 321,03"
+   }
+  ],
+  "limit_asked": 4500,
+  "limit_sent": 4500,
+  "lowered": null,
+  "per_second": 104,
+  "path": "/v1/chat/completions",
+  "address": "203.0.113.7"
+ },
+ "close": "/app/requests",
+ "causes": [],
+ "chips": [],
+ "page": {
+  "title": "Requests",
+  "section": "requests",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1,
+  "live": "/app/live?view=requests"
+ }
+}
