@@ -40,8 +40,13 @@ impl TestDb {
     /// Another server on the same file and with the same clock, as during a deploy.
     #[must_use]
     pub fn second(&self) -> Self {
-        let store = Store::open(&self.path, options(&self.clock)).expect("the database opens a second time");
-        Self { store, ..self.clone() }
+        self.second_with(Self::masters()).expect("the database opens a second time")
+    }
+
+    /// The same with other master keys. An error when they do not fit.
+    pub fn second_with(&self, masters: Masters) -> Result<Self, StoreError> {
+        let store = Store::open(&self.path, Options { masters, ..options(&self.clock) })?;
+        Ok(Self { store, ..self.clone() })
     }
 
     /// The database file.

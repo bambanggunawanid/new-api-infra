@@ -379,6 +379,18 @@ impl TestDb {
             })
             .await;
         let visit = test_support::ops_visit(operator.clone(), self.store.now());
+        let session = visit.session.as_str().to_owned();
+        self.write(move |tx| {
+            // It lasts longer than a real one, so that a test can let days pass.
+            tx.execute(
+                "INSERT INTO operator_sessions (id, operator_id, cur_hash, created_at, rotated_at, last_seen_at,
+                                                expires_at, auth_at, tailnet_ip)
+                 VALUES (?1, ?2, randomblob(32), ?3, ?3, ?3, ?4, ?3, '100.64.0.9')",
+                (session, row, tx.now(), tx.now().plus(Duration::from_secs(400 * 24 * 60 * 60))),
+            )?;
+            Ok(())
+        })
+        .await;
         Staff { row, operator, visit }
     }
 

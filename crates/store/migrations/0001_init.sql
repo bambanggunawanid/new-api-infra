@@ -211,6 +211,7 @@ CREATE TABLE security_events (
     detail     TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(detail))
 ) STRICT;
 CREATE INDEX security_events_user ON security_events (user_id, at);
+CREATE INDEX security_events_mail ON security_events (at) WHERE detail ->> 'mail' = 1;   -- changes of keys that a mail tells
 
 -- ── API keys ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -251,6 +252,8 @@ CREATE TABLE api_keys (
     CHECK ((state = 'deleted') = (lookup_hash IS NULL))
 ) STRICT;
 CREATE INDEX api_keys_user ON api_keys (user_id) WHERE state <> 'deleted';
+CREATE INDEX api_keys_device ON api_keys (device_id) WHERE device_id IS NOT NULL;   -- also deleted ones: they count against
+CREATE INDEX api_keys_token ON api_keys (token_id) WHERE token_id IS NOT NULL;      -- the allowance of what made them
 CREATE UNIQUE INDEX api_keys_playground ON api_keys (user_id) WHERE kind = 'playground' AND state <> 'deleted';
 
 -- ── Command line, desktop app, scripts ───────────────────────────────────────────────────────────────
@@ -701,7 +704,7 @@ CREATE TABLE operator_sessions (
 ) STRICT;
 
 CREATE TABLE audit_log (
-    id            INTEGER PRIMARY KEY,
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,  -- never reused: a gap shows that lines are missing
     at            INTEGER NOT NULL,
     actor_kind    TEXT NOT NULL CHECK (actor_kind IN ('operator', 'host', 'system')),
     actor_id      INTEGER,
@@ -784,6 +787,7 @@ CREATE TABLE outbox (
     created_at INTEGER NOT NULL,
     sent_at    INTEGER
 ) STRICT;
+CREATE INDEX outbox_user ON outbox (user_id, kind) WHERE user_id IS NOT NULL;
 CREATE INDEX outbox_due ON outbox (channel, next_at) WHERE state IN ('queued', 'sending');
 
 -- ── Running the service ──────────────────────────────────────────────────────────────────────────────

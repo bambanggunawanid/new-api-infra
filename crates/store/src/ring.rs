@@ -67,6 +67,12 @@ pub fn rewrap(tx: &Tx) -> Result<u32, StoreError> {
     Ok(changed)
 }
 
+/// Version and fingerprint of the active master key: what an operator compares with the paper copy.
+pub fn master(c: &Conn) -> (i64, String) {
+    let master = c.shared().masters.active();
+    (master.version, master.fingerprint())
+}
+
 /// A data key as the health page and `keys status` show it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RingKey {

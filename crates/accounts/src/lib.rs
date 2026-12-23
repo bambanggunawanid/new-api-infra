@@ -18,7 +18,7 @@ mod staff;
 mod token;
 mod who;
 
-pub use audit::{Actor, Entry, audit, note, verify_audit};
+pub use audit::{Actor, AuditHead, AuditProblem, Entry, audit, note, verify_audit};
 pub use bearer::{KeyProblem, key_hashes, read_api_key};
 pub use staff::{STAFF_DAILY, staff_room};
 pub use token::{TokenKind, is_api_key, is_old_key, new_token, shown_parts, token_kind};
@@ -29,7 +29,6 @@ pub struct Accounts {
     store: Store,
     #[expect(dead_code, reason = "its functions come next")]
     people: people::People,
-    #[expect(dead_code, reason = "its functions come next")]
     house: house::House,
 }
 

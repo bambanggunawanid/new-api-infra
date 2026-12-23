@@ -11,17 +11,27 @@ publish.workspace = true
 test-support = []
 
 [dependencies]
+argon2.workspace = true
 crc32fast.workspace = true
+data-encoding.workspace = true
+hmac.workspace = true
 http.workspace = true
+ipnet.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha1.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
 blance-common.workspace = true
 blance-money.workspace = true
 blance-vault.workspace = true
 blance-shapes.workspace = true
 blance-store.workspace = true
+blance-tiles.workspace = true
 blance-ui.workspace = true
 
 [dev-dependencies]

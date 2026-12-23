@@ -36,7 +36,8 @@ pub struct KeyEvent {
     pub at: Ms,
     pub key_id: Id<KeyRef>,
     pub key_name: String,
-    /// `made`, `cap raised`, `running again`, `limit removed`
+    /// `made`, `cap raised`, `running again`, `limit removed`; and when the device or token that made the key ends by time:
+    /// `stops within 7 days`, `stopped`
     pub what: String,
     /// The name of the device or token, when it was not the website.
     pub by: Option<String>,

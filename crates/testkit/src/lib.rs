@@ -20,6 +20,7 @@
     reason = "this crate runs only inside tests: when a stand-in cannot do its work, the test must end with the reason"
 )]
 
+mod authenticator;
 mod breach;
 #[cfg(feature = "browser")]
 mod browser;
@@ -35,6 +36,7 @@ mod telegram;
 mod turnstile;
 mod wait;
 
+pub use authenticator::authenticator_code;
 pub use blance_common::TestClock;
 pub use breach::MockBreachList;
 #[cfg(feature = "browser")]

@@ -1,10 +1,18 @@
 //! The operators' log. Each line is written in the same transaction as the change it tells about, and carries a keyed hash
-//! over itself and the line before, so that a changed, removed or swapped line is noticed.
+//! over its number, itself and the line before, so that a changed, removed or swapped line is noticed.
+//!
+//! Lines cut off at the end leave a log that is right by itself. Three things show them: numbers are never used again, so
+//! the next line leaves a gap; the backup keeps the [`AuditHead`] of its day, which must still be there; and credit that an
+//! operator gave or took needs its line.
+
+use std::fmt;
+use std::str::FromStr;
 
 use blance_common::UserId;
 use blance_money::Micros;
 use blance_store::names::ActorKind;
 use blance_store::{Conn, StoreError, Tx};
+use data_encoding::HEXLOWER;
 use rusqlite::{OptionalExtension as _, Row};
 use serde_json::{Value, json};
 
@@ -38,6 +46,7 @@ pub struct Entry<'a> {
 }
 
 impl<'a> Entry<'a> {
+    /// A line without details. Set the other fields afterwards.
     pub const fn new(actor: Actor<'a>, action: &'a str, target: (&'a str, &'a str)) -> Self {
         Self { actor, action, target, before: None, after: None, amount: None, note: None }
     }
@@ -76,6 +85,7 @@ pub fn audit(tx: &Tx, entry: &Entry<'_>) -> Result<(), StoreError> {
         None => None,
     };
     let line = Line {
+        id: next_id(tx)?,
         at: tx.now().get(),
         kind: kind.as_str().to_owned(),
         actor: id,
@@ -95,11 +105,12 @@ pub fn audit(tx: &Tx, entry: &Entry<'_>) -> Result<(), StoreError> {
     let previous: Vec<u8> = tx.prepare_cached(newest)?.query_row((), |r| r.get(0)).optional()?.unwrap_or_default();
     let mac = tx.vault().chain(&previous, &line.bytes())?;
     tx.prepare_cached(
-        "INSERT INTO audit_log (at, actor_kind, actor_id, actor_name, tailnet_ip, tailnet_login, action, target_kind,
+        "INSERT INTO audit_log (id, at, actor_kind, actor_id, actor_name, tailnet_ip, tailnet_login, action, target_kind,
                                 target_id, before_json, after_json, amount, note_id, note_mac, prev_mac, mac)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
     )?
     .execute(rusqlite::params![
+        line.id,
         line.at,
         line.kind,
         line.actor,
@@ -120,30 +131,99 @@ pub fn audit(tx: &Tx, entry: &Entry<'_>) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// Checks the whole log. Returns the first row that is not what was written, and the hash of the last good line: the backup
-/// keeps that one apart, because a log that was cut off at the end is a good log by itself.
-pub fn verify_audit(c: &Conn) -> Result<(Option<i64>, Vec<u8>), StoreError> {
+/// The newest number ever given, also when its line is gone. The table counts it apart (AUTOINCREMENT).
+fn newest_id(c: &Conn) -> Result<i64, StoreError> {
+    let sql = "SELECT seq FROM sqlite_sequence WHERE name = 'audit_log'";
+    Ok(c.prepare_cached(sql)?.query_row((), |r| r.get(0)).optional()?.unwrap_or(0))
+}
+
+fn next_id(c: &Conn) -> Result<i64, StoreError> {
+    Ok(newest_id(c)? + 1)
+}
+
+/// The newest line of the log at one moment. The daily backup keeps it apart from the database, as the text `12:9f3c…`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AuditHead {
+    id: i64,
+    mac: Vec<u8>,
+}
+
+impl fmt::Display for AuditHead {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}:{}", self.id, HEXLOWER.encode(&self.mac))
+    }
+}
+
+impl FromStr for AuditHead {
+    type Err = StoreError;
+
+    fn from_str(text: &str) -> Result<Self, StoreError> {
+        let parts = text
+            .trim()
+            .split_once(':')
+            .and_then(|(id, mac)| Some(Self { id: id.parse().ok()?, mac: HEXLOWER.decode(mac.as_bytes()).ok()? }));
+        parts.filter(|head| head.mac.len() == 32).ok_or(StoreError::Refused("this is not the newest line of a log"))
+    }
+}
+
+/// What is wrong with the log.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum AuditProblem {
+    /// This line is not what was written, or something is missing before it.
+    #[error("Line {0} is not what was written, or a line before it is missing.")]
+    Wrong(i64),
+    /// Lines at the end are missing.
+    #[error("Lines at the end of the log are missing.")]
+    Cut,
+    /// An operator gave or took credit (row of the ledger), and no line says so.
+    #[error("There is no line for the credit in row {0} of the ledger.")]
+    Unlogged(i64),
+}
+
+/// Checks the whole log. `kept` is the head that an earlier backup kept: it must still be in the log. Returns the first
+/// problem, and the newest line that is right.
+pub fn verify_audit(
+    c: &Conn,
+    kept: Option<&AuditHead>,
+) -> Result<(Option<AuditProblem>, Option<AuditHead>), StoreError> {
     let vault = c.vault();
     let mut statement = c.prepare(
-        "SELECT at, actor_kind, actor_id, actor_name, tailnet_ip, tailnet_login, action, target_kind, target_id,
-                before_json, after_json, amount, note_id, note_mac, prev_mac, mac, id
+        "SELECT id, at, actor_kind, actor_id, actor_name, tailnet_ip, tailnet_login, action, target_kind, target_id,
+                before_json, after_json, amount, note_id, note_mac, prev_mac, mac
          FROM audit_log ORDER BY id",
     )?;
     let mut rows = statement.query(())?;
-    let mut previous = Vec::new();
+    let (mut head, mut is_kept): (Option<AuditHead>, bool) = (None, kept.is_none());
     while let Some(row) = rows.next()? {
-        let (stored_previous, mac): (Vec<u8>, Vec<u8>) = (row.get(14)?, row.get(15)?);
-        let is_right = stored_previous == previous && vault.is_chained(&previous, &Line::read(row)?.bytes(), &mac);
+        let line = Line::read(row)?;
+        let (stored_previous, mac): (Vec<u8>, Vec<u8>) = (row.get(15)?, row.get(16)?);
+        let (last, previous) = head.as_ref().map_or((0, &[][..]), |head| (head.id, head.mac.as_slice()));
+        let is_right =
+            line.id == last + 1 && stored_previous == previous && vault.is_chained(previous, &line.bytes(), &mac);
         if !is_right {
-            return Ok((Some(row.get(16)?), previous));
+            return Ok((Some(AuditProblem::Wrong(line.id)), head));
         }
-        previous = mac;
+        let new = AuditHead { id: line.id, mac };
+        is_kept |= kept == Some(&new);
+        head = Some(new);
     }
-    Ok((None, previous))
+    if !is_kept || newest_id(c)? != head.as_ref().map_or(0, |head| head.id) {
+        return Ok((Some(AuditProblem::Cut), head));
+    }
+    Ok((unlogged(c)?.map(AuditProblem::Unlogged), head))
+}
+
+/// The first row of the ledger that an operator made and that no line tells about. Both name the same note.
+fn unlogged(c: &Conn) -> Result<Option<i64>, StoreError> {
+    let sql = "SELECT l.id FROM ledger l JOIN operators o ON l.actor = 'operator:' || o.name
+               WHERE l.kind IN ('add', 'take') AND l.note_id NOT IN
+                     (SELECT note_id FROM audit_log WHERE note_id IS NOT NULL) ORDER BY l.id LIMIT 1";
+    Ok(c.prepare(sql)?.query_row((), |r| r.get(0)).optional()?)
 }
 
 /// Everything a line says, in the order of the table.
 struct Line {
+    id: i64,
     at: i64,
     kind: String,
     actor: Option<i64>,
@@ -163,26 +243,28 @@ struct Line {
 impl Line {
     fn read(row: &Row<'_>) -> rusqlite::Result<Self> {
         Ok(Self {
-            at: row.get(0)?,
-            kind: row.get(1)?,
-            actor: row.get(2)?,
-            name: row.get(3)?,
-            ip: row.get(4)?,
-            login: row.get(5)?,
-            action: row.get(6)?,
-            target_kind: row.get(7)?,
-            target: row.get(8)?,
-            before: row.get(9)?,
-            after: row.get(10)?,
-            amount: row.get(11)?,
-            note: row.get(12)?,
-            note_mac: row.get(13)?,
+            id: row.get(0)?,
+            at: row.get(1)?,
+            kind: row.get(2)?,
+            actor: row.get(3)?,
+            name: row.get(4)?,
+            ip: row.get(5)?,
+            login: row.get(6)?,
+            action: row.get(7)?,
+            target_kind: row.get(8)?,
+            target: row.get(9)?,
+            before: row.get(10)?,
+            after: row.get(11)?,
+            amount: row.get(12)?,
+            note: row.get(13)?,
+            note_mac: row.get(14)?,
         })
     }
 
     /// What the hash covers. JSON, because its quotes and commas keep neighbouring fields apart.
     fn bytes(&self) -> Vec<u8> {
         json!([
+            self.id,
             self.at,
             self.kind,
             self.actor,

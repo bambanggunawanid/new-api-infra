@@ -1,0 +1,354 @@
+use blance_common::{Country, Id, UserId, Usr, Zone};
+use blance_store::journal::ClosedKind;
+use blance_store::names::{AccountKind, AccountState};
+use blance_store::outbox::{self, To};
+use blance_store::signals::{self, Stop};
+use blance_store::{StoreError, Tx, ledger, places};
+use blance_vault::{Domain, Purpose};
+use serde_json::{Map, Value, json};
+
+use super::Subject;
+use super::access::{PasswordLink, password_link};
+use crate::Accounts;
+use crate::house::operators::{By, Told, needed_note};
+use crate::house::programs::withdraw;
+use crate::house::{Field, OpsError};
+
+/// The owner's own accounts, at most: they are served before a provider has allowed resale.
+const MOST_INTERNAL: u32 = 5;
+
+/// A customer that an operator makes by hand, for example while no mail can be sent.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewAccount {
+    pub username: String,
+    pub display_name: String,
+    /// Not confirmed yet: the customer does that after the first sign-in. `None`: they add it then.
+    pub email: Option<String>,
+    pub country: Country,
+    pub kind: AccountKind,
+    /// The answer to "is it owned by people or companies of a restricted country".
+    pub restricted_owner: bool,
+}
+
+/// What an operator can edit (PAR-136). `None` stays as it is.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Change {
+    pub username: Option<String>,
+    pub display_name: Option<String>,
+    /// Only support can change it, never the customer (35-security.md 2).
+    pub country: Option<Country>,
+    pub kind: Option<AccountKind>,
+    pub restricted_owner: Option<bool>,
+    pub time_zone: Option<String>,
+    /// For the operators only.
+    pub remark: Option<String>,
+}
+
+/// The account's own limits. `None`: the general setting.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Limits {
+    pub per_minute: Option<u32>,
+    pub running: Option<u32>,
+    /// The provider counts every request first, because an estimate was once too low (10-money.md 3.3).
+    pub strict_bound: bool,
+}
+
+fn username(text: &str) -> Result<String, Field> {
+    let name = text.trim().to_lowercase();
+    let is_plain = name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'-' | b'_'));
+    if (3..=20).contains(&name.len()) && is_plain && !name.starts_with(['-', '_']) {
+        Ok(name)
+    } else {
+        Err(Field::new("username", "Use 3 to 20 letters, digits, - or _."))
+    }
+}
+
+fn display_name(text: &str) -> Result<String, Field> {
+    let name = text.trim();
+    if name.chars().count() > 60 || name.chars().any(char::is_control) {
+        return Err(Field::new("display_name", "Use at most 60 characters."));
+    }
+    Ok(name.to_owned())
+}
+
+fn email(text: &str) -> Result<String, Field> {
+    let text = text.trim().to_lowercase();
+    let is_whole = text.split_once('@').is_some_and(|(name, host)| {
+        !name.is_empty() && host.contains('.') && !host.contains('@') && !host.starts_with('.') && !host.ends_with('.')
+    });
+    if is_whole && text.len() <= 254 && !text.contains(|c: char| c.is_whitespace() || c.is_control()) {
+        Ok(text)
+    } else {
+        Err(Field::new("email", "Enter a full e-mail address, such as name@example.com."))
+    }
+}
+
+/// Says which field a UNIQUE rule of the table has refused.
+fn taken(error: StoreError) -> OpsError {
+    if error.is_duplicate("users.username") {
+        OpsError::wrong("username", "That username is taken.")
+    } else if error.is_duplicate("users.email_key") {
+        OpsError::wrong("email", "Another account has this address.")
+    } else {
+        OpsError::Store(error)
+    }
+}
+
+impl Accounts {
+    /// Makes a customer by hand. The link sets the first password; show it once, nobody can read it again.
+    pub async fn create_customer(
+        &self,
+        by: By,
+        new: NewAccount,
+        note: String,
+    ) -> Result<(Id<Usr>, PasswordLink), OpsError> {
+        let site = self.house.config.site.clone();
+        self.act(by, move |tx, acting| {
+            let mut wrong = Vec::new();
+            let mut say = |field: Field| wrong.push(field);
+            let name = username(&new.username).map_err(&mut say).unwrap_or_default();
+            let shown = display_name(&new.display_name).map_err(&mut say).unwrap_or_default();
+            let address = new.email.as_deref().map(str::trim).filter(|text| !text.is_empty());
+            let address = address.map(email).transpose().map_err(&mut say).unwrap_or_default();
+            if !wrong.is_empty() {
+                return Err(OpsError::Wrong(wrong));
+            }
+            let sql = "SELECT coalesce(max(id), 0) + 1 FROM users";
+            let user: UserId = tx.prepare_cached(sql)?.query_row((), |r| r.get(0))?;
+            let id = Id::<Usr>::random();
+            let sealed = address
+                .as_ref()
+                .map(|text| tx.seal(Purpose::Customer, &places::user_email(user), text.as_bytes()))
+                .transpose()?;
+            let key = address.as_ref().map(|text| tx.vault().mac(Domain::Email, text.as_bytes()));
+            tx.prepare_cached(
+                "INSERT INTO users (id, public_id, username, display_name, email_enc, email_key, country, account_kind,
+                                    restricted_owner, created_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            )?
+            .execute(rusqlite::params![
+                user,
+                id,
+                name,
+                shown,
+                sealed,
+                key,
+                new.country,
+                new.kind,
+                new.restricted_owner,
+                tx.now()
+            ])
+            .map_err(|error| taken(error.into()))?;
+            ledger::open_wallet(tx, user)?;
+            let link = password_link(tx, &site, user)?;
+            let note = needed_note(tx, Some(user), &note)?;
+            let told = Told::new(json!({"username": name, "country": new.country})).noted(note);
+            acting.log(tx, "customer.created", ("customer", &id.to_string()), told)?;
+            Ok((id, link))
+        })
+        .await
+    }
+
+    /// Changes facts about a customer, with a note (PAR-136).
+    pub async fn change_customer(&self, by: By, id: Id<Usr>, change: Change, note: String) -> Result<(), OpsError> {
+        self.act(by, move |tx, acting| {
+            let subject = Subject::find(tx, id)?.alive()?;
+            let (before, after) = apply(tx, subject.user, &change)?;
+            let note = needed_note(tx, Some(subject.user), &note)?;
+            subject.log(tx, acting, "customer.changed", Told::change(before, after).noted(note))
+        })
+        .await
+    }
+
+    /// Writes down that an operator has opened a customer's page (accounts.md 7.3).
+    pub async fn customer_was_viewed(&self, by: By, id: Id<Usr>) -> Result<(), OpsError> {
+        self.act(by, move |tx, acting| {
+            let subject = Subject::find(tx, id)?;
+            subject.log(tx, acting, "customer.viewed", Told::default())
+        })
+        .await
+    }
+
+    /// Puts an account on hold (PAR-137): signed out everywhere, no key works, running requests stop. The balance stays.
+    /// The customer reads `reason` in a mail. Needs a fresh code.
+    pub async fn freeze_customer(&self, by: By, id: Id<Usr>, reason: String, note: String) -> Result<(), OpsError> {
+        self.act(by, move |tx, acting| {
+            let subject = Subject::find(tx, id)?;
+            if subject.state != AccountState::Active {
+                return Err(OpsError::refused("Only an active account can be put on hold."));
+            }
+            let reason = sentence(&reason, "reason")?;
+            let note = needed_note(tx, Some(subject.user), &note)?;
+            acting.stepped()?;
+            set_state(tx, subject.user, AccountState::Frozen, Some(&reason))?;
+            tx.prepare_cached(
+                "UPDATE sessions SET ended_at = ?2, end_reason = 'frozen' WHERE user_id = ?1 AND ended_at IS NULL",
+            )?
+            .execute((subject.user, tx.now()))?;
+            // A program that was allowed a moment ago must not come in when the hold is over.
+            withdraw(tx, subject.user)?;
+            // Also ends its live streams on every server.
+            signals::send(tx, &Stop::User(id))?;
+            tx.closed(ClosedKind::AccountFrozen, id.to_string());
+            let notice = blance_shapes::Notice::AccountFrozen { reason };
+            outbox::push(tx, To::Customer(subject.user), &notice, &format!("frozen:{id}:{}", tx.now().get()))?;
+            let told = Told::change(json!({"state": "active"}), json!({"state": "frozen"})).noted(note);
+            subject.log(tx, acting, "customer.frozen", told)
+        })
+        .await
+    }
+
+    /// Ends a hold. The keys work again as they were. Needs a fresh code.
+    pub async fn unfreeze_customer(&self, by: By, id: Id<Usr>, note: String) -> Result<(), OpsError> {
+        self.act(by, move |tx, acting| {
+            let subject = Subject::find(tx, id)?;
+            if subject.state != AccountState::Frozen {
+                return Err(OpsError::refused("This account is not on hold."));
+            }
+            let note = needed_note(tx, Some(subject.user), &note)?;
+            acting.stepped()?;
+            set_state(tx, subject.user, AccountState::Active, None)?;
+            let told = Told::change(json!({"state": "frozen"}), json!({"state": "active"})).noted(note);
+            subject.log(tx, acting, "customer.unfrozen", told)
+        })
+        .await
+    }
+
+    /// Gives an account limits of its own, or the general ones back.
+    pub async fn limit_customer(&self, by: By, id: Id<Usr>, limits: Limits, note: String) -> Result<(), OpsError> {
+        self.act(by, move |tx, acting| {
+            let subject = Subject::find(tx, id)?.alive()?;
+            for (name, value) in [("per_minute", limits.per_minute), ("running", limits.running)] {
+                if value.is_some_and(|value| !(1..=100_000).contains(&value)) {
+                    return Err(OpsError::wrong(name, "Write a whole number from 1 to 100.000, or nothing."));
+                }
+            }
+            let sql = "SELECT u.max_per_minute, u.max_running, w.strict_bound FROM users u
+                       JOIN wallets w ON w.user_id = u.id WHERE u.id = ?1";
+            let old = tx.prepare_cached(sql)?.query_row([subject.user], |r| {
+                Ok(Limits { per_minute: r.get(0)?, running: r.get(1)?, strict_bound: r.get(2)? })
+            })?;
+            tx.prepare_cached("UPDATE users SET max_per_minute = ?2, max_running = ?3 WHERE id = ?1")?.execute((
+                subject.user,
+                limits.per_minute,
+                limits.running,
+            ))?;
+            ledger::set_strict(tx, subject.user, limits.strict_bound)?;
+            let note = needed_note(tx, Some(subject.user), &note)?;
+            let show = |l: Limits| json!({"per_minute": l.per_minute, "running": l.running, "strict": l.strict_bound});
+            subject.log(tx, acting, "customer.limited", Told::change(show(old), show(limits)).noted(note))
+        })
+        .await
+    }
+
+    /// Marks one of the owner's own accounts: it is served before a provider has allowed resale (35-security.md 2). Owners
+    /// only, with a fresh code; at most five.
+    pub async fn set_internal(&self, by: By, id: Id<Usr>, internal: bool, note: String) -> Result<(), OpsError> {
+        self.act(by, move |tx, acting| {
+            acting.owner()?;
+            let subject = Subject::find(tx, id)?.alive()?;
+            let sql = "SELECT count(*) FROM users WHERE internal = 1 AND state <> 'erased' AND id <> ?1";
+            let others: u32 = tx.prepare_cached(sql)?.query_row([subject.user], |r| r.get(0))?;
+            if internal && others >= MOST_INTERNAL {
+                return Err(OpsError::refused("There are 5 internal accounts already, the largest number."));
+            }
+            let note = needed_note(tx, Some(subject.user), &note)?;
+            acting.stepped()?;
+            let sql = "SELECT internal FROM users WHERE id = ?1";
+            let old: bool = tx.prepare_cached(sql)?.query_row([subject.user], |r| r.get(0))?;
+            tx.prepare_cached("UPDATE users SET internal = ?2 WHERE id = ?1")?.execute((subject.user, internal))?;
+            let told = Told::change(json!({"internal": old}), json!({"internal": internal})).noted(note);
+            subject.log(tx, acting, "customer.internal", told)
+        })
+        .await
+    }
+}
+
+fn set_state(tx: &Tx, user: UserId, state: AccountState, reason: Option<&str>) -> Result<(), StoreError> {
+    tx.prepare_cached("UPDATE users SET state = ?2, state_reason = ?3, state_at = ?4 WHERE id = ?1")?.execute((
+        user,
+        state,
+        reason,
+        tx.now(),
+    ))?;
+    Ok(())
+}
+
+/// A sentence that the customer will read.
+pub(super) fn sentence(text: &str, field: &'static str) -> Result<String, OpsError> {
+    let text = text.trim();
+    if text.chars().count() < 3 || text.chars().count() > 500 || text.chars().any(|c| c.is_control() && c != '\n') {
+        return Err(OpsError::wrong(field, "Write 3 to 500 characters. The customer reads this."));
+    }
+    Ok(text.to_owned())
+}
+
+/// Writes what is there and returns it before and after. A name of a person is only said to have changed.
+fn apply(tx: &Tx, user: UserId, change: &Change) -> Result<(Value, Value), OpsError> {
+    let mut wrong = Vec::new();
+    let mut say = |field: Field| wrong.push(field);
+    let name = change.username.as_deref().map(username).transpose().map_err(&mut say).unwrap_or_default();
+    let shown = change.display_name.as_deref().map(display_name).transpose().map_err(&mut say).unwrap_or_default();
+    let zone = change.time_zone.as_deref().map(|text| {
+        Zone::parse(text)
+            .map(|zone| zone.name().to_owned())
+            .map_err(|_| Field::new("time_zone", "Choose a time zone from the list."))
+    });
+    let zone = zone.transpose().map_err(&mut say).unwrap_or_default();
+    if change.remark.as_ref().is_some_and(|text| text.chars().count() > 2_000) {
+        say(Field::new("remark", "Use at most 2.000 characters."));
+    }
+    if !wrong.is_empty() {
+        return Err(OpsError::Wrong(wrong));
+    }
+    let facts = |tx: &Tx| -> Result<Map<String, Value>, OpsError> {
+        let sql = "SELECT username, country, account_kind, restricted_owner, time_zone FROM users WHERE id = ?1";
+        let row = tx.prepare_cached(sql)?.query_row([user], |r| {
+            Ok(json!({
+                "username": r.get::<_, String>(0)?,
+                "country": r.get::<_, Option<String>>(1)?,
+                "account_kind": r.get::<_, Option<String>>(2)?,
+                "restricted_owner": r.get::<_, Option<bool>>(3)?,
+                "time_zone": r.get::<_, String>(4)?,
+            }))
+        })?;
+        Ok(row.as_object().cloned().unwrap_or_default())
+    };
+    let mut before = facts(tx)?;
+    tx.prepare_cached(
+        "UPDATE users SET username = coalesce(?2, username), display_name = coalesce(?3, display_name),
+                country = coalesce(?4, country), account_kind = coalesce(?5, account_kind),
+                restricted_owner = coalesce(?6, restricted_owner), time_zone = coalesce(?7, time_zone),
+                remark = coalesce(?8, remark) WHERE id = ?1",
+    )?
+    .execute((user, name, shown, change.country, change.kind, change.restricted_owner, zone, &change.remark))
+    .map_err(|error| taken(error.into()))?;
+    let mut after = facts(tx)?;
+    before.retain(|key, value| after.get(key) != Some(value));
+    after.retain(|key, _| before.contains_key(key));
+    for (field, is_new) in [("display_name", change.display_name.is_some()), ("remark", change.remark.is_some())] {
+        if is_new {
+            after.insert(field.to_owned(), json!("changed"));
+        }
+    }
+    Ok((before.into(), after.into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_and_addresses_of_a_customer_made_by_hand_follow_the_rules_of_the_sign_up() {
+        assert_eq!(username(" Budi-1 ").unwrap(), "budi-1");
+        for wrong in ["ab", "-budi", "budi santoso", "büdi", &"x".repeat(21)] {
+            assert!(username(wrong).is_err(), "{wrong}");
+        }
+        assert_eq!(email(" Budi@Example.com").unwrap(), "budi@example.com");
+        for wrong in ["budi", "budi@", "@example.com", "budi@example", "a@b@c.de", "bu di@example.com", "a@.de"] {
+            assert!(email(wrong).is_err(), "{wrong}");
+        }
+        assert!(display_name(&"x".repeat(61)).is_err());
+        assert!(sentence(" ok ", "reason").is_err() && sentence("Because.", "reason").is_ok());
+    }
+}
