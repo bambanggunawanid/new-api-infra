@@ -132,8 +132,9 @@ async fn a_refusal_in_the_browser_is_a_refusal_here() {
 }
 
 #[tokio::test]
-async fn a_code_is_exchanged_once_whatever_happens() {
-    for (broken, name) in [(true, "cut"), (false, "refused")] {
+async fn a_code_goes_out_again_only_when_the_answer_was_lost() {
+    // The second one ends what the first may have made. After a clear no there is nothing to end.
+    for (broken, name, times) in [(true, "cut", 3), (false, "refused", 1)] {
         let (stand, http, site, _) = ready().await;
         stand.on(EXCHANGE, move |_| {
             if broken {
@@ -146,8 +147,21 @@ async fn a_code_is_exchanged_once_whatever_happens() {
         let address = pending.address.clone();
         let (end, _) = tokio::join!(pending.finish(), come_back(&address, "code=c"));
         assert!(matches!(end, Err(SignInError::Spoiled)), "{name}");
-        assert_eq!(stand.seen(EXCHANGE).len(), 1, "a second try would end the device");
+        assert_eq!(stand.seen(EXCHANGE).len(), times, "{name}");
     }
+}
+
+#[tokio::test]
+async fn a_code_that_never_arrived_signs_in_the_second_time() {
+    let (stand, http, site, _) = ready().await;
+    let mut answer = facts::token_answer(1);
+    answer.api_base = stand.api().to_string();
+    stand.once(EXCHANGE, |_| common::error(&ApiError::new(Code::Busy)));
+    stand.once(EXCHANGE, move |_| json(200, &answer));
+    let pending = browser::begin(&http, &site, &Wish::everything("x")).await.unwrap();
+    let address = pending.address.clone();
+    let (end, _) = tokio::join!(pending.finish(), come_back(&address, "code=c"));
+    assert!(end.is_ok(), "{end:?}");
 }
 
 #[tokio::test]

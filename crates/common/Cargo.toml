@@ -14,6 +14,7 @@ sql = ["dep:rusqlite"]
 serde.workspace = true
 thiserror.workspace = true
 jiff.workspace = true
+ipnet.workspace = true
 getrandom.workspace = true
 zeroize.workspace = true
 http.workspace = true

@@ -5,18 +5,18 @@ use std::time::Duration;
 use blance_common::{Id, Tgl};
 use blance_money::Micros;
 use blance_shapes::{
-    Balance, BotFacts, CapPeriod, Code, Floor, Key, KeyState, LinkOffer, Page, TelegramUser, UsageReport,
+    Balance, BotFacts, CapPeriod, Code, Floor, Key, KeyState, LinkOffer, Page, Scope, TelegramUser, UsageReport,
 };
 use blance_testkit::Buyer;
 use reqwest::Method;
 use serde_json::json;
 
-use crate::world::{RP, World, typed};
+use crate::world::{BOT, RP, Reply, World, typed};
 
 const USERS: &str = "/internal/telegram/users";
 
 /// An offer of the website: its id and the code in the link.
-async fn offer(world: &World, buyer: &Buyer) -> (Id<Tgl>, String) {
+pub async fn offer(world: &World, buyer: &Buyer) -> (Id<Tgl>, String) {
     world.accounts.remember_bot("sample_bot".to_owned()).await.unwrap();
     let offer = world.accounts.offer_telegram(&world.visit(buyer), RP(25_000), CapPeriod::Month).await.unwrap();
     let code = offer.address.0.split_once("start=").unwrap().1.to_owned();
@@ -68,8 +68,9 @@ async fn e39_nothing_works_before_both_sides_have_agreed() {
     let claim = json!({"code": code, "telegram_user_id": 77, "name": "Budi", "language": "id"});
     let user: TelegramUser = typed(&world.bot(Method::POST, "/internal/telegram/links", Some(&claim)).await);
     assert!(!user.linked && user.key_id.is_none() && user.link_id == id);
-    // The code is used up, and nobody has pressed Allow yet.
-    world.bot(Method::POST, "/internal/telegram/links", Some(&claim)).await.is(Code::NotFound);
+    // For everybody else the code is used up, and nobody has pressed Allow yet.
+    let other = json!({"code": code, "telegram_user_id": 78, "name": "Dewi", "language": "id"});
+    world.bot(Method::POST, "/internal/telegram/links", Some(&other)).await.is(Code::NotFound);
     let user: TelegramUser = typed(&world.bot(Method::GET, &format!("{USERS}/77"), None).await);
     assert!(!user.linked);
     for path in ["balance", "floor", "usage", "keys"] {
@@ -164,4 +165,53 @@ async fn an_account_on_hold_can_still_be_told_so() {
     world.bot(Method::GET, &format!("{USERS}/77/balance"), None).await.is(Code::AccountOnHold);
     let user: TelegramUser = typed(&world.bot(Method::GET, &format!("{USERS}/77"), None).await);
     assert!(user.linked && !user.active);
+}
+
+#[tokio::test]
+async fn the_door_opens_only_for_the_whole_token_of_the_bot() {
+    let world = World::new().await;
+    let budi = world.buyer("budi").await;
+    let token = world.token(&budi, &Scope::ALL, 0).await;
+    for shown in ["x", &token, &BOT[..BOT.len() - 1], &format!("{BOT}x"), &format!("{BOT} {BOT}")] {
+        Reply::of(world.knock(Method::GET, "/internal/ready").bearer_auth(shown)).await.is(Code::TokenInvalid);
+    }
+}
+
+#[tokio::test]
+async fn one_person_has_one_counter_however_the_number_is_written() {
+    let world = World::new().await;
+    let budi = world.buyer("budi").await;
+    linked(&world, &budi, 4242).await;
+    let ask = async |person: &str| world.bot(Method::GET, &format!("{USERS}/{person}"), None).await;
+    assert_eq!(ask("4242").await.status, 200);
+    let mut let_in = 1;
+    for n in 0..150 {
+        let odd = format!("{}{}4242", if n % 2 == 0 { "" } else { "%2B" }, "0".repeat(n % 15 + (n + 1) % 2));
+        let reply = ask(&odd).await;
+        if reply.status != 429 {
+            reply.is(Code::NotFound);
+            let_in += 1;
+        }
+    }
+    assert_eq!(let_in, 120);
+}
+
+#[tokio::test]
+async fn accounts_17_somebody_who_presses_connect_twice_hears_the_same_and_it_is_no_wrong_code() {
+    let world = World::new().await;
+    let budi = world.buyer("budi").await;
+    let (id, code) = offer(&world, &budi).await;
+    let press = async |path: &str, person: i64| {
+        let body = json!({"code": code, "telegram_user_id": person, "name": "Budi", "language": "id"});
+        world.bot(Method::POST, &format!("/internal/telegram/links{path}"), Some(&body)).await
+    };
+    let first: TelegramUser = typed(&press("", 77).await);
+    for _ in 0..6 {
+        assert_eq!(press("/check", 77).await.status, 200);
+        assert_eq!(typed::<TelegramUser>(&press("", 77).await), first);
+    }
+    press("/check", 78).await.is(Code::NotFound);
+    press("", 78).await.is(Code::NotFound);
+    world.accounts.allow_telegram(&world.visit(&budi), id).await.unwrap();
+    press("", 77).await.is(Code::NotFound);
 }

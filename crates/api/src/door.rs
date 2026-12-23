@@ -196,6 +196,10 @@ async fn person(parts: &mut Parts) -> String {
     let path = RawPathParams::from_request_parts(parts, &()).await.ok();
     let in_path = path.and_then(|path| path.iter().find(|(name, _)| *name == "person").map(|(_, id)| id.to_owned()));
     let mut who = in_path.or(named).unwrap_or_default();
+    // `04242` and `+4242` are refused later. Until then they must not have counters of their own.
+    if let Ok(number) = who.parse::<i64>() {
+        return number.to_string();
+    }
     who.truncate(who.floor_char_boundary(20));
     who
 }

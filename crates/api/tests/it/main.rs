@@ -9,5 +9,7 @@ mod doors;
 mod keys;
 mod limits;
 mod live;
+mod lost;
 mod oauth;
+mod strange;
 mod world;

@@ -25,6 +25,7 @@ use reqwest::header::HeaderMap;
 use reqwest::{Method, RequestBuilder};
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpListener;
 
 pub const RP: fn(i64) -> Micros = Micros::rupiah;
@@ -287,4 +288,13 @@ impl Pause for MovesTheClock {
 pub fn typed<T: serde::de::DeserializeOwned>(reply: &Reply) -> T {
     assert!((200..300).contains(&reply.status), "{reply:?}");
     serde_json::from_str(&reply.text).unwrap()
+}
+
+/// A call with an address that no library would send. Gives status line, head and body.
+pub async fn raw(addr: std::net::SocketAddr, text: &str) -> String {
+    let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+    stream.write_all(text.as_bytes()).await.unwrap();
+    let mut all = Vec::new();
+    let _ = tokio::time::timeout(Duration::from_secs(20), stream.read_to_end(&mut all)).await;
+    String::from_utf8_lossy(&all).into_owned()
 }

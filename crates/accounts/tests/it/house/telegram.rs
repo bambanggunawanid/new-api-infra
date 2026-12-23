@@ -48,14 +48,17 @@ async fn nothing_works_before_both_sides_have_agreed() {
     let shop = shop().await;
     let (budi, visit) = shop.buyer("budi").await;
     let (id, code) = offer(&shop, &visit).await;
-    let seen = shop.accounts.check_telegram(&code).await.unwrap();
+    let seen = shop.accounts.check_telegram(&code, 77).await.unwrap();
     assert_eq!((seen.email_masked.as_str(), seen.cap_idr_micro), ("b***i@example.com", Micros::rupiah(25_000)));
-    assert!(shop.accounts.check_telegram(&code).await.is_ok(), "looking does not use it up");
+    assert!(shop.accounts.check_telegram(&code, 77).await.is_ok(), "looking does not use it up");
     assert!(matches!(shop.accounts.telegram_guest(77).await, Err(KeyError::NotFound)));
     assert!(matches!(shop.accounts.allow_telegram(&visit, id).await, Err(KeyError::NotFound)), "nobody has claimed it");
 
     shop.accounts.claim_telegram(claim(&code, 77)).await.unwrap();
     assert!(matches!(shop.accounts.claim_telegram(claim(&code, 78)).await, Err(LinkError::Unknown)), "once");
+    shop.accounts.claim_telegram(claim(&code, 77)).await.unwrap();
+    assert!(shop.accounts.check_telegram(&code, 77).await.is_ok(), "77 may ask again, and nothing changes");
+    assert!(matches!(shop.accounts.check_telegram(&code, 78).await, Err(LinkError::Unknown)));
     let user = shop.accounts.telegram_user(77).await.unwrap().unwrap();
     assert!(!user.linked && user.key_id.is_none());
     assert!(matches!(shop.accounts.telegram_guest(77).await, Err(KeyError::NotFound)));
@@ -88,7 +91,7 @@ async fn an_offer_waits_ten_minutes_and_a_new_one_replaces_it() {
     let (budi, visit) = shop.buyer("budi").await;
     let (_, old) = offer(&shop, &visit).await;
     let (id, code) = offer(&shop, &visit).await;
-    assert!(matches!(shop.accounts.check_telegram(&old).await, Err(LinkError::Unknown)));
+    assert!(matches!(shop.accounts.check_telegram(&old, 77).await, Err(LinkError::Unknown)));
     shop.db.later(minutes(9));
     shop.accounts.claim_telegram(claim(&code, 77)).await.unwrap();
     shop.db.later(minutes(10));
@@ -158,6 +161,7 @@ async fn the_bot_can_pause_any_key_and_take_back_only_its_own_pause() {
     let undo = || shop.accounts.undo_pause(&guest, key.id);
     assert_eq!(shop.accounts.pause_from_telegram(&guest, key.id).await.unwrap().state, KeyState::Paused);
     assert_eq!(undo().await.unwrap().state, KeyState::Unused);
+    assert_eq!(undo().await.unwrap().state, KeyState::Unused, "a second press finds it done");
     shop.accounts.pause_from_telegram(&guest, key.id).await.unwrap();
     shop.db.later(minutes(10));
     assert!(matches!(undo().await, Err(KeyError::ConfirmInBrowser(_))), "too late");

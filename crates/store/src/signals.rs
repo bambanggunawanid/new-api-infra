@@ -121,16 +121,32 @@ impl Signals {
             if let Some(signal) = self.waiting.pop_front() {
                 return Ok(signal);
             }
-            // Marked as seen before looking, so that a signal that comes while we look wakes us again.
-            self.news.borrow_and_update();
-            let last = self.last;
-            let (last, found) = self.store.read(move |c| after(c, last)).await?;
-            self.last = last;
-            self.waiting.extend(found);
+            self.look().await?;
             if self.waiting.is_empty() && self.news.changed().await.is_err() {
                 return Err(StoreError::Closed);
             }
         }
+    }
+
+    /// The next signal of those that were sent before now, without waiting for one. Costs nothing when there is none.
+    ///
+    /// A commit announces its signals before its events. So whoever holds an event and asks here finds every signal that
+    /// this server has sent before it.
+    pub async fn next_of_now(&mut self) -> Result<Option<Signal>, StoreError> {
+        if self.waiting.is_empty() && *self.news.borrow() > self.last {
+            self.look().await?;
+        }
+        Ok(self.waiting.pop_front())
+    }
+
+    async fn look(&mut self) -> Result<(), StoreError> {
+        // Marked as seen before looking, so that a signal that comes while we look wakes us again.
+        self.news.borrow_and_update();
+        let last = self.last;
+        let (last, found) = self.store.read(move |c| after(c, last)).await?;
+        self.last = last;
+        self.waiting.extend(found);
+        Ok(())
     }
 }
 

@@ -54,7 +54,7 @@ impl Accounts {
     /// [`SessionId::as_str`](crate::SessionId::as_str) or [`Holder::id`](crate::programs::Holder::id).
     ///
     /// Ask [`Accounts::is_signed_in`] or [`Accounts::token_lives`] once more afterwards: from then on
-    /// [`StreamSeat::called`] says when it may have ended.
+    /// [`StreamSeat::called`] and, before each event is passed on, [`StreamSeat::was_called`] say when it may have ended.
     pub async fn open_stream(self: &Arc<Self>, who: &Customer, holder: String) -> Result<StreamSeat, StreamError> {
         let signals = self.store.signals().await?;
         self.streams.enter(who.user, &holder)?;
@@ -67,14 +67,35 @@ impl StreamSeat {
     /// opens the stream. Dropping the future loses nothing.
     pub async fn called(&mut self) {
         loop {
-            match self.signals.next().await.map(|signal| signal.stop) {
-                Ok(Stop::Session(id)) if id == self.holder => return,
-                Ok(Stop::Device(id)) if id.to_string() == self.holder => return,
-                Ok(Stop::User(id)) if id == self.customer => return,
+            match self.signals.next().await {
+                Ok(signal) if self.is_meant(&signal.stop) => return,
                 Ok(_) => {}
                 // The store is closed: the bus ends every stream by itself.
                 Err(_) => std::future::pending().await,
             }
+        }
+    }
+
+    /// The same for what was told before now, without waiting. Ask it with every event in the hand, before passing it on:
+    /// [`StreamSeat::called`] has to read the file first, and an event that came after the end can be faster.
+    pub async fn was_called(&mut self) -> bool {
+        loop {
+            match self.signals.next_of_now().await {
+                Ok(Some(signal)) if self.is_meant(&signal.stop) => return true,
+                Ok(Some(_)) => {}
+                Ok(None) => return false,
+                // Nobody knows. Then the stream is looked at again.
+                Err(_) => return true,
+            }
+        }
+    }
+
+    fn is_meant(&self, stop: &Stop) -> bool {
+        match stop {
+            Stop::Session(id) => *id == self.holder,
+            Stop::Device(id) => id.to_string() == self.holder,
+            Stop::User(id) => *id == self.customer,
+            _ => false,
         }
     }
 }

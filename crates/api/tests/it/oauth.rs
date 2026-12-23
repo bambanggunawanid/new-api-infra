@@ -2,11 +2,12 @@
 
 use std::time::Duration;
 
-use blance_accounts::programs::Allow;
+use blance_accounts::programs::{Allow, TokenForm};
 use blance_client::Site;
 use blance_client::signin::{Wish, browser, device, sign_out};
 use blance_shapes::{CapPeriod, Code, DeviceStart, KeyKind, Scope, TokenAnswer};
 use blance_testkit::{Buyer, eventually};
+use futures_util::future::join_all;
 use reqwest::Method;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
@@ -203,4 +204,88 @@ async fn giving_a_token_back_says_yes_also_to_one_that_nobody_knows() {
     assert_eq!(world.form("/oauth/revoke", &[("token", key.secret.expose())]).await.status, 200);
     let state = format!("SELECT state FROM api_keys WHERE id = {}", key.row.0);
     eventually(Duration::from_secs(5), async || world.db.one::<String>(state.clone()).await == "active").await;
+}
+
+/// The code of a sign-in in the browser, sent as a program sends it.
+async fn exchange(world: &World, form: &TokenForm) -> Reply {
+    let fields = [
+        ("grant_type", form.grant_type.as_str()),
+        ("client_id", &form.client_id),
+        ("code", &form.code),
+        ("code_verifier", &form.code_verifier),
+        ("redirect_uri", &form.redirect_uri),
+    ];
+    world.form("/oauth/token", &fields).await
+}
+
+#[tokio::test]
+async fn clients_7_3_a_code_from_the_browser_is_used_up_by_the_first_who_shows_it() {
+    let world = World::new().await;
+    let budi = world.buyer("budi").await;
+    let refused = (400, "invalid_grant".to_owned());
+    // One thing is wrong: refused, and the code is worth nothing any more.
+    let wrong: [fn(&mut TokenForm); 3] = [
+        |form| form.code_verifier = "x".to_owned(),
+        |form| form.redirect_uri = "http://127.0.0.1:49153/callback".to_owned(),
+        |form| form.client_id = "blance-desktop".to_owned(),
+    ];
+    for spoil in wrong {
+        let right = world.allowed(&budi, 1_000).await;
+        let mut form = right.clone();
+        spoil(&mut form);
+        assert_eq!(error(&exchange(&world, &form).await), refused);
+        assert_eq!(error(&exchange(&world, &right).await), refused);
+    }
+    let late = world.allowed(&budi, 1_000).await;
+    world.db.later(Duration::from_secs(60));
+    assert_eq!(error(&exchange(&world, &late).await), refused);
+    // On hold between Allow and the exchange. Later it does not work either.
+    let held = world.allowed(&budi, 1_000).await;
+    world.db.sql("UPDATE users SET state = 'frozen'").await;
+    assert_eq!(exchange(&world, &held).await.status, 400);
+    world.db.sql("UPDATE users SET state = 'active'").await;
+    assert_eq!(error(&exchange(&world, &held).await), refused);
+    // Ten at once: one answer at most, and what it gave has ended.
+    let form = world.allowed(&budi, 1_000).await;
+    let all = join_all((0..10).map(|_| exchange(&world, &form))).await;
+    let good: Vec<&Reply> = all.iter().filter(|reply| reply.status == 200).collect();
+    assert_eq!(good.len(), 1);
+    world.ask(&typed::<TokenAnswer>(good[0]).access_token, Method::GET, "/api/v1/me").await.is(Code::TokenInvalid);
+    let left = "SELECT (SELECT count(*) FROM devices WHERE ended_at IS NULL)
+                       + (SELECT count(*) FROM api_keys WHERE state <> 'deleted')";
+    assert_eq!(world.db.one::<i64>(left).await, 0);
+}
+
+#[tokio::test]
+async fn clients_7_3_a_typed_code_belongs_to_one_customer_one_program_and_ten_minutes() {
+    let world = World::new().await;
+    let (budi, dewi) = (world.buyer("budi").await, world.buyer("dewi").await);
+    let agree = Allow { cap: RP(20_000), period: CapPeriod::Month, keys_write: false, same_person: true };
+    let begun = start(&world).await;
+    let ask = world.accounts.look_up_code(&world.visit(&budi), &begun.user_code).await.unwrap();
+    // Somebody else has seen the code too.
+    assert!(world.accounts.look_up_code(&world.visit(&dewi), &begun.user_code).await.is_err());
+    assert!(world.accounts.approve_code(&world.visit(&dewi), ask.id.clone(), agree).await.is_err());
+    world.accounts.approve_code(&world.visit(&budi), ask.id, agree).await.unwrap();
+    let other = [("grant_type", CODE_GRANT), ("client_id", "blance-desktop"), ("device_code", &begun.device_code)];
+    assert_eq!(error(&world.form("/oauth/token", &other).await), (400, "invalid_grant".to_owned()));
+    let all = join_all((0..10).map(|_| poll(&world, &begun))).await;
+    let good: Vec<&Reply> = all.iter().filter(|reply| reply.status == 200).collect();
+    assert_eq!(good.len(), 1);
+    let answer: TokenAnswer = typed(good[0]);
+    assert_eq!(answer.scope, "account:read", "without what the customer did not allow");
+    world.ask(&answer.access_token, Method::GET, "/api/v1/me").await.is(Code::TokenInvalid);
+    // Allowed, but fetched too late. Typed too late.
+    let late = start(&world).await;
+    allow(&world, &budi, &late.user_code, true).await;
+    let untyped = start(&world).await;
+    world.db.later(Duration::from_secs(600));
+    assert_eq!(error(&poll(&world, &late).await), (400, "expired_token".to_owned()));
+    assert!(world.accounts.look_up_code(&world.visit(&budi), &untyped.user_code).await.is_err());
+    // At most twenty wait in one network.
+    for _ in 0..20 {
+        start(&world).await;
+    }
+    let full = world.form("/oauth/device/code", &[("client_id", "blance-cli")]).await;
+    assert_eq!((error(&full), full.header("retry-after")), ((429, "slow_down".to_owned()), "5"));
 }

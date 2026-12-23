@@ -396,3 +396,25 @@ async fn measure_open_pages_do_not_delay_signals() {
         work.await.unwrap();
     }
 }
+
+#[tokio::test]
+async fn whoever_holds_an_event_finds_every_signal_that_was_sent_before_it() {
+    let db = Db::shop().await;
+    let user = UserId(1);
+    let mut signals = db.store.signals().await.unwrap();
+    let (_, mut events) = db.store.listen(user).await.unwrap();
+    assert!(signals.next_of_now().await.unwrap().is_none());
+    for n in 0..50 {
+        let stop = Stop::Session(format!("s{n}"));
+        let sent = stop.clone();
+        db.write(move |tx| signals::send(tx, &sent)).await;
+        db.write(move |tx| {
+            tx.emit(user, Live::Resync);
+            Ok(())
+        })
+        .await;
+        next(&mut events).await;
+        assert_eq!(signals.next_of_now().await.unwrap().map(|signal| signal.stop), Some(stop));
+        assert!(signals.next_of_now().await.unwrap().is_none());
+    }
+}

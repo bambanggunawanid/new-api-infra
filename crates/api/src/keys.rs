@@ -1,6 +1,6 @@
 //! `/api/v1/keys`. What a token may do with which key is decided by the accounts, inside the transaction that does it.
 
-use axum::extract::{Path, Request};
+use axum::extract::Request;
 use axum::http::{HeaderName, StatusCode};
 use axum::response::IntoResponse as _;
 use blance_accounts::{Customer, KeyError};
@@ -14,7 +14,7 @@ use crate::Api;
 use crate::account::id;
 use crate::answer::{Answer, Refusal, json, nothing};
 use crate::door::Caller;
-use crate::read::{self, Field};
+use crate::read::{self, At, Field};
 
 const ONCE: HeaderName = HeaderName::from_static("idempotency-key");
 
@@ -60,7 +60,7 @@ pub(crate) async fn list_of(store: &Store, who: &Customer) -> Answer {
     json(&Page::whole(store.read(move |c| facts::keys(c, user)).await?))
 }
 
-pub(crate) async fn one(caller: Caller, Path(key): Path<String>) -> Answer {
+pub(crate) async fn one(caller: Caller, At(key): At<String>) -> Answer {
     let (key, user) = (id::<Key>(&key)?, caller.grant.customer.user);
     let key = caller.api.store.read(move |c| {
         let sql = "SELECT id FROM api_keys WHERE public_id = ?1 AND user_id = ?2 AND state <> 'deleted'";
@@ -99,7 +99,7 @@ pub(crate) async fn create(caller: Caller, request: Request) -> Answer {
     Ok(answer.into_response())
 }
 
-pub(crate) async fn change(caller: Caller, Path(key): Path<String>, request: Request) -> Answer {
+pub(crate) async fn change(caller: Caller, At(key): At<String>, request: Request) -> Answer {
     let key = id::<Key>(&key)?;
     let body = read::body(request, read::JSON).await?;
     // −1 is no version of any key, so a missing one is noticed.
@@ -121,7 +121,7 @@ pub(crate) async fn change(caller: Caller, Path(key): Path<String>, request: Req
     })?)
 }
 
-pub(crate) async fn delete(caller: Caller, Path(key): Path<String>) -> Answer {
+pub(crate) async fn delete(caller: Caller, At(key): At<String>) -> Answer {
     caller.api.accounts.delete_key(&*caller.grant, id::<Key>(&key)?).await?;
     nothing()
 }

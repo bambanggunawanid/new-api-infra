@@ -67,20 +67,27 @@ impl From<rusqlite::Error> for LinkError {
 /// The offer that a code belongs to.
 struct Offered {
     row: i64,
+    /// The person who asks has claimed it already, and it waits for Allow.
+    is_claimed: bool,
     user: UserId,
     cap: Micros,
     period: CapPeriod,
 }
 
 impl Offered {
-    fn find(c: &Conn, code: &str) -> Result<Self, LinkError> {
-        let sql = "SELECT l.id, l.user_id, l.cap, l.cap_period FROM telegram_links l JOIN users u ON u.id = l.user_id
-                   WHERE l.code_hash = ?1 AND l.state = 'offered' AND l.code_expires_at > ?2 AND u.state = 'active'";
+    /// `person`: who asks. To the one who has claimed it the code stays known until the website has answered: they press
+    /// twice, or the first answer was lost. For everybody else it is used up.
+    fn find(c: &Conn, code: &str, person: i64) -> Result<Self, LinkError> {
+        let sql = "SELECT l.id, l.user_id, l.cap, l.cap_period, l.state = 'claimed'
+                   FROM telegram_links l JOIN users u ON u.id = l.user_id
+                   WHERE l.code_hash = ?1 AND (l.state = 'offered' OR (l.state = 'claimed' AND l.telegram_user_id = ?3))
+                         AND l.code_expires_at > ?2 AND u.state = 'active'";
         for hash in c.vault().macs(Domain::OneTimeCode, code.as_bytes()) {
             let read = |r: &rusqlite::Row<'_>| {
-                Ok(Self { row: r.get(0)?, user: r.get(1)?, cap: r.get(2)?, period: r.get::<_, Word<_>>(3)?.0 })
+                let period = r.get::<_, Word<_>>(3)?.0;
+                Ok(Self { row: r.get(0)?, user: r.get(1)?, cap: r.get(2)?, period, is_claimed: r.get(4)? })
             };
-            if let Some(offer) = c.prepare_cached(sql)?.query_row((hash, c.now()), read).optional()? {
+            if let Some(offer) = c.prepare_cached(sql)?.query_row((hash, c.now(), person), read).optional()? {
                 return Ok(offer);
             }
         }
@@ -165,30 +172,39 @@ impl Accounts {
             .await
     }
 
-    /// The bot asks whose code this is, before anybody presses Connect. The code stays good.
-    pub async fn check_telegram(&self, code: &str) -> Result<LinkOffer, LinkError> {
+    /// The bot asks for `person` whose code this is, before anybody presses Connect. The code stays good.
+    pub async fn check_telegram(&self, code: &str, person: i64) -> Result<LinkOffer, LinkError> {
         let code = blance_common::Secret::new(code.to_owned());
-        self.store().read(move |c| Offered::find(c, code.expose())?.show(c)).await
+        self.store().read(move |c| Offered::find(c, code.expose(), person)?.show(c)).await
     }
 
     /// The person pressed Connect in the bot (step 2). Uses the code up. Nothing works yet: the customer has to press Allow
-    /// on the website. Returns how this new link stands, also when the person is still linked to another account.
+    /// on the website. Returns how this new link stands, also when the person is still linked to another account. The same
+    /// person may ask again and gets the same answer.
     pub async fn claim_telegram(&self, claim: LinkClaim) -> Result<TelegramUser, LinkError> {
         self.store()
             .write(move |tx| {
-                let offer = Offered::find(tx, &claim.code)?;
+                let offer = Offered::find(tx, &claim.code, claim.telegram_user_id)?;
                 let person = tx.vault().mac(Domain::Barred, format!("telegram|{}", claim.telegram_user_id).as_bytes());
                 let sql = "SELECT EXISTS (SELECT 1 FROM barred WHERE value_hash = ?1 AND delete_after > ?2)";
                 if tx.prepare_cached(sql)?.query_row((person, tx.now()), |r| r.get(0))? {
                     return Err(LinkError::Barred);
                 }
-                let name = one_line(&claim.name, 64);
-                let language = Language::parse(&claim.language).unwrap_or_default();
-                tx.prepare_cached(
-                    "UPDATE telegram_links SET state = 'claimed', telegram_user_id = ?2, claimed_name = ?3, language = ?4,
-                            code_hash = NULL, code_expires_at = ?5 WHERE id = ?1",
-                )?
-                .execute((offer.row, claim.telegram_user_id, name, language, tx.now().plus(PATIENCE)))?;
+                if !offer.is_claimed {
+                    let name = one_line(&claim.name, 64);
+                    let language = Language::parse(&claim.language).unwrap_or_default();
+                    tx.prepare_cached(
+                        "UPDATE telegram_links SET state = 'claimed', telegram_user_id = ?2, claimed_name = ?3,
+                                language = ?4, code_expires_at = ?5 WHERE id = ?1",
+                    )?
+                    .execute((
+                        offer.row,
+                        claim.telegram_user_id,
+                        name,
+                        language,
+                        tx.now().plus(PATIENCE),
+                    ))?;
+                }
                 let user = guest::describe(tx, claim.telegram_user_id, Some(offer.row))?;
                 Ok(user.ok_or(StoreError::NotFound("the link"))?)
             })
@@ -275,7 +291,7 @@ fn claimed(tx: &Tx, user: UserId, id: Id<Tgl>) -> Result<(i64, i64, Micros, CapP
 fn link(tx: &Tx, row: i64, key: KeyId, visit: &Visit) -> Result<(), StoreError> {
     tx.prepare_cached(
         "UPDATE telegram_links SET state = 'linked', api_key_id = ?2, linked_at = ?3, country = ?4, claimed_name = NULL,
-                code_expires_at = NULL WHERE id = ?1",
+                code_hash = NULL, code_expires_at = NULL WHERE id = ?1",
     )?
     .execute((row, key, tx.now(), visit.network.country))?;
     Ok(())

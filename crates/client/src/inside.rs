@@ -64,9 +64,10 @@ impl Inside {
         self.caller.typed(&call).await
     }
 
-    /// Uses a link code. The customer still has to allow it on the website.
+    /// Uses a link code. The customer still has to allow it on the website. Until then the same person may send it again and
+    /// gets the same answer.
     pub async fn claim_link(&self, claim: &LinkClaim) -> Result<TelegramUser, Error> {
-        self.change(Method::POST, "/internal/telegram/links", claim).await
+        self.caller.typed(&Call::json(Method::POST, "/internal/telegram/links", claim, Again::Yes)?).await
     }
 
     pub async fn user(&self, telegram_user: i64) -> Result<TelegramUser, Error> {

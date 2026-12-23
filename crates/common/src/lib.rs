@@ -7,6 +7,7 @@ mod id;
 mod job;
 mod network;
 mod origin;
+mod range;
 mod secret;
 #[cfg(feature = "sql")]
 mod sql;
@@ -22,5 +23,6 @@ pub use id::{
 pub use job::{Job, Run, Schedule, Stop};
 pub use network::{Country, Network, NotOurProxy};
 pub use origin::{Origin, OriginError};
+pub use range::ip_range;
 pub use secret::Secret;
 pub use zone::{Civil, Weekday, Zone, ZoneError, month_name};

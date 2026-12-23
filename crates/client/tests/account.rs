@@ -160,6 +160,17 @@ async fn a_change_whose_answer_is_lost_is_looked_up_and_not_repeated() {
     stand.once(&patch, |_| json(200, &facts::key("a")));
     assert!(account.change_key(key_id(), &change).await.is_ok());
     assert_eq!(stand.seen(&patch).len(), 5, "busy is said before the work begins");
+    // The version has not moved: it goes out again. That the first one was only late shows in the version afterwards.
+    stand.once(&patch, |_| cut("application/json", "{"));
+    stand.once(&patch, |_| error(&ApiError::new(Code::VersionConflict)));
+    stand.once(&get, |_| json(200, &facts::key("a")));
+    stand.once(&get, |_| {
+        let mut key = facts::key("a");
+        (key.version, key.cap_idr_micro) = (5, Micros::rupiah(9));
+        json(200, &key)
+    });
+    assert_eq!(account.change_key(key_id(), &change).await.unwrap().version, 5);
+    assert_eq!(stand.seen(&patch).len(), 7);
 }
 
 #[tokio::test]

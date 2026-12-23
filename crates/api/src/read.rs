@@ -2,13 +2,17 @@
 //! the limit that somebody wanted.
 
 use std::collections::HashMap;
+use std::fmt;
 use std::time::Duration;
 
 use axum::body::{Body, Bytes};
+use axum::extract::{FromRequestParts, Path};
 use axum::http::Request;
+use axum::http::request::Parts;
 use blance_shapes::Code;
 use http_body_util::{BodyExt as _, LengthLimitError, Limited};
-use serde::de::DeserializeOwned;
+use serde::Deserialize;
+use serde::de::{DeserializeOwned, Deserializer, MapAccess, Visitor};
 use serde_json::{Map, Value};
 
 use crate::answer::Refusal;
@@ -32,6 +36,56 @@ pub(crate) async fn body(request: Request<Body>, most: usize) -> Result<Bytes, R
     }
 }
 
+/// What stands in the address in place of `{id}`. A text that is not even readable names nothing.
+pub(crate) struct At<T>(pub T);
+
+impl<S: Send + Sync, T: DeserializeOwned + Send> FromRequestParts<S> for At<T> {
+    type Rejection = Refusal;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Refusal> {
+        match Path::from_request_parts(parts, state).await {
+            Ok(Path(found)) => Ok(Self(found)),
+            Err(wrong) if wrong.status().is_client_error() => Err(Refusal::no_such_thing()),
+            Err(ours) => Err(Refusal::broken(&ours.body_text())),
+        }
+    }
+}
+
+/// The names and values of a JSON object as they were sent. A map would drop one of two with the same name.
+struct Pairs(Vec<(String, Value)>);
+
+impl<'de> Deserialize<'de> for Pairs {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        struct Reader;
+        impl<'de> Visitor<'de> for Reader {
+            type Value = Pairs;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("an object")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Pairs, A::Error> {
+                let mut pairs = Vec::new();
+                while let Some(pair) = map.next_entry()? {
+                    pairs.push(pair);
+                }
+                Ok(Pairs(pairs))
+            }
+        }
+        from.deserialize_map(Reader)
+    }
+}
+
+/// A name that came from outside, short enough to be said back.
+fn shown(name: &str) -> String {
+    name.chars().filter(|c| !c.is_control()).take(60).collect()
+}
+
+fn twice(name: &str) -> Refusal {
+    let shown = shown(name);
+    Refusal::field(&shown, format!("{shown} is there twice."))
+}
+
 /// A field of a JSON body, and what to say when its value has the wrong form.
 pub(crate) struct Field {
     pub name: &'static str,
@@ -43,22 +97,27 @@ pub(crate) struct Field {
 /// Reads a JSON object. `base` holds the fields without which `T` cannot be read.
 pub(crate) fn object<T: DeserializeOwned>(body: &[u8], fields: &[Field], base: &[(&str, Value)]) -> Result<T, Refusal> {
     let wrong = |says: &str| Refusal::with(Code::InvalidRequest, says);
-    let sent: Value = serde_json::from_slice(body).map_err(|_| wrong("The body is not valid JSON."))?;
-    let Value::Object(sent) = sent else { return Err(wrong("Send a JSON object.")) };
+    let Pairs(sent) = serde_json::from_slice(body)
+        .map_err(|error| wrong(if error.is_data() { "Send a JSON object." } else { "The body is not valid JSON." }))?;
     let base: Map<String, Value> = base.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect();
+    let mut all = base.clone();
+    let mut seen: Vec<&str> = Vec::new();
     for (name, value) in &sent {
         let Some(field) = fields.iter().find(|field| field.name == name) else {
-            let shown: String = name.chars().filter(|c| !c.is_control()).take(60).collect();
+            let shown = shown(name);
             return Err(Refusal::field(&shown, format!("There is no field with the name {shown}.")));
         };
+        if seen.contains(&field.name) {
+            return Err(twice(name));
+        }
+        seen.push(field.name);
         let mut alone = base.clone();
         alone.insert(name.clone(), value.clone());
         if (value.is_null() && !field.null) || serde_json::from_value::<T>(Value::Object(alone)).is_err() {
             return Err(Refusal::field(name, field.says));
         }
+        all.insert(name.clone(), value.clone());
     }
-    let mut all = base;
-    all.extend(sent);
     serde_json::from_value(Value::Object(all)).map_err(|_| wrong("The body has not the expected form."))
 }
 
@@ -71,7 +130,7 @@ impl Fields {
         let fields = Self::read(query.unwrap_or_default().as_bytes())?;
         match fields.0.keys().find(|name| !known.contains(&name.as_str())) {
             Some(name) => {
-                let shown: String = name.chars().filter(|c| !c.is_control()).take(60).collect();
+                let shown = shown(name);
                 let known = if known.is_empty() { "nothing".to_owned() } else { known.join(", ") };
                 Err(Refusal::field(&shown, format!("This address takes {known} behind the question mark.")))
             }
@@ -88,8 +147,7 @@ impl Fields {
         let mut fields = HashMap::new();
         for (name, value) in url::form_urlencoded::parse(text).take(50) {
             if fields.insert(name.to_string(), value.into_owned()).is_some() {
-                let shown: String = name.chars().filter(|c| !c.is_control()).take(60).collect();
-                return Err(Refusal::field(&shown, format!("{shown} is there twice.")));
+                return Err(twice(&name));
             }
         }
         Ok(Self(fields))
@@ -137,6 +195,8 @@ mod tests {
         assert_eq!(read(r#"{"version":"4"}"#), field("version", "version is a number."));
         assert_eq!(read(r#"{"version":4,"modles":[]}"#), field("modles", "There is no field with the name modles."));
         assert_eq!(read(r#"{"name":null}"#), field("name", "name is text."));
+        assert_eq!(read(r#"{"version":4,"name":"a","name":"b"}"#), field("name", "name is there twice."));
+        assert_eq!(read(r#"{"version":4} {}"#), Err((None, "The body is not valid JSON.".to_owned())));
         assert_eq!(read("[1]"), Err((None, "Send a JSON object.".to_owned())));
         assert_eq!(read("{"), Err((None, "The body is not valid JSON.".to_owned())));
         let change = read(r#"{"version":4,"models":null}"#).unwrap();

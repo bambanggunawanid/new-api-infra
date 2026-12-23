@@ -45,7 +45,8 @@ pub enum SignInError {
     Denied,
     #[error("The sign-in took too long.")]
     Expired,
-    /// The answer with the sign-in was lost, or somebody else used the code. The server ends such a device by itself.
+    /// The answer with the sign-in was lost, or somebody else used the code. It was sent again then, because a code that comes
+    /// twice ends the device it gave.
     #[error("The sign-in could not be completed.")]
     Spoiled,
     #[error("This computer cannot listen for the browser: {0}.")]

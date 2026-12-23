@@ -2,7 +2,8 @@
 
 use std::time::Duration;
 
-use blance_shapes::{CapPeriod, Code, KeyCreated, KeyState, NewKey, Scope};
+use blance_shapes::{CapPeriod, Code, Key, KeyCreated, KeyState, NewKey, Scope};
+use futures_util::future::join_all;
 use reqwest::Method;
 use serde_json::{Value, json};
 
@@ -184,4 +185,73 @@ async fn a_key_that_we_have_stopped_is_not_resumed_by_a_program() {
     let refused = world.send(&token, Method::PATCH, &path(&key.id), &resume).await;
     refused.is(Code::KeyBlocked);
     assert_eq!(world.keys(&token).await[0].state, KeyState::Blocked);
+}
+
+#[tokio::test]
+async fn an_idempotency_key_belongs_to_one_token_and_to_one_wish() {
+    let (world, a) = ready().await;
+    let dewi = world.buyer("dewi").await;
+    let c = world.token(&dewi, &Scope::ALL, 100_000).await;
+    let body = wish("ci", 10_000);
+    let first: KeyCreated = typed(&once(&world, &a, "same", &body).await);
+    let theirs: KeyCreated = typed(&once(&world, &c, "same", &body).await);
+    assert!(first.key.id != theirs.key.id && first.secret != theirs.secret);
+    // Another order of the fields and a default that is written down: the same wish.
+    let same = r#"{ "cap_period":"total", "cap_idr_micro":10000000000, "models":null, "name":"ci" }"#;
+    let call = world.call(Method::POST, KEYS).bearer_auth(&a).header("idempotency-key", "same").body(same);
+    assert_eq!(typed::<KeyCreated>(&Reply::of(call).await).key.id, first.key.id);
+    // A refusal leaves nothing behind.
+    once(&world, &a, "later", &wish("big", 200_000)).await.is(Code::ConfirmInBrowser);
+    assert_eq!(once(&world, &a, "later", &wish("small", 1_000)).await.status, 201);
+    // Paused since: the same key again. Deleted since: no key and no second one.
+    let paused = world.send(&a, Method::PATCH, &path(&first.key.id), &json!({"switch": "paused"})).await;
+    assert_eq!(paused.status, 200);
+    assert_eq!(typed::<KeyCreated>(&once(&world, &a, "same", &body).await).secret, first.secret);
+    world.ask(&a, Method::DELETE, &path(&first.key.id)).await;
+    once(&world, &a, "same", &body).await.is(Code::AlreadyCreated);
+}
+
+#[tokio::test]
+async fn many_calls_at_once_make_one_key_and_never_get_past_the_allowance() {
+    let (world, token) = ready().await;
+    let body = wish("race", 10_000);
+    let all = join_all((0..5).map(|_| once(&world, &token, "race", &body))).await;
+    assert!(all.iter().all(|reply| typed::<KeyCreated>(reply).key.id == typed::<KeyCreated>(&all[0]).key.id));
+    // 90.000 are left.
+    let wishes: Vec<Value> = (0..12).map(|n| wish(&format!("k{n}"), 30_000)).collect();
+    let made = join_all(wishes.iter().map(|wish| world.send(&token, Method::POST, KEYS, wish))).await;
+    assert_eq!(made.iter().filter(|reply| reply.status == 201).count(), 3);
+    world.send(&token, Method::DELETE, &path(&typed::<KeyCreated>(&all[0]).key.id), &json!({})).await;
+    // 10.000 are left, and each of the three wants 5.000 more.
+    let keys = world.keys(&token).await;
+    let more: Vec<(String, Value)> = keys
+        .iter()
+        .map(|key| (path(&key.id), json!({"version": key.version, "cap_idr_micro": 35_000_000_000_i64})))
+        .collect();
+    let raised = join_all(more.iter().map(|(path, change)| world.send(&token, Method::PATCH, path, change))).await;
+    assert_eq!(raised.iter().filter(|reply| reply.status == 200).count(), 2, "{raised:?}");
+    let sum: i64 = world.db.one("SELECT sum(cap) / 1000000 FROM api_keys WHERE state <> 'deleted'").await;
+    assert_eq!(sum, 100_000);
+}
+
+#[tokio::test]
+async fn security_5_everything_that_lets_a_program_spend_more_is_told() {
+    let (world, token) = ready().await;
+    let new = json!({"name": "a", "cap_idr_micro": 1_000_000, "addresses": ["10.0.0.1"]});
+    let key = typed::<KeyCreated>(&world.send(&token, Method::POST, KEYS, &new).await).key;
+    let mut version = key.version;
+    for change in [
+        json!({"cap_idr_micro": 2_000_000, "addresses": null, "switch": "paused"}),
+        json!({"switch": "working", "name": "b"}),
+    ] {
+        let mut change = change;
+        change["version"] = json!(version);
+        let changed: Key = typed(&world.send(&token, Method::PATCH, &path(&key.id), &change).await);
+        assert_eq!(changed.version, version + 1, "one change is one step, whatever it touches");
+        version = changed.version;
+    }
+    let told: String = world.db.one("SELECT group_concat(detail) FROM security_events").await;
+    for what in ["made", "cap raised", "limit removed", "running again"] {
+        assert!(told.contains(what), "{what}: {told}");
+    }
 }

@@ -6,7 +6,7 @@ use blance_accounts::KeyError;
 use blance_accounts::keys::find_key;
 use blance_common::{Ms, Secret};
 use blance_money::Micros;
-use blance_shapes::{CapPeriod, KeyChange, KeyKind, KeyState, KeySwitch, NewKey, Notice};
+use blance_shapes::{CapPeriod, KeyChange, KeyKind, KeyState, KeySwitch, Live, NewKey, Notice};
 use blance_store::settings;
 use serde_json::json;
 
@@ -152,6 +152,33 @@ async fn security_6_an_old_sign_in_can_make_less_possible_but_not_more() {
     let raised = shop.accounts.update_key(&fresh, paused.id, cap(paused.version, 90_000)).await.unwrap();
     let more = KeyChange { switch: Some(KeySwitch::Working), ..change(raised.version) };
     assert_eq!(shop.accounts.update_key(&fresh, paused.id, more).await.unwrap().state, KeyState::Unused);
+}
+
+#[tokio::test]
+async fn one_change_is_one_step_of_the_version_whatever_it_touches() {
+    let shop = Shop::new();
+    let (budi, visit) = shop.buyer("budi").await;
+    let mut key = shop.accounts.create_key(&visit, wish("a", 50_000), None).await.unwrap().key;
+    let mut heard = shop.db.store.listen(budi.user).await.unwrap().1;
+    let all = |v| KeyChange { name: Some("b".to_owned()), switch: Some(KeySwitch::Paused), ..cap(v, 40_000) };
+    let back = |v| KeyChange { name: Some("c".to_owned()), switch: Some(KeySwitch::Working), ..cap(v, 30_000) };
+    let changes: [&dyn Fn(i64) -> KeyChange; 2] = [&all, &back];
+    for change in changes {
+        let changed = shop.accounts.update_key(&visit, key.id, change(key.version)).await.unwrap();
+        assert_eq!(changed.version, key.version + 1);
+        key = changed;
+        // No event may name a version that never came to be: whoever sent it back would be refused.
+        loop {
+            let event = heard.next().await.unwrap();
+            let Live::KeyState { key: told } = &*event else { continue };
+            assert!(told.version <= key.version, "{told:?}");
+            if *told == key {
+                break;
+            }
+        }
+    }
+    let same = KeyChange { name: Some("c".to_owned()), ..cap(key.version, 30_000) };
+    assert_eq!(shop.accounts.update_key(&visit, key.id, same).await.unwrap().version, key.version, "nothing is new");
 }
 
 #[tokio::test]

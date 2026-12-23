@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use axum::extract::{Path, Request, State};
+use axum::extract::{Request, State};
 use axum::http::Uri;
 use blance_accounts::telegram::{Guest, LinkError};
 use blance_common::{Key, Req};
@@ -15,7 +15,7 @@ use crate::account::{balance_of, floor_of, id, usage_of};
 use crate::answer::{Answer, Refusal, json, nothing};
 use crate::keys::list_of;
 use crate::limits::Limit;
-use crate::read;
+use crate::read::{self, At};
 
 /// Codes that lead nowhere, for each Telegram user. After that an hour of silence.
 const WRONG_CODES: Limit = Limit { name: "wrong code", most: 5, per: std::time::Duration::from_secs(3_600) };
@@ -58,7 +58,7 @@ pub(super) async fn check(State(api): Server, request: Request) -> Answer {
     let ask: LinkCheck = body(request).await?;
     let person = ask.telegram_user_id.to_string();
     api.may_try_codes(&person)?;
-    let offer = api.accounts.check_telegram(&ask.code).await;
+    let offer = api.accounts.check_telegram(&ask.code, ask.telegram_user_id).await;
     json(&offer.map_err(|error| api.wrong_code(&person, error))?)
 }
 
@@ -99,50 +99,51 @@ impl Api {
 }
 
 fn number(person: &str) -> Result<i64, Refusal> {
-    let number = person.parse().ok().filter(|n: &i64| *n > 0);
+    // One person has one spelling: whatever is counted or kept under the text is then kept under the person.
+    let number = person.parse().ok().filter(|n: &i64| *n > 0 && n.to_string() == person);
     number.ok_or_else(|| ApiError::with(Code::NotFound, "This is not a Telegram user.").into())
 }
 
 /// How the person stands. Also while the link waits for Allow and while the account is on hold: the bot has to say so.
-pub(super) async fn user(State(api): Server, Path(person): Path<String>) -> Answer {
+pub(super) async fn user(State(api): Server, At(person): At<String>) -> Answer {
     let user = api.accounts.telegram_user(number(&person)?).await?;
     json(&user.ok_or_else(|| Refusal::with(Code::NotFound, "This Telegram user is not connected."))?)
 }
 
-pub(super) async fn change(State(api): Server, Path(person): Path<String>, request: Request) -> Answer {
+pub(super) async fn change(State(api): Server, At(person): At<String>, request: Request) -> Answer {
     let guest = api.guest(&person).await?;
     let change: GuestChange = body(request).await?;
     api.accounts.change_guest(&guest, change).await?;
-    user(State(api), Path(person)).await
+    user(State(api), At(person)).await
 }
 
-pub(super) async fn leave(State(api): Server, Path(person): Path<String>) -> Answer {
+pub(super) async fn leave(State(api): Server, At(person): At<String>) -> Answer {
     api.accounts.leave_telegram(&api.guest(&person).await?).await?;
     nothing()
 }
 
 /// The person had blocked the bot and writes again.
-pub(super) async fn is_back(State(api): Server, Path(person): Path<String>) -> Answer {
+pub(super) async fn is_back(State(api): Server, At(person): At<String>) -> Answer {
     api.accounts.telegram_is_back(number(&person)?).await?;
     nothing()
 }
 
-pub(super) async fn balance(State(api): Server, Path(person): Path<String>) -> Answer {
+pub(super) async fn balance(State(api): Server, At(person): At<String>) -> Answer {
     balance_of(&api.store, &api.guest(&person).await?.customer).await
 }
 
 /// What the picture of `/balance` is drawn from.
-pub(super) async fn floor(State(api): Server, Path(person): Path<String>) -> Answer {
+pub(super) async fn floor(State(api): Server, At(person): At<String>) -> Answer {
     floor_of(&api.store, &api.guest(&person).await?.customer, None).await
 }
 
-pub(super) async fn usage(State(api): Server, Path(person): Path<String>, address: Uri) -> Answer {
+pub(super) async fn usage(State(api): Server, At(person): At<String>, address: Uri) -> Answer {
     usage_of(&api.store, &api.guest(&person).await?.customer, address.query()).await
 }
 
 /// Whether an answer that was cut off was charged. Only for requests of the link's own key: what the customer's other
 /// programs do is nothing for a chat.
-pub(super) async fn receipt(State(api): Server, Path((person, request)): Path<(String, String)>) -> Answer {
+pub(super) async fn receipt(State(api): Server, At((person, request)): At<(String, String)>) -> Answer {
     let (guest, request) = (api.guest(&person).await?, id::<Req>(&request)?);
     let own = guest.key.map(|(_, key)| key);
     let receipt = api.store.read(move |c| blance_views::receipt(c, &guest.customer, request)).await?;
@@ -152,17 +153,17 @@ pub(super) async fn receipt(State(api): Server, Path((person, request)): Path<(S
     json(&receipt)
 }
 
-pub(super) async fn keys(State(api): Server, Path(person): Path<String>) -> Answer {
+pub(super) async fn keys(State(api): Server, At(person): At<String>) -> Answer {
     list_of(&api.store, &api.guest(&person).await?.customer).await
 }
 
-pub(super) async fn pause(State(api): Server, Path((person, key)): Path<(String, String)>) -> Answer {
+pub(super) async fn pause(State(api): Server, At((person, key)): At<(String, String)>) -> Answer {
     let guest = api.guest(&person).await?;
     json(&api.accounts.pause_from_telegram(&guest, id::<Key>(&key)?).await?)
 }
 
 /// Takes back this person's own pause of the last 10 minutes. Everything else is resumed on the website.
-pub(super) async fn resume(State(api): Server, Path((person, key)): Path<(String, String)>) -> Answer {
+pub(super) async fn resume(State(api): Server, At((person, key)): At<(String, String)>) -> Answer {
     let (guest, key) = (api.guest(&person).await?, id::<Key>(&key)?);
     let done = api.accounts.undo_pause(&guest, key).await;
     json(&done.map_err(|error| match error {

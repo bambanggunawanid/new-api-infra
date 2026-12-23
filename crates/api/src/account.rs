@@ -1,6 +1,5 @@
 //! `/api/v1`: what a program may know about the account. Its table also holds the keys and the live stream.
 
-use axum::extract::Path;
 use axum::http::{Method, Uri};
 use blance_accounts::Customer;
 use blance_accounts::programs::Holder;
@@ -13,7 +12,7 @@ use rusqlite::OptionalExtension as _;
 use crate::answer::{Answer, Refusal, json};
 use crate::door::{CHANGE, Caller, LISTEN, LOOK, MAKE, SUMS};
 use crate::limits::Limit;
-use crate::read::Fields;
+use crate::read::{At, Fields};
 use crate::table::{Need, Route};
 use crate::{keys, live};
 
@@ -167,7 +166,7 @@ async fn requests(caller: Caller, address: Uri) -> Answer {
     json(&Page { data: part.rows, next_cursor: part.next.map(|next| next.to_string()) })
 }
 
-async fn receipt(caller: Caller, Path(request): Path<String>) -> Answer {
+async fn receipt(caller: Caller, At(request): At<String>) -> Answer {
     let (request, who) = (id::<Req>(&request)?, caller.grant.customer.clone());
     json(&caller.api.store.read(move |c| blance_views::receipt(c, &who, request)).await?)
 }

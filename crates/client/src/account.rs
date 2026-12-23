@@ -1,4 +1,6 @@
-use blance_common::{Id, Key as KeyRef, Ms, Origin, Req, Secret, Zone, random_base62};
+use std::collections::BTreeSet;
+
+use blance_common::{Id, Key as KeyRef, Ms, Origin, Req, Secret, Zone, ip_range, random_base62};
 use blance_shapes::{
     Balance, Code, Floor, Key, KeyChange, KeyCreated, KeySwitch, Me, ModelCard, NewKey, Page, Receipt, RequestRow,
     UsageReport,
@@ -14,6 +16,8 @@ use crate::{Error, Http, LiveStream};
 const QUERY: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'_').remove(b'.').remove(b'~');
 /// Lists are read to their end, but a server that never ends one is not followed for ever.
 const MOST_PAGES: usize = 50;
+/// A change whose answer was lost goes out at most so often.
+const TRIES: u32 = 3;
 /// All pages of one list together. A few thousand keys with all their limits fit.
 const LARGEST_LIST: usize = 16 * 1024 * 1024;
 
@@ -174,17 +178,27 @@ impl Account {
     /// Changes a key. `change.version` must be the version that was read last; if somebody else was faster the answer is
     /// `version_conflict`.
     ///
-    /// When the answer is lost, the key is read again: if its version moved by one and the change is in it, it was ours.
+    /// When the answer is lost, the key is read again. If its version moved by one and the change is in it, it was ours. If
+    /// it did not move, the change goes out once more: with the same version it cannot be done twice.
     pub async fn change_key(&self, id: Id<KeyRef>, change: &KeyChange) -> Result<Key, Error> {
         let path = format!("/api/v1/keys/{id}");
         let call = Call::json(Method::PATCH, path, change, Again::OnlyIfNotDone)?;
-        match self.caller.typed(&call).await {
-            Err(lost @ (Error::Timeout(_) | Error::Broken(_))) => match self.key(id).await {
-                Ok(key) if key.version == change.version + 1 && is_in(change, &key) => Ok(key),
-                _ => Err(lost),
-            },
-            answer => answer,
+        let mut first = None;
+        for _ in 0..TRIES {
+            let error = match self.caller.typed(&call).await {
+                Err(error @ (Error::Timeout(_) | Error::Broken(_))) => error,
+                // The one before may have arrived after all.
+                Err(error) if first.is_some() && error.is(Code::VersionConflict) => error,
+                answer => return answer,
+            };
+            let lost = first.take().unwrap_or(error);
+            match self.key(id).await {
+                Ok(key) if key.version == change.version + 1 && is_in(change, &key) => return Ok(key),
+                Ok(key) if key.version == change.version => first = Some(lost),
+                _ => return Err(lost),
+            }
         }
+        Err(first.unwrap_or_else(|| Error::Broken(self.caller.base.host().to_owned())))
     }
 
     /// Pauses a key, or lets it run again. It reads the version by itself, because nothing is written over by it.
@@ -240,16 +254,24 @@ impl Account {
     }
 }
 
-/// Whether a key looks as a change wanted it.
+/// Whether a key looks as a change wanted it. The server writes a name, a list of models and an address in its own form.
 fn is_in(change: &KeyChange, key: &Key) -> bool {
     use blance_shapes::KeyState;
-    change.name.as_ref().is_none_or(|name| *name == key.name)
+    let name = |name: &str| crate::one_line(name);
+    let models = |list: &Option<Vec<String>>| list.as_deref().map(|list| as_set(list, |model| Some(model.to_owned())));
+    let nets = |list: &Option<Vec<String>>| list.as_deref().map(|list| as_set(list, |text| ip_range(text).ok()));
+    change.name.as_ref().is_none_or(|wanted| name(wanted) == name(&key.name))
         && change.cap_idr_micro.is_none_or(|cap| cap == key.cap_idr_micro)
         && change.cap_period.is_none_or(|period| period == key.cap_period)
         && change.switch.is_none_or(|s| (s == KeySwitch::Paused) == (key.state == KeyState::Paused))
-        && change.models.as_ref().is_none_or(|models| *models == key.models)
-        && change.addresses.as_ref().is_none_or(|addresses| *addresses == key.addresses)
+        && change.models.as_ref().is_none_or(|wanted| models(wanted) == models(&key.models))
+        && change.addresses.as_ref().is_none_or(|wanted| nets(wanted) == nets(&key.addresses))
         && change.expires_at.is_none_or(|at| at == key.expires_at)
+}
+
+/// A list without order, empty lines and doubles.
+fn as_set<T: Ord>(list: &[String], read: impl Fn(&str) -> Option<T>) -> BTreeSet<T> {
+    list.iter().map(|text| text.trim()).filter(|text| !text.is_empty()).filter_map(read).collect()
 }
 
 #[cfg(test)]

@@ -7,7 +7,7 @@ use blance_common::{Country, Id, Key as KeyRef, KeyId, Ms, Tgl};
 use blance_money::Micros;
 pub use blance_shapes::GuestChange;
 use blance_shapes::{CapPeriod, Key, TelegramSettings, TelegramUser};
-use blance_store::names::{Language, LinkState, StateBy, Word};
+use blance_store::names::{KeyStatus, Language, LinkState, StateBy, Word};
 use blance_store::{Conn, StoreError, Tx, ledger};
 use rusqlite::OptionalExtension as _;
 use serde_json::{Value, json};
@@ -103,7 +103,7 @@ impl Accounts {
     }
 
     /// Resumes a key, but only one that this Telegram user has paused in the last 10 minutes. Everything else is resumed on
-    /// the website.
+    /// the website. A key that works stays as it is.
     pub async fn undo_pause(&self, guest: &Guest, id: Id<KeyRef>) -> Result<Key, KeyError> {
         let guest = guest.clone();
         self.store()
@@ -115,7 +115,9 @@ impl Accounts {
                                   version = version + 1
                            WHERE id = ?1 AND state = 'paused' AND state_reason = ?3 AND state_at > ?4";
                 let since = tx.now().minus(UNDO);
-                if tx.prepare_cached(sql)?.execute((key.row, tx.now(), by(&guest), since))? == 0 {
+                let is_done = tx.prepare_cached(sql)?.execute((key.row, tx.now(), by(&guest), since))? == 1;
+                // It may work already: somebody pressed Undo twice, or the answer to the first time was lost.
+                if !is_done && key.status != KeyStatus::Active {
                     return Err(KeyError::ConfirmInBrowser(Some(id)));
                 }
                 Ok(show(tx, user, key.row)?)

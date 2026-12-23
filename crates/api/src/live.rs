@@ -61,6 +61,8 @@ impl Stream {
         }
         loop {
             tokio::select! {
+                // The end comes before everything that is waiting at the same moment.
+                biased;
                 () = tokio::time::sleep_until(self.until) => return None,
                 () = self.seat.called() => {
                     if !self.is_allowed().await {
@@ -69,7 +71,13 @@ impl Stream {
                 }
                 _ = self.keep_alive.tick() => return self.is_allowed().await.then_some(STILL_HERE),
                 event = self.events.next() => {
-                    if let Some(piece) = self.write(&event?) {
+                    let event = event?;
+                    // `called` has to read the signal first, and an event can be faster. It was told the token's end
+                    // before anything that came after it, so asking now is enough.
+                    if self.seat.was_called().await && !self.is_allowed().await {
+                        return None;
+                    }
+                    if let Some(piece) = self.write(&event) {
                         return Some(piece);
                     }
                 }

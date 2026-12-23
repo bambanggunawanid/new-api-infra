@@ -36,6 +36,10 @@ const LARGEST_HEAD: usize = 64 * 1024;
 /// Read and thrown away, so that the browser gets to see why it was too much.
 const LARGEST_VISIT: usize = 1024 * 1024;
 
+/// The code goes out at most so often while no answer comes back.
+const TRIES: u32 = 3;
+const PAUSE: Duration = Duration::from_millis(500);
+
 /// Opens a page in the customer's browser. Tests read the address instead.
 pub trait Opener: Send + Sync {
     /// `false`: there is no browser here.
@@ -134,13 +138,24 @@ impl Pending {
             ("client_id", self.http.program().client_id()),
             ("redirect_uri", &*redirect),
         ];
-        // A code that comes twice ends the device, so it goes out a second time only if no connection stood.
         let call = form(&self.site.oauth.token, &fields, Again::OnlyIfNotSent);
-        match caller(&self.http, &self.site).send(&call).await {
-            Ok(body) => complete(&self.http, &self.site, &body).await,
-            Err(Error::Timeout(_) | Error::Broken(_)) => Err(SignInError::Spoiled),
-            Err(error) if oauth_code(&error).is_some() => Err(SignInError::Spoiled),
-            Err(error) => Err(error.into()),
+        let caller = caller(&self.http, &self.site);
+        let (mut tries, mut was_lost) = (1, false);
+        loop {
+            let error = match caller.send(&call).await {
+                Ok(body) => return complete(&self.http, &self.site, &body).await,
+                Err(error) => error,
+            };
+            // Without an answer the server may have made a device and a key that nobody holds. A code that comes twice ends
+            // both (60-clients.md 7.3). If the first one never arrived, this one is the first, and signs in.
+            let is_lost = matches!(error, Error::Timeout(_) | Error::Broken(_));
+            was_lost |= is_lost;
+            if tries < TRIES && (is_lost || error.refused().is_some_and(|refused| refused.can_retry())) {
+                tries += 1;
+                self.http.pause(PAUSE).await;
+                continue;
+            }
+            return Err(if was_lost || oauth_code(&error).is_some() { SignInError::Spoiled } else { error.into() });
         }
     }
 

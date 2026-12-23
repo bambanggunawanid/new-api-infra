@@ -4,9 +4,12 @@ use std::time::Duration;
 
 use blance_api::Pace;
 use blance_client::{LiveItem, LiveStream};
-use blance_shapes::{Code, KeySwitch, Live, Scope};
+use blance_shapes::{Code, Key, KeySwitch, Live, Scope};
 use blance_testkit::{Buyer, TestDb, eventually};
+use futures_util::future::join_all;
 use reqwest::{Method, Response};
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::net::TcpSocket;
 
 use crate::world::{RP, Reply, World, quick};
 
@@ -173,4 +176,97 @@ async fn a_stream_ends_after_its_time_and_when_the_server_stops() {
     let refused = Reply::of(world.call(Method::GET, LIVE).bearer_auth(&token)).await;
     refused.is(Code::Busy);
     assert_eq!(refused.header("retry-after"), "1");
+}
+
+#[tokio::test]
+async fn a_stream_counts_only_while_it_is_open_also_when_many_come_at_once() {
+    let (world, budi, token) = ready().await;
+    let all = join_all((0..12).map(|_| open(&world, &token))).await;
+    assert_eq!(all.iter().filter(|stream| stream.status() == 200).count(), 3);
+    drop(all);
+    eventually(Duration::from_secs(5), async || world.db.store.live().listeners() == 0).await;
+    // Asking for the head alone keeps no place.
+    for _ in 0..5 {
+        world.call(Method::HEAD, LIVE).bearer_auth(&token).send().await.unwrap();
+    }
+    assert_eq!(open(&world, &token).await.status(), 200);
+    // A code that comes twice ends the device, and its stream.
+    let form = world.allowed(&budi, 1_000).await;
+    let device = world.accounts.exchange(form.clone()).await.unwrap();
+    let stream = open(&world, &device.access_token).await;
+    assert!(world.accounts.exchange(form).await.is_err());
+    rest(stream).await;
+}
+
+#[tokio::test]
+async fn a_customer_who_is_put_on_hold_hears_nothing_more_and_the_library_says_so() {
+    let (world, budi, token) = ready().await;
+    let mut live = world.account(&token).live();
+    within(live.next()).await.unwrap();
+    let stream = open(&world, &token).await;
+    let by = blance_accounts::operators::By::host("root");
+    world.accounts.freeze_customer(by, budi.id, "fraud".to_owned(), "a note".to_owned()).await.unwrap();
+    rest(stream).await;
+    let error = within(async {
+        loop {
+            if let Err(error) = live.next().await {
+                return error;
+            }
+        }
+    })
+    .await;
+    assert!(error.is(Code::AccountOnHold), "{error}");
+}
+
+/// The end and an event come at the same moment, many times: chance must not decide which one wins.
+#[tokio::test]
+async fn security_5_nothing_is_heard_that_came_after_the_end_of_the_token() {
+    let world = World::new().await;
+    let budi = world.buyer("budi").await;
+    for round in 0..45 {
+        let token = world.token(&budi, &[Scope::AccountRead], 0).await;
+        let stream = open(&world, &token).await;
+        assert_eq!(world.form("/oauth/revoke", &[("token", &token)]).await.status, 200);
+        world.db.credit(budi.user, RP(777_000 + round)).await;
+        let told = rest(stream).await;
+        assert!(!told.contains("event: balance"), "round {round}: {told}");
+        world.db.later(Duration::from_secs(5));
+    }
+}
+
+/// The program does not read for a while, so events wait on the server when its token ends.
+#[tokio::test]
+async fn security_5_a_slow_reader_does_not_hear_it_later_either() {
+    let world = World::new().await;
+    let budi = world.buyer("budi").await;
+    let (row, user) = (world.db.key(&budi).await.row, budi.user);
+    let mut key = world.db.read(move |c| blance_store::facts::key(c, row)).await;
+    key.addresses = Some((0..50).map(|n| format!("2001:db8:1234:5678:9abc:def0:1234:{n:x}/128")).collect());
+    let say = async |name: &str, times: usize| {
+        let key = Key { name: name.to_owned(), ..key.clone() };
+        let tell = move |tx: &blance_store::Tx| {
+            (0..times).for_each(|_| tx.emit(user, Live::KeyState { key: key.clone() }));
+            Ok(())
+        };
+        world.db.write(tell).await;
+    };
+    for _ in 0..5 {
+        let token = world.token(&budi, &Scope::ALL, 0).await;
+        let socket = TcpSocket::new_v4().unwrap();
+        socket.set_recv_buffer_size(65_536).unwrap();
+        let mut stream = socket.connect(world.outside.addr()).await.unwrap();
+        let call =
+            format!("GET {LIVE} HTTP/1.1\r\nhost: x\r\nconnection: close\r\nauthorization: Bearer {token}\r\n\r\n");
+        stream.write_all(call.as_bytes()).await.unwrap();
+        eventually(Duration::from_secs(5), async || world.db.store.live().listeners() == 1).await;
+        for _ in 0..40 {
+            say("before", 20).await;
+        }
+        assert_eq!(world.form("/oauth/revoke", &[("token", &token)]).await.status, 200);
+        say("after", 80).await;
+        let mut all = Vec::new();
+        within(stream.read_to_end(&mut all)).await.unwrap();
+        assert!(!String::from_utf8_lossy(&all).contains("\"name\":\"after\""));
+        eventually(Duration::from_secs(5), async || world.db.store.live().listeners() == 0).await;
+    }
 }

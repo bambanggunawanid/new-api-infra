@@ -117,8 +117,9 @@ fn update(tx: &Tx, door: &Door, id: Id<KeyRef>, change: &KeyChange) -> Result<Ke
 
     let wanted = Wanted::check(tx, &key, change)?;
     let before = ledger::key_money(tx, key.row, tx.now())?;
-    let mut more = apply(tx, &key, &wanted, change)?;
+    // The cap first: the ledger tells the streams about it, and may not name a version that never comes to be.
     let after = set_cap(tx, &key, change, &before)?;
+    let mut more = apply(tx, &key, &wanted, change)?;
     if widens(&before, &after) {
         more.push("cap raised");
     }
@@ -129,7 +130,16 @@ fn update(tx: &Tx, door: &Door, id: Id<KeyRef>, change: &KeyChange) -> Result<Ke
         events::tell_key(tx, user, kind::KEY_WIDER, door.network(), (id, &wanted.name), what, door.name())?;
     }
     switch_off(tx, door, &key, change)?;
+    one_step(tx, &key)?;
     Ok(show(tx, user, key.row)?)
+}
+
+/// One change is one step of the version, whatever it has touched. A program whose answer was lost knows by it whether the
+/// change was its own.
+fn one_step(tx: &Tx, before: &Row) -> Result<(), StoreError> {
+    let sql = "UPDATE api_keys SET version = ?2 WHERE id = ?1 AND version > ?2";
+    tx.prepare_cached(sql)?.execute((before.row, before.version + 1))?;
+    Ok(())
 }
 
 /// The key as it is to be, apart from its cap.
