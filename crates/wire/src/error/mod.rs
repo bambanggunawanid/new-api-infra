@@ -7,8 +7,8 @@ mod judge;
 
 use serde_json::{Map, Value, json};
 
+pub use blance_shapes::Code;
 pub use clean::clean_body;
-pub use code::Code;
 pub use frames::{LastResponse, error_frames, ping_frame};
 pub use judge::{Answer, Judged, StreamError, about_account, judge, judge_stream};
 
@@ -62,7 +62,7 @@ impl ApiError {
 
     /// The HTTP status in this dialect.
     pub const fn status(&self, dialect: Dialect) -> u16 {
-        self.code.status(dialect)
+        code::status(self.code, dialect)
     }
 
     /// The JSON body in this dialect.
@@ -73,7 +73,7 @@ impl ApiError {
                 if let Some(param) = &self.param {
                     details.insert("param".to_owned(), Value::from(param.as_str()));
                 }
-                let kind = self.code.kind(dialect);
+                let kind = code::kind(self.code, dialect);
                 json!({
                     "type": "error",
                     "error": {"type": kind, "message": self.message, "details": details},
@@ -86,7 +86,7 @@ impl ApiError {
     }
 
     fn openai(&self) -> String {
-        let kind = self.code.kind(Dialect::Chat);
+        let kind = code::kind(self.code, Dialect::Chat);
         json!({"error": {"message": self.message, "type": kind, "param": self.param, "code": self.code.as_str()}})
             .to_string()
     }
@@ -104,8 +104,8 @@ impl ApiError {
         let again = match self.retry {
             _ if too_long => Some(false),
             Some(told) => Some(told),
-            None if self.code.wants_retry() => Some(true),
-            None if self.code.is_final() && !soon => Some(false),
+            None if code::wants_retry(self.code) => Some(true),
+            None if code::is_final(self.code) && !soon => Some(false),
             None => None,
         };
         let mut headers = Vec::with_capacity(2);
@@ -143,11 +143,11 @@ mod tests {
 
     #[test]
     fn who_should_try_again() {
-        for code in Code::ALL {
+        for &code in blance_shapes::codes::ALL {
             let error = ApiError::new(code, "x");
             let again = header(&error, Dialect::Chat, "x-should-retry");
-            let wanted = match code.status(Dialect::Chat) {
-                400 | 401 | 402 | 403 | 404 | 405 | 413 | 415 => Some("false"),
+            let wanted = match error.status(Dialect::Chat) {
+                400 | 401 | 402 | 403 | 404 | 405 | 409 | 413 | 415 => Some("false"),
                 _ if matches!(code, Code::ServicePaused | Code::ModelPaused) => Some("false"),
                 _ if matches!(code, Code::RequestTimeout | Code::CreditReserved) => Some("true"),
                 _ => None,
