@@ -15,5 +15,36 @@ blance-wire.workspace = true
 blance-store.workspace = true
 blance-accounts.workspace = true
 
+axum.workspace = true
+bytes.workspace = true
+chromiumoxide.workspace = true
+data-encoding.workspace = true
+futures-util.workspace = true
+hmac.workspace = true
+http.workspace = true
+http-body.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+multer.workspace = true
+md-5.workspace = true
+rand.workspace = true
+rcgen.workspace = true
+reqwest.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+tower.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+lettre.workspace = true
+
+
 [lints]
 workspace = true

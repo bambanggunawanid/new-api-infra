@@ -1,0 +1,42 @@
+{
+ "tripay_request_signature": {
+  "mc": "T0001",
+  "pk": "mock-private-key",
+  "ref": "TU-20261220-7K3QF9",
+  "amt": 100000,
+  "sig": "53df39ed5a295b052b17fa9c75a7e6a20949fb7fd87f20246d1f53dca8226a7f"
+ },
+ "tripay_callback_signature": {
+  "pk": "mock-private-key",
+  "body": "{\"reference\":\"T1\",\"merchant_ref\":\"TU-20261220-7K3QF9\",\"total_amount\":100000,\"is_closed_payment\":1,\"status\":\"PAID\"}",
+  "sig": "5a8618c92e9a974f96d7665ac5c744d92d8cc40a2dea17e6485f973e4cadd534"
+ },
+ "duitku_request": {
+  "api_key": "mock-duitku-key",
+  "merchant": "DS1",
+  "ts": "1766224800000",
+  "body": "{\"paymentAmount\":100000}",
+  "v1": "4c5746e3b37c080e5ce1b2b9a0b417da45ff3d8cb2c1c7e775bb8c30c2b1b9e9",
+  "v2": "13f91aa1ae42d0d420ea5e3b271031f66c4d9fab4562769413074f85d2302f07"
+ },
+ "duitku_callback": {
+  "api_key": "mock-duitku-key",
+  "fields": {
+   "merchantCode": "DS1",
+   "amount": "100000",
+   "merchantOrderId": "TU-20261220-7K3QF9",
+   "reference": "R1",
+   "paymentCode": "SP",
+   "resultCode": "00",
+   "publisherOrderId": "PUB1"
+  },
+  "v1": "42c53440f2f93845590c6c76e96617e109552023c2e5c3f74193afdc1e4222f8",
+  "v2": "2360394db7127bebf14a98469d49e078d4a972047d8445a4997a0c667922c071",
+  "status_sig": "b4d04e453d2b68ab77bc5131511200ee4b2b5ef8742451799fac56cb68634ce8"
+ },
+ "oxapay_webhook": {
+  "key": "mk",
+  "body": "{\"track_id\":\"1\",\"status\":\"Paid\"}",
+  "hmac_sha512": "e5dda149f207cec56eb2ffcf666d74b3fc37b0b6ff982a0cb918450dcb03225b4b948f0a8524ca21e9ebf51a379bf7004123576c26a234285b763f74a7163711"
+ }
+}

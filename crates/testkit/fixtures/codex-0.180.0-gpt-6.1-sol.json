@@ -1,0 +1,407 @@
+{
+ "t": 10.18,
+ "method": "POST",
+ "path": "/v1/responses",
+ "headers": {
+  "x-codex-exclude-stream-fields": "delta.sequence_number,reasoning.added.encrypted_content",
+  "x-codex-exclude": "tools,usage.attribution",
+  "x-codex-beta-features": "remote_compaction_v2",
+  "x-codex-window-id": "00000000-0000-0000-0000-000000000000:0",
+  "x-codex-turn-metadata": "{\"installation_id\":\"00000000-0000-0000-0000-000000000000\",\"session_id\":\"00000000-0000-0000-0000-000000000000\",\"thread_id\":\"00000000-0000-0000-0000-000000000000\",\"agent_name\":\"/root\",\"turn_id\":\"00000000-0000-0000-0000-000000000000\",\"window_id\":\"00000000-0000-0000-0000-000000000000:0\",\"window_number\":0,\"context_window_id\":\"00000000-0000-0000-0000-000000000000\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"00000000-0000-0000-0000-000000000000\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"seccomp\",\"sandbox_mode\":\"read-only\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":true,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1798010251129,\"analytics_enabled\":false,\"model\":\"gpt-6.1-sol\",\"reasoning_effort\":\"low\"}",
+  "x-openai-internal-codex-responses-lite": "true",
+  "x-client-request-id": "00000000-0000-0000-0000-000000000000",
+  "session-id": "00000000-0000-0000-0000-000000000000",
+  "thread-id": "00000000-0000-0000-0000-000000000000",
+  "accept": "text/event-stream",
+  "content-type": "application/json",
+  "authorization": "Bearer sk-dumm...",
+  "originator": "codex_exec",
+  "user-agent": "codex_exec/0.180.0 (Ubuntu 24.4.0; x86_64) unknown (codex_exec; 0.180.0)",
+  "accept-encoding": "zstd,gzip",
+  "host": "127.0.0.1:18911",
+  "content-length": "51603"
+ },
+ "enc_len": 51603,
+ "body": {
+  "model": "gpt-6.1-sol",
+  "stream": true,
+  "input": [
+   {
+    "type": "additional_tools",
+    "id": "at_01a2a1c3-2825-7c93-bb6f-d82995e69544",
+    "role": "developer",
+    "tools": [
+     {
+      "type": "namespace",
+      "name": "functions",
+      "description": "",
+      "tools": [
+       {
+        "type": "custom",
+        "name": "exec",
+        "description": "This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of th",
+        "format": {
+         "type": "grammar",
+         "syntax": "lark",
+         "definition": "This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text"
+        }
+       },
+       {
+        "type": "function",
+        "name": "wait",
+        "description": "This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the ",
+        "strict": false,
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "cell_id": {
+           "type": "string",
+           "description": "Identifier of the running exec cell."
+          },
+          "max_tokens": {
+           "type": "number",
+           "description": "This text stands in for the words of the recorded tool. This text"
+          },
+          "terminate": {
+           "type": "boolean",
+           "description": "This text stands in for the words of the recorded tool. This text st"
+          },
+          "yield_time_ms": {
+           "type": "number",
+           "description": "Wait before yielding more output. Defaults to 10000 ms."
+          }
+         },
+         "required": [
+          "cell_id"
+         ],
+         "additionalProperties": false
+        }
+       },
+       {
+        "type": "function",
+        "name": "request_user_input_async",
+        "description": "This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded to",
+        "strict": false,
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "questions": {
+           "type": "array",
+           "description": "This text stands in for the words of the recorded tool. This text stands in",
+           "items": {
+            "type": "object",
+            "properties": {
+             "options": {
+              "type": "array",
+              "description": "This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the rec",
+              "items": {
+               "type": "string"
+              },
+              "minItems": 1
+             },
+             "title": {
+              "type": "string",
+              "description": "This text stands in for the words of the recorded tool. This text stands in for the"
+             }
+            },
+            "required": [
+             "title"
+            ],
+            "additionalProperties": false
+           },
+           "minItems": 1
+          }
+         },
+         "required": [
+          "questions"
+         ],
+         "additionalProperties": false
+        }
+       },
+       {
+        "type": "function",
+        "name": "list_agent_models",
+        "description": "This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words",
+        "strict": false,
+        "parameters": {
+         "type": "object",
+         "properties": {},
+         "additionalProperties": false
+        }
+       }
+      ]
+     },
+     {
+      "type": "namespace",
+      "name": "clock",
+      "description": "Tools for reading and waiting on time.",
+      "tools": [
+       {
+        "type": "function",
+        "name": "sleep",
+        "description": "This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the wor",
+        "strict": false,
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "duration_ms": {
+           "type": "number",
+           "description": "This text stands in for the words of the recorded tool. This text "
+          }
+         },
+         "required": [
+          "duration_ms"
+         ],
+         "additionalProperties": false
+        }
+       }
+      ]
+     },
+     {
+      "type": "namespace",
+      "name": "collaboration",
+      "description": "Tools for spawning and managing sub-agents.",
+      "tools": [
+       {
+        "type": "function",
+        "name": "followup_task",
+        "description": "This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This tex",
+        "strict": false,
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "message": {
+           "type": "string",
+           "description": "Message text to send to the target agent.",
+           "encrypted": true
+          },
+          "target": {
+           "type": "string",
+           "description": "This text stands in for the words of the recorded tool. This text stands in for"
+          }
+         },
+         "required": [
+          "target",
+          "message"
+         ],
+         "additionalProperties": false
+        }
+       },
+       {
+        "type": "function",
+        "name": "interrupt_agent",
+        "description": "This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for ",
+        "strict": false,
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "target": {
+           "type": "string",
+           "description": "This text stands in for the words of the recorded tool. This tex"
+          }
+         },
+         "required": [
+          "target"
+         ],
+         "additionalProperties": false
+        }
+       },
+       {
+        "type": "function",
+        "name": "list_agents",
+        "description": "This text stands in for the words of the recorded tool. This text stands in for the word",
+        "strict": false,
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "path_prefix": {
+           "type": "string",
+           "description": "This text stands in for the words of the recorded tool. This text stands in for"
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       {
+        "type": "function",
+        "name": "send_message",
+        "description": "This text stands in for the words of the recorded tool. This text stands in for the words of the recorded",
+        "strict": false,
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "message": {
+           "type": "string",
+           "description": "Message text to queue on the target agent.",
+           "encrypted": true
+          },
+          "target": {
+           "type": "string",
+           "description": "This text stands in for the words of the recorded tool. This t"
+          }
+         },
+         "required": [
+          "target",
+          "message"
+         ],
+         "additionalProperties": false
+        }
+       },
+       {
+        "type": "function",
+        "name": "spawn_agent",
+        "description": "This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text ",
+        "strict": false,
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "fork_turns": {
+           "type": "string",
+           "description": "This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stan"
+          },
+          "message": {
+           "type": "string",
+           "description": "Initial plain-text task for the new agent.",
+           "encrypted": true
+          },
+          "model": {
+           "type": "string",
+           "description": "This text stands in for the words of the recorded tool. This text stands in f"
+          },
+          "reasoning_effort": {
+           "type": "string",
+           "description": "This text stands in for the words of the recorded tool. This text stands in for"
+          },
+          "task_name": {
+           "type": "string",
+           "description": "This text stands in for the words of the recorded tool. This text stands in "
+          }
+         },
+         "required": [
+          "task_name",
+          "message"
+         ],
+         "additionalProperties": false
+        }
+       },
+       {
+        "type": "function",
+        "name": "wait_agent",
+        "description": "This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the record",
+        "strict": false,
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "timeout_ms": {
+           "type": "number",
+           "description": "This text stands in for the words of the recorded tool. This text s"
+          }
+         },
+         "additionalProperties": false
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "id": "msg_01a2a1c3-2825-7c93-bb6f-d83a91d9e942",
+    "role": "developer",
+    "content": [
+     {
+      "type": "input_text",
+      "text": "This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in "
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "id": "msg_01a2a1c3-2825-7c93-bb6f-d84bb05f6737",
+    "role": "developer",
+    "content": [
+     {
+      "type": "input_text",
+      "text": "This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This te"
+     },
+     {
+      "type": "input_text",
+      "text": "This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands i"
+     },
+     {
+      "type": "input_text",
+      "text": "This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text"
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "id": "msg_01a2a1c3-2825-7c93-bb6f-d85644ae212d",
+    "role": "developer",
+    "content": [
+     {
+      "type": "input_text",
+      "text": "This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorde"
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "id": "msg_01a2a1c3-2825-7c93-bb6f-d8665ea3ae06",
+    "role": "developer",
+    "content": [
+     {
+      "type": "input_text",
+      "text": "This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the record"
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "id": "msg_01a2a1c3-2825-7c93-bb6f-d87af70cfa16",
+    "role": "user",
+    "content": [
+     {
+      "type": "input_text",
+      "text": "This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This text stands in for the words of the recorded tool. This "
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "id": "msg_01a2a1c3-2862-7e63-98f9-69d75d0f37df",
+    "role": "user",
+    "content": [
+     {
+      "type": "input_text",
+      "text": "Say OK"
+     }
+    ]
+   }
+  ],
+  "tool_choice": "auto",
+  "parallel_tool_calls": false,
+  "reasoning": {
+   "effort": "low",
+   "context": "all_turns"
+  },
+  "store": false,
+  "include": [
+   "reasoning.encrypted_content"
+  ],
+  "prompt_cache_key": "00000000-0000-0000-0000-000000000000",
+  "text": {
+   "verbosity": "low"
+  },
+  "client_metadata": {
+   "session_id": "00000000-0000-0000-0000-000000000000",
+   "x-codex-installation-id": "00000000-0000-0000-0000-000000000000",
+   "x-codex-turn-metadata": "{\"installation_id\":\"00000000-0000-0000-0000-000000000000\",\"session_id\":\"00000000-0000-0000-0000-000000000000\",\"thread_id\":\"00000000-0000-0000-0000-000000000000\",\"agent_name\":\"/root\",\"turn_id\":\"00000000-0000-0000-0000-000000000000\",\"window_id\":\"00000000-0000-0000-0000-000000000000:0\",\"window_number\":0,\"context_window_id\":\"00000000-0000-0000-0000-000000000000\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"00000000-0000-0000-0000-000000000000\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"seccomp\",\"sandbox_mode\":\"read-only\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":true,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1798010251129,\"analytics_enabled\":false,\"model\":\"gpt-6.1-sol\",\"reasoning_effort\":\"low\"}",
+   "root_turn_id": "00000000-0000-0000-0000-000000000000",
+   "thread_id": "00000000-0000-0000-0000-000000000000",
+   "turn_id": "00000000-0000-0000-0000-000000000000",
+   "x-codex-window-id": "00000000-0000-0000-0000-000000000000:0",
+   "originator": "codex_exec"
+  }
+ }
+}
