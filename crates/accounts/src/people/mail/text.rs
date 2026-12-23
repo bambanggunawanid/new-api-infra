@@ -42,6 +42,8 @@ pub(crate) struct Around<'a> {
     pub site: &'a str,
     pub support: &'a str,
     pub ops: &'a str,
+    /// Who runs the service, for the foot: `PT Contoh, Jalan Contoh 1, Jakarta`. Empty until the operators have set it.
+    pub company: &'a str,
     pub language: Language,
     pub zone: &'a Zone,
 }
@@ -51,7 +53,7 @@ fn templates() -> &'static Environment<'static> {
     TEMPLATES.get_or_init(|| {
         let mut env = Environment::new();
         env.set_undefined_behavior(UndefinedBehavior::Strict);
-        // These are plain texts. The HTML is made from the finished text, where everything is escaped.
+        // These are plain texts. crates/ui makes the HTML from the finished text and escapes everything there.
         env.set_auto_escape_callback(|_| AutoEscape::None);
         env.add_filter("rupiah", |micros: i64| text::rupiah(Micros::new(micros)));
         env.add_filter("date", |state: &State<'_, '_>, at: &str| {
@@ -115,55 +117,20 @@ pub(crate) fn letter(id: Id<Out>, to: &str, notice: &Notice, around: &Around<'_>
     let (subject, text) = text.split_once("\n\n").ok_or_else(broken)?;
     let subject = subject.strip_prefix("Subject: ").ok_or_else(broken)?;
     let subject: String = subject.chars().map(|c| if c.is_control() { ' ' } else { c }).take(200).collect();
-    let text = text.trim_end().to_owned();
-    Ok(Letter { id, to: to.to_owned(), html: html(&subject, &text), subject, text })
-}
-
-/// The same text as simple HTML: no picture, no script, nothing from outside, readable in every mail program.
-fn html(subject: &str, text: &str) -> String {
-    const PAGE: &str = "font:16px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;color:#1b1a17;max-width:36rem;margin:0 auto;padding:24px 16px";
-    const CODE: &str = "font:600 28px/1.3 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.18em";
-    let mut body = String::new();
-    for paragraph in text.split("\n\n").map(str::trim).filter(|p| !p.is_empty()) {
-        let is_code = paragraph.len() == 6 && paragraph.bytes().all(|b| b.is_ascii_digit());
-        let style = if is_code { format!(" style=\"{CODE}\"") } else { String::new() };
-        let lines: Vec<String> = paragraph.lines().map(linked).collect();
-        body.push_str(&format!("<p{style}>{}</p>\n", lines.join("<br>\n")));
-    }
-    format!(
-        "<!doctype html>\n<html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">\
-         <title>{}</title></head>\n<body style=\"{PAGE}\">\n{body}</body></html>\n",
-        escape(subject)
-    )
-}
-
-/// A line with everything escaped and its addresses as links.
-fn linked(line: &str) -> String {
-    let words = line.split(' ').map(|word| {
-        let address = word.trim_end_matches(['.', ',', ')', ';']);
-        if address.starts_with("https://") || address.starts_with("http://localhost") {
-            let (link, rest) = (escape(address), escape(&word[address.len()..]));
-            format!("<a href=\"{link}\">{link}</a>{rest}")
-        } else {
-            escape(word)
-        }
+    let text = text.trim_end();
+    let own = if ending == "ops" { vec![around.ops, around.site] } else { vec![around.site] };
+    let html = blance_ui::letter(&blance_ui::Letter {
+        language: if ending == "id" { "id" } else { "en" },
+        subject: &subject,
+        text,
+        brand: around.brand,
+        home: around.site,
+        own: &own,
+        company: around.company,
     });
-    words.collect::<Vec<_>>().join(" ")
-}
-
-fn escape(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&#39;"),
-            c => out.push(c),
-        }
-    }
-    out
+    let html = html.map_err(|error| Error::new(ErrorKind::BadInclude, error.to_string()))?;
+    let company = if around.company.is_empty() { String::new() } else { format!("\n{}", around.company) };
+    Ok(Letter { id, to: to.to_owned(), html, subject, text: format!("{text}{company}") })
 }
 
 /// Whether every notice has its texts. The server checks this before it starts.
@@ -302,6 +269,7 @@ mod tests {
             site: "https://example.com",
             support: "help@example.com",
             ops: "https://ops.example.com",
+            company: "PT Contoh, Jakarta",
             language,
             zone: &Zone::jakarta(),
         };
@@ -384,10 +352,15 @@ mod tests {
             &Notice::PasswordReset { link: Private("https://example.com/reset?t=a&b".to_owned()), minutes: 30 },
             Language::English,
         );
-        assert!(letter.html.contains("<a href=\"https://example.com/reset?t=a&amp;b\">"));
+        assert!(letter.html.contains("<a href=\"https:&#x2f;&#x2f;example.com&#x2f;reset?t=a&amp;b\">"));
         assert!(!letter.html.contains("<img") && !letter.html.contains("src=") && !letter.html.contains("<script"));
         let code = write(&Notice::SignupCode { code: Private("123456".to_owned()), minutes: 15 }, Language::English);
-        assert!(code.html.contains("monospace;letter-spacing:.18em\">123456</p>"));
+        assert!(code.html.contains("<p class=\"code\">123456</p>"));
+        assert!(
+            code.html.contains("PT Contoh, Jakarta") && code.text.ends_with("https://example.com\nPT Contoh, Jakarta")
+        );
+        let own = write(&Notice::EmailCode { code: Private("123456".to_owned()), minutes: 15 }, Language::Indonesian);
+        assert!(own.html.contains("<html lang=\"id\">"));
     }
 
     #[test]

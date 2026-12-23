@@ -1,6 +1,8 @@
 {% extends "web/auth/frame.html" %}
 {% import "ui/parts/form.html" as form %}
 {% import "ui/parts/state.html" as show %}
+{% import "web/auth/check.html" as check %}
+{% block scripts %}{{ check.script(bot_check) }}{% endblock %}
 {% block form %}
 <h1>Sign in</h1>
 {% if says %}
@@ -8,8 +10,9 @@
 {% endif %}
 <form class="form" method="post" action="/login">
   {{ form.hidden() }}{% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
-  {{ form.field("login", "User name or e-mail", fields.login, autocomplete="username", focus=not fields.login.value) }}
+  {{ form.field("login", "Username or e-mail", fields.login, autocomplete="username", focus=not fields.login.value) }}
   {{ form.password("password", "Password", fields.password, focus=fields.login.value and true or false) }}
+  {{ check.box(bot_check, "login") }}
   <p><button class="button is-wide">Sign in</button></p>
 </form>
 <p class="actions">{% if mail_on %}<a href="/forgot">Forgot password</a>{% endif %}{% if open %}<a href="/signup">Create an account</a>{% endif %}</p>

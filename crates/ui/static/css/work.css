@@ -61,7 +61,7 @@
 }
 .input::placeholder { color: var(--ink-2); opacity: 1; }
 .input:hover, .select:hover { border-color: var(--ink); }
-.input[aria-invalid="true"] { border-color: var(--stop); box-shadow: inset 0 0 0 1px var(--stop); }
+.input[aria-invalid="true"], .select[aria-invalid="true"] { border-color: var(--stop); box-shadow: inset 0 0 0 1px var(--stop); }
 textarea.input { min-height: 6.5em; padding-block: var(--s2); line-height: 1.45; resize: vertical; }
 .select {
   padding-right: var(--s6);
@@ -82,6 +82,10 @@ textarea.input { min-height: 6.5em; padding-block: var(--s2); line-height: 1.45;
 .check { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s3); align-items: start; }
 .check input { margin-top: 5px; }
 .form { display: grid; gap: var(--s5); }
+/* "Confirm that it is you", inside a form that needs it. */
+.proof { display: grid; gap: var(--s3); padding: var(--s4) 0 var(--s4) var(--s4); border-left: 4px solid var(--ink); }
+.proof legend { float: left; font-size: var(--text-3); }
+.proof legend + * { clear: both; }
 
 /* The switch says what is allowed, not what works: a key at its cap is allowed and still refused. */
 .switch { display: inline-flex; width: 108px; min-height: var(--control); padding: 3px; border: 2px solid var(--edge); background: none; font-size: var(--text-2); font-weight: 700; }

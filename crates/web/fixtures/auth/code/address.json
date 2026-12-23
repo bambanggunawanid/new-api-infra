@@ -1,0 +1,50 @@
+{
+ "door": "out",
+ "head": "Enter the code",
+ "says": {
+  "words": "We sent a 6-digit code to",
+  "to": "a…@example.com",
+  "rest": ". It works until 17:09 WIB.",
+  "wrong": false
+ },
+ "action": "/app/email/code",
+ "hidden": [
+  [
+   "email",
+   "rina@example.com"
+  ],
+  [
+   "return_to",
+   "/app/keys"
+  ]
+ ],
+ "label": "Code",
+ "kind": "digits",
+ "code": {
+  "value": "",
+  "error": null
+ },
+ "username": null,
+ "proof": {
+  "with": "password",
+  "error": null
+ },
+ "button": "Confirm address",
+ "resend": {
+  "action": "/app/email",
+  "words": "Look into your spam folder first. The newest code counts."
+ },
+ "other": {
+  "href": "/app/email?another",
+  "words": "Use another address"
+ },
+ "refresh": false,
+ "page": {
+  "title": "Enter the code",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ }
+}

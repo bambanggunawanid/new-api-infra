@@ -36,6 +36,19 @@
 </div>
 {% endmacro %}
 
+{# "Confirm that it is you", inside the form that needs it. p: none, or {with: "password" or "code", error}. #}
+{% macro proof(p) %}
+{% if p %}
+<fieldset class="proof"><legend>Confirm that it is you</legend>
+{% if p.with == "code" %}
+  {{ field("_proof", "Code from your authenticator app", {"value": "", "error": p.error}, inputmode="numeric", autocomplete="one-time-code", maxlength=19, focus=true, hint="Or one of your recovery codes.") }}
+{% else %}
+  {{ password("_proof", "Your password", {"value": "", "error": p.error}, focus=true) }}
+{% endif %}
+</fieldset>
+{% endif %}
+{% endmacro %}
+
 {# An amount in whole rupiah. f.value is what was typed, or a number that is written with its dots. #}
 {% macro amount(name, label, f, hint="", focus=false) %}
 <div class="field">
@@ -79,20 +92,24 @@
 {% endmacro %}
 
 {# options: [{value, name}] #}
-{% macro select(name, label, options, value, hide_label=false, submit=false) %}
+{% macro select(name, label, options, value, hide_label=false, submit=false, error=none, hint="") %}
 <div class="field">
   <label for="{{ name }}"{% if hide_label %} class="for-readers"{% endif %}>{{ label }}</label>
-  <select class="select" id="{{ name }}" name="{{ name }}"{% if submit %} data-submit{% endif %}>
+  <select class="select" id="{{ name }}" name="{{ name }}"{% if submit %} data-submit{% endif %}{% if error %} autofocus aria-invalid="true"{% endif %}{% if hint or error %} aria-describedby="{% if error %}{{ name }}-error{% endif %}{% if hint %} {{ name }}-hint{% endif %}"{% endif %}>
 {% for o in options %}
     <option value="{{ o.value }}"{% if o.value == value %} selected{% endif %}>{{ o.name }}</option>
 {% endfor %}
   </select>
+  {{ error_line(name, error) }}
+{% if hint %}
+  <p class="hint" id="{{ name }}-hint">{{ hint }}</p>
+{% endif %}
 </div>
 {% endmacro %}
 
 {% macro check(name, words, f, value="yes") %}
 <div class="field">
-  <label class="check"><input type="checkbox" name="{{ name }}" value="{{ value }}"{% if f.value %} checked{% endif %}{% if f.error %} aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}><span>{{ words }}</span></label>
+  <label class="check"><input type="checkbox" name="{{ name }}" value="{{ value }}"{% if f.value %} checked{% endif %}{% if f.error %} autofocus aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}><span>{{ words }}</span></label>
   {{ error_line(name, f.error) }}
 </div>
 {% endmacro %}

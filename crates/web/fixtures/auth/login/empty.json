@@ -1,8 +1,8 @@
 {
  "door": "signup",
- "says": "",
+ "says": null,
  "wrong": false,
- "return_to": "",
+ "return_to": null,
  "fields": {
   "login": {
    "value": "",
@@ -15,6 +15,7 @@
  },
  "mail_on": true,
  "open": true,
+ "bot_check": null,
  "page": {
   "title": "Sign in",
   "section": "none",

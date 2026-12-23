@@ -15,6 +15,7 @@
  },
  "mail_on": true,
  "open": true,
+ "bot_check": null,
  "page": {
   "title": "Sign in",
   "section": "none",

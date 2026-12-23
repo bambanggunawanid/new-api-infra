@@ -1,0 +1,48 @@
+{% extends "web/auth/frame.html" %}
+{# A program of ours wants to sign in. by_code: the customer typed a code, so everything it says about itself is a claim. #}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/state.html" as show %}
+{% block main %}
+<form class="auth allow" method="post" action="{{ action }}">
+  <div class="auth-form form">
+    {{ form.hidden() }}{% for name, value in hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    <h1>Let {{ program }} sign in?</h1>
+{% if says %}
+    <p class="notice auth-says state is-stop" role="alert">{{ show.shape("stopped") }}<span>{{ says }}</span></p>
+{% endif %}
+{% if by_code %}
+    <div class="slab warns"><p><b>Did you just start this yourself?</b> Only continue if you ran <code>blance login --device</code> on a machine you control. We never send codes by chat, mail or phone.</p></div>
+{% endif %}
+    <dl class="slabs facts">
+      <div><dt>{{ "It says its name is" if by_code else "On the computer" }}</dt><dd>{{ device }}</dd></div>
+{% if by_code %}
+      <div><dt>It asked from</dt><dd>{{ place }}</dd></div>
+      <div><dt>Started</dt><dd>{{ started_at|ago }}</dd></div>
+{% endif %}
+      <div><dt>Your account</dt><dd>{{ username }}</dd></div>
+    </dl>
+    <div class="field"><p class="label" id="may">It may</p>
+      <ul class="allow-may" aria-labelledby="may">{% for m in may %}<li>{{ show.shape("done") }}<span>{{ m }}</span></li>{% endfor %}</ul>
+    </div>
+{% if by_code and asks_to_write %}
+    {{ form.check("keys_write", "It may also make keys within the amount below, and pause or delete any of your keys", keys_write) }}
+{% endif %}
+{% if elsewhere %}
+    <div class="elsewhere"><p class="state is-stop">{{ show.shape("stopped") }}<span>The machine is in {{ elsewhere.there }}. You are in {{ elsewhere.here }}.</span></p>
+    {{ form.check("same_person", "Yes, this machine is in " ~ elsewhere.there ~ " and it is mine", same_person) }}</div>
+{% endif %}
+    <fieldset class="field">
+      <legend>It may spend at most</legend>
+      <p class="hint">It gets a key of its own with this cap. You see it in your list and can pause it at any time.</p>
+      {{ form.amounts("cap", presets, own, own_name="Another amount", own_label="The most it may spend") }}
+    </fieldset>
+    {{ form.select("period", "The amount counts", periods, period, hint="A daily, weekly or monthly amount starts again at 00:00 WIB.") }}
+    {{ form.proof(proof) }}
+    <p class="actions"><button class="button" name="answer" value="allow">Allow</button><button class="button is-line" name="answer" value="deny" formnovalidate>{{ "This was not me" if by_code else "Deny" }}</button></p>
+  </div>
+{% set drawn = runner({"tile": 0, "cap_idr_micro": 100000000000, "spent_idr_micro": 0, "held_idr_micro": 0}, 10, 100, true) %}
+  <aside class="auth-example is-gold" aria-label="The amount">{{ drawn.svg }}
+    <div class="auth-left"><p>{% for o in presets %}<span class="for-{{ loop.index }}"><b>{{ o.value|idr }}</b> is the most it may spend</span>{% endfor %}<span class="for-5"><b>Your amount</b> is the most it may spend</span></p></div>
+  </aside>
+</form>
+{% endblock %}

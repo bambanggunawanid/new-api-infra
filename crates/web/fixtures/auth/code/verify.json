@@ -1,27 +1,38 @@
 {
+ "door": "login",
+ "head": "Enter the code",
+ "says": {
+  "words": "We sent a 6-digit code to",
+  "to": "a…@example.com",
+  "rest": ". It works until 17:09 WIB.",
+  "wrong": false
+ },
+ "action": "/signup/verify",
+ "hidden": [],
+ "label": "Code",
+ "kind": "digits",
+ "code": {
+  "value": "",
+  "error": null
+ },
+ "username": null,
+ "proof": null,
+ "button": "Create account",
+ "resend": {
+  "action": "/signup/resend",
+  "words": "Look into your spam folder first. The newest code counts."
+ },
+ "other": {
+  "href": "/signup",
+  "words": "Use another address"
+ },
+ "refresh": false,
  "page": {
-  "title": "Check your e-mail",
+  "title": "Enter the code",
   "section": "none",
   "csrf": "preSessionToken",
   "once": "7KQ2MX9VT4BRNW8A3CDE22",
   "now": "2026-12-23T16:54:30+07:00",
   "zone": "Asia/Jakarta"
- },
- "door": "",
- "head": "Check your e-mail",
- "says": "We sent a 6-digit code to r…@example.com. It works for 15 minutes.",
- "action": "/signup/verify",
- "label": "Code",
- "digits": true,
- "code": {
-  "value": "",
-  "error": null
- },
- "button": "Create my account",
- "resend": "/signup/resend",
- "resend_words": "Possible again in 60 s. Look into the spam folder first.",
- "other": {
-  "href": "/signup",
-  "words": "The address is wrong"
  }
 }

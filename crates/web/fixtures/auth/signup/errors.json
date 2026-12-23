@@ -1,5 +1,6 @@
 {
  "door": "login",
+ "says": null,
  "fields": {
   "username": {
    "value": "ri",
@@ -13,13 +14,21 @@
    "value": "",
    "error": "This password appears in known data leaks. Choose another one."
   },
+  "check": {
+   "value": "",
+   "error": "The check did not finish. Try again."
+  },
   "country": {
-   "value": "ID",
-   "error": null
+   "value": "",
+   "error": "Choose your country."
   },
   "account_kind": {
    "value": "company",
    "error": null
+  },
+  "restricted_owner": {
+   "value": "",
+   "error": "Answer this question."
   },
   "terms": {
    "value": false,
@@ -44,7 +53,6 @@
    "name": "Singapore"
   }
  ],
- "terms_version": "2026-12-01",
  "bot_check": null,
  "page": {
   "title": "Create an account",

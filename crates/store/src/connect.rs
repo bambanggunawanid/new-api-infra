@@ -63,6 +63,9 @@ pub(crate) fn prepare(c: &Connection, role: Role) -> Result<(), StoreError> {
     c.pragma_update(None, "temp_store", "MEMORY")?;
     c.pragma_update(None, "cache_size", if role == Role::Writer { -16_000 } else { -2_000 })?;
     c.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
+    // A plan never depends on the values. Otherwise a table with an index for only some of its rows makes SQLite plan a kept
+    // statement anew at every use: a quarter of all the work of a model request.
+    c.set_db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_QPSG, true)?;
     if role == Role::Reader {
         c.pragma_update(None, "query_only", true)?;
     }
@@ -160,5 +163,30 @@ mod tests {
         for other in ["sqlite3-sys", "sqlite3-src", "libsql-ffi", "turso_core", "limbo_core"] {
             assert!(!names.contains(&other), "{other}");
         }
+    }
+
+    #[test]
+    fn a_kept_statement_is_planned_once() {
+        use rusqlite::StatementStatus;
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        create(&path).unwrap();
+        let c = connect(&path, Role::Writer).unwrap();
+        prepare(&c, Role::Writer).unwrap();
+        c.execute_batch(
+            "CREATE TABLE keys (id INTEGER PRIMARY KEY, user INTEGER, kind TEXT);
+             CREATE UNIQUE INDEX one_page ON keys (user) WHERE kind = 'page';
+             CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT);
+             INSERT INTO keys VALUES (1, 1, 'page'), (2, 1, 'normal'), (3, 2, 'page');
+             INSERT INTO users VALUES (1, 'a'), (2, 'b');",
+        )
+        .unwrap();
+        let sql = "SELECT u.name FROM keys k JOIN users u ON u.id = k.user WHERE k.id = ?1";
+        for id in [1, 2, 3, 1, 2, 3] {
+            let mut statement = c.prepare_cached(sql).unwrap();
+            let _: String = statement.query_row([id], |r| r.get(0)).unwrap();
+        }
+        assert_eq!(c.prepare_cached(sql).unwrap().get_status(StatementStatus::RePrepare), 0);
     }
 }

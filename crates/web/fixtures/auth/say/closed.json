@@ -1,0 +1,24 @@
+{
+ "door": "login",
+ "head": "Sign-up is closed",
+ "says": [
+  "New accounts are created by our team at the moment."
+ ],
+ "post": null,
+ "act": {
+  "href": "mailto:help@example.com",
+  "words": "Request an account"
+ },
+ "other": {
+  "href": "/login",
+  "words": "I have an account"
+ },
+ "page": {
+  "title": "Sign-up is closed",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ }
+}

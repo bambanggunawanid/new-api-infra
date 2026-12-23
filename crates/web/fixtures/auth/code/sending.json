@@ -1,0 +1,38 @@
+{
+ "door": "login",
+ "head": "Enter the code",
+ "says": {
+  "words": "Sending a 6-digit code to",
+  "to": "a…@example.com",
+  "rest": ".",
+  "wrong": false
+ },
+ "action": "/signup/verify",
+ "hidden": [],
+ "label": "Code",
+ "kind": "digits",
+ "code": {
+  "value": "",
+  "error": null
+ },
+ "username": null,
+ "proof": null,
+ "button": "Create account",
+ "resend": {
+  "action": "/signup/resend",
+  "words": "Look into your spam folder first. The newest code counts."
+ },
+ "other": {
+  "href": "/signup",
+  "words": "Use another address"
+ },
+ "refresh": true,
+ "page": {
+  "title": "Enter the code",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ }
+}

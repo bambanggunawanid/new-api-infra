@@ -1,5 +1,6 @@
 {
  "door": "login",
+ "says": null,
  "fields": {
   "username": {
    "value": "",
@@ -13,12 +14,20 @@
    "value": "",
    "error": null
   },
+  "check": {
+   "value": "",
+   "error": null
+  },
   "country": {
    "value": "ID",
    "error": null
   },
   "account_kind": {
-   "value": "person",
+   "value": "",
+   "error": null
+  },
+  "restricted_owner": {
+   "value": "",
    "error": null
   },
   "terms": {
@@ -44,8 +53,7 @@
    "name": "Singapore"
   }
  ],
- "terms_version": "2026-12-01",
- "bot_check": "0x4AAAAAAA",
+ "bot_check": null,
  "page": {
   "title": "Create an account",
   "section": "none",

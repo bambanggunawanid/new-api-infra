@@ -1,0 +1,29 @@
+{% extends "ui/layouts/mail.html" %}
+{# A text as HTML; `parts` is made of it by crates/ui/src/letter.rs. #}
+{% macro pieces(all) %}{% for p in all %}{% if p.link %}<a href="{{ p.text }}">{{ p.text }}</a>{% else %}{{ p.text }}{% endif %}{% endfor %}{% endmacro %}
+{% block body %}
+{% for p in parts %}
+{% if p.is == "text" %}
+    <p>{% for l in p.lines %}{{ pieces(l) }}{% if not loop.last %}<br>
+    {% endif %}{% endfor %}</p>
+{% elif p.is == "code" %}
+    <p class="code">{{ p.code }}</p>
+{% elif p.is == "facts" %}
+    <table>
+{% for name, value in p.facts %}
+      <tr><th scope="row">{{ name }}</th><td>{{ value }}</td></tr>
+{% endfor %}
+    </table>
+{% elif p.is == "list" %}
+    <ul>{% for i in p["items"] %}<li>{{ pieces(i) }}</li>{% endfor %}</ul>
+{% elif p.is == "links" %}
+    <p>{% for words, address in p.links %}<a href="{{ address }}">{{ words }}</a>{% if not loop.last %}<br>
+    {% endif %}{% endfor %}</p>
+{% elif p.is == "address" %}
+    <p class="address"><a href="{{ p.address }}">{{ p.address }}</a></p>
+{% endif %}
+{% endfor %}
+{% endblock %}
+{% block foot %}
+  <p class="foot"><a href="{{ site.url }}">{{ site.name }}</a>{% if company %}<br>{{ company }}{% endif %}</p>
+{% endblock %}

@@ -1,0 +1,35 @@
+{
+ "door": "out",
+ "head": "Sign in a program",
+ "says": {
+  "words": "Type the code that your own terminal shows. If somebody sent you a code, do not use it.",
+  "to": null,
+  "rest": "",
+  "wrong": false
+ },
+ "action": "/device/check",
+ "hidden": [],
+ "label": "Code",
+ "kind": "letters",
+ "code": {
+  "value": "",
+  "error": null
+ },
+ "username": null,
+ "proof": null,
+ "button": "Look it up",
+ "resend": null,
+ "other": {
+  "href": "/app",
+  "words": "Go to the console"
+ },
+ "refresh": false,
+ "page": {
+  "title": "Sign in a program",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ }
+}

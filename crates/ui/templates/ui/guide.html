@@ -44,6 +44,7 @@
         {{ form.field("name", "Name", fields.good, hint="What it is for.") }}{{ call_line('{{ form.field(name, label, {value, error}, hint="…") }}') }}
         {{ form.field("mail", "E-mail", fields.bad, type="email") }}
         {{ form.password("password", "Password", fields.empty) }}{{ call_line('{{ form.password(name, label, f) }}') }}
+        {{ form.proof({"with": "password", "error": none}) }}{{ call_line('{{ form.proof({with, error}) }}') }}
         {{ form.amount("cap", "Cap", fields.amount, hint="In whole rupiah.") }}{{ call_line('{{ form.amount(name, label, f) }}') }}
       </div>
       <div class="form">

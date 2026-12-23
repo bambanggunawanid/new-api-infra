@@ -1,26 +1,24 @@
 {% extends "web/auth/frame.html" %}
 {% import "ui/parts/form.html" as form %}
+{% import "ui/parts/state.html" as show %}
+{% import "web/auth/about.html" as about %}
+{% import "web/auth/check.html" as check %}
+{% block scripts %}{{ check.script(bot_check) }}{% endblock %}
 {% block form %}
 <h1>Create an account</h1>
 <p class="lead quiet">You pay first, so there is never a bill later. Every key has a cap it cannot pass.</p>
+{% if says %}
+<p class="notice auth-says state is-stop" role="alert">{{ show.shape("stopped") }}<span>{{ says }}</span></p>
+{% endif %}
 <form class="form" method="post" action="/signup">
   {{ form.hidden() }}
-  {{ form.field("username", "User name", fields.username, autocomplete="username", maxlength=20, hint="3 to 20 letters, digits, - or _. You sign in with it.", focus=not fields.username.value) }}
-  {{ form.field("email", "E-mail", fields.email, type="email", inputmode="email", autocomplete="email", placeholder="name@example.com") }}
+  {{ form.field("username", "Username", fields.username, autocomplete="username", maxlength=20, hint="3 to 20 letters, digits, - or _. You can sign in with it.", focus=not fields.username.value) }}
+  {{ form.field("email", "E-mail", fields.email, type="email", inputmode="email", autocomplete="email", placeholder="name@example.com", maxlength=254) }}
   {{ form.password("password", "Password", fields.password, autocomplete="new-password", hint="At least 12 characters. A sentence is easy to remember.") }}
-  {{ form.select("country", "Country where you live or your company is registered", countries, fields.country.value) }}
-  <fieldset class="field"><legend>This account is for</legend><div class="choices">
-    <label class="choice"><b>A person</b><input type="radio" name="account_kind" value="person"{% if fields.account_kind.value == "person" %} checked{% endif %}></label>
-    <label class="choice"><b>A company</b><input type="radio" name="account_kind" value="company"{% if fields.account_kind.value == "company" %} checked{% endif %}></label>
-  </div></fieldset>
-  <div class="field">
-    <label class="check"><input type="checkbox" name="terms" value="{{ terms_version }}"{% if fields.terms.value %} checked{% endif %}{% if fields.terms.error %} aria-invalid="true" aria-describedby="terms-error"{% endif %}><span>I accept the <a href="/terms">Terms</a> and have read the <a href="/privacy">Privacy notice</a>.</span></label>
-    {{ form.error_line("terms", fields.terms.error) }}
-  </div>
-{% if bot_check %}
-  <div class="bot-check" data-sitekey="{{ bot_check }}"><noscript><p class="notice">This form needs JavaScript once, to check that a person fills it in.</p></noscript></div>
-{% endif %}
-  <p><button class="button is-wide">Create an account</button></p>
+  {{ about.questions(fields, countries) }}
+  {{ check.box(bot_check, "signup") }}
+  {{ form.error_line("check", fields.check.error) }}
+  <p><button class="button is-wide">Create account</button></p>
 </form>
 <p class="actions"><a href="/login">I have an account</a></p>
 {% endblock %}

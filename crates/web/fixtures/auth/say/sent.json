@@ -1,0 +1,25 @@
+{
+ "door": "login",
+ "head": "Look into your mail",
+ "says": [
+  "If that address has an account, a reset link is on its way.",
+  "It works once, for 30 minutes. Nothing there after a few minutes? Look into your spam folder."
+ ],
+ "post": null,
+ "act": {
+  "href": "/login",
+  "words": "Back to sign in"
+ },
+ "other": {
+  "href": "/forgot",
+  "words": "Use another address"
+ },
+ "page": {
+  "title": "Look into your mail",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ }
+}

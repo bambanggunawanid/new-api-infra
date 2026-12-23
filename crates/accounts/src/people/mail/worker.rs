@@ -87,7 +87,10 @@ impl Accounts {
             }
             (support, _) => support.to_owned(),
         };
+        let company = [settings.operator.company.as_str(), settings.operator.address.as_str()];
+        let company = company.into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(", ");
         let around = Around {
+            company: &company,
             brand: &settings.brand.name,
             site: &site,
             support: &support,

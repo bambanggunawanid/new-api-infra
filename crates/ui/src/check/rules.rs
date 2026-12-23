@@ -123,7 +123,12 @@ impl<'a> Check<'a> {
     }
 
     fn addresses(&mut self) {
-        let local = |address: &str| address.starts_with('/') && !address.starts_with("//");
+        // The bot check is the one script from another house. The security headers allow it only on the pages that ask for it.
+        const BOT_CHECK: &str = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+        let has_box = !self.all(".cf-turnstile[data-sitekey]").is_empty();
+        let local = |address: &str| {
+            (address.starts_with('/') && !address.starts_with("//")) || (has_box && address == BOT_CHECK)
+        };
         for element in self.all("link[href], script[src], img[src], source[src]") {
             let address = element.attr("href").or(element.attr("src")).unwrap_or_default();
             self.expect(local(address), || format!("{} comes from elsewhere", sign(element)));

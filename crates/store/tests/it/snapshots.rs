@@ -111,8 +111,8 @@ async fn the_catalogue_has_models_with_their_routes_and_the_price_in_force() {
         tx.execute(sql, [start.plus(MINUTE)])?;
         tx.execute(
             "INSERT INTO models (id, slug, name, maker, context_tokens, max_output, default_output, created_at, updated_at)
-             VALUES (9, 'next', 'Next', 'm', 1, 1, 1, 0, 0)",
-            (),
+             VALUES (9, 'next', 'Next', 'm', 1, 1, 1, ?1, 0)",
+            [start],
         )?;
         tx.execute(
             "INSERT INTO prices (model_id, starts_at, input, output, write_5m, write_1h, read, created_at, created_by)
@@ -128,6 +128,7 @@ async fn the_catalogue_has_models_with_their_routes_and_the_price_in_force() {
     // A planned price starts by itself: nothing changes in the database at that moment.
     assert_eq!(plain.price_at(start.plus(MINUTE)).unwrap().id, PriceId(20));
     assert!(catalogue.model("next").unwrap().price_at(start).is_none(), "its first price has not started");
+    assert_eq!(catalogue.model("next").unwrap().created_at, start, "the list of models tells it");
     assert!(plain.price_at(start).unwrap().cost.is_some());
     assert_eq!(plain.routes.iter().map(|r| r.provider).collect::<Vec<_>>(), [ProviderId(2), ProviderId(1)]);
     assert!(plain.has("tools") && !plain.has("vision"));

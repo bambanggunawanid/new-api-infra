@@ -1,0 +1,48 @@
+{
+ "door": "out",
+ "fields": {
+  "country": {
+   "value": "ID",
+   "error": null
+  },
+  "account_kind": {
+   "value": "",
+   "error": null
+  },
+  "restricted_owner": {
+   "value": "",
+   "error": null
+  },
+  "terms": {
+   "value": false,
+   "error": null
+  }
+ },
+ "countries": [
+  {
+   "value": "",
+   "name": "Choose your country"
+  },
+  {
+   "value": "ID",
+   "name": "Indonesia"
+  },
+  {
+   "value": "MY",
+   "name": "Malaysia"
+  },
+  {
+   "value": "SG",
+   "name": "Singapore"
+  }
+ ],
+ "return_to": "/app/keys",
+ "page": {
+  "title": "Who this account is for",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ }
+}

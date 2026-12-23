@@ -114,6 +114,7 @@ fn messages(endpoint: &Endpoint, call: &Call, body: &Map<String, Value>) -> Resu
             return Err(ApiError::invalid(&format!("messages.{at}.content: Field required")));
         }
     }
+    ordinary_tools(body.get("tools"), list)?;
     if *endpoint == Endpoint::CountTokens {
         return countable(list);
     }
@@ -135,6 +136,30 @@ fn messages(endpoint: &Endpoint, call: &Call, body: &Map<String, Value>) -> Resu
             }
             if value.as_str().is_some_and(|id| id.chars().count() > 512) {
                 return Err(ApiError::invalid("metadata.user_id: String should have at most 512 characters"));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Tools that the provider would run itself, in `tools` or added later by a `tool_addition` block. The real service runs and
+/// bills them; here they are a mistake of the gateway, which must have refused them.
+fn ordinary_tools(tools: Option<&Value>, messages: &[Value]) -> Result<(), ApiError> {
+    const SERVER: [&str; 6] =
+        ["web_search_", "web_fetch_", "code_execution_", "tool_search_tool_", "advisor_", "mcp_toolset"];
+    let refuse = |path: String, tool: &Value| match tool["type"].as_str() {
+        Some(kind) if SERVER.iter().any(|name| kind.starts_with(name)) => Err(ApiError::invalid(&format!(
+            "{path}: Input tag '{kind}' is a server tool that the gateway must not send"
+        ))),
+        _ => Ok(()),
+    };
+    for (at, tool) in tools.and_then(Value::as_array).into_iter().flatten().enumerate() {
+        refuse(format!("tools.{at}"), tool)?;
+    }
+    for (at, message) in messages.iter().enumerate() {
+        for (nth, block) in message["content"].as_array().into_iter().flatten().enumerate() {
+            if block["type"] == "tool_addition" {
+                refuse(format!("messages.{at}.content.{nth}.tool.definition"), &block["tool"]["definition"])?;
             }
         }
     }
@@ -289,6 +314,16 @@ fn responses(body: &Map<String, Value>) -> Result<(), ApiError> {
     if body.get("max_output_tokens").and_then(Value::as_u64).is_some_and(|limit| limit < 16) {
         let text = "Invalid 'max_output_tokens': integer below minimum value. Expected a value >= 16.";
         return Err(ApiError::invalid(text).param("max_output_tokens").code("integer_below_min_value"));
+    }
+    for (at, item) in body.get("input").and_then(Value::as_array).into_iter().flatten().enumerate() {
+        // Only an id: a stored item, which may belong to another customer of the same account.
+        if item.get("id").is_some() && item.get("type").is_none() && item.get("role").is_none() {
+            let text = format!(
+                "Item with id '{}' not found. Items are not persisted when `store` is set to false.",
+                item["id"].as_str().unwrap_or_default()
+            );
+            return Err(ApiError::invalid(&text).param(&format!("input[{at}]")));
+        }
     }
     for (at, tool) in body.get("tools").and_then(Value::as_array).into_iter().flatten().enumerate() {
         if !tool["type"].is_string() {

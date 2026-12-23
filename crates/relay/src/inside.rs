@@ -1,0 +1,139 @@
+//! Model requests that do not come through the API door: from the page "Try" and from the bot. Whoever calls these
+//! functions has checked the customer already, so no key is asked for; the key only pays. Everything else is the same as
+//! at the door: limits, caps, countries, switches.
+
+use std::sync::Arc;
+
+use axum::body::Body;
+use blance_accounts::{TokenKind, Visit as PageVisit, new_token, shown_parts};
+use blance_common::{Country, Id, KeyId, Ms, Network, Tgl, UserId};
+use blance_money::Micros;
+use blance_shapes::{CapPeriod, Code, KeyKind};
+use blance_store::ledger::{self, AddKey};
+use blance_store::{StoreError, Tx};
+use blance_wire::error::ApiError;
+use blance_wire::scan::scan;
+use blance_wire::{Dialect, Endpoint};
+use bytes::Bytes;
+use http::{HeaderMap, Response};
+use rusqlite::OptionalExtension as _;
+
+use crate::admit::Known;
+use crate::door::answers;
+use crate::flow::{Login, Visit};
+use crate::headers;
+use crate::relay::Relay;
+use crate::words::Deny;
+
+/// The page and the bot send text. More than this is not a conversation.
+const LARGEST: usize = 256 << 10;
+/// How long the country of the browser that linked a Telegram account counts.
+const COUNTRY_COUNTS: i64 = 90 * 86_400_000;
+
+impl Relay {
+    /// Asks a model for the page "Try". `body` is a request in Anthropic's Messages format, text only. The answer has the
+    /// event `blance_receipt` at the end. It is paid by the customer's key of kind `playground`, which is made at the first
+    /// use and has a cap a month (PAR-099).
+    pub async fn playground(self: &Arc<Self>, visit: &PageVisit, body: Bytes) -> Response<Body> {
+        let (user, network) = (visit.customer.user, visit.network.clone());
+        let cap = self.store.settings().playground.cap_idr;
+        let key = self.store.write(move |tx| playground_key(tx, user, Micros::rupiah(cap))).await;
+        self.ask_inside(key, network, body).await
+    }
+
+    /// Asks a model for a linked Telegram user. The key and its cap were chosen when the account was linked, and the country
+    /// is the one of the browser that allowed it.
+    pub async fn for_telegram(self: &Arc<Self>, link: Id<Tgl>, body: Bytes) -> Response<Body> {
+        let found = self.store.read(move |c| {
+            let sql = "SELECT api_key_id, country, coalesce(linked_at, created_at) FROM telegram_links
+                       WHERE public_id = ?1 AND state = 'linked' AND api_key_id IS NOT NULL";
+            let row: Option<(KeyId, Option<Country>, Ms)> =
+                c.prepare_cached(sql)?.query_row([link], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?;
+            let (key, country, since) = row.ok_or(StoreError::NotFound("the link"))?;
+            Ok::<_, StoreError>((key, country.filter(|_| c.now().get() - since.get() < COUNTRY_COUNTS)))
+        });
+        let (key, country) = match found.await {
+            Ok((key, country)) => (Ok(key), country),
+            Err(error) => (Err(error), None),
+        };
+        let network = Network { country, user_agent: "blance-bot".to_owned(), ..Network::local() };
+        self.ask_inside(key, network, body).await
+    }
+
+    async fn ask_inside(
+        self: &Arc<Self>,
+        key: Result<KeyId, StoreError>,
+        network: Network,
+        body: Bytes,
+    ) -> Response<Body> {
+        let (id, dialect) = (Id::random(), Dialect::Messages);
+        let allowed = match key {
+            Ok(key) => only_text(&body).map(|()| key),
+            Err(StoreError::NotFound(_)) => Err(Deny::plain(Code::NotFound)),
+            Err(error) => Err(Deny::internal(&error)),
+        };
+        let mut answer = match allowed {
+            Ok(key) => {
+                let visit = Visit {
+                    id,
+                    endpoint: Endpoint::Messages,
+                    dialect,
+                    began: self.timer.now(),
+                    login: Login::Known(Known::Row(key)),
+                    wants_receipt: true,
+                    query: None,
+                    headers: HeaderMap::new(),
+                    network,
+                };
+                Box::pin(self.clone().generate(visit, Body::from(body))).await
+            }
+            Err(deny) => answers::error(&deny.error, dialect, id),
+        };
+        headers::name(answer.headers_mut(), id);
+        answer
+    }
+}
+
+/// Pictures, files and tools are for programs.
+fn only_text(body: &[u8]) -> Result<(), Deny> {
+    if body.len() > LARGEST {
+        return Err(Deny::with(Code::RequestTooLarge, "The conversation is longer than 256 KB. Start a new one."));
+    }
+    let scan = scan(Endpoint::Messages, body)?;
+    if scan.media.images > 0 || scan.media.files > 0 || scan.tools > 0 {
+        return Err(ApiError::new(Code::FeatureNotOffered, "Only text can be sent here.").at("messages").into());
+    }
+    Ok(())
+}
+
+/// The customer's key for the page "Try". Two pages that open it at once find the same one.
+fn playground_key(tx: &Tx, user: UserId, cap: Micros) -> Result<KeyId, StoreError> {
+    let sql = "SELECT id FROM api_keys WHERE user_id = ?1 AND kind = 'playground' AND state <> 'deleted'";
+    if let Some(key) = tx.prepare_cached(sql)?.query_row([user], |r| r.get(0)).optional()? {
+        return Ok(key);
+    }
+    let sql = "SELECT coalesce(max(tile), -1) + 1 FROM api_keys WHERE user_id = ?1";
+    let tile = tx.prepare_cached(sql)?.query_row([user], |r| r.get(0))?;
+    // Nobody ever sees this secret, but every key has one.
+    let secret = new_token(TokenKind::ApiKey);
+    let (shown_prefix, shown_last4) = shown_parts(secret.expose());
+    let key = AddKey {
+        id: Id::random(),
+        user,
+        kind: KeyKind::Playground,
+        name: "Playground".to_owned(),
+        tile,
+        secret,
+        shown_prefix,
+        shown_last4,
+        cap,
+        period: CapPeriod::Month,
+        expires_at: None,
+        models: None,
+        addresses: None,
+        device: None,
+        token: None,
+        spent: Micros::ZERO,
+    };
+    ledger::add_key(tx, &key)
+}

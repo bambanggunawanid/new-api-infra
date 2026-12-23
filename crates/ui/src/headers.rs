@@ -31,8 +31,9 @@ pub fn for_page(kind: Kind, secret_in_address: bool, private: bool) -> Vec<(&'st
              require-trusted-types-for 'script'; trusted-types blance"
         }
     };
+    // Not "no-referrer": with it browsers send `Origin: null` with a form of the page, and the check of its source fails.
     let referrer =
-        if secret_in_address || kind == Kind::Authorize { "no-referrer" } else { "strict-origin-when-cross-origin" };
+        if secret_in_address || kind == Kind::Authorize { "same-origin" } else { "strict-origin-when-cross-origin" };
     let mut out = vec![
         ("content-security-policy", policy),
         ("referrer-policy", referrer),
@@ -69,8 +70,8 @@ mod tests {
     }
 
     #[test]
-    fn an_address_with_a_token_is_never_sent_on() {
-        assert_eq!(value(&for_page(Kind::Page, true, true), "referrer-policy"), Some("no-referrer"));
-        assert_eq!(value(&for_page(Kind::Authorize, false, true), "referrer-policy"), Some("no-referrer"));
+    fn an_address_with_a_token_is_never_told_to_another_website() {
+        assert_eq!(value(&for_page(Kind::Page, true, true), "referrer-policy"), Some("same-origin"));
+        assert_eq!(value(&for_page(Kind::Authorize, false, true), "referrer-policy"), Some("same-origin"));
     }
 }

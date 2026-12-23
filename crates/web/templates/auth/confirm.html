@@ -1,0 +1,16 @@
+{% extends "web/auth/frame.html" %}
+{% import "ui/parts/form.html" as form %}
+{% block form %}
+<h1>Confirm that it is you</h1>
+<p class="lead quiet">You are signed in as <b>{{ username }}</b>. What comes next asks for it once more. It counts for 15 minutes.</p>
+<form class="form" method="post" action="/confirm">
+  {{ form.hidden() }}<input type="hidden" name="next" value="{{ next }}">
+{% if proof.with == "code" %}
+  {{ form.field("_proof", "Code from your authenticator app", {"value": "", "error": proof.error}, inputmode="numeric", autocomplete="one-time-code", maxlength=24, focus=true, hint="Or one of your recovery codes.") }}
+{% else %}
+  <input type="text" name="username" value="{{ username }}" autocomplete="username" aria-label="Username" hidden readonly>
+  {{ form.password("_proof", "Your password", {"value": "", "error": proof.error}, focus=true) }}
+{% endif %}
+  <p><button class="button is-wide">Go on</button></p>
+</form>
+{% endblock %}

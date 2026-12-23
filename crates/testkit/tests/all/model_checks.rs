@@ -289,3 +289,28 @@ async fn the_script_decides_in_the_documented_order() {
     model.reset();
     assert_eq!(said(MESSAGES, rule()).await.1, "Hello from the mock model.");
 }
+
+#[tokio::test]
+async fn what_a_gateway_must_never_send_is_refused() {
+    let model = MockModel::start().await;
+    let search = json!({"type": "web_search_20260318", "name": "web_search"});
+    let added = json!([{"role": "user", "content": [
+        {"type": "tool_addition", "tool": {"definition": {"type": "code_execution_20260521", "name": "x"}}},
+    ]}]);
+    for (path, body) in [
+        // A server tool, also one that is added in the middle of a conversation.
+        (MESSAGES, with(message(), "tools", json!([search]))),
+        (MESSAGES, with(message(), "messages", added)),
+        // An item that is only named stands for something stored in the owner's account.
+        (RESPONSES, with(response(), "input", json!([{"role": "user", "content": "Halo"}, {"id": "msg_1"}]))),
+        (COUNT_INPUT, with(response(), "input", json!([{"id": "rs_1"}]))),
+    ] {
+        let (status, answer) = ask(&model, path, &body).await;
+        assert_eq!(status, 400, "{path}: {answer}");
+    }
+    assert_eq!(model.refused().len(), 4);
+    let own = json!([{"role": "user", "content": [
+        {"type": "tool_addition", "tool": {"definition": {"name": "x", "input_schema": {"type": "object"}}}},
+    ]}]);
+    assert_eq!(ask(&model, MESSAGES, &with(message(), "messages", own)).await.0, 200, "the customer's own tool");
+}

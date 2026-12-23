@@ -1,20 +1,27 @@
 {% extends "ui/layouts/site.html" %}
-{# The form at the left, an example key at the right. Blocks: form. #}
+{# The form at the left, an example key at the right. Blocks: form, beside. door: which way out stands in the header:
+   signup, login, out (signed in: sign out), or empty. #}
+{% import "ui/parts/form.html" as forms %}
 {% block styles %}
 <link rel="stylesheet" href="{{ asset("work.css") }}">
 <link rel="stylesheet" href="{{ asset("auth.css") }}">
 {% endblock %}
-{% block doors %}{% if door == "signup" %}<a class="button is-line" href="/signup">Create an account</a>{% elif door == "login" %}<a class="button is-line" href="/login">Sign in</a>{% endif %}{% endblock %}
+{% block doors %}{% if door == "signup" %}<a class="button is-line" href="/signup">Create an account</a>{% elif door == "login" %}<a class="button is-line" href="/login">Sign in</a>{% elif door == "out" %}<form method="post" action="/logout">{{ forms.hidden() }}<button class="button is-line">Sign out</button></form>{% endif %}{% endblock %}
 {% block main %}
 <div class="auth">
   <div class="auth-form">
+{% if page.flash %}
+<p class="notice auth-says{% if not page.flash.ok %} state is-stop{% endif %}" role="{{ "status" if page.flash.ok else "alert" }}">{{ show.shape("done" if page.flash.ok else "stopped") }}<span>{{ page.flash.text }}</span></p>
+{% endif %}
 {% block form %}{% endblock %}
   </div>
+{% block beside %}
 {% set example = {"tile": 0, "cap_idr_micro": 160000000000, "spent_idr_micro": 88000000000, "held_idr_micro": 0} %}
 {% set drawn = runner(example, 10, 160, true) %}
   <aside class="auth-example" aria-label="Example key">{{ drawn.svg }}
     <div class="auth-left"><p><b>{{ 72000|idr }}</b> left of its {{ 160000|idr }} cap</p>
     <p class="auth-about">An example key. One tile is {{ drawn.unit|rupiah }}. A key never spends more than its cap.</p></div>
   </aside>
+{% endblock %}
 </div>
 {% endblock %}

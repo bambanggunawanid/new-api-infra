@@ -1,0 +1,24 @@
+{
+ "door": "login",
+ "head": "This link no longer works",
+ "says": [
+  "Each link works once and only for a while, and a newer one replaces it."
+ ],
+ "post": null,
+ "act": {
+  "href": "/forgot",
+  "words": "Get a new link"
+ },
+ "other": {
+  "href": "/login",
+  "words": "Sign in"
+ },
+ "page": {
+  "title": "This link no longer works",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ }
+}

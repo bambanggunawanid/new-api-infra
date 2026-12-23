@@ -6,13 +6,57 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+# Lets a test build talk to providers on this machine, trust its certificates and move time. Never part of a release.
+testing = []
+
 [dependencies]
 blance-common.workspace = true
 blance-money.workspace = true
 blance-shapes.workspace = true
+blance-vault.workspace = true
 blance-wire.workspace = true
 blance-store.workspace = true
 blance-accounts.workspace = true
+
+arc-swap.workspace = true
+axum.workspace = true
+bytes.workspace = true
+data-encoding.workspace = true
+flate2.workspace = true
+futures-util.workspace = true
+http.workspace = true
+http-body.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+ipnet.workspace = true
+memchr.workspace = true
+metrics.workspace = true
+percent-encoding.workspace = true
+rusqlite.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+socket2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+toml.workspace = true
+tower.workspace = true
+tracing.workspace = true
+url.workspace = true
+webpki-roots.workspace = true
+
+[dev-dependencies]
+# Ourselves with the feature `testing`: only tests and examples get it.
+blance-relay = { path = ".", features = ["testing"] }
+blance-testkit.workspace = true
+proptest.workspace = true
+reqwest.workspace = true
+tikv-jemalloc-ctl.workspace = true
+tikv-jemallocator.workspace = true
+tracing-subscriber.workspace = true
 
 [lints]
 workspace = true

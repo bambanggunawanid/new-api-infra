@@ -9,9 +9,23 @@
 .auth-left b { display: block; margin: 0 0 2.4cqw -.04em; font-size: 18cqw; letter-spacing: -.045em !important; line-height: 1; white-space: nowrap; }
 .auth-about { margin-top: var(--s3); font-size: var(--text-2); font-weight: 400; letter-spacing: 0; }
 .code-field { max-width: 9em; font-family: var(--mono); font-size: var(--money-2); font-weight: 600; letter-spacing: .12em; }
+/* The code of a device is typed in small or large letters and shown in large ones. */
+.code-field.is-letters { text-transform: uppercase; }
+.code-field.is-recovery { max-width: none; font-size: var(--text-3); letter-spacing: .06em; }
+/* An address moves to the next line as a whole when there is room for it. */
+.mailbox { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+/* Only a company is asked who owns it. */
+.owner { display: none; }
+form:has(.is-company:checked) .owner { display: grid; }
+.owner .choices, .company .choices { margin-top: var(--s2); }
+.allow-may { display: grid; gap: var(--s2); padding: 0; list-style: none; }
+.allow-may li, .elsewhere .state { display: flex; align-items: flex-start; gap: var(--s3); }
+.allow-may svg, .elsewhere .state svg { flex: none; margin-top: 6px; fill: currentColor; }
+.elsewhere { display: grid; gap: var(--s3); }
 .places.is-site a { font-weight: 600; }
 @media (width < 900px) {
   .auth { grid-template-columns: minmax(0, 1fr); }
   .auth-form { max-width: none; padding-block: var(--s5) var(--s6); align-content: start; }
   .auth-example { position: relative; height: 118vw; min-height: 0; border-width: 3px 0 0; }
+  .auth-example.is-gold { height: 60vw; }
 }

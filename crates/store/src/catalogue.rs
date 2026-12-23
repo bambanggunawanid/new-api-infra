@@ -48,6 +48,7 @@ pub struct Model {
     pub features: Vec<String>,
     pub state: ModelState,
     pub retires_at: Option<Ms>,
+    pub created_at: Ms,
     pub sort: i64,
     /// Oldest first; the last ones may not have started yet.
     pub prices: Vec<PriceRow>,
@@ -194,7 +195,7 @@ impl Catalogue {
 fn models(c: &Connection) -> Result<Vec<Model>, StoreError> {
     let mut statement = c.prepare_cached(
         "SELECT id, slug, name, maker, kind, description, context_tokens, max_output, default_output, tool_overhead,
-                image_tokens, min_tokens_per_s, features, state, retires_at, sort
+                image_tokens, min_tokens_per_s, features, state, retires_at, sort, created_at
          FROM models ORDER BY sort, name, id",
     )?;
     let rows = statement.query_map((), |r| {
@@ -215,6 +216,7 @@ fn models(c: &Connection) -> Result<Vec<Model>, StoreError> {
             features: serde_json::from_str(&features).unwrap_or_default(),
             state: r.get(13)?,
             retires_at: r.get(14)?,
+            created_at: r.get(16)?,
             sort: r.get(15)?,
             prices: Vec::new(),
             routes: Vec::new(),

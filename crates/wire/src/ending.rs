@@ -1,6 +1,7 @@
 //! What a request costs, however it ends: the table of 10-money 3.3 as one function over facts.
 
 use blance_money::Usage;
+use blance_shapes::RequestState;
 
 use crate::tap::{Seen, Written};
 use crate::usage::Used;
@@ -53,6 +54,19 @@ impl State {
             Self::Cut => "cut",
             Self::Failed => "failed",
             Self::Lost => "lost",
+        }
+    }
+}
+
+impl From<State> for RequestState {
+    fn from(state: State) -> Self {
+        match state {
+            State::Ok => Self::Ok,
+            State::Left => Self::Left,
+            State::Stopped => Self::Stopped,
+            State::Cut => Self::Cut,
+            State::Failed => Self::Failed,
+            State::Lost => Self::Lost,
         }
     }
 }
@@ -338,8 +352,15 @@ data: {"type":"content_block_delta","delta":{"signature":"123456789012"}}
 
 "#;
         assert_eq!(end(Ending::Complete, huge), (State::Ok, 200_000, 2_024, false));
-        for state in [State::Ok, State::Left, State::Stopped, State::Cut, State::Failed, State::Lost] {
-            assert!(!state.as_str().is_empty());
+    }
+
+    #[test]
+    fn the_states_are_those_of_the_database() {
+        let all = [State::Ok, State::Left, State::Stopped, State::Cut, State::Failed, State::Lost];
+        for state in all {
+            assert_eq!(RequestState::from(state).as_str(), state.as_str());
         }
+        // Every state but the one before the end.
+        assert_eq!(all.len() + 1, RequestState::ALL.len());
     }
 }

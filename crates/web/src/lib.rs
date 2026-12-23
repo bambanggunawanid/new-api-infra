@@ -1,12 +1,46 @@
-//! The customer's pages: sign-in and console.
+//! The customer's pages: everything before the sign-in, and the console.
+//!
+//! [`Web::new`] makes the handle, [`routes`] the router. The server puts a [`blance_common::Network`] into the extensions
+//! of every request, mounts `/assets/…` once for all crates, and stands the error pages of the crate `site` around it:
+//! handlers here end with a bare status when there is nothing to show.
 
+use std::sync::Arc;
+
+use axum::Router;
 use blance_ui::TemplateSet;
+
+pub mod auth;
+pub mod base;
+
+pub use base::{Config, Deps, Web};
+
+/// The scripts of this crate, for [`blance_ui::Assets::new`].
+pub const STATIC: &[blance_ui::StaticFile] = &[];
+
+/// Every address of the customer's website, as one list.
+pub fn pages() -> base::Pages {
+    base::Pages::new().join(auth::pages())
+}
+
+/// The router of the customer's pages. It has no fallback and no `/assets`.
+pub fn routes(web: Arc<Web>) -> Router {
+    pages().into_router(web)
+}
 
 /// Every template of this crate. A file that is missing here fails the test in `tests/pages.rs`.
 pub static TEMPLATES: TemplateSet = blance_ui::templates!("web":
+    "auth/about.html",
+    "auth/address.html",
+    "auth/allow.html",
+    "auth/check.html",
     "auth/code.html",
+    "auth/confirm.html",
+    "auth/forgot.html",
     "auth/frame.html",
     "auth/login.html",
+    "auth/questions.html",
+    "auth/reset.html",
+    "auth/say.html",
     "auth/signup.html",
     "build/connect.html",
     "build/first_call.html",
