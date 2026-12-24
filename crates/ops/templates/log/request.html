@@ -22,7 +22,7 @@
     <div class="stack">
       <section aria-labelledby="cost">
         {{ part.head("What it cost", id="cost") }}
-        <div class="slabs-table"><table class="data-table">
+        <div class="slabs-table"><table class="data-table cost-table">
           <tbody>
 {% for l in lines %}
             <tr><th scope="row">{% if l.has_tokens %}{{ l.tokens|count }} {% endif %}{{ l.name }}</th><td class="num">{% if l.has_tokens %}× {{ l.rate|rate }} per 1M{% endif %}</td><td class="num">{{ l.cost_idr_micro|rupiah_exact }}</td></tr>

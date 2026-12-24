@@ -3,7 +3,7 @@
 use blance_accounts::OpsError;
 use blance_accounts::customers::{Change, Limits, NewAccount};
 use blance_accounts::keys::find_key;
-use blance_accounts::operators::By;
+use blance_accounts::operators::{By, newest_change};
 use blance_accounts::{AccountState, Role};
 use blance_common::{Country, random_base62};
 use blance_money::Micros;
@@ -67,6 +67,26 @@ async fn accounts_9_a_customer_made_by_hand_gets_a_link_that_works_only_until_th
     assert!(
         says(accounts.new_password_link(by(), id, note()).await).starts_with("This account has a password already.")
     );
+}
+
+/// Two people, or two presses, at the same moment: both pages were right when they looked, and one link stays good.
+#[tokio::test]
+async fn accounts_12_what_is_done_to_a_customer_from_two_pages_at_once_is_done_from_one() {
+    let shop = Shop::new();
+    let rina = shop.boss("rina", Role::Owner).await;
+    let accounts = &shop.accounts;
+    let by = || By::operator(&rina.visit);
+    let (id, _) = accounts.create_customer(by(), new("budi", None), note()).await.unwrap();
+    let line = shop.db.read(move |c| newest_change(c, &id.to_string())).await;
+    let press = || accounts.new_password_link(by().while_untouched(id, line), id, note());
+    let (one, other) = tokio::join!(press(), press());
+    let (good, late) = if one.is_ok() { (one, other) } else { (other, one) };
+    assert!(good.is_ok() && matches!(late, Err(OpsError::Changed)), "{good:?} {late:?}");
+    let links = "SELECT count(*) FROM audit_log WHERE action = 'customer.password_link'";
+    assert_eq!(shop.db.one::<i64>(links).await, 1);
+    // From the page as it is now it works again.
+    let line = shop.db.read(move |c| newest_change(c, &id.to_string())).await;
+    assert!(accounts.new_password_link(by().while_untouched(id, line), id, note()).await.is_ok());
 }
 
 #[tokio::test]

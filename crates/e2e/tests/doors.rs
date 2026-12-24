@@ -54,6 +54,8 @@ fn of_somebody_else(path: &str) -> String {
 /// Who the request says it is for, as a proxy writes it.
 async fn knock(client: &reqwest::Client, url: &str, host: &str, door: Option<&str>) -> (u16, String) {
     let request = client.get(url).header("host", host).header("x-real-ip", "198.51.100.9");
+    // What the proxy of the private network writes. Whoever is inside the machine can write it too.
+    let request = request.header("x-forwarded-for", "100.64.0.9").header("tailscale-user-login", "owner@example.com");
     let request = door.into_iter().fold(request, |request, door| request.header("x-blance-door", door));
     let answer = request.send().await.unwrap();
     (answer.status().as_u16(), answer.text().await.unwrap())
@@ -115,6 +117,8 @@ async fn security_11_only_the_fixed_neighbours_are_heard_and_what_strangers_say_
     assert_eq!(knock(&stranger, &format!("{public}/healthz"), "x", None).await, (200, "ok".to_owned()));
 
     // The operators' door: only its own proxy, and what is meant for this machine does not exist there.
+    // The very same request, from its proxy and from others: only where it comes from makes the difference.
+    assert_eq!(knock(&ops_proxy, &format!("{ops}/"), &console, None).await.0, 303, "to the sign-in");
     assert_eq!(knock(&stranger, &format!("{ops}/"), &console, None).await.0, 403);
     assert_eq!(knock(&edge, &format!("{ops}/"), &console, None).await.0, 403);
     assert_eq!(knock(&ops_proxy, &format!("{ops}/"), "evil.example", None).await.0, 421);

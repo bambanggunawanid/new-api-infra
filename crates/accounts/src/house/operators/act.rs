@@ -1,7 +1,7 @@
-use blance_common::{OperatorId, Secret, UserId};
+use blance_common::{Id, OperatorId, Secret, UserId, Usr};
 use blance_money::Micros;
 use blance_store::names::Subject;
-use blance_store::{StoreError, Tx};
+use blance_store::{Conn, StoreError, Tx};
 use rusqlite::OptionalExtension as _;
 use serde_json::Value;
 
@@ -14,20 +14,37 @@ use crate::{Accounts, Actor, Entry, OpsVisit, Role, StepUp, audit, note};
 #[derive(Clone, Debug)]
 pub enum By {
     /// Somebody on a page of the operators' door.
-    Operator { visit: OpsVisit, code: Option<Secret<String>> },
+    Operator { visit: OpsVisit, code: Option<Secret<String>>, seen: Option<Seen> },
     /// A person at the console of the machine, `blance-server …`. Whoever is there can do everything anyway.
     Host(String),
+}
+
+/// How far the log about a customer went when a form was made.
+#[derive(Clone, Debug)]
+pub struct Seen {
+    customer: Id<Usr>,
+    line: i64,
 }
 
 impl By {
     /// Without a code: enough for everything that is not dangerous.
     pub fn operator(visit: &OpsVisit) -> Self {
-        Self::Operator { visit: visit.clone(), code: None }
+        Self::Operator { visit: visit.clone(), code: None, seen: None }
     }
 
     /// With the code that stood in the same form.
     pub fn with_code(visit: &OpsVisit, code: impl Into<String>) -> Self {
-        Self::Operator { visit: visit.clone(), code: Some(Secret::new(code.into())) }
+        Self::Operator { visit: visit.clone(), code: Some(Secret::new(code.into())), seen: None }
+    }
+
+    /// Only while nobody has done anything to this customer since the log ended at `line` ([`newest_change`]). A page has
+    /// looked a moment before; here it counts, because two people or two presses may come at the same moment.
+    #[must_use]
+    pub fn while_untouched(mut self, customer: Id<Usr>, line: i64) -> Self {
+        if let Self::Operator { seen, .. } = &mut self {
+            *seen = Some(Seen { customer, line });
+        }
+        self
     }
 
     /// `name` is the user at the console, for the log.
@@ -64,6 +81,28 @@ impl Acting {
             tx.prepare_cached(sql)?.query_row((target.0, target.1, stopped), |r| r.get(0)).optional()?
         };
         if who.flatten() == Some(visit.operator.row) { Ok(()) } else { Err(OpsError::OwnerOnly) }
+    }
+
+    /// Undoing what they have done last to a thing of the catalogue: an owner always, staff only their own stop, and only
+    /// while nobody has changed the thing since. `to`: the state that it gets, which staff may not choose but only give
+    /// back.
+    pub(crate) fn may_undo(&self, tx: &Tx, stopped: &str, target: (&str, &str), to: &str) -> Result<(), OpsError> {
+        let Self::Operator { visit, .. } = self else { return Ok(()) };
+        if visit.operator.role == Role::Owner {
+            return Ok(());
+        }
+        let sql = "SELECT action = ?3 AND actor_id = ?4 AND before_json ->> '$.state' = ?5 FROM audit_log
+                   WHERE target_kind = ?1 AND target_id = ?2 ORDER BY id DESC LIMIT 1";
+        let row = (target.0, target.1, stopped, visit.operator.row, to);
+        let is_own: Option<Option<bool>> = tx.prepare_cached(sql)?.query_row(row, |r| r.get(0)).optional()?;
+        if is_own.flatten() == Some(true) { Ok(()) } else { Err(OpsError::OwnerOnly) }
+    }
+
+    /// A button that switches something does it once. The page knows the state as it was a second ago at most, so a second
+    /// press or a colleague may have been faster. A command of the host says where a thing has to be in the end, not what
+    /// was seen before.
+    pub(crate) fn is_a_change(&self, is_new: bool) -> Result<(), OpsError> {
+        if is_new || matches!(self, Self::Host(_)) { Ok(()) } else { Err(OpsError::Changed) }
     }
 
     /// Only with a fresh code.
@@ -144,7 +183,7 @@ impl Accounts {
             .write(move |tx| {
                 let acting = match by {
                     By::Host(name) => Acting::Host(name),
-                    By::Operator { mut visit, code } => {
+                    By::Operator { mut visit, code, seen } => {
                         // Role and session may have changed since the page was loaded.
                         let Some(operator) = still_here(tx, &visit)? else { return Ok(Err(OpsError::SignedOut)) };
                         visit.operator = operator;
@@ -155,6 +194,11 @@ impl Accounts {
                             },
                             None => None,
                         };
+                        if let Some(Seen { customer, line }) = seen
+                            && newest_change(tx, &customer.to_string())? != line
+                        {
+                            return Err(OpsError::Changed);
+                        }
                         Acting::Operator { visit, step }
                     }
                 };
@@ -172,6 +216,13 @@ impl Accounts {
             .await
             .unwrap_or_else(|error: StoreError| Err(error.into()))
     }
+}
+
+/// The newest line of the log about a customer, looking aside: whatever anybody has done to them since makes another one.
+pub fn newest_change(c: &Conn, customer: &str) -> Result<i64, StoreError> {
+    let sql = "SELECT coalesce(max(id), 0) FROM audit_log
+               WHERE target_kind = 'customer' AND target_id = ?1 AND action <> 'customer.viewed'";
+    Ok(c.prepare_cached(sql)?.query_row([customer], |r| r.get(0))?)
 }
 
 /// Checks the code of a form inside the transaction of its action.

@@ -14,6 +14,7 @@ pub struct Desk<'a> {
     pub visitor: Visitor,
     stack: &'a Stack,
     secret: String,
+    name: String,
 }
 
 impl Stack {
@@ -22,10 +23,19 @@ impl Stack {
         self.desk_on(Slot::Blue, name, self.folder()).await
     }
 
+    /// Somebody who helps: 30-accounts.md 12 lists what they may do.
+    pub async fn staff(&self, name: &str) -> Desk<'_> {
+        self.invited(Slot::Blue, &["operator", "invite", name, "--role", "staff"], self.folder()).await
+    }
+
     /// The same at a server that works on another folder, for example a copy that came back.
     pub async fn desk_on(&self, slot: Slot, name: &str, data: &Path) -> Desk<'_> {
-        let data = [("BLANCE_DATA", data.to_str().unwrap())];
-        let said = self.command_with(slot, &["operator", "invite", name], &data, "").await.good();
+        self.invited(slot, &["operator", "invite", name], data).await
+    }
+
+    async fn invited(&self, slot: Slot, invite: &[&str], data: &Path) -> Desk<'_> {
+        let (name, data) = (invite[2], [("BLANCE_DATA", data.to_str().unwrap())]);
+        let said = self.command_with(slot, invite, &data, "").await.good();
         let link = said.lines().find(|line| line.starts_with("http")).expect("the address of the invitation");
         let mut visitor = self.ops_visitor();
         let got = visitor.get(link).await;
@@ -35,7 +45,7 @@ impl Stack {
         let page = visitor.send("/setup-2fa", &[("code", &authenticator_code(&secret, self.now()))]).await;
         assert!(page.status < 400, "{name} sets up the second factor: {}", page.words());
         visitor.get("/").await;
-        Desk { visitor, stack: self, secret }
+        Desk { visitor, stack: self, secret, name: name.to_owned() }
     }
 }
 
@@ -44,6 +54,17 @@ impl Desk<'_> {
         let got = self.visitor.get(path).await;
         assert_eq!(got.status, 200, "{path}: {}", got.words());
         got
+    }
+
+    /// Signs in again: a session ends after half an hour without a click, and after a working day.
+    pub async fn sign_in(&mut self) {
+        self.visitor.cookies.clear();
+        self.visitor.get("/login").await;
+        let got = self.visitor.send("/login", &[("name", &self.name), ("password", OPERATOR_PASSWORD)]).await;
+        self.visitor.follow(got).await;
+        let code = self.code().await;
+        let got = self.visitor.send("/login/code", &[("code", &code)]).await;
+        assert_eq!(got.status, 303, "{} signs in again: {}", self.name, got.words());
     }
 
     /// A code that was never used: each works once, so half a minute passes.

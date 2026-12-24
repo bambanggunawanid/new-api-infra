@@ -319,7 +319,7 @@ Open **Today**. It takes a minute.
 | Every three months | look through **Operators**: who should not be there any more? |
 | Each year | domain and cards: are they still valid? Terms: still true? |
 
-*People who help you*: **Operators**, **Invite an operator**, as staff. Staff can read, decide payments, add up to Rp 1.000.000 of credit a day, stop a key, an account, a model or a maker. They cannot take
+*People who help you*: **Operators**, **Invite an operator**, as staff. Staff can read, decide payments, add up to Rp 1.000.000 of credit a day, stop a key, an account, a model or a maker, and end such a stop when it was their own. They cannot take
 credit, change prices or settings, or see any secret. When somebody leaves: **Operators**, **Switch off**, on the same day.
 
 ## 5. Customers

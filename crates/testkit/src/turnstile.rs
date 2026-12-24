@@ -24,7 +24,18 @@ const SCRIPT: &str = r#"(() => {
     return field;
   };
   const token = (action) => `page.${action || ''}.${Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')}`;
+  // The real one draws itself in a frame of its own house, and `flexible` is never narrower than this.
+  const house = document.currentScript && new URL(document.currentScript.src).origin;
+  const draw = (box) => {
+    if (box.querySelector('iframe') || !house) return;
+    const frame = document.createElement('iframe');
+    frame.title = 'Widget containing a security challenge';
+    frame.src = house + '/turnstile/v0/frame';
+    frame.style.cssText = 'display: block; border: none; width: 100%; min-width: 300px; height: 65px';
+    box.append(frame);
+  };
   const fill = (box, options) => {
+    draw(box);
     const value = token((options && options.action) || box.dataset.action);
     hidden(box).value = value;
     const done = (options && options.callback) || window[box.dataset.callback];
@@ -44,6 +55,9 @@ const SCRIPT: &str = r#"(() => {
   else all();
 })();
 "#;
+
+/// What stands in the frame.
+const FRAME: &str = "<!doctype html><html lang=en><title>Check</title><body><main><h1>You are a person</h1></main>";
 
 #[derive(Clone, Debug)]
 struct Token {
@@ -95,6 +109,9 @@ impl MockTurnstile {
                 match (&call.method, call.path.as_str()) {
                     (&Method::GET, "/turnstile/v0/api.js") => {
                         Ok(text_answer(200, "application/javascript; charset=utf-8", SCRIPT).response())
+                    }
+                    (&Method::GET, "/turnstile/v0/frame") => {
+                        Ok(text_answer(200, "text/html; charset=utf-8", FRAME).response())
                     }
                     (&Method::POST, "/turnstile/v0/siteverify") => state.faults.run((), || state.verify(&call)).await,
                     _ => Ok(text_answer(404, "text/plain", "Not found").response()),

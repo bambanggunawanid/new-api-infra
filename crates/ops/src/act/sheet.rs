@@ -1,5 +1,6 @@
 //! What an action asks, and what its review says.
 
+use blance_common::{Id, Usr};
 use blance_ui::Section;
 use data_encoding::HEXLOWER;
 use sha2::{Digest as _, Sha256};
@@ -22,6 +23,8 @@ pub(crate) struct Sheet {
     pub(super) kept: Vec<(&'static str, String)>,
     /// More of what the form is made from, when no field and no headline says it.
     pub(super) made_from: Vec<String>,
+    /// A customer, and the newest line of the log about them.
+    pub(super) untouched: Option<(Id<Usr>, i64)>,
     pub(super) at_once: bool,
     pub(super) is_wide: bool,
     /// The button of the form, when a review follows.
@@ -43,6 +46,7 @@ impl Sheet {
             inputs: Vec::new(),
             kept: Vec::new(),
             made_from: Vec::new(),
+            untouched: None,
             at_once: false,
             is_wide: false,
             next: "Review it".to_owned(),
@@ -86,6 +90,11 @@ impl Sheet {
     pub fn made_from(mut self, state: impl Into<String>) -> Self {
         self.made_from.push(state.into());
         self
+    }
+
+    /// Only while nobody has done anything to this customer: looked at here, and once more inside the transaction.
+    pub fn while_untouched(self, customer: Id<Usr>, line: i64) -> Self {
+        Self { untouched: Some((customer, line)), ..self }.made_from(line.to_string())
     }
 
     /// Form and review are one page, because nothing but a note, a code or a secret is asked for.

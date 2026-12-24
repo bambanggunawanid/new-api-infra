@@ -19,7 +19,7 @@ use crate::outside::Outside;
 use crate::programs::{Output, Program, wait};
 
 /// The password between the bot and the server.
-const BOT_TOKEN: &str = "a-password-for-the-bot-of-these-tests";
+pub(crate) const BOT_TOKEN: &str = "a-password-for-the-bot-of-these-tests";
 /// Starting, stopping: a busy machine needs time.
 const LONG: Duration = Duration::from_secs(60);
 
@@ -230,6 +230,12 @@ impl Stack {
         self.ops_edge.point_to(Some(ops));
     }
 
+    /// Nobody can reach a server any more, although it runs: the edge says so to everybody who comes.
+    pub fn cut_off(&self) {
+        self.edge.point_to(None);
+        self.ops_edge.point_to(None);
+    }
+
     /// Ends the process as a crash or the machine would.
     pub async fn kill9(&self, slot: Slot) {
         self.end(slot, Signal::KILL).await;
@@ -266,6 +272,10 @@ impl Stack {
                 panic!("the server {slot} did not stop:\n{}", self.log_text());
             }
         }
+    }
+
+    pub(crate) fn is_running(&self, slot: Slot) -> bool {
+        self.servers().contains_key(&slot)
     }
 
     /// The process number, for tests that look at memory or open files.
@@ -320,9 +330,19 @@ impl Stack {
         assert!(self.moves_time, "the plan of this test leaves the time alone");
         let millis = i64::try_from(time.as_millis()).unwrap();
         self.clock.0.fetch_add(millis, Ordering::SeqCst);
+        let wanted = self.clock.0.load(Ordering::SeqCst);
         self.write_clock();
-        // The server looks every 50 ms.
-        tokio::time::sleep(Duration::from_millis(120)).await;
+        eventually(LONG, || async { self.everybody_knows(wanted) }).await;
+    }
+
+    /// Whether the time of every server that still runs was moved this far.
+    fn everybody_knows(&self, wanted: i64) -> bool {
+        let knows = |process: &mut Process| {
+            let said = std::fs::read_to_string(self.file(&format!("clock.{}", process.child.id())));
+            let is_told = said.ok().and_then(|text| text.parse::<i64>().ok()).is_some_and(|known| known >= wanted);
+            is_told || process.child.try_wait().is_ok_and(|ended| ended.is_some())
+        };
+        self.servers().values_mut().all(knows)
     }
 
     /// The time of the service now.

@@ -68,9 +68,9 @@
 .legend-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: var(--s4) var(--s5); padding-top: var(--s4); }
 .legend-keys li > * { display: flex; align-items: center; gap: var(--s3); min-width: 0; text-decoration: none; }
 .legend-keys li > * > span { display: grid; min-width: 0; line-height: 1.25; }
-.legend-keys b, .legend-keys small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.legend-keys b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .legend-keys strong { font-size: min(var(--money-1), 2.3vw); letter-spacing: -.025em; line-height: 1.15; white-space: nowrap; }
-.legend-keys small { color: var(--ink-2); font-weight: 400; white-space: normal; }
+.legend-keys small { overflow: hidden; color: var(--ink-2); }
 .legend-keys a:hover b { text-decoration: underline; }
 
 /* An account that is new: piles of loose gold on a bare floor. */
@@ -97,8 +97,9 @@
 .home-unit, .problems-more { margin-top: var(--s3); }
 #running-part { margin-bottom: var(--s7); }
 .home-models .models > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2) var(--s4); }
+.home-lists { padding-top: var(--s6); }
 @media (width >= 1080px) {
-  .home-lists { padding-top: var(--s6); grid-template-rows: auto 1fr; }
+  .home-lists { grid-template-rows: auto 1fr; }
   .home-needs, .home-models { grid-column: 1; }
   .home-requests { grid-column: 2; grid-row: 1 / span 2; }
   .is-models-right .home-needs { grid-row: 1 / span 2; }
@@ -110,14 +111,10 @@
   .is-models-below .models { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
   .is-models-below .models > li { margin: 0; }
 }
-@media (width < 1080px) {
-  .home-lists { padding-top: var(--s6); }
-}
 @media (width < 1180px) { .hero-days .tile-days { font-size: var(--text-1); } }
 @media (width < 900px) {
   .hero { display: grid; grid-template-columns: 62px minmax(0, 1fr); }
-  .hero-over { grid-column: 1 / -1; padding-inline: var(--page); }
-  .hero-over { padding-block: var(--s3) var(--s4); }
+  .hero-over { grid-column: 1 / -1; padding: var(--s3) var(--page) var(--s4); }
   .hero-space { display: none; }
   .hero-number { margin: var(--s1) 0 var(--s3) -.04em; font-size: min(120px, calc((100cqw - 2 * var(--page)) / var(--em))); }
   .hero-held { margin-top: var(--s2); font-size: var(--text-2); text-wrap: balance; }

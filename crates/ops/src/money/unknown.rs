@@ -136,7 +136,9 @@ pub(super) async fn compare(desk: Desk) -> Answer {
 
 /// After a restore new payments wait for the comparison. When a provider's list does not work, a person decides.
 pub(super) async fn skip(desk: Desk) -> Answer {
+    let is_waiting = desk.ask(|c, _| blance_pay::is_waiting_for_reconcile(c)).await?;
     let sheet = Sheet::new(Section::Money, BACK, "Let new payments begin without the comparison?", "")
+        .made_from(if is_waiting { "waiting" } else { "not waiting" })
         .note("How you compared the payments by hand.")
         .for_owners()
         .says("Use this only when a provider’s list does not work. Compare its portal with the page Payments yourself first.")

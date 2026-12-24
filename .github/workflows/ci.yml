@@ -139,6 +139,12 @@ jobs:
       - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: cargo-nextest@0.9.154
+      # E33 reads every page with axe-core. The file is not in this repository; its bytes are fixed here.
+      - run: |
+          npm pack --silent --pack-destination "$RUNNER_TEMP" axe-core@4.14.1
+          tar -xzf "$RUNNER_TEMP/axe-core-4.14.1.tgz" -C "$RUNNER_TEMP" package/axe.min.js
+          echo "29348999450cdf2849a8e70b7912fc2da85a849da39c0d0d5394f51d4a9ed95c  $RUNNER_TEMP/package/axe.min.js" | sha256sum --check
+          echo "BLANCE_AXE=$RUNNER_TEMP/package/axe.min.js" >> "$GITHUB_ENV"
       - run: cargo xtask e2e
 
   # The image as customers get it, nginx, blancectl, on machines with systemd and a Docker of their own: E40 to E43.

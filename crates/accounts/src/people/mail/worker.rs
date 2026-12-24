@@ -35,6 +35,11 @@ impl Accounts {
         self.store.read(failing).await.map(|why| why.map_or(MailState::Working, MailState::Failing))
     }
 
+    /// Whether the messages for operators leave as mails, because no bot tells them.
+    pub const fn has_ops_email(&self) -> bool {
+        self.config.ops_email.is_some()
+    }
+
     /// Sends what is due, and says how many mails were tried.
     pub async fn send_mail(&self) -> Result<usize, StoreError> {
         let mut tried = 0;

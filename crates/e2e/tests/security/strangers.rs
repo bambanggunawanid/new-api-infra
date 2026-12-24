@@ -7,7 +7,7 @@ use crate::cast::{Owner, bot, call, everything_of, owner_of_everything};
 use blance_e2e::Stack;
 
 /// The address with the number of a thing that this customer owns.
-fn with_things_of(owner: &Owner, path: &str) -> String {
+pub fn with_things_of(owner: &Owner, path: &str) -> String {
     let below = |start: &str| path.starts_with(start);
     let id = match path {
         _ if below("/app/keys/") || below("/api/v1/keys/") => &owner.key,

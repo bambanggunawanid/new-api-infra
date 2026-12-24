@@ -227,6 +227,8 @@ async fn e01_an_open_page_shows_the_hold_then_the_cost_and_what_somebody_typed_s
     shop.settle(held.request, 700).await;
     page.wait_for_text("#finished li", "Rp\u{a0}700").await;
     page.wait_for_text("#hero-number", "Rp\u{a0}49.290").await;
+    // Whoever has the page read aloud hears the same amount.
+    page.wait_for_text(".credit", "Rp\u{a0}49.290").await;
     page.wait_until_gone("#running .running-row").await;
 
     // Another tab pauses the key while somebody chooses here.

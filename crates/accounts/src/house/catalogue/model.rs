@@ -279,7 +279,10 @@ impl Accounts {
         self.act(by, move |tx, acting| {
             let row = Row::find(tx, id)?;
             if state != ModelState::Off {
-                acting.owner()?;
+                acting.may_undo(tx, "model.switched", ("model", &row.slug), state.as_str())?;
+            }
+            acting.is_a_change(row.state != state)?;
+            if state != ModelState::Off {
                 may_be_served(tx, id)?;
             }
             tx.prepare_cached("UPDATE models SET state = ?2 WHERE id = ?1")?.execute((id, state))?;

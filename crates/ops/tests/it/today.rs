@@ -196,6 +196,20 @@ async fn causes_about_the_house_come_and_go() {
     )
     .await;
     comes_and_goes(&ayu, "Mails do not go out", &job("mail", "error = '554 no'"), &job("mail", "error = NULL")).await;
+    // Messages for Telegram are not mails: another program fetches them.
+    let waits = |channel: &str| {
+        format!(
+            "INSERT INTO outbox (public_id, channel, kind, dedupe_key, state, next_at, not_after, created_at)
+             VALUES ('out_{channel}', '{channel}', 'switch_set', '{channel}', 'queued', {old}, {now}, {old})",
+            old = now - 11 * 60_000
+        )
+    };
+    let gone = "DELETE FROM outbox";
+    comes_and_goes(&ayu, "Nobody fetches the messages for Telegram", &waits("telegram_ops"), gone).await;
+    console.db.sql(waits("telegram_ops")).await;
+    assert!(!heads(&ayu).await.contains("Mails do not go out"));
+    console.db.sql(gone).await;
+    comes_and_goes(&ayu, "Mails do not go out", &waits("email"), gone).await;
     comes_and_goes(
         &ayu,
         "The paper copy of the master key was never compared",

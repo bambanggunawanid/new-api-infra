@@ -29,22 +29,28 @@
     reason = "this crate runs only inside tests: when it cannot do its work, the test must end with the reason"
 )]
 
+mod bot;
 mod caller;
 mod desk;
 mod edge;
+mod office;
 mod outside;
 mod people;
 mod programs;
 mod stack;
 mod tap;
+mod things;
 mod visitor;
 
+pub use bot::{Bot, OPERATORS};
 pub use caller::{Caller, PATIENCE, Row, Told, chat, id_of, messages, read_until, responses, streamed, with};
 pub use desk::Desk;
 pub use edge::Edge;
+pub use office::{ACTIONS, Action, Address, Before, May, Scene, addresses_of};
 pub use outside::Outside;
 pub use people::{OPERATOR_PASSWORD, PASSWORD, Person, customer_in};
 pub use programs::{Output, Program};
 pub use stack::{Plan, Slot, Stack};
 pub use tap::{Exchange, Tap};
+pub use things::Door;
 pub use visitor::{Got, Visitor};

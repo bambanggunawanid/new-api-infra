@@ -161,6 +161,7 @@ pub(super) async fn offers(desk: Desk, Path(id): Path<String>) -> Answer {
     );
     let mut sheet = sheet(&p, format!("Models that {} offers", p.name), &rest)
         .ask(Input::ticks("models", "Serve these too", options))
+        .made_from(served.join("\n"))
         .next("Review the models")
         .for_owners()
         .says("New models are added switched off. Each needs a price before customers can use it.")

@@ -5,7 +5,7 @@ use blance_accounts::{AccountState, Field};
 use blance_views::Who;
 
 use super::credit::exact;
-use super::{find, href, link, may_lift, sheet};
+use super::{find, href, link, may_lift, sheet, so_far};
 use crate::act::{Choice, Done, Input, Review, checked, note, rp, run};
 use crate::desk::{Answer, Desk};
 use crate::fields::Fields;
@@ -81,6 +81,7 @@ pub(super) async fn close(desk: Desk, Path(id): Path<String>) -> Answer {
         sheet = sheet.ask(input);
     }
     let sheet = sheet
+        .while_untouched(who.id, so_far(&desk, who).await?)
         .note("How the customer asked for it, and how you know that it was them.")
         .next("Review the closing")
         .for_owners()
@@ -143,6 +144,7 @@ pub(super) async fn erase(desk: Desk, Path(id): Path<String>) -> Answer {
     let is_closing = page.state == AccountState::Closing;
     let rest = if is_closing { "The 7 days since the closing count." } else { "It happens in 7 days." };
     let sheet = sheet(who, format!("Erase {}", who.name), rest)
+        .while_untouched(who.id, so_far(&desk, who).await?)
         .note("For a privacy request: when it came, and how you know that it was them.")
         .next("Review the erasure")
         .for_owners()
@@ -189,6 +191,7 @@ pub(super) async fn bar(desk: Desk, Path(id): Path<String>) -> Answer {
     let who = &page.who;
     let sheet = sheet(who, "Keep this address from coming back?", "For three years.")
         .fact("Customer", link(who))
+        .while_untouched(who.id, so_far(&desk, who).await?)
         .for_owners()
         .note("What happened, for example that a model’s maker has banned them.")
         .says("Only a hash of the address is kept. Nobody can make an account with it, and the privacy policy says so. The account itself is not closed by this.")

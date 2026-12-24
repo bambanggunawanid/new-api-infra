@@ -23,8 +23,8 @@ use axum::response::Redirect;
 use axum::routing::{get, post};
 use blance_common::ProviderId;
 use blance_store::catalogue::{Catalogue, Countries, Model, Provider};
-use blance_store::names::ProviderState;
-use blance_views::ops::{Obstacle, Silence};
+use blance_store::names::{ModelState, ProviderState};
+use blance_views::ops::{self, Obstacle, Silence};
 use serde_json::{Value, json};
 
 use crate::desk::Desk;
@@ -107,6 +107,25 @@ fn provider(desk: &Desk, id: &str) -> Result<Of<Provider>, Fault> {
 
 fn model(desk: &Desk, slug: &str) -> Result<Of<Model>, Fault> {
     of(desk, |c| c.models.as_slice(), |m| m.slug == slug)
+}
+
+/// The state that a model had before this member of staff switched it off. Only they, an owner aside, may give it back.
+async fn own_stop(desk: &Desk, m: &Model) -> Result<Option<String>, Fault> {
+    if desk.is_owner() || m.state != ModelState::Off {
+        return Ok(None);
+    }
+    let slug = m.slug.clone();
+    desk.ask(move |c, op| ops::own_stop(c, op, "model.switched", ("model", &slug))).await
+}
+
+/// Whether this operator may switch a provider on: owners always, staff when it was they who switched it off.
+async fn may_start(desk: &Desk, p: &Provider) -> Result<bool, Fault> {
+    if desk.is_owner() {
+        return Ok(true);
+    }
+    let id = p.id.0.to_string();
+    let was = desk.ask(move |c, op| ops::own_stop(c, op, "provider.off", ("provider", &id))).await?;
+    Ok(p.state == ProviderState::Off && was.as_deref() == Some("on"))
 }
 
 fn href_provider(id: ProviderId) -> String {

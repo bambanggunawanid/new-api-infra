@@ -7,7 +7,7 @@ use blance_accounts::Field;
 use blance_store::names::PrivacyKind;
 use http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
 
-use super::{find, link, sheet};
+use super::{find, link, sheet, so_far};
 use crate::act::{Choice, Done, Input, No, Review, checked, note as note_of, run};
 use crate::desk::{Answer, Desk};
 use crate::fields::Fields;
@@ -19,6 +19,7 @@ pub(super) async fn note(desk: Desk, Path(id): Path<String>) -> Answer {
     let kinds = PrivacyKind::ALL.iter().map(|kind| Choice::new(kind.as_str(), words::capital(words::privacy(*kind))));
     let sheet = sheet(who, format!("{} asks about their data", who.name), "")
         .ask(Input::choices("kind", "What do they ask for?", kinds.collect()))
+        .while_untouched(who.id, so_far(&desk, who).await?)
         .note("When and how it came, and how you know that it was them.")
         .next("Review the request")
         .says("The clock of 72 hours starts now. Until it is answered, Today and the log show how much is left.");

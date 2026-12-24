@@ -10,7 +10,7 @@ use blance_store::{Conn, StoreError, settings};
 use rusqlite::OptionalExtension as _;
 use serde::Serialize;
 
-use super::health::{SwitchRow, all_switches, outbox};
+use super::health::{SwitchRow, all_switches};
 use super::last_days;
 use super::margin::{Month, short};
 use super::orders::{OrderRow, to_decide, unknown_ones};
@@ -117,6 +117,11 @@ pub enum Task {
         failed: u64,
         error: Option<String>,
         since: Option<Ms>,
+    },
+    /// Messages for Telegram that nobody has fetched for ten minutes: the bot does not run, or there is none.
+    MessagesWait {
+        waiting: u64,
+        since: Ms,
     },
     /// The last one is too old, or the newest try has failed.
     BackupOld {
@@ -386,14 +391,29 @@ fn spend(
     Ok(())
 }
 
+/// Messages that are due since so long are late.
+const LATE: i64 = 10 * MINUTE;
+
+/// Mails and messages for Telegram leave on ways of their own, so each has its own fault and its own repair.
 fn mail(c: &Conn, tasks: &mut Vec<Task>) -> Result<(), StoreError> {
-    let outbox = outbox(c)?;
+    let waiting = |channel: &str| -> Result<(u64, Option<Ms>), StoreError> {
+        let sql = "SELECT count(*), min(next_at) FROM outbox WHERE channel = ?1 AND state IN ('queued', 'sending')";
+        Ok(c.prepare_cached(sql)?.query_row([channel], |r| Ok((count(r, 0)?, r.get(1)?)))?)
+    };
+    let is_late = |due: Option<Ms>| due.filter(|at| at.get() < c.now().get() - LATE);
+    let (mails, due) = waiting("email")?;
+    let sql = "SELECT count(*) FROM outbox INDEXED BY outbox_failed
+               WHERE state = 'failed' AND created_at >= ?1 AND channel = 'email'";
+    let failed = c.prepare_cached(sql)?.query_row([c.now().get() - DAY], |r| count(r, 0))?;
     let run = jobs::last(c, "mail")?;
     let error = run.as_ref().and_then(|run| run.error.clone());
-    let is_late = outbox.oldest_due.is_some_and(|at| at.get() < c.now().get() - 10 * MINUTE);
-    if error.is_some() || is_late || outbox.failed > 0 {
+    if error.is_some() || is_late(due).is_some() || failed > 0 {
         let since = run.and_then(|run| run.ok_at);
-        tasks.push(Task::MailFailing { waiting: outbox.waiting, failed: outbox.failed, error, since });
+        tasks.push(Task::MailFailing { waiting: mails, failed, error, since });
+    }
+    let (ours, theirs) = (waiting("telegram_ops")?, waiting("telegram")?);
+    if let Some(since) = [ours.1, theirs.1].into_iter().filter_map(is_late).min() {
+        tasks.push(Task::MessagesWait { waiting: ours.0 + theirs.0, since });
     }
     Ok(())
 }

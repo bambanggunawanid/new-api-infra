@@ -2,14 +2,13 @@ use std::sync::OnceLock;
 
 use argon2::password_hash::{PasswordHasher as _, phc::PasswordHash};
 use argon2::{Algorithm, Argon2, Params, Version};
-use blance_accounts::Accounts;
 use blance_accounts::programs::NewToken;
-use blance_common::{Env, Origin, Stop};
+use blance_common::{Env, Stop, random_base62};
 use blance_money::Micros;
 use blance_pay::{NewCodes, Pay};
 use blance_shapes::Scope;
 use blance_store::names::Role;
-use blance_testkit::{Browser, Buyer, Look, Page, TestDb, authenticator_code};
+use blance_testkit::{Browser, Buyer, Look, NewCustomer, Page, TestDb, authenticator_code};
 use blance_vault::Purpose;
 
 use crate::visitor::Visitor;
@@ -30,7 +29,11 @@ pub struct Person {
 
 /// A customer who can sign in, in a database without a service around it.
 pub async fn customer_in(db: &TestDb, name: &str, rupiah: i64) -> Person {
-    let buyer = db.customer_with(name, |new| new.credit = Micros::rupiah(rupiah)).await;
+    signs_in(db, name, |new| new.credit = Micros::rupiah(rupiah)).await
+}
+
+async fn signs_in(db: &TestDb, name: &str, change: impl FnOnce(&mut NewCustomer)) -> Person {
+    let buyer = db.customer_with(name, change).await;
     let user = buyer.user;
     db.write(move |tx| {
         let place = blance_store::places::user_password(user);
@@ -51,8 +54,13 @@ impl Stack {
     }
 
     pub async fn customer_with_credit(&self, name: &str, rupiah: i64) -> Person {
+        self.customer_with(name, |new| new.credit = Micros::rupiah(rupiah)).await
+    }
+
+    /// Anybody else who can sign in with [`PASSWORD`].
+    pub async fn customer_with(&self, name: &str, change: impl FnOnce(&mut NewCustomer)) -> Person {
         self.db.clock.set(self.now());
-        customer_in(&self.db, name, rupiah).await
+        signs_in(&self.db, name, change).await
     }
 
     /// A personal token that may read the account, as the page for it makes one.
@@ -68,9 +76,7 @@ impl Stack {
     /// A personal token with these rights, whose keys may spend this much in a month.
     pub async fn token_with(&self, person: &Person, scopes: Vec<Scope>, allowance: i64) -> String {
         self.db.clock.set(self.now());
-        let door = |text: &str| Origin::parse(text).unwrap();
-        let config = blance_accounts::Config::new(door(&self.site), door(&self.api), door(&self.ops));
-        let accounts = Accounts::new(self.db.store.clone(), config);
+        let accounts = self.accounts();
         let allowance = Micros::rupiah(allowance);
         let new = NewToken { name: "laptop".to_owned(), scopes, allowance, days: 30, ..NewToken::default() };
         let made = accounts.create_token(&self.db.visit(&person.buyer), new, None).await.unwrap();
@@ -80,11 +86,11 @@ impl Stack {
     /// A top-up code as the operators' console makes it.
     pub async fn top_up_code(&self, rupiah: i64) -> String {
         self.db.clock.set(self.now());
-        let staff = self.db.operator("codes", Role::Owner).await;
+        let staff = self.db.operator(&format!("codes-{}", random_base62(8).to_lowercase()), Role::Owner).await;
         let config = blance_pay::Config::from_env(&Env::from_pairs([("SITE_URL", self.site.clone())])).unwrap();
         let deps = blance_pay::Deps { store: self.db.store.clone(), config, stop: Stop::new() };
         let new = NewCodes { name: "for a test".to_owned(), count: 1, rupiah, expires_at: None };
-        let made = Pay::new(deps).unwrap().create_codes(new, &staff.visit, staff.step_up(), "a-form-of-a-test").await;
+        let made = Pay::new(deps).unwrap().create_codes(new, &staff.visit, staff.step_up(), &random_base62(22)).await;
         made.unwrap().codes.remove(0).expose().clone()
     }
 

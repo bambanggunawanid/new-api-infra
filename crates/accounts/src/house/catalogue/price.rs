@@ -281,6 +281,10 @@ impl Accounts {
             acting.owner()?;
             let row = Row::find(tx, id)?;
             let note = needed_note(tx, None, &note)?;
+            // The catalogue may be a second old: whether somebody was faster stands in the table.
+            let sql = "SELECT EXISTS (SELECT 1 FROM prices WHERE model_id = ?1 AND source ->> '$.instead_of' = ?2)";
+            let is_gone: bool = tx.prepare_cached(sql)?.query_row((id, price.0), |r| r.get(0))?;
+            acting.is_a_change(!is_gone)?;
             let catalogue = tx.catalogue();
             let model = catalogue.model_by_id(id).ok_or(OpsError::NotFound("The model"))?;
             let planned = model.prices.iter().find(|p| p.id == price).ok_or(OpsError::Changed)?;

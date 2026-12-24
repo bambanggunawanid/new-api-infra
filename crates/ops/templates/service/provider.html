@@ -19,7 +19,7 @@
   <div class="slab notice state {{ "is-stop" if is_tripped else "" }} order-alert">{{ show.shape("stopped" if is_tripped else "paused") }}<p>{{ reason }}{% if is_tripped %} {{ "Repair the account there, then switch it on again." if has_key else "None of its keys works any more." }}{% endif %}</p></div>
 {% endif %}
   <p class="actions act-main">
-{% if may and main %}<a class="button" href="{{ href }}/{{ main[0] }}">{{ main[1] }}</a>{% endif %}
+{% if main %}<a class="button" href="{{ href }}/{{ main[0] }}">{{ main[1] }}</a>{% endif %}
 {% if is_on %}<a class="button is-line" href="{{ href }}/off">Switch {{ name }} off</a>{% endif %}
 {% if may %}<a class="button is-line" href="{{ href }}/edit">Change {{ name }}</a>{% endif %}
   </p>

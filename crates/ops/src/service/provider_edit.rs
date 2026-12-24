@@ -319,9 +319,12 @@ pub(super) async fn approval(desk: Desk, Path(id): Path<String>) -> Answer {
 pub(super) async fn on(desk: Desk, Path(id): Path<String>) -> Answer {
     let p = provider(&desk, &id)?;
     let was = words::provider(p.state, true).1;
+    if !super::may_start(&desk, &p).await? {
+        return Err(OpsError::OwnerOnly.into());
+    }
     let sheet = sheet(&p, format!("Switch {} on?", p.name), "")
+        .made_from(p.state.as_str())
         .says("When its keys are refused again, it goes off by itself.")
-        .for_owners()
         .at_once();
     let review = |_: &_| {
         Ok(Review::new("", format!("Switch {} on", p.name))
@@ -353,6 +356,7 @@ pub(super) async fn off(desk: Desk, Path(id): Path<String>) -> Answer {
         .collect();
     let was = words::provider(p.state, true).1;
     let sheet = sheet(&p, format!("Switch {} off?", p.name), "")
+        .made_from(p.state.as_str())
         .note("Why. Every operator can read it.")
         .says("Running requests finish. To end those too, set a stop for this provider.")
         .at_once();

@@ -37,14 +37,52 @@ impl Search {
     }
 
     fn look(&self, place: &str, bytes: &[u8]) {
-        for canary in &self.all {
-            let found = bytes.windows(canary.text.len()).position(|window| window == canary.text.as_bytes());
-            if let Some(at) = found {
-                let around = &bytes[at.saturating_sub(80)..(at + canary.text.len() + 40).min(bytes.len())];
-                panic!("{} stands in {place}: {}", canary.name, String::from_utf8_lossy(around));
-            }
+        if let Some(found) = self.find(bytes) {
+            panic!("{found}, in {place}");
         }
     }
+
+    /// The first thing that stands there, as it is or as a form, an address, a page, JSON or a header writes it.
+    fn find(&self, bytes: &[u8]) -> Option<String> {
+        self.all.iter().flat_map(|canary| ways_to_write(&canary.text).map(move |text| (canary.name, text))).find_map(
+            |(name, text)| {
+                let at = bytes.windows(text.len()).position(|window| window == text.as_bytes())?;
+                let around = &bytes[at.saturating_sub(80)..(at + text.len() + 40).min(bytes.len())];
+                Some(format!("{name} stands there: {}", String::from_utf8_lossy(around)))
+            },
+        )
+    }
+}
+
+fn ways_to_write(text: &str) -> impl Iterator<Item = String> {
+    let form: String = url::form_urlencoded::byte_serialize(text.as_bytes()).collect();
+    let json = serde_json::to_string(text).unwrap();
+    let hex: String = text.bytes().map(|byte| format!("{byte:02x}")).collect();
+    let page = text.replace('&', "&amp;").replace('@', "&#64;");
+    // In base64 the end changes with what follows, and the whole with what stands before: this finds it at the start.
+    let mut base64 = data_encoding::BASE64.encode(text.as_bytes());
+    base64.truncate(text.len() / 3 * 4);
+    let all = [form.replace('+', "%20"), form, json.trim_matches('"').to_owned(), hex, page, base64, text.to_owned()];
+    let all: std::collections::BTreeSet<String> = all.into_iter().filter(|way| way.len() > 5).collect();
+    all.into_iter()
+}
+
+/// The search itself: whatever way a secret is written, it is found, and a page without one is clean.
+#[test]
+fn e44_a_secret_is_found_in_every_way_to_write_it() {
+    let mut search = Search { all: Vec::new() };
+    search.hide("a password", "kopi & \"gula\" @ rumah");
+    for place in [
+        r#"{"password":"kopi & \"gula\" @ rumah"}"#,
+        "login=rina&password=kopi+%26+%22gula%22+%40+rumah&go=1",
+        "/login?password=kopi%20%26%20%22gula%22%20%40%20rumah",
+        "6b6f706920262022",
+        "Basic a29waSAmICJndWxhIiBAIHJ1bWFo",
+    ] {
+        let is_whole = !place.starts_with("6b");
+        assert_eq!(search.find(place.as_bytes()).is_some(), is_whole, "{place}");
+    }
+    assert_eq!(search.find(b"kopi & gula"), None);
 }
 
 /// Every file in a folder and below it, with its size.
@@ -209,9 +247,19 @@ async fn e44_no_secret_and_no_word_of_a_customer_is_in_a_log_a_page_or_the_file(
     .to_vec();
     pages.extend([customer, keys, provider, format!("/money/{order}")]);
     pages.extend(requests);
+    let is_a_file = |path: &str| path.starts_with("/assets/") || path.contains('.');
+    for address in blance_e2e::addresses_of("ops").into_iter().filter(|a| a.is_page && !a.path.contains('{')) {
+        let is_the_way_in = ["/invite", "/login", "/login/code", "/setup-2fa", "/service"].contains(&&*address.path);
+        if !is_a_file(&address.path) && !is_the_way_in && !pages.contains(&address.path) {
+            pages.push(address.path);
+        }
+    }
     for path in pages {
         let got = wati.visitor.get(&path).await;
-        assert_eq!(got.status, 200, "{path}");
+        // These are about a payment or a stop that their address names.
+        let needs_more =
+            ["/money/unknown/assign", "/money/unknown/settle", "/service/switches/new", "/service/switches/lift"];
+        assert!(got.status == 200 || needs_more.contains(&path.as_str()), "{path}: {}", got.status);
         // Whoever opens the page of a customer sees the address there, and the log says who has looked.
         let shows_contact = path.starts_with("/customers/") || path == format!("/money/{order}");
         let without = |word: &str, body: String| if shows_contact { body.replace(word, "") } else { body };
@@ -220,21 +268,20 @@ async fn e44_no_secret_and_no_word_of_a_customer_is_in_a_log_a_page_or_the_file(
     }
     // Pages of the customer show their own address and nothing that opens a door.
     let own = &rina.person.buyer.email;
-    for path in [
-        "/app",
-        "/app/keys",
-        "/app/requests",
-        "/app/money",
-        "/app/account",
-        "/app/account/tokens",
-        "/app/account/devices",
-        "/app/build",
-    ] {
-        let got = rina.visitor.get(path).await;
-        assert_eq!(got.status, 200, "{path}");
+    let mut read = 0;
+    for (_, route) in blance_web::pages().list().iter().filter(|(method, _)| method == Method::GET) {
+        if ["/app/live", "/app/account/export.zip"].contains(route) {
+            continue;
+        }
+        let path = crate::strangers::with_things_of(&rina, route);
+        let got = rina.visitor.get(&path).await;
+        assert!(got.status < 500, "{path}: {}", got.words());
+        read += usize::from(got.status == 200);
         let without = got.body.replace(own, "").replace(PHONE, "").replace(&PHONE[1..], "");
-        search.look(&format!("the page {path}"), without.as_bytes());
+        // The page of a key that was made a moment ago shows it, to its owner: that is what it is for.
+        search.look(&format!("the page {path}"), without.replace(&rina.key_secret, "").as_bytes());
     }
+    assert!(read >= 30, "{read} pages were read");
     let [_, ops, _] = stack.listeners(Slot::Blue);
     let numbers = http().get(format!("{ops}/metrics")).send().await.unwrap().text().await.unwrap();
     search.look("the measurements", numbers.as_bytes());
@@ -336,8 +383,10 @@ async fn e04_seven_days_after_closing_nothing_in_the_file_says_who_it_was() {
     stack.db.is_sound().await;
     stack.stop(Slot::Blue).await;
     stack.db.store.checkpoint().await.unwrap();
-    let names = ["blance.db", "blance.db-wal", "journal/closed.jsonl"];
-    for name in names {
+    let names = files_below(stack.folder()).into_iter().map(|(name, _)| name).filter(|name| name != "core.env");
+    let names: Vec<String> = names.collect();
+    assert!(names.iter().any(|name| name == "journal/closed.jsonl") && names.len() >= 4, "{names:?}");
+    for name in &names {
         let raw = bytes_of(stack.folder(), name);
         let file = raw.to_ascii_lowercase();
         for personal in [NAME, "warungkopi", "192.0.2.77", "192.0.2.78", PHONE, &PHONE[1..], "7731773177"] {

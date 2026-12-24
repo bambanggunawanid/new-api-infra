@@ -214,7 +214,7 @@ pub(super) async fn one(desk: Desk, Path(slug): Path<String>) -> Answer {
         "title": title, "state": state, "is_served": is_served, "silence": silence.as_ref().map(why), "to_do": to_do,
         "id": m.id.0, "stop": stop.map(|stop| stops::notice(&desk, stop)),
         "owners": if desk.is_owner() { String::new() } else { desk.owners().await? },
-        "may": desk.is_owner(), "context_tokens": m.context_tokens, "max_output": m.max_output,
+        "may": desk.is_owner(), "may_start": super::own_stop(&desk, &m).await?.is_some(), "context_tokens": m.context_tokens, "max_output": m.max_output,
         "default_output": m.default_output, "tool_overhead": m.tool_overhead, "image_tokens": m.image_tokens,
         "features": m.features.iter().map(words_of).collect::<Vec<_>>(), "retires_at": m.retires_at,
         "price": short(current.map(|p| &p.price)), "parts": current.map(|p| parts(&p.price, p.cost.as_ref())),

@@ -45,6 +45,15 @@ fn jakarta() -> Zone {
     Zone::jakarta()
 }
 
+/// The state that a provider or a model had before this operator stopped it. `None`: the last line of the log about it is
+/// something else, or from somebody else, so an owner has to start it again.
+pub fn own_stop(c: &Conn, op: &Operator, stopped: &str, target: (&str, &str)) -> Result<Option<String>, StoreError> {
+    let sql = "SELECT iif(action = ?3 AND actor_name = ?4 AND after_json ->> '$.state' = 'off', before_json ->> '$.state', NULL)
+               FROM audit_log WHERE target_kind = ?1 AND target_id = ?2 ORDER BY id DESC LIMIT 1";
+    let row = (target.0, target.1, stopped, &op.name);
+    Ok(c.prepare_cached(sql)?.query_row(row, |r| r.get::<_, Option<String>>(0)).optional()?.flatten())
+}
+
 /// The customer somebody means with a whole id, a whole user name or a complete address. Money goes to nobody by half a
 /// name.
 pub fn find(c: &Conn, _: &Operator, text: &str) -> Result<Option<crate::Who>, StoreError> {

@@ -10,7 +10,8 @@ use anyhow::{Context as _, bail};
 
 use crate::Outcome;
 
-/// The programs. Server and command line are test builds (80-server.md 5).
+/// The programs. Server, command line and bot are test builds (80-server.md 5): the feature is named without its package,
+/// because the bot is a dependency of its own tests, and cargo then takes `blance-bot/testing` for that one and says nothing.
 const BUILD: &[&str] = &[
     "build",
     "--package=blance-server",
@@ -18,7 +19,7 @@ const BUILD: &[&str] = &[
     "--package=blance-bot",
     "--package=blance-ctl",
     "--bins",
-    "--features=blance-server/testing,blance-cli/testing",
+    "--features=testing",
 ];
 
 /// `cargo xtask desktop`: the desktop app in front of the real server. `filter` goes to its tests.

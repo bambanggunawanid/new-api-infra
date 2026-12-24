@@ -273,6 +273,18 @@ pub(super) fn house(task: &Task, now: Ms) -> Option<Need> {
             .stopped()
             .time("last sent", *since)
         },
+        Task::MessagesWait { waiting, since } => Need::new(
+            SERVICE_BROKEN,
+            "Nobody fetches the messages for Telegram",
+            format!(
+                "{} waiting. Look whether the bot runs. Without a bot for operators, set OPS_EMAIL in the settings file, and what \
+                 you should know comes by mail.",
+                text::count(*waiting)
+            ),
+            jobs,
+            "See the machine",
+        )
+        .time("since", Some(*since)),
         Task::BackupOld { last_at, error } => {
             let (head, detail) = match (error, last_at) {
                 (Some(_), _) => (

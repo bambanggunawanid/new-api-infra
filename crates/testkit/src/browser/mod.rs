@@ -134,7 +134,8 @@ impl Browser {
         };
         let config = HandlerConfig {
             viewport: None,
-            request_timeout: Duration::from_secs(30),
+            // A machine that builds something else at the same time may leave Chromium without a processor for a while.
+            request_timeout: Duration::from_secs(120),
             ignore_invalid_messages: true,
             ..HandlerConfig::default()
         };

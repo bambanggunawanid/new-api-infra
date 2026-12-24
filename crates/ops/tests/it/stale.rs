@@ -149,3 +149,59 @@ async fn a_form_that_does_not_say_what_it_was_made_from_does_nothing() {
     assert_eq!(ayu.post(&path, &form).await.status, 409);
     assert_eq!(console.count("SELECT balance FROM wallets").await, 0);
 }
+
+/// Two people have the same page open. What the first one has done is not done again under the second one: a closed account
+/// is not closed anew with new seven days, a link that was handed out is not replaced, a new second factor is not removed.
+#[tokio::test]
+async fn what_somebody_else_has_done_already_is_not_done_a_second_time() {
+    let console = Console::open().await;
+    let (ayu, bima) = (console.owner().await, console.person("bima", Role::Owner).await);
+    console.person("citra", Role::Staff).await;
+    let maker = console.db.provider("maker", "https://api.example.com", "sk-1").await;
+    let note = ("note", "a reason for it");
+    let mut wrong = Vec::new();
+    for (number, (path, fields)) in [
+        ("C/close", &[("gives_up", "yes"), note][..]),
+        ("C/erase", &[("typed", "budi-1"), note]),
+        ("C/bar", &[note]),
+        ("C/password-link", &[note]),
+        ("C/privacy", &[("kind", "export"), note]),
+        ("P/off", &[note]),
+        ("P/on", &[]),
+        ("/operators/citra/reset-2fa", &[]),
+        ("/operators/citra/off", &[]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let budi = console.db.customer(&format!("budi-{number}")).await;
+        let path = match path.split_at(2) {
+            ("C/", rest) => format!("/customers/{}/{rest}", budi.id),
+            ("P/", rest) => format!("/service/providers/{}/{rest}", maker.id.0),
+            _ => path.to_owned(),
+        };
+        // Up to the last page of the form, which is the only one where nothing but a note is asked for.
+        let filled = async |who: &Person<'_>| {
+            let page = who.page(&path).await;
+            let form = page.form(fields);
+            if page.has("button[value=review]") {
+                who.send_form(&path, &form, "review").await.form(fields)
+            } else {
+                form
+            }
+        };
+        let (slow, fast) = (filled(&ayu).await, filled(&bima).await);
+        let with_code = |form: Vec<(String, String)>, code: String| {
+            form.into_iter().filter(|(name, _)| name != "code").chain([("code".to_owned(), code)]).collect::<Vec<_>>()
+        };
+        let done = bima.send_form(&path, &with_code(fast, bima.code()), "do").await;
+        assert!(matches!(done.status, 200 | 303), "{path}: {} {}", done.status, done.problems());
+        let lines = console.count("SELECT count(*) FROM audit_log WHERE action <> 'customer.viewed'").await;
+        let late = ayu.send_form(&path, &with_code(slow, ayu.code()), "do").await;
+        let after = console.count("SELECT count(*) FROM audit_log WHERE action <> 'customer.viewed'").await;
+        if (late.status, after) != (409, lines) {
+            wrong.push(format!("{path}: {}, {} more lines in the log", late.status, after - lines));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}

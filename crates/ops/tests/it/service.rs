@@ -166,6 +166,10 @@ async fn a_provider_is_changed_and_its_keys_are_never_written_back() {
     ayu.act(&format!("{provider}/on"), &[]).await;
     let staff = console.person("citra", Role::Staff).await;
     assert!(staff.act(&format!("{provider}/off"), &[("note", "their service is down")]).await.contains("is off"));
+    assert!(staff.page(&provider).await.has("a[href$='/on']"), "their own stop");
+    assert!(staff.act(&format!("{provider}/on"), &[]).await.contains("is on"));
+    ayu.act(&format!("{provider}/off"), &[("note", "the contract has ended")]).await;
+    assert!(!staff.page(&provider).await.has("a[href$='/on']"));
     assert_eq!(staff.post(&format!("{provider}/on"), &[]).await.status, 403);
     let wrong = ayu.post(&format!("{provider}/delete"), &[("typed", "maker"), ("code", &ayu.code())]).await;
     assert_eq!((wrong.status, wrong.has("#typed-error")), (422, true));

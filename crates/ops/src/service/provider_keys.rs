@@ -71,7 +71,11 @@ pub(super) async fn change(desk: Desk, Path((id, key, change)): Path<(String, i6
         "remove" => (format!("Remove the key {name}?"), "Remove the key", "Stored", "Wiped", true),
         _ => return Err(Fault::NotFound),
     };
-    let sheet = sheet(&p, head, "").fact("Ends in", Show::Code(row.last4.clone())).for_owners().at_once();
+    let sheet = sheet(&p, head, "")
+        .fact("Ends in", Show::Code(row.last4.clone()))
+        .made_from(row.state.as_str())
+        .for_owners()
+        .at_once();
     let review = |_: &_| {
         let review = Review::new("", button).change("Key", before, after);
         Ok(if is_removal {

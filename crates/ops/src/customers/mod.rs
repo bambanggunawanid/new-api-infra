@@ -59,6 +59,13 @@ async fn find(desk: &Desk, text: &str) -> Result<CustomerPage, Fault> {
     desk.ask(move |c, op| ops::customer(c, op, id)).await
 }
 
+/// What a form is made from when it must not run a second time or beside another one: everything that operators have done to
+/// this customer so far. Somebody else may have closed the account, or given them a link that a newer one would kill.
+async fn so_far(desk: &Desk, who: &Who) -> Result<i64, Fault> {
+    let id = who.id.to_string();
+    desk.ask(move |c, _| blance_accounts::operators::newest_change(c, &id)).await
+}
+
 /// Staff end only the stops that they have set themselves, so for the others the page says at once whom to ask.
 async fn may_lift(desk: &Desk, action: &'static str, kind: &'static str, id: String) -> Result<(), Fault> {
     if desk.is_owner() {

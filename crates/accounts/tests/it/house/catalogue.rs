@@ -202,12 +202,40 @@ async fn a_provider_is_approved_with_a_reference_and_deleted_by_its_name() {
     approve(shop.with_code(&boss), detail.updated_at, None).await.unwrap();
     assert!(shop.db.store.catalogue().provider(maker).unwrap().approval_ref.is_none());
 
-    // Staff may stop things, not start them.
-    accounts.switch_provider_off(By::operator(&rina.visit), maker, "many errors".to_owned()).await.unwrap();
-    assert!(matches!(accounts.switch_provider_on(By::operator(&rina.visit), maker).await, Err(OpsError::OwnerOnly)));
-    accounts.switch_model(By::operator(&rina.visit), model, ModelState::Off).await.unwrap();
-    let again = accounts.switch_model(By::operator(&rina.visit), model, ModelState::On).await;
-    assert!(matches!(again, Err(OpsError::OwnerOnly)));
+    // Staff may stop things and end only their own stops, as it was before and while nobody has changed anything since.
+    let (staff, owner) = (|| By::operator(&rina.visit), || By::operator(&boss.visit));
+    let off = |by: By| accounts.switch_provider_off(by, maker, "many errors".to_owned());
+    let refused = |said: Result<(), OpsError>| matches!(said, Err(OpsError::OwnerOnly));
+    off(staff()).await.unwrap();
+    accounts.switch_provider_on(staff(), maker).await.unwrap();
+    assert!(refused(accounts.switch_provider_on(staff(), maker).await), "this was no stop of theirs");
+    off(owner()).await.unwrap();
+    assert!(refused(accounts.switch_provider_on(staff(), maker).await));
+    accounts.switch_provider_on(owner(), maker).await.unwrap();
+    off(staff()).await.unwrap();
+    approve(shop.with_code(&boss), version(&shop, maker).await, reference()).await.unwrap();
+    assert!(refused(accounts.switch_provider_on(staff(), maker).await), "an owner has changed it since");
+    let state = |by: By, state| accounts.switch_model(by, model, state);
+    let was = shop.db.store.catalogue().models[0].state;
+    let other = if was == ModelState::On { ModelState::Hidden } else { ModelState::On };
+    state(staff(), ModelState::Off).await.unwrap();
+    assert!(refused(state(staff(), other).await), "only as it was before");
+    state(staff(), was).await.unwrap();
+    state(owner(), ModelState::Off).await.unwrap();
+    assert!(refused(state(staff(), was).await));
+
+    // Two presses at the same moment, or two people: what is so already is not done and logged again.
+    let logged = "SELECT count(*) FROM audit_log WHERE action IN ('model.switched', 'provider.on', 'provider.off')";
+    let lines = shop.db.one::<i64>(logged).await;
+    let late = |said: Result<(), OpsError>| matches!(said, Err(OpsError::Changed));
+    assert!(late(state(owner(), ModelState::Off).await));
+    accounts.switch_provider_on(owner(), maker).await.unwrap_or(());
+    let lines = lines.max(shop.db.one::<i64>(logged).await);
+    assert!(late(accounts.switch_provider_on(owner(), maker).await));
+    off(owner()).await.unwrap();
+    assert!(late(off(owner()).await));
+    accounts.switch_provider_on(owner(), maker).await.unwrap();
+    assert_eq!(shop.db.one::<i64>(logged).await, lines + 2);
 
     // A refused key is tried again when the provider is switched on.
     let row: i64 = shop.db.one("SELECT id FROM provider_keys").await;

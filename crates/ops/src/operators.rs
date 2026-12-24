@@ -136,8 +136,9 @@ async fn login(desk: Desk, Path(name): Path<String>) -> Answer {
 }
 
 async fn off(desk: Desk, Path(name): Path<String>) -> Answer {
-    find(&desk, &name).await?;
+    let who = find(&desk, &name).await?;
     let sheet = Sheet::new(Section::None, BACK, format!("Switch {name} off?"), "They are signed out at once.")
+        .made_from(words::operator(who.state).1)
         .for_owners()
         .at_once();
     let review = |_: &_| {
@@ -155,9 +156,11 @@ async fn off(desk: Desk, Path(name): Path<String>) -> Answer {
 }
 
 async fn reset(desk: Desk, Path(name): Path<String>) -> Answer {
-    find(&desk, &name).await?;
-    let sheet =
-        Sheet::new(Section::None, BACK, format!("Remove the second factor of {name}?"), "").for_owners().at_once();
+    let who = find(&desk, &name).await?;
+    let sheet = Sheet::new(Section::None, BACK, format!("Remove the second factor of {name}?"), "")
+        .made_from(if who.has_second_factor { "has one" } else { "has none" })
+        .for_owners()
+        .at_once();
     let review = |_: &_| {
         Ok(Review::new("", "Remove the second factor")
             .fact("Operator", name.as_str())

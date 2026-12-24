@@ -10,7 +10,7 @@ mod session;
 mod sign_in;
 
 pub(crate) use act::{Acting, Told, needed_note};
-pub use act::{By, step_up};
+pub use act::{By, newest_change, step_up};
 pub use invite::{Invitation, Invite};
 pub use manage::OperatorView;
 pub(crate) use manage::keep_only;

@@ -136,6 +136,13 @@ pub(super) async fn one(desk: Desk, Path(id): Path<String>) -> Answer {
         (false, true) => Some(("on", format!("Switch {} on", p.name))),
         (true, _) => None,
     };
+    // Staff have one button here: back to on, when it was they who switched it off.
+    let main = if desk.is_owner() {
+        main
+    } else {
+        let may_start = has_key && !is_on && super::may_start(&desk, &p).await?;
+        may_start.then(|| ("on", format!("Switch {} on", p.name)))
+    };
     let title = match (stop, &failing) {
         (Some(stop), _) => stops::headline(&desk, &p.name, stop),
         (_, Some((failed, requests, _))) => {

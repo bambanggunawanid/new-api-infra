@@ -5,7 +5,7 @@ use blance_common::Ms;
 use blance_ui::Section;
 use serde_json::json;
 
-use super::{find, href, link as link_to, sheet};
+use super::{find, href, link as link_to, sheet, so_far};
 use crate::act::{Done, Review, run};
 use crate::desk::{Answer, Desk};
 use crate::fault::Fault;
@@ -25,6 +25,7 @@ pub(super) async fn link(desk: Desk, Path(id): Path<String>) -> Answer {
     let who = &page.who;
     let sheet = sheet(who, format!("Make a link for the first password of {}?", who.name), "")
         .fact("Customer", link_to(who))
+        .while_untouched(who.id, so_far(&desk, who).await?)
         .note("Who asked, and where the link goes.")
         .says("This works only while nobody has ever signed in. Later the customer asks for a reset on the website, and nobody of the house can choose a password for them.")
         .at_once();

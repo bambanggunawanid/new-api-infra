@@ -7,6 +7,7 @@ use chromiumoxide::cdp::browser_protocol::emulation::{
     MediaFeature, SetDeviceMetricsOverrideParams, SetEmulatedMediaParams, SetScriptExecutionDisabledParams,
     SetTouchEmulationEnabledParams, SetUserAgentOverrideParams,
 };
+use chromiumoxide::cdp::browser_protocol::fetch;
 use chromiumoxide::cdp::browser_protocol::input::{
     DispatchKeyEventParams, DispatchKeyEventType, DispatchMouseEventParams, DispatchMouseEventType, InsertTextParams,
     MouseButton,
@@ -18,13 +19,15 @@ use chromiumoxide::cdp::js_protocol::runtime::EvaluateParams;
 use chromiumoxide::element::Element;
 use chromiumoxide::layout::Point;
 use chromiumoxide::page::ScreenshotParams;
+use data_encoding::BASE64;
+use futures_util::StreamExt as _;
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
 
 use super::problems::{EMPTY_ERROR_PAGE, Listener, Notes, Question};
 use super::{Browser, Look, Problem};
-use crate::net::PATIENCE;
+use crate::net::{PATIENCE, plain_client};
 
 const PHONE: &str = "Mozilla/5.0 (Linux; Android 16; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) \
                      Chrome/158.0.0.0 Mobile Safari/537.36";
@@ -66,6 +69,33 @@ impl Page {
         target.browser_context_id = Some(self.visitor.clone());
         let page = self.browser.0.driver.new_page(target).await.expect("Chromium opens a page");
         Self::new(self.browser.clone(), self.visitor.clone(), page, look).await
+    }
+
+    /// Answers what this page asks another house for with the answers of a stand-in: `lead("https://a.example", server.url())`
+    /// makes `https://a.example/x.js` come from `<server>/x.js`. Whether the page may ask at all is still decided by its
+    /// content security policy, before anything comes here.
+    pub async fn lead(&self, house: &str, stand_in: &str) {
+        let mut asked =
+            self.page.event_listener::<fetch::EventRequestPaused>().await.expect("Chromium reports requests");
+        let pattern = fetch::RequestPattern { url_pattern: Some(format!("{house}/*")), ..Default::default() };
+        let only = fetch::EnableParams { patterns: Some(vec![pattern]), ..Default::default() };
+        self.page.execute(only).await.expect("Chromium asks before it loads");
+        let (page, house, stand_in) = (self.page.clone(), house.to_owned(), stand_in.to_owned());
+        let answer = async move {
+            while let Some(event) = asked.next().await {
+                let path = event.request.url.trim_start_matches(&house);
+                let got = plain_client().get(format!("{stand_in}{path}")).send().await.expect("the stand-in answers");
+                let status = i64::from(got.status().as_u16());
+                let kind = got.headers().get("content-type").and_then(|kind| kind.to_str().ok()).unwrap_or_default();
+                let kind = fetch::HeaderEntry::new("content-type", kind);
+                let mut answer = fetch::FulfillRequestParams::new(event.request_id.clone(), status);
+                answer.response_headers = Some(vec![kind]);
+                answer.body = Some(BASE64.encode(&got.bytes().await.expect("the stand-in answers")).into());
+                // The page may have been left.
+                let _ = page.execute(answer).await;
+            }
+        };
+        self.browser.0.stop.spawn(answer);
     }
 
     /// Changes how the page is looked at. Whether scripts run counts from the next [`Page::goto`].
@@ -317,6 +347,16 @@ impl Page {
     pub async fn cookies(&self) -> Vec<(String, String)> {
         let all = self.page.get_cookies().await.unwrap_or_default();
         all.into_iter().map(|cookie| (cookie.name, cookie.value)).collect()
+    }
+
+    /// Gives the visitor cookies for this website, as if a page of it had set them: somebody who has signed in elsewhere.
+    pub async fn take_cookies<'a>(&self, website: &str, cookies: impl IntoIterator<Item = (&'a str, &'a str)>) {
+        for (name, value) in cookies {
+            let mut cookie = network::SetCookieParams::new(name, value);
+            (cookie.url, cookie.path) = (Some(website.to_owned()), Some("/".to_owned()));
+            (cookie.secure, cookie.http_only) = (Some(true), Some(true));
+            self.page.execute(cookie).await.expect("Chromium takes the cookie");
+        }
     }
 
     // Problems.

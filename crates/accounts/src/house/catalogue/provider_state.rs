@@ -60,16 +60,18 @@ impl Accounts {
     }
 
     /// Switches a provider on. It needs a key, countries and the date of their policy.
+    /// Staff may do it when they have switched it off themselves.
     pub async fn switch_provider_on(&self, by: By, id: ProviderId) -> Result<(), OpsError> {
         self.act(by, move |tx, acting| {
-            acting.owner()?;
             let row = Row::find(tx, id)?;
+            acting.may_undo(tx, "provider.off", ("provider", &row.target()), ProviderState::On.as_str())?;
             // Without another key those that were refused get a new chance: this is also the button "Reset" after a repair
             // (PAR-153). Beside a new key that works an old one stays refused.
             let sql =
                 "UPDATE provider_keys SET state = 'on', last_error = NULL WHERE provider_id = ?1 AND state = 'failed'
                        AND NOT EXISTS (SELECT 1 FROM provider_keys WHERE provider_id = ?1 AND state = 'on')";
-            tx.prepare_cached(sql)?.execute([id])?;
+            let retried = tx.prepare_cached(sql)?.execute([id])?;
+            acting.is_a_change(row.state != ProviderState::On || retried > 0)?;
             may_serve(tx, id)?;
             row.set_state(tx, ProviderState::On, None)?;
             let told = Told::change(json!({"state": row.state}), json!({"state": "on"}));
@@ -83,6 +85,7 @@ impl Accounts {
     pub async fn switch_provider_off(&self, by: By, id: ProviderId, reason: String) -> Result<(), OpsError> {
         self.act(by, move |tx, acting| {
             let row = Row::find(tx, id)?;
+            acting.is_a_change(row.state != ProviderState::Off)?;
             let note = needed_note(tx, None, &reason)?;
             let reason: String = reason.trim().chars().take(300).collect();
             row.set_state(tx, ProviderState::Off, Some(&reason))?;

@@ -229,14 +229,15 @@ pub(super) async fn edit(desk: Desk, Path(slug): Path<String>) -> Answer {
 
 pub(super) async fn state(desk: Desk, Path(slug): Path<String>) -> Answer {
     let m = model(&desk, &slug)?;
+    let own = super::own_stop(&desk, &m).await?;
     let options = [
         (ModelState::On, "Served", "Customers see it and can use it."),
         (ModelState::Hidden, "Served, not listed", "It works for whoever knows its ID."),
         (ModelState::Off, "Off", "Requests for it are refused and cost nothing."),
     ]
     .into_iter()
-    // Staff may only stop something.
-    .filter(|(state, ..)| desk.is_owner() || *state == ModelState::Off)
+    // Staff may only stop something, and give back what they have stopped themselves.
+    .filter(|(state, ..)| desk.is_owner() || *state == ModelState::Off || own.as_deref() == Some(state.as_str()))
     .map(|(state, name, note)| Choice::new(state.as_str(), name).note(note));
     let sheet = sheet(&m, format!("Who can use {}?", m.slug), "")
         .ask(Input::choices("state", "State", options.collect()).value(m.state.as_str()))

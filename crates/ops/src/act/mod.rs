@@ -206,7 +206,9 @@ where
     if go != "do" {
         return draw(desk, &sheet, &stamp, Some(&shown), StatusCode::OK, None, form).await;
     }
-    match act(form.clone(), desk.by(form)).await {
+    let by = desk.by(form);
+    let by = if let Some((customer, line)) = sheet.untouched { by.while_untouched(customer, line) } else { by };
+    match act(form.clone(), by).await {
         Ok(Done::To(page, text)) => desk.go(&page, text),
         Ok(Done::Wrong(page, text)) => desk.go_wrong(&page, text),
         Ok(Done::Page(page)) => Ok(page),

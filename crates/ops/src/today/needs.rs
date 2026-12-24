@@ -123,11 +123,15 @@ fn has_task(job: &str, tasks: &[Task], is_mail_off: bool) -> bool {
 /// Everything that needs somebody, the most urgent first.
 pub(super) async fn needs(desk: &Desk, tasks: &[Task]) -> Result<Vec<Need>, Fault> {
     let is_mail_off = desk.ops.accounts.mail_state().await? == MailState::Off;
+    let has_address = desk.ops.accounts.has_ops_email();
+    let is_failing = is_mail_off || tasks.iter().any(|task| matches!(task, Task::MailFailing { .. }));
     let (runs, now) = (desk.ask(|c, _| jobs::all(c)).await?, desk.now());
     let mut needs: Vec<Need> = tasks
         .iter()
         // While mail is off nothing can go out: the warning of the settings file says that once.
         .filter(|task| !(is_mail_off && matches!(task, Task::MailFailing { .. })))
+        // With an address for operators their messages leave as mails, and wait when mails do.
+        .filter(|task| !(has_address && is_failing && matches!(task, Task::MessagesWait { .. })))
         .filter_map(|task| match task {
             Task::SwitchSet { switch: s, models } => Some(switch(desk, s, models)),
             task => provider(task).or_else(|| model(task)).or_else(|| money(task)).or_else(|| house(task, now)),

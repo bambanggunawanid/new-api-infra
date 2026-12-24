@@ -13,6 +13,8 @@ fail-fast = false
 # Real Docker with real waiting: one after the other, and longer than other tests may take.
 [test-groups]
 docker = { max-threads = 1 }
+# Each of these keeps several windows busy at once.
+matrix = { max-threads = 1 }
 
 [[profile.default.overrides]]
 filter = 'package(blance-ctl) and binary(docker)'
@@ -65,3 +67,16 @@ slow-timeout = { period = "120s", terminate-after = 8 }
 [[profile.e2e.overrides]]
 filter = 'package(blance-bench) & binary(leaks)'
 slow-timeout = { period = "120s", terminate-after = 4 }
+
+# Each looks at a hundred pages in several sizes, light and dark, and lets axe-core read them.
+[[profile.e2e.overrides]]
+filter = 'package(blance-e2e) & binary(pages) & test(/::e33_/)'
+test-group = 'matrix'
+slow-timeout = { period = "120s", terminate-after = 8 }
+
+# Every page in all 160 ways of 50-web.md 0.11, by hand after a change of the styles; about an hour:
+# E33_FULL=1 BLANCE_AXE=<axe.min.js> BLANCE_BIN_DIR=<target>/debug cargo nextest run --profile e33-full
+[profile.e33-full]
+default-filter = 'package(blance-e2e) & binary(pages) & test(/::e33_every_page/)'
+slow-timeout = { period = "10m", terminate-after = 12 }
+fail-fast = false

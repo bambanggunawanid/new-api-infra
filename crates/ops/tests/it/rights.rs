@@ -63,6 +63,7 @@ const CLOSED: &str = "closed";
 const FACTOR: &str = "factor";
 const FRESH: &str = "fresh";
 const ASKED: &str = "asked";
+const PROVIDER_OFF: &str = "provider off";
 
 const TABLE: &[Row] = &[
     ("C/add", &[("amount", "5.000"), ("note", "why")], Everybody, NONE),
@@ -97,7 +98,7 @@ const TABLE: &[Row] = &[
     ("P/move", &[("base_url", "https://other.example.com"), ("label", "x"), ("key", "sk-another-1234")], Owners, NONE),
     ("P/approval", &[("approval", "contract"), ("note", "why")], Owners, NONE),
     ("P/off", &[("note", "why")], Everybody, NONE),
-    ("P/on", &[], Owners, NONE),
+    ("P/on", &[], Owners, PROVIDER_OFF),
     ("P/delete", &[("typed", "maker")], Owners, NONE),
     ("P/keys/new", &[("label", "x"), ("key", "sk-another-1234")], Owners, NONE),
     ("M/edit", &[("name", "x")], Owners, NONE),
@@ -143,6 +144,7 @@ impl Shop {
                 let stop = NewSwitch { target, reason: why(), public_text: None, stop_running: false, until: None };
                 a.set_switch(by(), stop).await.unwrap();
             }
+            PROVIDER_OFF => a.switch_provider_off(by(), self.model.provider, why()).await.unwrap(),
             FACTOR => {
                 let sql = "INSERT INTO totp (subject, subject_id, secret_enc, confirmed_at, created_at)
                            SELECT 'user', id, x'00', 1, 1 FROM users";

@@ -16,7 +16,8 @@ use crate::doors::Addresses;
 /// How often the file with the offset is read again.
 const LOOK: Duration = Duration::from_millis(50);
 
-/// The real time, moved by the number of milliseconds in the file `TEST_CLOCK_FILE`.
+/// The real time, moved by the number of milliseconds in the file `TEST_CLOCK_FILE`. The file beside it with the number of
+/// this process as its ending says which offset counts here by now.
 #[derive(Clone, Debug, Default)]
 pub struct MovedClock {
     offset: Arc<AtomicI64>,
@@ -33,9 +34,16 @@ impl MovedClock {
         clock.first = clock.offset.load(Ordering::Relaxed);
         // The thread ends with the clock.
         let offset = Arc::downgrade(&clock.offset);
+        // A test that moves the time waits until the program says that it knows.
+        let answer = file.with_extension(std::process::id().to_string());
         let look = move || {
+            let mut said = None;
             while let Some(offset) = offset.upgrade() {
                 read_offset(&file, &offset);
+                let known = offset.load(Ordering::Relaxed);
+                if said != Some(known) && std::fs::write(&answer, known.to_string()).is_ok() {
+                    said = Some(known);
+                }
                 drop(offset);
                 std::thread::sleep(LOOK);
             }

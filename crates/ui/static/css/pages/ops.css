@@ -236,6 +236,8 @@
   .request-table .cost::before, .request-table .end.is-usual { display: none; }
   .few-on-phone tr:nth-child(n + 4) { display: none !important; }
 }
+/* A price breaks before "per 1M" where three columns are wider than a small phone. */
+@media (width < 480px) { .cost-table td:nth-child(2) { white-space: normal; } }
 /* Three amounts beside a name do not fit on a phone: the name gets a line of its own above them. */
 @media (width < 480px) {
   .numbers-table :is(th, td), .price-table :is(th, td) { padding: var(--s1) var(--s2); }

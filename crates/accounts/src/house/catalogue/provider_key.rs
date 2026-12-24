@@ -89,6 +89,7 @@ impl Accounts {
             acting.owner()?;
             let (row, last4, old) = find(tx, key)?;
             let new = if on { ProviderKeyState::On } else { ProviderKeyState::Off };
+            acting.is_a_change(old != new)?;
             tx.prepare_cached("UPDATE provider_keys SET state = ?2, last_error = NULL WHERE id = ?1")?
                 .execute((key, new))?;
             keeps_a_key(tx, &row)?;
