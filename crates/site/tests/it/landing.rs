@@ -74,6 +74,7 @@ async fn par_175_the_buttons_lead_where_this_visitor_can_go() {
     );
 }
 
+/// PAR-168
 #[tokio::test]
 async fn prices_can_be_searched_without_a_script() {
     let service = Plan::default().open().await;

@@ -53,6 +53,7 @@ mod tests {
     use super::*;
     use crate::sim::Sim;
 
+    /// PAR-341
     #[test]
     fn files_that_others_can_read_are_found_and_closed() {
         use std::os::unix::fs::PermissionsExt as _;

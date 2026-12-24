@@ -351,6 +351,7 @@ mod tests {
         assert_eq!(extra_rules(rules), ["443"]);
     }
 
+    /// PAR-339
     #[test]
     fn the_funnel_is_never_missed() {
         let status = serde_json::json!({ "BackendState": "Running" });

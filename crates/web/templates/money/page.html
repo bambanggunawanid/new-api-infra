@@ -217,6 +217,8 @@ One tile is {{ unit|rupiah }}.{% if amount * 1000000 < unit %} {{ amount|idr }} 
 {% endif %}
 <div class="page split is-even money-lists">
   <section aria-labelledby="payments-head">
+{# Without online payment only somebody who has paid before looks for payments (PAR-090). #}
+{% if payments or page.buy == "online" or broken.payments is defined %}
     {{ part.head("Payments", id="payments-head", href=payments_more or ("/app/money#payments-head" if is_older else none), link="Older" if payments_more else "Newest") }}
 {% if broken.payments is defined %}
     {{ part.broken("The payments", broken.payments, "/app/money") }}
@@ -228,6 +230,9 @@ One tile is {{ unit|rupiah }}.{% if amount * 1000000 < unit %} {{ amount|idr }} 
     </ul>
 {% else %}
     <div class="slab"><p>No payment yet.</p></div>
+{% endif %}
+{% else %}
+    {{ part.head("Redeem a code", id="payments-head") }}
 {% endif %}
     <form class="redeem" method="post" action="/app/money/redeem" id="code">
       {{ form.hidden() }}

@@ -1,10 +1,12 @@
 //! Money: adding credit, one payment from its code to its receipt, top-up codes, the books.
 
+use std::time::Duration;
+
 use blance_accounts::Role;
 use blance_common::OrderId;
 use blance_money::Micros;
 use blance_pay::NewCodes;
-use blance_testkit::{Browser, Look};
+use blance_testkit::{Browser, Look, eventually};
 
 use crate::stage::{Agent, Got, Plan, Stage};
 
@@ -54,6 +56,7 @@ async fn the_page_has_what_waits_the_ways_to_pay_and_books_that_add_up() {
     assert_eq!(agent.get("/app/money?amount=x&days=y&cursor=z").await.status, 200);
 }
 
+/// PAR-084, and PAR-092: the statement names the payment and leads to it.
 /// E01, E02, E21: from the amount to the credit, without a script.
 #[tokio::test]
 async fn e21_a_payment_by_qris_shows_its_code_and_becomes_credit_once() {
@@ -66,6 +69,9 @@ async fn e21_a_payment_by_qris_shows_its_code_and_becomes_credit_once() {
     assert_eq!((page.count("svg.qr"), page.count(".steps li")), (1, 3));
     assert!(page.attr("body", "data-live").unwrap().starts_with("/app/live?view=parts&from="));
     assert!(page.attr(".pay-time b", "data-until").is_some());
+    let own = format!("/app/money/{id}");
+    assert_eq!(page.attr(".pay-now a.button[href^='/app/money/']", "href").as_ref(), Some(&own), "Check again");
+    assert_eq!(page.count(&format!("form[action='{own}/cancel']")), 1);
     let waiting = agent.get("/app/money").await;
     assert_eq!(waiting.text("h1"), "Rp\u{a0}100.000 is not paid yet.");
 
@@ -189,6 +195,7 @@ async fn par_083_the_daily_limit_names_what_is_left() {
     assert!(says.contains("Rp\u{a0}10.000.000 is the most that can be added in 24 hours."), "{says}");
 }
 
+/// PAR-079: word for word, with the box; version, time and country are stored.
 /// E26: only where it is allowed, only with the notice, and the notice is stored.
 #[tokio::test]
 async fn e26_crypto_needs_the_country_and_the_notice() {
@@ -201,6 +208,8 @@ async fn e26_crypto_needs_the_country_and_the_notice() {
     let said: Vec<&str> = blance_pay::CRYPTO_NOTICE.split_whitespace().collect();
     let shown = page.text(".crypto-notice ul");
     assert_eq!(shown, said.join(" "), "the notice stands there word for word");
+    let tick = "I have read this notice. I do not live in Indonesia, and paying with crypto is allowed where I live.";
+    assert!(page.text(".crypto-notice").ends_with(tick), "{}", page.text(".crypto-notice"));
     let crypto = [("amount", "100000"), ("method", "CRYPTO")];
     let got = agent.send("/app/money", &crypto).await;
     assert_eq!(got.error("crypto_notice"), "Read and accept the crypto payment notice first.");
@@ -208,10 +217,12 @@ async fn e26_crypto_needs_the_country_and_the_notice() {
     let page = agent.follow(got).await;
     page.keeps_the_rules();
     assert_eq!(page.text("h1"), "Pay Rp\u{a0}100.000 with crypto.");
-    let stored: String = stage.db.one("SELECT notice_version FROM orders WHERE notice_at IS NOT NULL").await;
+    let stored: String =
+        stage.db.one("SELECT notice_version FROM orders WHERE notice_at IS NOT NULL AND country = 'SG'").await;
     assert!(!stored.is_empty());
 }
 
+/// PAR-087
 /// PAR-088: every state says what happened to the money.
 #[tokio::test]
 async fn par_088_every_state_of_a_payment_has_its_words() {
@@ -229,6 +240,11 @@ async fn par_088_every_state_of_a_payment_has_its_words() {
         let page = agent.get(&format!("/app/money/{id}")).await;
         page.keeps_the_rules();
         assert_eq!(page.text("h1"), head);
+        let word = match state {
+            "needs_review" => "Being checked".to_owned(),
+            word => word[..1].to_uppercase() + &word[1..],
+        };
+        assert!(page.text(".pay-facts").starts_with(&format!("State{word} ")), "{}", page.text(".pay-facts"));
         assert!(page.count(".pay-says") == 1 && page.count("form[action$=cancel]") == 0);
     }
     let id = stage.db.order_with(&budi, |new| (new.state, new.provider_ref) = ("failed", None)).await;
@@ -245,6 +261,8 @@ async fn par_088_every_state_of_a_payment_has_its_words() {
         let page = agent.get(&format!("/app/money/{id}")).await;
         page.keeps_the_rules();
         assert_eq!(page.text("h1"), format!("Rp\u{a0}{head} was taken back."));
+        let word = if taken == Micros::ZERO { "Partly reversed" } else { "Reversed" };
+        assert!(page.text(".pay-facts").contains(&format!("State{word} ")), "{}", page.text(".pay-facts"));
     }
     let books = agent.get("/app/money").await.text(".statement");
     assert!(books.contains("Payment taken back"), "{books}");
@@ -313,13 +331,14 @@ async fn par_094_without_online_payment_the_page_says_whom_to_write_to() {
     assert_eq!(page.count("form.redeem"), 1);
 }
 
+/// PAR-090
 #[tokio::test]
 async fn payments_come_ten_at_a_time() {
     let stage = Stage::open().await;
     let budi = stage.customer("budi").await;
     for _ in 0..12 {
         stage.db.order_with(&budi, |new| new.state = "cancelled").await;
-        stage.db.later(std::time::Duration::from_secs(60));
+        stage.db.later(Duration::from_secs(60));
     }
     let mut agent = stage.agent_of("budi").await;
     let page = agent.get("/app/money").await;
@@ -329,6 +348,7 @@ async fn payments_come_ten_at_a_time() {
     assert_eq!(older.count(".payment-row"), 2);
 }
 
+/// PAR-085
 /// E01, E21: the page changes by itself when the money arrives. And every state fits every size.
 #[tokio::test]
 async fn e01_the_payment_page_changes_to_credited_by_itself() {
@@ -344,7 +364,13 @@ async fn e01_the_payment_page_changes_to_credited_by_itself() {
     let id: OrderId = page.url().await.rsplit('/').next().unwrap().parse().unwrap();
     page.assert_clean().await;
     stage.picture(&page, "payment-qris").await;
+    // The page listens before the money comes: otherwise it would only find out that it is old.
+    let listeners = || stage.db.store.live().listeners();
+    page.goto("about:blank").await;
+    stage.db.later(Duration::from_secs(5));
+    eventually(Duration::from_secs(5), || async { listeners() == 0 }).await;
     page.goto(&format!("{}/app/money/{id}", stage.url)).await;
+    eventually(Duration::from_secs(5), || async { listeners() == 1 }).await;
     paid(&stage, id).await;
     page.wait_for_text("h1", "Rp\u{a0}100.000 is in your balance.").await;
     page.wait_for_text("#balance", "Rp\u{a0}100.000").await;

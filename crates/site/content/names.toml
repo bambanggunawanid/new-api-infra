@@ -25,6 +25,7 @@ support = { means = "settings brand.support_email", sample = "support@example.co
 "pay.packs" = { means = "settings pay.packs_idr as one phrase", sample = "Rp 50.000, Rp 100.000, Rp 250.000 or Rp 500.000" }
 "pay.min" = { means = "settings pay.min_idr. On the landing page for a visitor who can pay only with crypto: the same as pay.crypto_min", sample = "Rp 20.000" }
 "pay.max" = { means = "settings pay.max_idr", sample = "Rp 5.000.000" }
+"pay.daily" = { means = "settings pay.daily_idr", sample = "Rp 10.000.000" }
 "pay.crypto_min" = { means = "the larger one of the settings pay.crypto_min_idr and pay.min_idr", sample = "Rp 50.000" }
 
 "keys.default_cap" = { means = "settings keys.default_cap_idr", sample = "Rp 100.000" }

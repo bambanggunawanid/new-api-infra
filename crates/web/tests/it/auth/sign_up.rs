@@ -142,7 +142,12 @@ async fn par_022_a_new_code_can_be_sent_after_a_minute() {
     let page = agent.follow(got).await;
     assert!(page.text(".auth-says").starts_with("You can send a new code in"), "{}", page.words());
     let first = mail(&stage, "budi@example.com").await.code(6).unwrap();
-    stage.db.clock.advance(Duration::from_secs(61));
+    stage.db.clock.advance(Duration::from_secs(58));
+    agent.get("/signup/verify").await;
+    let got = agent.send("/signup/resend", &[]).await;
+    let page = agent.follow(got).await;
+    assert!(page.text(".auth-says").starts_with("You can send a new code in"), "{}", page.words());
+    stage.db.clock.advance(Duration::from_secs(3));
     let page = agent.get("/signup/verify").await;
     assert_eq!((page.count(".resend button"), page.count(".resend button[hidden]")), (1, 0));
     let got = agent.send("/signup/resend", &[]).await;

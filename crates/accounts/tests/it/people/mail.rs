@@ -166,6 +166,7 @@ async fn two_servers_send_a_mail_once() {
     assert_eq!(shop.smtp.mails().len(), 1);
 }
 
+/// PAR-298
 #[tokio::test]
 async fn a_real_mail_server_is_encrypted_checked_and_logged_in_to() {
     for (kind, tls) in [(SmtpTls::Implicit, Tls::Implicit), (SmtpTls::StartTls, Tls::StartTls)] {
@@ -190,8 +191,18 @@ async fn a_real_mail_server_is_encrypted_checked_and_logged_in_to() {
         assert_eq!(server.mails().len(), 1, "a certificate that nobody has signed is refused");
         assert_eq!(row(&shop).await.0, "queued");
     }
+    // Somebody on the way who takes STARTTLS out of the server's answer gets neither the password nor the mail.
+    let bare = MockSmtp::start_with(SmtpTls::Off, true).await;
+    let mut wish = config(&bare);
+    let MailWay::Smtp { server: to, .. } = &mut wish.mail else { panic!("SMTP") };
+    (to.tls, to.login) = (Tls::StartTls, Some((bare.user().to_owned(), secret(bare.password()))));
+    let shop = Shop::open_with(|config| *config = wish).await;
+    queue(&shop, "budi@example.com", "one").await;
+    shop.accounts.send_mail().await.unwrap();
+    assert_eq!((bare.mails().len(), row(&shop).await.0.as_str()), (0, "queued"));
 }
 
+/// PAR-298
 #[tokio::test]
 async fn a_mail_service_gets_one_json_object_with_a_number_against_doubles() {
     use blance_testkit::serve;

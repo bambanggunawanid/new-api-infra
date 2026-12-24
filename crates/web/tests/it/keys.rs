@@ -45,6 +45,7 @@ async fn the_list_begins_with_what_needs_somebody_and_repairs_it_in_place() {
     assert_eq!(agent.follow(got).await.says(".flash"), "The cap of batch-import is Rp 98.900 now.");
 }
 
+/// PAR-061: a link can fill in the name, the cap and the period.
 #[tokio::test]
 async fn par_051_a_new_key_is_shown_whole_for_ten_minutes_and_a_reload_makes_no_second_one() {
     let stage = Stage::open().await;
@@ -359,4 +360,23 @@ async fn a_key_stopped_by_us_leads_to_support_and_cannot_be_resumed() {
     let form = agent.form("/logout", &[]);
     let got = agent.post(&format!("/app/keys/{}/resume", key.id), &form).await;
     assert!(agent.follow(got).await.says(".flash").contains("Contact support"));
+}
+
+/// PAR-151, on the customers' side: whoever pastes a whole key finds it, and no page and no address keeps it.
+#[tokio::test]
+async fn par_151_a_whole_key_in_a_search_is_found_and_not_repeated() {
+    let stage = Stage::with_sample().await;
+    let mut agent = stage.agent_of("rina").await;
+    let key = &stage.sample.as_ref().unwrap().staging;
+    let secret = key.secret.expose();
+    let got = agent.get(&format!("/app/keys?q={secret}&state=")).await;
+    assert_eq!(got.leads_to(), format!("/app/keys?q={}", &secret[..11]));
+    let page = agent.follow(got).await;
+    assert_eq!(page.count(".key-row:not(.is-credit)"), 1);
+    assert_eq!(page.count(&format!("[id='{}']", key.id)), 1, "the row of this key");
+    for path in ["/app/build/prices", "/app/find", "/app/requests"] {
+        let page = agent.open(&format!("{path}?q={secret}")).await;
+        assert_eq!(page.status, 200, "{path}");
+        assert!(!page.body.contains(secret.as_str()), "{path} repeats it");
+    }
 }

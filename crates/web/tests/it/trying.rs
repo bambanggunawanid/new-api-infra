@@ -2,13 +2,17 @@
 
 use axum::http::Method;
 use blance_money::Micros;
-use blance_testkit::{Answer, MockModel};
+use blance_testkit::{Answer, Browser, Look, MockModel};
 
-use crate::stage::{Agent, Got, Stage};
+use crate::stage::{Agent, Got, Plan, Stage};
 
 /// A customer with credit, a key and one model that answers.
 pub async fn shop() -> (Stage, MockModel, Agent) {
-    let stage = Stage::open().await;
+    shop_of(Plan::default()).await
+}
+
+async fn shop_of(plan: Plan) -> (Stage, MockModel, Agent) {
+    let stage = plan.open().await;
     let maker = MockModel::start().await;
     let provider = stage.db.provider("Maker One", &maker.url(), maker.key()).await;
     stage.db.model("m-1", provider).await;
@@ -153,4 +157,22 @@ async fn the_estimator_begins_with_the_size_that_was_chosen() {
     );
     let page = agent.get("/app/build/prices").await;
     assert_eq!(page.attr("#estimate [name=tokens_in]", "value").as_deref(), Some("2.705"));
+}
+
+/// PAR-008, PAR-352: the script of Try calls buying what every page calls it, with online payment and without.
+#[tokio::test]
+async fn par_352_a_question_without_credit_leads_to_buying_by_its_one_name() {
+    let Some(browser) = Browser::start().await else { return };
+    for (payments, says) in [(true, "Add credit"), (false, "Contact us to buy credit")] {
+        let (stage, _maker, _) = shop_of(Plan { payments, ..Plan::default() }).await;
+        let page = stage.page(&browser, Look::desktop(), Some("budi")).await;
+        page.goto(&format!("{}/app/build/try", stage.url)).await;
+        page.wait_for("#try:not([hidden])").await;
+        stage.db.sql("UPDATE wallets SET balance = 1000000").await;
+        page.fill("#ask", "Write a story").await;
+        page.press("Enter").await;
+        page.wait_for("#talk .is-model .talk-cost a").await;
+        assert_eq!(page.text("#talk .is-model .talk-cost a").await, says);
+        assert_eq!(page.attribute("#talk .is-model .talk-cost a", "href").await.as_deref(), Some("/app/money"));
+    }
 }

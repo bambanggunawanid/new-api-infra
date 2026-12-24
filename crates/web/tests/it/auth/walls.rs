@@ -7,6 +7,7 @@ use axum::response::Html;
 use axum::routing::get;
 use blance_accounts::people::return_to;
 use blance_testkit::{Browser, Look};
+use futures_util::StreamExt as _;
 
 use super::programs::authorize;
 use crate::stage::{Got, PASSWORD, Plan, Stage};
@@ -49,14 +50,15 @@ fn check(got: &Got, at: &str) -> Vec<String> {
     bad
 }
 
+/// PAR-318, PAR-319
 #[tokio::test]
 async fn every_answer_has_its_headers() {
     let stage = Stage::open().await;
     stage.customer("rina").await;
-    let mut bad = Vec::new();
     let (nobody, rina) = (stage.agent(), stage.agent_of("rina").await);
+    let (pages, mut asks) = (blance_web::pages(), Vec::new());
     for visitor in [nobody, rina] {
-        for (method, path) in blance_web::pages().list() {
+        for (method, path) in pages.list() {
             for (asked, tail) in [
                 (method.clone(), ""),
                 (Method::HEAD, ""),
@@ -65,13 +67,18 @@ async fn every_answer_has_its_headers() {
                 (Method::GET, "?t=%ff%0d%0aSet-Cookie:x=1&return_to=%0d%0aX:1&next=%0d%0aX:1&code=%0d%0a"),
             ] {
                 let mut agent = visitor.clone();
-                let got = agent.ask(asked.clone(), &format!("{path}{tail}"), &[], None).await;
-                let at = format!("{asked} {path}{} -> {}", if tail.is_empty() { "" } else { "?.." }, got.status);
-                assert!(!got.headers.contains_key("x"), "{at}");
-                bad.extend(check(&got, &at));
+                asks.push(async move {
+                    let got = agent.ask(asked.clone(), &format!("{path}{tail}"), &[], None).await;
+                    let at = format!("{asked} {path}{} -> {}", if tail.is_empty() { "" } else { "?.." }, got.status);
+                    assert!(!got.headers.contains_key("x"), "{at}");
+                    check(&got, &at)
+                });
             }
         }
     }
+    assert!(asks.len() > 500, "{}", asks.len());
+    // More than a thousand requests, some at the same time.
+    let mut bad: Vec<_> = futures_util::stream::iter(asks).buffer_unordered(12).concat().await;
     bad.sort();
     bad.dedup();
     assert!(bad.is_empty(), "{bad:#?}");

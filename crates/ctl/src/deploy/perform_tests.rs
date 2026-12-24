@@ -65,6 +65,7 @@ fn the_first_deploy_starts_everything() {
     assert_eq!(sim.telegram.borrow().len(), 1);
 }
 
+/// PAR-326: the files of the machine come with the release.
 #[test]
 fn a_second_deploy_moves_everything_and_lets_the_old_server_finish() {
     let sim = after(&[1, 2]);
@@ -147,6 +148,7 @@ fn log(sim: &Sim, status: impl Fn(u64) -> u16) {
     std::fs::File::options().write(true).open(&log).unwrap().set_modified(at).unwrap();
 }
 
+/// PAR-326, PAR-328, PAR-333: the files go back together with the program.
 #[test]
 fn errors_after_the_switch_bring_the_old_server_back() {
     let sim = after(&[1]);
@@ -239,6 +241,7 @@ fn an_operator_can_turn_a_running_deploy_round() {
     assert!(sim.say.text().contains("An operator asked to go back"));
 }
 
+/// PAR-328, PAR-337
 #[test]
 fn going_back_works_while_the_registry_is_down() {
     let sim = after(&[1, 2]);
@@ -253,6 +256,7 @@ fn going_back_works_while_the_registry_is_down() {
     assert!(error.what.contains("was not live here"));
 }
 
+/// PAR-327
 #[test]
 fn a_new_nginx_needs_permission() {
     let sim = after(&[1]);

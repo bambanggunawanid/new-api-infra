@@ -16,6 +16,9 @@ use crate::words;
 const PER_PAGE: usize = 50;
 
 pub(super) async fn page(desk: Desk) -> Answer {
+    if let Some(back) = desk.without_key("/money") {
+        return back;
+    }
     let query = desk.query().clone();
     let (view, provider, text) = (query.get("state"), query.get("provider"), query.get("q"));
     let filter = OrderFilter {

@@ -90,6 +90,13 @@ impl Desk {
         &self.around.query
     }
 
+    /// A key that somebody pasted into a field for searching is not looked up and not shown again (PAR-151). `to` is the page
+    /// without it.
+    pub fn without_key(&self, to: &str) -> Option<Answer> {
+        let says = "That looks like a key, so it was not searched. When it is a customer’s, tell them to delete it.";
+        crate::find::is_key(self.query().get("q")).then(|| self.go_wrong(to, says))
+    }
+
     /// Asks the database as this operator.
     pub async fn ask<T: Send + 'static>(
         &self,

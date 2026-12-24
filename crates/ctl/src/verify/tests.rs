@@ -25,6 +25,7 @@ fn line<'l>(lines: &'l [String], id: &str) -> &'l str {
     lines.iter().find(|l| l.get(6..8) == Some(id)).unwrap_or_else(|| panic!("{id} in {lines:#?}"))
 }
 
+/// PAR-325
 #[test]
 fn each_check_finds_its_fault() {
     let sim = after(&[1]);

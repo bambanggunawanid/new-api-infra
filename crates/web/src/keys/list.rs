@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{KeyView, RaiseChoice, StoryView, raises, story};
 use crate::base::{Asks, Console, Outcome, Who as _};
+use crate::find::is_whole_key;
 use crate::live::{self, View};
 
 /// From so many keys on every one has a line of its own height, and there is a search.
@@ -95,7 +96,14 @@ struct Paging {
     older: Option<String>,
 }
 
+/// How much of a key the list shows, and finds it by.
+const START: usize = 11;
+
 pub(super) async fn page(who: Console, Asks(asked): Asks<Asked>) -> Outcome {
+    if let Some(start) = asked.q.trim().get(..START).filter(|_| is_whole_key(asked.q.trim())) {
+        // The whole key leaves the address too.
+        return Ok(who.go(&query(&[("q", start), ("state", &asked.state)])));
+    }
     let customer = who.customer().clone();
     let state = STATES.iter().find(|state| state.0 == asked.state);
     let filter = KeyFilter {

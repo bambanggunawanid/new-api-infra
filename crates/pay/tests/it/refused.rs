@@ -85,6 +85,7 @@ async fn e22_only_the_three_addresses_exist_and_only_for_connected_providers() {
     assert_eq!(client.get(shop.webhook("tripay")).send().await.unwrap().status(), 405);
 }
 
+/// PAR-343
 #[tokio::test]
 async fn par_215_no_changed_callback_and_no_changed_answer_adds_credit() {
     let shop = Shop::new().await;

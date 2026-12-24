@@ -11,6 +11,8 @@ mod build;
 mod build_browser;
 mod doors;
 mod home;
+mod kept;
+mod kept_browser;
 mod keys;
 mod live;
 mod live_end;

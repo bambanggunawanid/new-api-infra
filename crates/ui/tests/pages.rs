@@ -73,3 +73,20 @@ fn every_cause_has_its_own_repair() {
         assert_eq!(row.contains("Sending it again is safe"), can_pass, "{row}");
     }
 }
+
+/// PAR-110: with the colours of the system a choice, the open place and a switch are still seen by more than their colour.
+#[test]
+fn par_110_nothing_is_only_a_colour_when_the_system_has_its_own() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("static/css");
+    let css = std::fs::read_to_string(folder.join("parts.css")).unwrap();
+    let own = css.split("@media (forced-colors: active) {").nth(1).unwrap().split("\n}").next().unwrap();
+    for (what, how) in [
+        ("input[type=\"radio\"]", "appearance: auto"),
+        (".choice:has(:checked)", "outline"),
+        (".places a[aria-current]", "underline"),
+        (".switch span", "border"),
+    ] {
+        let line = own.lines().find(|line| line.contains(what)).unwrap_or_default();
+        assert!(line.contains(how), "{what}: {line}");
+    }
+}

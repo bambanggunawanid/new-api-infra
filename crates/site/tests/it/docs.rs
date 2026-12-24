@@ -5,6 +5,7 @@ use blance_ui::check;
 
 use crate::common::{MODELS, Plan};
 
+/// PAR-187
 #[tokio::test]
 async fn e35_every_code_has_a_row_with_its_own_address() {
     let service = Plan::default().open().await;

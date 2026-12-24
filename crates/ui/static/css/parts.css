@@ -192,7 +192,7 @@ form:has(.pick-4:checked) .for-4, form:has(.pick-5:checked) .for-5 { display: re
   .request-name { grid-area: 1 / 2 / 2 / 4; }
   .request-cost { grid-area: 1 / 4; align-self: start; }
   .request-row time { grid-area: 2 / 2; }
-  .request-flow { grid-area: 2 / 3; overflow: hidden; font-size: var(--text-1); text-align: left; text-overflow: ellipsis; }
+  .request-flow { grid-area: 2 / 3; font-size: var(--text-1); text-align: left; white-space: normal; }
   .request-took { grid-area: 2 / 4; font-size: var(--text-1); }
   .request-row .time-bar { display: none; }
   .request-why { grid-area: 2 / 3 / 3 / 5; font-size: var(--text-1); }

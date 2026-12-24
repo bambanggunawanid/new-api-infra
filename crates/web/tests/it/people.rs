@@ -32,6 +32,7 @@ async fn a_few_rupiah_do_not_count_as_working_when_the_last_request_did_not_fit(
     assert_eq!(page.says(".days li:nth-child(6) b"), "4.998");
 }
 
+/// PAR-293
 #[tokio::test]
 async fn a_cap_that_starts_again_tonight_says_so_everywhere() {
     let stage = Stage::with_sample().await;
@@ -87,6 +88,7 @@ async fn a_key_stopped_by_us_is_named_above_the_floor_of_a_phone() {
     assert_eq!(days[..3], ["12:00:00", "11:00:00", "11:00:00yesterday"], "{days:?}");
 }
 
+/// PAR-041: Home names the five keys that need somebody first and leads to the others.
 #[tokio::test]
 async fn home_and_the_list_of_keys_count_the_same_keys() {
     let stage = Stage::with_sample().await;

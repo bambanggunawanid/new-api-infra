@@ -261,7 +261,12 @@ const mark = step => {
 };
 const find = () => { if (one("[data-find]")) show(one("[data-find]").href, ".find-form, #found"); };
 on("click", "[data-find]", (link, e) => { e.preventDefault(); find(); });
-on("click", "[data-dialog]", (link, e) => { e.preventDefault(); show(link.href, ".question"); });
+on("click", "[data-dialog]", (link, e) => {
+  e.preventDefault();
+  show(link.href, ".question");
+  // The page may have come again meanwhile: then the new link takes the focus back.
+  pane.onclose = () => link.isConnected || one('main a[href="' + link.getAttribute("href") + '"]')?.focus();
+});
 on("click", "dialog", (box, e) => { if (e.target === pane || e.target.closest("[data-close]")) { e.preventDefault(); pane.close(); } });
 // Until the answer for these letters is there, nothing is marked, and Enter sends the form instead of opening an old line.
 const look = later(120, form => {

@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Choice, Sold, menu, number, sold};
 use crate::base::{Asks, Console, F, Outcome, Who as _};
+use crate::find::is_whole_key;
 use crate::money::ANSWER;
 
 /// The amount that every model is compared by, in whole rupiah.
@@ -102,6 +103,7 @@ pub(super) async fn page(who: Console, Asks(asked): Asks<Asked>) -> Outcome {
     let models = sold(&who).await?;
     let (size, _, tokens) = SIZES.into_iter().find(|size| size.0 == asked.size).unwrap_or(SIZES[1]);
     let q: String = asked.q.trim().chars().take(100).collect();
+    let q = if is_whole_key(&q) { String::new() } else { q };
     let rows: Vec<Row> = models.iter().filter(|model| matches(&model.card, &q)).map(|m| row(m, tokens)).collect();
     // The headline speaks of a model that answers now, of the one that was looked for when there is one.
     let first = rows.iter().find(|row| row.card.available && row.can_talk).or(rows.first());

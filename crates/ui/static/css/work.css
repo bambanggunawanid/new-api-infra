@@ -73,6 +73,8 @@ textarea.input { min-height: 6.5em; padding-block: var(--s2); line-height: 1.45;
   font-weight: 600;
   appearance: none;
 }
+/* A phone enlarges the page when the letters of a field are smaller than 16 px. */
+.input.mono { font-size: 1em; }
 .input-group { display: flex; align-items: center; border: 2px solid var(--edge); background: var(--slab); }
 .input-group:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
 .input-group .input { min-width: 0; min-height: calc(var(--control) - 4px); border: 0; outline: 0; background: none; box-shadow: none; }

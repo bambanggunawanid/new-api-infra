@@ -153,6 +153,7 @@ async fn par_121_today_lists_what_needs_somebody_and_nothing_else() {
     assert!(db.read(move |c| ops::unknown(c, &ayu)).await.is_empty(), "somebody has dealt with it");
 }
 
+/// PAR-123, PAR-124, PAR-125
 #[tokio::test]
 async fn par_122_to_125_the_numbers_of_today() {
     let house = house().await;
@@ -166,7 +167,26 @@ async fn par_122_to_125_the_numbers_of_today() {
     assert_eq!(shown(today.today.spent_idr_micro), "Rp 20.691");
     assert_eq!(shown(today.week.spent_idr_micro), "Rp 188.204");
     assert!(today.today.cost_idr_micro < today.today.spent_idr_micro);
+    let from = blance_common::wib::day_start(db.store.now()).get();
+    for (what, shown) in [
+        ("requests", today.today.requests),
+        ("tokens_in", today.today.input_tokens),
+        ("tokens_out", today.today.output_tokens),
+    ] {
+        let counted: i64 = db.one(format!("SELECT sum({what}) FROM usage_hours WHERE hour >= {from}")).await;
+        assert!(counted > 0 && shown == counted.unsigned_abs(), "{what}: {shown}, not {counted}");
+    }
     assert_eq!((today.customers, today.new_today, today.providers.len()), (1, 0, 4));
+    assert!(today.providers.iter().all(|provider| provider.state == blance_store::names::ProviderState::On));
+    db.sql("UPDATE providers SET state = 'tripped', state_reason = 'its key was refused' WHERE name = 'Anthropic'")
+        .await;
+    db.customer("budi").await;
+    let later = house.today().await;
+    assert_eq!((later.customers, later.new_today, later.new_this_week), (2, 1, 1));
+    let off = &later.providers[0];
+    assert_eq!((off.name.as_str(), off.state), ("Anthropic", blance_store::names::ProviderState::Tripped));
+    assert_eq!(off.state_reason.as_deref(), Some("its key was refused"));
+    db.sql("UPDATE providers SET state = 'on', state_reason = NULL").await;
     assert_eq!(today.providers[0].name, "Anthropic");
     assert_eq!(today.month.text(), "2026-12");
     let ayu = house.ayu.operator.clone();

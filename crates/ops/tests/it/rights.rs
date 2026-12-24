@@ -296,6 +296,7 @@ async fn staff_never_give_more_than_a_million_a_day_however_they_try() {
     console.db.is_sound().await;
 }
 
+/// PAR-118
 #[tokio::test]
 async fn the_code_of_somebody_else_and_a_used_code_open_nothing() {
     let shop = shop().await;

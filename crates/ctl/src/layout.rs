@@ -169,6 +169,7 @@ const fn last(slot: Slot) -> u8 {
 mod tests {
     use super::*;
 
+    /// PAR-346
     #[test]
     fn the_real_machine_has_the_agreed_places() {
         let layout = Layout::default();

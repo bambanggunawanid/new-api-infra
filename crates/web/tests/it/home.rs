@@ -61,6 +61,7 @@ async fn par_008_without_online_payment_every_button_says_contact_us() {
     assert!(!page.words().contains("Add credit"), "{}", page.words());
 }
 
+/// PAR-011: everything comes with the first answer. PAR-035: the balance and the day it lasts to.
 #[tokio::test]
 async fn home_says_what_is_left_what_is_held_and_what_needs_somebody() {
     let stage = Stage::with_sample().await;

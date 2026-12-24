@@ -26,6 +26,7 @@ fn with_a_copy() -> (Sim, String) {
     (sim, copy)
 }
 
+/// PAR-329
 #[test]
 fn a_copy_is_encrypted_checked_and_sent_away() {
     let sim = after(&[1]);
@@ -60,6 +61,7 @@ fn a_copy_is_encrypted_checked_and_sent_away() {
     assert!(now(&sim.ctl()).unwrap_err().what.contains("not in the second place"));
 }
 
+/// PAR-330
 #[test]
 fn a_restore_puts_the_copy_in_place_and_keeps_the_old_files() {
     let (sim, copy) = with_a_copy();

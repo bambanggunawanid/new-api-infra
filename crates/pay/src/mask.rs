@@ -236,7 +236,7 @@ mod tests {
         for sign in ["x ", "\" ", "\\", "\u{1}", "\u{e9}"] {
             let long = json!({"note": sign.repeat(30_000)});
             let text = stored(&long);
-            assert!(text.chars().count() <= MOST && text.chars().count() > 9_000, "{sign:?}: {}", text.len());
+            assert!(text.chars().count() <= 20_000 && text.chars().count() > 9_000, "{sign:?}: {}", text.len());
             assert!(serde_json::from_str::<Value>(&text).is_ok(), "{sign:?}");
             let inside = stored(&json!({"reference": "T1", "message": short(&long)}));
             assert_eq!(serde_json::from_str::<Value>(&inside).unwrap()["reference"], "T1", "{sign:?}");

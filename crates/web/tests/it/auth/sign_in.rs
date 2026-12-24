@@ -203,6 +203,7 @@ async fn confirm_asks_once_and_goes_on() {
     assert_eq!(agent.post("/confirm", &form).await.leads_to(), "/app/account");
 }
 
+/// PAR-015: a sign-out counts or is an error page.
 #[tokio::test]
 async fn signing_out_ends_the_session() {
     let stage = Stage::open().await;
@@ -211,6 +212,8 @@ async fn signing_out_ends_the_session() {
     stage.db.clock.advance(Duration::from_secs(16 * 60));
     agent.get("/confirm").await;
     let old = agent.clone();
+    assert_eq!(agent.post("/logout", "_csrf=wrong").await.status, 403);
+    assert_eq!(agent.get("/confirm").await.status, 200, "still signed in, and nothing said otherwise");
     let got = agent.send("/logout", &[]).await;
     assert_eq!((got.leads_to(), got.header("clear-site-data")), ("/login?ended=out", "\"storage\""));
     assert!(agent.follow(got).await.words().contains("You are signed out."));
@@ -257,4 +260,19 @@ async fn five_wrong_codes_are_counted_and_named_as_what_they_are() {
     assert_eq!(got.leads_to(), "/login");
     let says = agent.follow(got).await.text(".auth-says");
     assert!(says.starts_with("Five codes were wrong.") && !says.contains("expired"), "{says}");
+}
+
+/// PAR-031: the picture beside the form shows how a cap works, says that it is an example, and its numbers are right.
+#[tokio::test]
+async fn par_031_the_example_beside_the_form_adds_up_and_says_what_it_is() {
+    let page = Stage::open().await.agent().get("/login").await;
+    assert_eq!(page.says(".auth-side.is-example .auth-tag"), "Example key");
+    assert_eq!(page.attr(".auth-side.is-example", "aria-label").as_deref(), Some("Example key"));
+    assert_eq!(page.says(".auth-side .auth-left p"), "Rp 72.000 left of its Rp 160.000 cap");
+    let about = page.says(".auth-side .auth-about");
+    assert!(about.ends_with("A key never spends more than its cap."), "{about}");
+    // The drawing says the same: what is spent and what is left are the cap together.
+    let drawn = page.says(".auth-side svg title") + &page.attr(".auth-side svg", "aria-label").unwrap_or_default();
+    let drawn = drawn.replace('\u{a0}', " ");
+    assert!(drawn.is_empty() || (drawn.contains("Rp 88.000") && drawn.contains("Rp 160.000")), "{drawn}");
 }

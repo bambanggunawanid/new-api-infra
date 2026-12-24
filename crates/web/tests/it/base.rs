@@ -59,6 +59,7 @@ fn token(agent: &Agent) -> String {
     agent.form("/logout", &[])
 }
 
+/// PAR-003
 #[tokio::test]
 async fn whoever_is_not_signed_in_goes_to_the_sign_in_page_and_comes_back_with_the_filters() {
     let stage = stage().await;
@@ -77,6 +78,7 @@ async fn whoever_is_not_signed_in_goes_to_the_sign_in_page_and_comes_back_with_t
     assert_eq!(agent.get("/login?return_to=https://evil.example").await.leads_to(), "/app");
 }
 
+/// PAR-014
 #[tokio::test]
 async fn a_session_that_ended_says_so_and_a_failed_database_is_no_sign_out() {
     let stage = stage().await;
@@ -88,6 +90,15 @@ async fn a_session_that_ended_says_so_and_a_failed_database_is_no_sign_out() {
     let page = agent.follow(got).await;
     assert!(page.words().contains("Your session has ended. Sign in again."));
     assert!(!agent.cookies.contains_key("__Host-session"));
+
+    let mut agent = stage.agent_of("rina").await;
+    let before = agent.cookies["__Host-session"].clone();
+    stage.db.sql("ALTER TABLE sessions RENAME TO sessions_away").await;
+    let got = agent.get("/app/test").await;
+    assert_eq!((got.status, got.header("location")), (500, ""), "{}", got.words());
+    assert_eq!(agent.cookies["__Host-session"], before);
+    stage.db.sql("ALTER TABLE sessions_away RENAME TO sessions").await;
+    assert_eq!(agent.get("/app/test").await.status, 200);
 }
 
 #[tokio::test]
@@ -105,6 +116,7 @@ async fn every_answer_has_the_headers_the_request_id_and_no_place_in_a_cache() {
     }
 }
 
+/// PAR-004, PAR-005
 #[tokio::test]
 async fn a_page_has_the_balance_the_label_for_buying_and_the_count_of_stopped_keys() {
     let stage = Plan { sample: true, pages: own_pages, ..Plan::default() }.open().await;
@@ -114,6 +126,29 @@ async fn a_page_has_the_balance_the_label_for_buying_and_the_count_of_stopped_ke
     assert_eq!(page.text("#keys-stopped"), "1 stopped");
     assert_eq!(page.count("svg.tile-line, .credit-line svg"), 1);
     assert_eq!(page.text("a.credit"), "Balance Rp\u{a0}202.268 Add credit");
+    assert_eq!(page.attr("a.credit", "href").as_deref(), Some("/app/money"));
+    assert_eq!(
+        page.text(".places a[href='/app/keys'] #keys-stopped"),
+        "1 stopped",
+        "in the entry Keys, also on phones"
+    );
+    assert_eq!((page.attr("a.me", "href").as_deref(), page.text("a.me").as_str()), (Some("/app/account"), "R"));
+    assert_eq!(page.count(".foot form[action='/logout']"), 1);
+    assert_eq!(page.count(".banner"), 0);
+    let rina = stage.sample.as_ref().unwrap().rina.user.0;
+    // Low is said with one mark and a sentence, empty with the other one (PAR-006, PAR-007). A day costs about Rp 27.000.
+    let zero = stage.zero().await.user.0;
+    let mut empty = stage.agent_of("zero").await;
+    for (balance, mark, says) in [
+        (60_000, ".is-near", "About 2 days of credit left at this week’s pace."),
+        (20_000, ".is-near", "Less than a day of credit left at this week’s pace."),
+        (0, ".is-stop", "Your balance is empty. Requests are refused until you add credit."),
+    ] {
+        let (who, agent) = if balance == 0 { (zero, &mut empty) } else { (rina, &mut agent) };
+        stage.db.sql(format!("UPDATE wallets SET balance = {balance}000000 WHERE user_id = {who}")).await;
+        let page = agent.get("/app/test").await;
+        assert_eq!((page.count(".banner .state"), page.text(&format!(".banner {mark}")).as_str()), (1, says));
+    }
     let without = Plan { pages: own_pages, payments: false, ..Plan::default() }.open().await;
     without.customer("rina").await;
     let page = without.agent_of("rina").await.get("/app/test").await;

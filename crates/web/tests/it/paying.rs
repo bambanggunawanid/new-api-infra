@@ -251,6 +251,7 @@ async fn the_statement_adds_up_after_a_part_was_taken_back() {
     assert_eq!(page.text("#balance"), "Rp\u{a0}70.000");
 }
 
+/// PAR-091
 /// Every number of the statement against ledger, requests and wallet, over two weeks and thirty days.
 #[tokio::test]
 async fn the_books_of_the_sample_agree_with_the_ledger_to_the_micro_rupiah() {
@@ -266,12 +267,18 @@ async fn the_books_of_the_sample_agree_with_the_ledger_to_the_micro_rupiah() {
         let who = customer.clone();
         let books = stage.db.read(move |c| blance_views::statement(c, &who, blance_views::Period::Last(days))).await;
         let lines: i64 = books.lines.iter().map(|line| line.amount_idr_micro.get()).sum();
-        eprintln!(
-            "{days} days: opening {} + lines {lines} = {}; wallet {balance}; ledger {ledger} - requests {spent} = {}",
-            books.opening_idr_micro.get(),
-            books.closing_idr_micro.get(),
-            ledger - spent
-        );
+        // The first line from the tables themselves: what came in before the span, less what was spent before it.
+        let from = books.span.from.get();
+        let before: i64 = stage
+            .db
+            .one(format!(
+                "SELECT (SELECT coalesce(sum(amount), 0) FROM ledger WHERE user_id = {0} AND at < {from})
+                      - (SELECT coalesce(sum(cost), 0) FROM usage_hours WHERE user_id = {0} AND hour < {from})",
+                user.0
+            ))
+            .await;
+        assert_eq!(books.opening_idr_micro.get(), before, "{days} days");
+        assert_eq!(books.closing_idr_micro.get(), balance, "{days} days");
         assert_eq!(books.opening_idr_micro.get() + lines, balance);
     }
     assert_eq!(ledger - spent, balance);

@@ -56,11 +56,15 @@ impl Item {
     }
 }
 
+/// Whether somebody pasted a whole API key into a search. It may be found, and it is never shown again.
+pub(crate) fn is_whole_key(text: &str) -> bool {
+    text.len() > 24 && text.starts_with(blance_accounts::TokenKind::ApiKey.prefix())
+}
+
 async fn page(who: Console, Asks(asked): Asks<Asked>) -> Outcome {
     who.allow(ASKED, &who.customer().id.to_string())?;
     let q: String = asked.q.trim().chars().take(200).collect();
-    // A whole key that was pasted is found, and never shown again.
-    let is_key = q.len() > 24 && q.starts_with(blance_accounts::TokenKind::ApiKey.prefix());
+    let is_key = is_whole_key(&q);
     let text = verb(&q).map_or(q.as_str(), |(_, rest)| rest).to_owned();
     let (customer, whole) = (who.customer().clone(), q.clone());
     let read = who.web().store.read(move |c| {

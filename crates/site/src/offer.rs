@@ -194,6 +194,9 @@ pub(crate) mod tests {
         let mut paused = list.to_vec();
         paused[2].card.available = false;
         assert_eq!(id(examples(&paused).small), "gpt-small", "a paused one is not the first choice");
+        paused[0].card.available = false;
+        paused[1].card.available = false;
+        assert_eq!(id(examples(&paused).large), "gpt-small", "and neither is it the large one");
         paused.iter_mut().for_each(|m| m.card.available = false);
         assert_eq!(id(examples(&paused).small), "gemini-small", "but its price is still true");
     }

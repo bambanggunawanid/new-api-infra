@@ -10,6 +10,7 @@ use serde_json::json;
 use crate::common::{HOUR, MINUTE, Shop, bank};
 
 // PAR-215, PAR-212
+/// PAR-203: a rupiah paid is a rupiah of credit.
 #[tokio::test]
 async fn par_215_a_paid_order_becomes_credit_ledger_row_and_notice_in_one_step() {
     let shop = Shop::new().await;
@@ -259,8 +260,14 @@ async fn par_222_one_question_at_a_time_for_an_order_and_a_late_waiting_undoes_n
     let (pay, customer) = (shop.pay.clone(), budi.customer.clone());
     let look = tokio::spawn(async move { pay.view(&customer, id, true).await });
     gate.reached().await;
+    // Only the first question is held up, so a second one would be answered at once: the provider must not have seen any.
+    let asked = shop.tills.tripay.seen().len();
     let second = shop.pay.view(&budi.customer, id, true).await.unwrap();
-    assert_eq!((second.state, gate.arrived()), (OrderState::Pending, 1), "nobody asks at the same time");
+    assert_eq!(
+        (second.state, shop.tills.tripay.seen().len()),
+        (OrderState::Pending, asked),
+        "nobody asks at the same time"
+    );
     // The other server hears of the money and credits it.
     other.paid(id).await;
     assert_eq!(shop.state(id).await, "credited");

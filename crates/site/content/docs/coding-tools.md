@@ -129,7 +129,7 @@ To keep it, put the same names into the `env` block of `~/.claude/settings.json`
 
 Tools that run at the model's maker, such as its web search, are not offered here. A request that contains one is refused with [`feature_not_offered`](/docs/errors#feature_not_offered). The message names the tool. The full list is under [Refused fields and tools](/docs/messages#refused-fields-and-tools).
 
-The prices in US dollars that Claude Code shows in `/model` and `/cost` are those of the model's maker. What you pay stands in [Models and pricing](/docs/models) and on [Requests](/app/requests).
+The costs that Claude Code shows in `/model` and `/cost` are worked out from the list of the model's maker, not from ours. What you pay stands in [Models and pricing](/docs/models) and on [Requests](/app/requests).
 
 ### Undo the Claude Code setup
 

@@ -322,6 +322,7 @@ mod tests {
         letter(Id::random(), "budi@example.com", notice, &around).unwrap_or_else(|e| panic!("{notice:?}: {e}"))
     }
 
+    /// PAR-360
     #[test]
     fn every_notice_has_a_text_in_every_language_and_every_name_is_filled() {
         assert_eq!(missing(), Vec::<String>::new());

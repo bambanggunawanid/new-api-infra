@@ -8,6 +8,7 @@ fn every_template_is_listed_and_used() {
     assert_eq!(check::folder(&TEMPLATES), Vec::<String>::new());
 }
 
+/// PAR-010: among the rules are the way to skip to the content and the title "Page · Brand".
 #[test]
 fn every_page_keeps_the_rules_in_every_state() {
     assert!(check::samples(&TEMPLATES).len() >= 75);

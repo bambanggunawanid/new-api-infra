@@ -50,7 +50,7 @@
   </section>
   <aside class="try-side" aria-label="Settings and cost">
     {# What pays, and what the conversation has cost: laid with the pattern of its key. #}
-    <div class="slab try-key" id="payer"{% if key.key %} data-key="/app/keys/{{ key.key.id }}" data-name="{{ key.key.name }}"{% endif %}>
+    <div class="slab try-key" id="payer" data-buy="{{ "Add credit" if page.buy == "online" else "Contact us to buy credit" }}"{% if key.key %} data-key="/app/keys/{{ key.key.id }}" data-name="{{ key.key.name }}"{% endif %}>
 {% if key.key %}
       {{ tile(key.key.tile, 40) }}<p><b>Paid by the key {{ key.key.name }}</b>{% if key.key.state not in ["working", "unused"] %}<br>{{ show.key_state(key.key.state) }}{% endif %}<br><span class="quiet small">{{ key.key.left_idr_micro|rupiah }} left of {{ key.cap_idr_micro|rupiah }}{{ keys.period(key.cap_period) }}. <a href="/app/keys/{{ key.key.id }}/raise">Change its cap</a></span></p>
 {% if spent %}

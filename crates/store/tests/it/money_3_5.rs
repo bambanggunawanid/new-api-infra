@@ -200,6 +200,7 @@ async fn money_3_5_closing_an_account_takes_the_whole_balance_once() {
     db.is_sound().await;
 }
 
+/// PAR-286: the ledger is in rupiah and only grows.
 #[tokio::test]
 async fn money_3_5_the_ledger_and_the_prices_cannot_be_rewritten() {
     let db = Db::shop().await;

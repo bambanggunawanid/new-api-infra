@@ -58,7 +58,7 @@ const PAGES: [(&str, &str, &str); 18] = [
 ];
 
 /// Whether somebody has pasted a key. It is not looked up and not shown again (PAR-151).
-fn is_key(text: &str) -> bool {
+pub(crate) fn is_key(text: &str) -> bool {
     let long = text.len() >= 24 && !text.contains(' ') && !text.contains('@');
     let starts = ["sk-", "sk_", "blc_", "gsk_", "AIza", "xai-", "BLC-"].iter().any(|p| text.starts_with(p));
     starts

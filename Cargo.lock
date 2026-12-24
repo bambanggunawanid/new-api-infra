@@ -938,6 +938,7 @@ dependencies = [
 name = "blance-ops"
 version = "0.1.0"
 dependencies = [
+ "argon2",
  "axum",
  "blance-accounts",
  "blance-common",

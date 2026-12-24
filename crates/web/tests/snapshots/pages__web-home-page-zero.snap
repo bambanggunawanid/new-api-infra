@@ -8,7 +8,7 @@ expression: "check::reading(&check::html(&TEMPLATES, slug).unwrap())"
 [Find or do](/app/find) [Balance Rp 0 Add credit](/app/money) [Account of Rina](/app/account)
 Requests are refused. There is no credit left.
 # Rp 0 left. Requests are refused until you add credit.
-[Add Rp 100.000](/app/money?amount=100000) [Another amount](/app/money)
+[Add Rp 100.000](/app/money?amount=100000) [Another amount](/app/money) [I have a top-up code](/app/money#code)
 ## Or choose
 [Rp 50.000 to Thu 24 Dec](/app/money?amount=50000)
 [Rp 100.000 to Sat 26 Dec](/app/money?amount=100000)

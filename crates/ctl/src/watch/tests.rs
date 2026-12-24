@@ -151,6 +151,7 @@ fn a_message_that_was_not_sent_is_tried_again_and_the_heartbeat_stays_away() {
     assert!(tries >= 3);
 }
 
+/// PAR-321
 #[test]
 fn old_access_logs_are_deleted() {
     let sim = after(&[1]);

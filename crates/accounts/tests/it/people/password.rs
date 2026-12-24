@@ -33,6 +33,7 @@ pub async fn reset(shop: &Shop, browser: &mut Browser, password: &str) -> Result
     Ok(())
 }
 
+/// PAR-296
 /// E03: a reset works once, for 30 minutes, and the second factor stays on.
 #[tokio::test]
 async fn a_reset_link_works_once_and_ends_everything_that_was_signed_in() {
@@ -99,6 +100,7 @@ async fn a_reset_lets_the_owner_in_when_strangers_have_filled_the_counters() {
     shop.sign_in(&mut browser, "budi", NEW).await.unwrap();
 }
 
+/// PAR-296
 #[tokio::test]
 async fn changing_the_password_signs_the_others_out_and_keeps_api_keys() {
     let shop = Shop::open().await;

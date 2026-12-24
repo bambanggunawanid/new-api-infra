@@ -16,6 +16,7 @@ async fn sample() -> (World, Sample, String) {
     (world, sample, token)
 }
 
+/// PAR-259: programs have an API of their own, with a version in its address.
 #[tokio::test]
 async fn clients_7_a_program_reads_the_same_numbers_as_the_dashboard() {
     let (world, sample, token) = sample().await;

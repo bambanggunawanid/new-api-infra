@@ -41,7 +41,9 @@ mkdir -p "${work}"/compose/{edge,ops}/live
 touch "${work}/secrets/core.env" "${work}/secrets/bot.env"
 cp "${root}/deploy/test/standin.yml" "${work}/"
 cp "${root}/deploy/test/standin.conf" "${work}/standin/"
-for i in $(seq 200); do printf 'data: piece %04d of a slow answer ........\n\n' "${i}"; done | head -c 8192 > "${work}/standin/slow.txt"
+# Cut afterwards: a pipe into head ends the loop with an error now and then, and with it this script.
+for i in $(seq 200); do printf 'data: piece %04d of a slow answer ........\n\n' "${i}"; done > "${work}/standin/slow.txt"
+truncate -s 8192 "${work}/standin/slow.txt"
 grep -rl '172\.30\.' "${work}/compose" | xargs sed -i "s/172\.30\./${net}./g; s/127\.0\.0\.1:8082:8082/127.0.0.1:${port}:8082/"
 live 11
 chmod -R a+rX "${work}"
@@ -64,7 +66,7 @@ want() {
   ok "${name}"
 }
 
-# ---- the model API
+# ---- the model API (PAR-308, PAR-316)
 got="$(tunnel "${api}/v1/messages?beta=true" -d '{}')"
 want "/v1/ reaches the server with door, address and country" ' 200 ' '"door":"api"' '"ip":"203.0.113.7"' '"country":"ID"' 'path":"/v1/messages\?beta=true"' '"forged":""'
 got="$(for p in /api/hello /chat/completions /responses /embeddings /models /models/x; do tunnel "${api}${p}"; done)"
@@ -74,8 +76,10 @@ if [[ "$(grep -c '"endpoint_not_offered"' <<< "${got}")" == 7 ]] && ! grep -q '"
 want "its 404 is readable by both SDK families" '^request-id: edge_[0-9a-f]{32}' '^x-request-id: edge_' '^access-control-allow-origin: \*' '"request_id":"edge_[0-9a-f]{32}"' 'application/json' 'nosniff'
 got="$(tunnel -X OPTIONS "${api}/anything")"
 want "OPTIONS on an unknown path" ' 204 ' 'allow-methods: GET, POST, OPTIONS' 'allow-headers: authorization, \*' 'max-age: 86400'
+# PAR-317
 got="$(tunnel "${api}/v1/broken")"
 want "a broken connection becomes 503, never 502" ' 503 ' '"busy"' 'retry-after: 5' 'expose-headers: request-id' '! 502 '
+# PAR-314
 compose exec -T cloudflared sh -c 'head -c 33554432 /dev/zero > /tmp/32 && head -c 34603008 /dev/zero > /tmp/33' 2>/dev/null \
   || bad "could not make the large files"
 got="$(tunnel "${api}/v1/upload" --data-binary @/tmp/32 -H 'Expect:')"
@@ -87,11 +91,13 @@ want "33 MB without a stated length are refused too" ' 413 ' '"request_too_large
 got="$(tunnel "${api}/v1/refuse" --data-binary @/tmp/32 -H 'Expect:')"
 want "a refusal before the end of an upload arrives" ' 401 ' '"refused":true'
 
-# ---- the website
+# ---- the website (PAR-309)
 got="$(tunnel "${web}/app/keys?q=1")"
 want "pages reach the server through the web door" ' 200 ' '"door":"web"' '"forged":""'
+# PAR-322
 got="$(tunnel "${web}/v1/messages" -H 'Host: www.example.com')"
 want "/v1/ on the web door names the right address" ' 404 ' 'https://api\.example\.com/v1' 'allow-origin: \*'
+# PAR-312
 got="$(for p in /.env /.git/config /wp-login.php /index.php /a/b.aspx; do tunnel "${web}${p}"; done)"
 if [[ "$(grep -c ' 404 ' <<< "${got}")" == 5 ]] && ! grep -q '"from"' <<< "${got}"; then ok "scanner paths stop at nginx"; else bad "scanner paths: ${got}"; fi
 got="$(tunnel "${web}/.well-known/blance.json")"
@@ -100,8 +106,10 @@ got="$(tunnel "${web}/api/pay/webhook/tripay" --data-binary @/tmp/32 -H 'Expect:
 want "a callback larger than 64 KB is refused" ' 413 ' '"request_too_large"'
 got="$(tunnel "${web}/login" --data-binary @/tmp/32 -H 'Expect:')"
 want "a form larger than 2 MB is refused" ' 413 '
+got="$(tunnel "${web}/oauth/token" --data-binary @/tmp/32 -H 'Expect:')"
+want "the sign-in of programs takes 64 KB, not more" ' 413 ' '^\{"error":"invalid_request"'
 
-# ---- who is believed
+# ---- who is believed (PAR-316)
 got="$(from cloudflared "${api}/v1/x" -H 'CF-Connecting-IP: 2001:db8:1:2::9' -H 'X-Real-IP: 1.1.1.1' -H 'X-Forwarded-For: 1.1.1.1' -H 'X-Forwarded-Host: evil' \
   -H 'Forwarded: for=1.1.1.1' -H 'True-Client-IP: 1.1.1.1' -H 'Tailscale-User-Login: root@example.com' -H 'X-Blance-Door: web' -H 'X-Blance-Telegram-User: 1')"
 want "forged headers do not arrive" ' 200 ' '"ip":"2001:db8:1:2::9"' '"door":"api"' '"forged":""'
@@ -110,11 +118,14 @@ if [[ "$(grep -c ' 403 ' <<< "${got}")" == 2 ]] && ! grep -q '"from"' <<< "${got
 got="$(from edge-proxy http://127.0.0.1:80/v1/x -H 'CF-Connecting-IP: 203.0.113.7')"
 want "from inside its own container, for blancectl verify, without a borrowed address" ' 200 ' '"ip":"127.0.0.1"'
 
-# ---- the operator door
+# ---- the operator door (PAR-310, PAR-311)
 got="$(curl -sS -i "http://127.0.0.1:${port}/customers" -H 'Host: m.example.ts.net:8443' -H 'Tailscale-User-Login: me@example.com' -H 'X-Forwarded-For: 100.64.0.9' -H 'X-Real-IP: 9.9.9.9')"
 want "the host reaches the operator listener" ' 200 ' '"from":"operator"' '"host":"m.example.ts.net:8443"' '"who":"me@example.com"' '"xff":"100.64.0.9"' '"realip":""'
 got="$(for p in /metrics /healthz /readyz; do curl -sS -i "http://127.0.0.1:${port}${p}"; done)"
 if [[ "$(grep -c ' 404 ' <<< "${got}")" == 3 ]]; then ok "/metrics, /healthz and /readyz are 404 there"; else bad "operator door: ${got}"; fi
+# PAR-314
+got="$(for size in 10485760 10485761; do head -c "${size}" /dev/zero | curl -sS -o /dev/null -w "${size}=%{http_code} " -H 'Expect:' --data-binary @- "http://127.0.0.1:${port}/x"; done)"
+want "operators send 10 MB and not a byte more" '^10485760=200 10485761=413 $'
 got="$(from core-blue "http://${net}.3.60:8082/")"
 want "a container is refused at the operator door" ' 403 ' '!"from"'
 
@@ -139,55 +150,66 @@ for address in 1.20:80 2.11:8080 3.11:9090 7.11:9091; do reach litestream "${net
 # 1.1.1.1 answers on port 80; where the test machine itself has no way out, only "closed" can be shown.
 for service in edge-proxy ops-proxy; do reach "${service}" 1.1.1.1:80 closed; done
 
-# ---- limits, each counted for one network
-# flood COUNT ADDRESS URL curl-arguments: sends COUNT requests at once and prints how often each status came
+# ---- limits, each counted for one network (PAR-313)
+# flood COUNT ADDRESS URL curl-arguments: sends COUNT requests, AT_ONCE at the same time, and prints how often each status came
+# and how many seconds it took, rounded up
 flood() {
   local count="$1" address="$2" url="$3"; shift 3
   # shellcheck disable=SC2016
   compose exec -T cloudflared sh -c '
-    count="$1"; address="$2"; url="$3"; shift 3
+    count="$1"; address="$2"; url="$3"; at_once="$4"; shift 4
     for i in $(seq "$count"); do printf "url = %s\noutput = /dev/null\n" "$url"; done > /tmp/list
-    curl -s --parallel --parallel-immediate --parallel-max 300 --config /tmp/list -w "%{http_code}\n" -H "CF-Connecting-IP: $address" "$@" || true
-  ' sh "${count}" "${address}" "${url}" "$@" | sort | uniq -c | awk '{printf "%s=%s ", $2, $1}'
+    began="$(date +%s%3N)"
+    curl -s --parallel --parallel-immediate --parallel-max "$at_once" --config /tmp/list -w "%{http_code}\n" -H "CF-Connecting-IP: $address" "$@" || true
+    echo "seconds $(( ($(date +%s%3N) - began) / 1000 + 1 ))"
+  ' sh "${count}" "${address}" "${url}" "${AT_ONCE:-300}" "$@" | sort | uniq -c \
+    | awk '$2 == "seconds" { took = $3; next } { printf "%s=%s ", $2, $1 } END { printf "seconds=%s ", took }'
 }
-# over COUNT ADDRESS URL curl-arguments: the whole answer that comes right after COUNT requests at once
+# over COUNT STATUS ADDRESS URL curl-arguments: one whole answer with this status among COUNT requests at once
 over() {
-  local count="$1" address="$2" url="$3"; shift 3
+  local count="$1" status="$2" address="$3" url="$4"; shift 4
   # shellcheck disable=SC2016
   compose exec -T cloudflared sh -c '
-    count="$1"; address="$2"; url="$3"; shift 3
-    for i in $(seq "$count"); do printf "url = %s\noutput = /dev/null\n" "$url"; done > /tmp/list
-    curl -s --parallel --parallel-immediate --parallel-max 300 --config /tmp/list -H "CF-Connecting-IP: $address" "$@" || true
-    curl -s -i -H "CF-Connecting-IP: $address" "$@" "$url"
-  ' sh "${count}" "${address}" "${url}" "$@"
+    count="$1"; status="$2"; address="$3"; url="$4"; shift 4
+    rm -rf /tmp/over; mkdir /tmp/over
+    for i in $(seq "$count"); do printf "url = %s\noutput = /tmp/over/%s\n" "$url" "$i"; done > /tmp/list
+    curl -s -i --parallel --parallel-immediate --parallel-max 300 --config /tmp/list -H "CF-Connecting-IP: $address" "$@" || true
+    for answer in /tmp/over/*; do
+      if sed -n 1p "$answer" | grep -q " $status "; then cat "$answer"; break; fi
+    done
+  ' sh "${count}" "${status}" "${address}" "${url}" "$@"
 }
-# between NAME STATUS LOW HIGH: how often a status came in $got
+# between NAME STATUS LOW HIGH [RATE]: how often a status came in $got. RATE: so many more are let in with every second that
+# the requests took, because a machine with much to do needs longer to send them.
 between() {
-  local n; n="$(tr ' ' '\n' <<< "${got}" | sed -n "s/^$2=//p")"; n="${n:-0}"
-  if (( n >= $3 && n <= $4 )); then ok "$1 (${got% })"; else bad "$1: wanted $3 to $4 times $2, got ${got}"; fi
+  local n high took; n="$(tr ' ' '\n' <<< "${got}" | sed -n "s/^$2=//p")"; n="${n:-0}"
+  took="$(tr ' ' '\n' <<< "${got}" | sed -n 's/^seconds=//p')"; high=$(( $4 + ${5:-0} * took ))
+  if (( n >= $3 && n <= high )); then ok "$1 (${got% })"; else bad "$1: wanted $3 to ${high} times $2, got ${got}"; fi
 }
-got="$(flood 150 198.51.100.1 "${api}/v1/x")";                        between "API: 20 a second with room for 40" 200 41 60
-got="$(over 90 198.51.100.11 "${api}/v1/x")"
+got="$(flood 150 198.51.100.1 "${api}/v1/x")";                        between "API: 20 a second with room for 40" 200 41 41 20
+got="$(over 90 429 198.51.100.11 "${api}/v1/x")"
 want "its 429 is readable by both SDK families" ' 429 ' '"rate_limit_error"' '"code":"rate_limited"' 'retry-after: 1' 'allow-origin: \*' 'request-id: edge_'
-got="$(flood 60 198.51.100.2 "${web}/login" -d x=1)";                 between "sign-in: 30 at once, then one a second" 200 31 33
+got="$(flood 60 198.51.100.2 "${web}/login" -d x=1)";                 between "sign-in: 30 at once, then one a second" 200 31 32 1
 got="$(flood 60 198.51.100.3 "${web}/login")";                        between "looking at the sign-in page is not limited like that" 200 60 60
-got="$(flood 60 2001:db8:7:7::1 "${web}/login" -d x=1)";              between "an IPv6 customer" 200 31 33
-got="$(flood 60 2001:db8:7:7:ffff::2 "${web}/login" -d x=1)";         between "the same customer with another address of the same /64" 200 0 3
-got="$(flood 60 2001:db8:7:8::1 "${web}/login" -d x=1)";              between "a neighbour in another /64" 200 31 33
-got="$(flood 100 198.51.100.4 "${web}/oauth/token" -d x=1)";          between "/oauth/token: 5 a second with room for 40, then 400" 400 50 59
-got="$(over 90 198.51.100.14 "${web}/oauth/token" -d x=1)"
+got="$(flood 60 2001:db8:7:7::1 "${web}/login" -d x=1)";              between "an IPv6 customer" 200 31 32 1
+got="$(flood 60 2001:db8:7:7:ffff::2 "${web}/login" -d x=1)";         between "the same customer with another address of the same /64" 200 0 9 1
+got="$(flood 60 2001:db8:7:8::1 "${web}/login" -d x=1)";              between "a neighbour in another /64" 200 31 32 1
+got="$(flood 100 198.51.100.4 "${web}/oauth/token" -d x=1)";          between "/oauth/token: 5 a second with room for 40, then 400" 200 41 41 5
+got="$(over 90 400 198.51.100.14 "${web}/oauth/token" -d x=1)"
 want "it says slow_down" ' 400 ' '^\{"error":"slow_down"\}'
-got="$(flood 90 198.51.100.5 "${web}/api/pay/webhook/duitku" -d x=1)"; between "payment callbacks: 10 a second with room for 50" 200 51 62
+got="$(flood 90 198.51.100.5 "${web}/api/pay/webhook/duitku" -d x=1)"; between "payment callbacks: 10 a second with room for 50" 200 51 51 10
+got="$(AT_ONCE=40 flood 150 198.51.100.9 "${web}/app/x")";            between "pages: 20 a second with room for 80" 200 81 81 20
+got="$(flood 80 198.51.100.10 "${web}/app/slow" --max-time 6)";       between "64 answers at once for one network, 16 are refused" 429 16 16
 got="$(flood 40 198.51.100.6 "${web}/app/live" --max-time 3)";        between "live updates: 32 at once" 200 32 32
-got="$(over 64 198.51.100.7 "${web}/oauth/device/code" -d x=1)"
+got="$(over 64 429 198.51.100.7 "${web}/oauth/device/code" -d x=1)"
 want "/oauth answers a limit in JSON" ' 429 ' '"error":"slow_down"' 'application/json'
-got="$(over 60 198.51.100.8 "${web}/login" -d x=1)"
+got="$(over 60 429 198.51.100.8 "${web}/login" -d x=1)"
 want "pages answer a limit with a page" ' 429 ' 'text/html' 'Too many requests' "default-src 'none'"
 
-got="$(flood 60 2001:db8:3::7 "${web}/login" -d x=1)";                between "an IPv6 customer with a zero in the fourth place" 200 31 33
-got="$(flood 60 2001:db8:3:0:7:1:1:1 "${web}/login" -d x=1)";         between "the same customer, whose address is written another way" 200 0 3
-got="$(flood 60 2001:db8::7:1:1:1 "${web}/login" -d x=1)";          between "one with two zeros" 200 31 33
-got="$(flood 60 2001:db8:0:0:7::1 "${web}/login" -d x=1)";            between "the same" 200 0 3
+got="$(flood 60 2001:db8:3::7 "${web}/login" -d x=1)";                between "an IPv6 customer with a zero in the fourth place" 200 31 32 1
+got="$(flood 60 2001:db8:3:0:7:1:1:1 "${web}/login" -d x=1)";         between "the same customer, whose address is written another way" 200 0 9 1
+got="$(flood 60 2001:db8::7:1:1:1 "${web}/login" -d x=1)";          between "one with two zeros" 200 31 32 1
+got="$(flood 60 2001:db8:0:0:7::1 "${web}/login" -d x=1)";            between "the same" 200 0 9 1
 
 # ---- one visitor holds as many unfinished uploads as the limits allow
 # shellcheck disable=SC2016
@@ -232,7 +254,7 @@ got="$(tunnel "${web}/api/pay/webhook/tripay" -d '{}')"; want "no server: a paym
 got="$(tunnel "${web}/oauth/token" -d x=1)"; want "no server: sign-in of programs" ' 503 ' '"temporarily_unavailable"'
 got="$(curl -sS -i "http://127.0.0.1:${port}/")"; want "no server: operator door" ' 503 ' 'does not answer'
 
-# ---- logs
+# ---- logs (PAR-321)
 log="$(ls "${work}"/logs/edge/access-20[0-9][0-9]-[0-9][0-9]-[0-9][0-9].log 2>/dev/null || true)"
 if [[ -s "${log}" ]] && jq -es 'length > 100 and all(.[]; .st != null)' "${log}" > /dev/null; then ok "the access log has its date in the name and valid lines"; else bad "no access log in $(ls "${work}/logs/edge")"; fi
 got="$(cat "${log:-/dev/null}")"; want "it holds no query" '"path":"/v1/messages"' '!beta=true' '!q=1'

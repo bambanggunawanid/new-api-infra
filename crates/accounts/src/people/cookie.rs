@@ -87,6 +87,7 @@ mod tests {
         assert_eq!(read(&HeaderMap::new(), SESSION), None);
     }
 
+    /// PAR-294
     #[test]
     fn a_cookie_is_only_for_this_host_https_and_the_server() {
         let cookie = set(SESSION, "abc", Duration::from_secs(60));

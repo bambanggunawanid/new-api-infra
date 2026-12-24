@@ -84,6 +84,7 @@ async fn a_copied_cookie_ends_the_session_and_the_owner_is_told() {
     assert_eq!(shop.db.one::<String>("SELECT kind FROM signals").await, "session", "open pages are told to stop");
 }
 
+/// PAR-294
 #[tokio::test]
 async fn a_session_ends_after_two_weeks_without_a_visit_and_after_thirty_days_in_any_case() {
     let shop = Shop::open().await;
@@ -102,6 +103,7 @@ async fn a_session_ends_after_two_weeks_without_a_visit_and_after_thirty_days_in
     assert_eq!(shop.db.one::<i64>("SELECT count(*) FROM sessions WHERE end_reason = 'expired'").await, 2);
 }
 
+/// PAR-033
 #[tokio::test]
 async fn the_twenty_first_browser_ends_the_one_that_was_not_used_longest() {
     let shop = Shop::open().await;
@@ -170,6 +172,7 @@ async fn a_visit_after_a_deploy_is_known_to_the_other_server() {
     other.visit(&browser.headers(), &browser.net).await.unwrap().unwrap();
 }
 
+/// PAR-295
 #[tokio::test]
 async fn a_form_needs_our_page_and_its_token() {
     let shop = Shop::open().await;

@@ -4,6 +4,7 @@ use blance_money::Micros;
 
 use crate::console::Console;
 
+/// PAR-162
 #[tokio::test]
 async fn requests_are_filtered_and_every_link_keeps_the_other_filters() {
     let console = Console::open().await;
@@ -23,6 +24,12 @@ async fn requests_are_filtered_and_every_link_keeps_the_other_filters() {
     for part in ["days=7", "q=budi", "model=one", "state=ok"] {
         assert!(week.contains(part), "{week}");
     }
+    let page = ayu.page("/log?q=budi&provider=1&cause=provider_timeout&day=2026-12-23&days=30").await;
+    let link = page.attribute("nav.segments a:nth-child(2)", "href").unwrap();
+    for part in ["days=7", "q=budi", "provider=1", "cause=provider_timeout"] {
+        assert!(link.contains(part), "{part} in {link}");
+    }
+    assert!(!link.contains("day="), "a period ends the choice of one day: {link}");
     assert!(ayu.page("/log?q=nobody").await.words("main").contains("No request fits this filter."));
     assert!(ayu.page("/log?day=2026-12-23&cause=provider_timeout").await.words(".chips").contains("provider timeout"));
     let id: String = console.db.one("SELECT public_id FROM requests LIMIT 1").await;
@@ -84,6 +91,7 @@ async fn a_privacy_request_has_its_clock_and_its_answer() {
     assert!(ayu.page("/log/privacy").await.words("h1").contains("No privacy request is open."));
 }
 
+/// PAR-151
 #[tokio::test]
 async fn the_search_finds_things_and_forgets_a_pasted_key() {
     let console = Console::open().await;

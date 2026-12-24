@@ -22,27 +22,39 @@ async fn par_064_the_sums_are_those_of_exactly_this_filter() {
     assert_eq!(page.count(".sky-days li"), 1);
 }
 
+/// PAR-073: a page past the end says so.
 #[tokio::test]
 async fn par_063_pages_go_on_from_the_last_row_and_no_row_comes_twice() {
     let stage = Stage::with_sample().await;
-    let mut agent = stage.agent_of("rina").await;
-    let mut seen = std::collections::HashSet::new();
-    let mut address = "/app/requests?state=failed&days=all".to_owned();
-    let mut pages = 0;
-    loop {
-        let page = agent.get(&address).await;
-        assert_eq!(page.status, 200);
-        let rows = page.body.match_indices("<li id=\"re").map(|(at, _)| page.body[at..at + 120].to_owned());
-        for row in rows {
-            assert!(seen.insert(row.split('"').nth(1).unwrap().to_owned()), "{row}");
-        }
-        pages += 1;
-        match page.attr(".pages a[rel=next]", "href") {
-            Some(next) => address = next,
-            None => break,
-        }
+    // Sixty requests of one moment, so that only their numbers tell them apart.
+    let budi = stage.customer("budi").await;
+    stage.db.credit(budi.user, blance_money::Micros::rupiah(50_000)).await;
+    let key = stage.db.key(&budi).await;
+    let model = stage.db.model("example-large", stage.sample.as_ref().unwrap().providers[0]).await;
+    for _ in 0..60 {
+        stage.db.request(&key, &model, 10).await;
     }
-    assert!(pages >= 1 && seen.len() >= 20, "{pages} pages, {} rows", seen.len());
+    let mut agent = stage.agent_of("rina").await;
+    let mut budi = stage.agent_of("budi").await;
+    for (agent, filter, wanted) in [(&mut agent, "?state=failed&days=all", (1, 20)), (&mut budi, "", (3, 60))] {
+        let mut seen = std::collections::HashSet::new();
+        let mut address = format!("/app/requests{filter}");
+        let mut pages = 0;
+        loop {
+            let page = agent.get(&address).await;
+            assert_eq!(page.status, 200);
+            let rows = page.body.match_indices("<li id=\"re").map(|(at, _)| page.body[at..at + 120].to_owned());
+            for row in rows {
+                assert!(seen.insert(row.split('"').nth(1).unwrap().to_owned()), "{row}");
+            }
+            pages += 1;
+            match page.attr(".pages a[rel=next]", "href") {
+                Some(next) => address = next,
+                None => break,
+            }
+        }
+        assert!(pages >= wanted.0 && seen.len() >= wanted.1, "{pages} pages, {} rows", seen.len());
+    }
     let page = agent.get("/app/requests?cursor=1000~zzz").await;
     assert!(page.says(".requests-list").contains("There is nothing older."), "{}", page.says(".requests-list"));
 }
@@ -62,6 +74,7 @@ async fn failures_stand_by_cause_and_each_leads_to_its_repair() {
     assert_eq!(page.says("h1"), "14 requests failed this week. Cap reached.");
 }
 
+/// PAR-002, PAR-069: filters and the opened request stand in the address. PAR-071: a refused request is there, at no cost.
 #[tokio::test]
 async fn par_068_a_request_opens_beside_the_list_and_on_its_own_page() {
     let stage = Stage::with_sample().await;
@@ -70,7 +83,8 @@ async fn par_068_a_request_opens_beside_the_list_and_on_its_own_page() {
     let opened = page.attr(".requests-list li a", "href").unwrap();
     assert!(opened.starts_with("/app/requests?state=failed&open=req_"), "{opened}");
     let page = agent.get(&opened).await;
-    assert_eq!(page.says(".detail-sum b"), "Refused");
+    let sum = page.says(".detail-sum");
+    assert!(sum.starts_with("Refused") && sum.contains("at no cost"), "{sum}");
     assert_eq!(page.attr(".detail-close", "href").as_deref(), Some("/app/requests?state=failed"));
     assert_eq!(page.count("[aria-current=true][data-row]"), 1);
     assert!(page.says(".detail .raise").contains("Raise the cap to"));

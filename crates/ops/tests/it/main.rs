@@ -8,6 +8,7 @@ mod door;
 mod enter;
 mod eyes;
 mod faults;
+mod kept;
 mod load;
 mod log;
 mod look;

@@ -6,6 +6,7 @@ use blance_testkit::authenticator_code;
 
 use crate::console::{Console, PASSWORD};
 
+/// PAR-167: the first owner is made on the host, and the second factor is set up here.
 /// E29, first part: the link from the host, the second factor before anything else, then Today.
 #[tokio::test]
 async fn an_invited_operator_sets_everything_up_and_nothing_works_before() {
@@ -78,6 +79,7 @@ async fn a_sign_in_that_took_too_long_begins_again() {
     assert_eq!(stranger.post_bare("/setup-2fa", &[]).await.to.as_deref(), Some("/login"));
 }
 
+/// PAR-165
 #[tokio::test]
 async fn an_operator_changes_password_and_codes_and_ends_other_sessions() {
     let console = Console::open().await;
@@ -95,7 +97,11 @@ async fn an_operator_changes_password_and_codes_and_ends_other_sessions() {
     let second = console.stranger();
     second.post_bare("/login", &[("name", "ayu"), ("password", new)]).await;
     assert_eq!(second.post_bare("/login/code", &[("code", &ayu.code())]).await.to.as_deref(), Some("/"));
-    assert!(ayu.page("/me").await.words("h1").contains("2 open sessions"));
+    let me = ayu.page("/me").await;
+    assert!(me.words("h1").contains("2 open sessions"));
+    assert!(
+        me.words("main").contains("10 recovery codes left") && me.count("section[aria-labelledby=sessions] li") == 2
+    );
     assert!(ayu.act("/me/sign-out-others", &[]).await.contains("1 other session has ended"));
     assert_eq!(second.get("/").await.status, 303);
 

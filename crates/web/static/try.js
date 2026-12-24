@@ -107,8 +107,8 @@ const settle = (item, id, tries = 12) => load(costs(id), page => {
 
 // What helps against a refusal, before the same message is sent again.
 const repair = code => {
-  const key = by("payer").dataset.key;
-  const [words, href] = code === "credit_balance_exhausted" || code === "input_larger_than_reserved" ? ["Add credit", "/app/money"]
+  const { key, buy } = by("payer").dataset;
+  const [words, href] = code === "credit_balance_exhausted" || code === "input_larger_than_reserved" ? [buy, "/app/money"]
     : code === "api_key_spend_limit_exceeded" && key ? ["Raise its cap", key + "/raise"]
     : ["key_paused", "key_expired"].includes(code) && key ? ["Open the key", key] : [];
   if (!words) return [];

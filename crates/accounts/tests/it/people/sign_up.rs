@@ -35,6 +35,7 @@ fn other(code: &str) -> String {
     format!("{:06}", (code.parse::<u32>().unwrap() + 1) % 1_000_000)
 }
 
+/// PAR-021, PAR-299: without a setting nobody gets a gift.
 #[tokio::test]
 async fn a_code_by_mail_makes_the_account_and_signs_it_in() {
     let shop = Shop::open().await;
@@ -295,6 +296,7 @@ async fn gift(shop: &Shop, name: &str, email: &str, ip: &str) -> Micros {
     shop.db.read(move |c| blance_store::ledger::wallet(c, user)).await.balance
 }
 
+/// PAR-299
 #[tokio::test]
 async fn a_welcome_gift_comes_once_for_a_mailbox_twice_for_a_network_and_ends_with_the_days_total() {
     let shop = Shop::open().await;

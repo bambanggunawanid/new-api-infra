@@ -48,28 +48,40 @@ fn rows() -> Result<Vec<Row>> {
         .collect()
 }
 
-/// The part of a file that is a test: all of it in folders for tests, and in a source file what comes after the first
-/// `#[cfg(test)]`.
+/// The part of a file that is a test: all of it in folders and files for tests, and in a source file what comes after the first
+/// `#[cfg(test)] mod … {`. Where the tests have a file of their own, `mod tests;` stands at the top, and a remark in the
+/// program below it proves nothing.
 fn tests_of(file: &File) -> &str {
-    let is_test = |part: &str| matches!(part, "tests" | "test" | "e2e" | "tests.rs");
+    let is_test = |part: &str| matches!(part, "tests" | "test" | "e2e" | "tests.rs") || part.ends_with("_tests.rs");
     if file.path.split('/').any(is_test) {
         return &file.text;
     }
-    match file.text.find("#[cfg(test)]") {
-        Some(at) if file.extension() == "rs" => &file.text[at..],
-        _ => "",
+    if file.extension() != "rs" {
+        return "";
     }
+    let begins = |after: &str| {
+        let line = after.trim_start().lines().next().unwrap_or_default();
+        let line = line.split("//").next().unwrap_or_default().trim_end();
+        line.split_whitespace().any(|word| word == "mod") && line.ends_with('{')
+    };
+    let mark = "#[cfg(test)]";
+    let at = file.text.match_indices(mark).map(|(at, _)| at).find(|at| begins(&file.text[at + mark.len()..]));
+    at.map_or("", |at| &file.text[at..])
 }
 
-/// Every `PAR-123` and `par_123` in a text.
+/// Every `PAR-123` and `par_123` in a text. A remark about a whole file (`//!`) proves nothing: the number has to stand at
+/// the test.
 fn numbers(text: &str) -> Vec<u32> {
-    let starts = text.match_indices("PAR-").chain(text.match_indices("par_"));
-    starts
-        .filter_map(|(at, _)| {
-            let digits: String = text[at + 4..].chars().take_while(char::is_ascii_digit).collect();
+    let at_tests = text.lines().filter(|line| !line.trim_start().starts_with("//!"));
+    let of_line = |line: &str| {
+        let starts = line.match_indices("PAR-").chain(line.match_indices("par_"));
+        let number = |(at, _)| {
+            let digits: String = line[at + 4..].chars().take_while(char::is_ascii_digit).collect();
             (digits.len() == 3).then(|| digits.parse().ok()).flatten()
-        })
-        .collect()
+        };
+        starts.filter_map(number).collect::<Vec<u32>>()
+    };
+    at_tests.flat_map(of_line).collect()
 }
 
 #[cfg(test)]
@@ -84,12 +96,13 @@ mod tests {
         assert!(rows.iter().all(|row| !row.what.is_empty()));
         let count = |verdict| rows.iter().filter(|row| row.verdict == verdict).count();
         let counts = ["KEEP", "BETTER", "SIMPLER", "REPLACE", "ADD", "DROP"].map(count);
-        assert_eq!(counts, [284, 30, 13, 12, 9, 12]);
+        assert_eq!(counts, [277, 30, 13, 18, 9, 13]);
     }
 
     #[test]
     fn numbers_are_found_in_names_and_comments() {
         assert_eq!(numbers("// PAR-006, PAR-007\nfn par_118_step_up() {} // PAR-1 par_ PAR-1234"), [6, 7, 118]);
+        assert_eq!(numbers("//! PAR-140 to PAR-150: what stands in this file\n    /// PAR-141"), [141]);
     }
 
     #[test]
@@ -104,7 +117,12 @@ mod tests {
         assert_eq!(part("crates/e2e/src/pay.rs", "// PAR-004"), [4]);
         assert_eq!(part("deploy/test/run.sh", "# PAR-005"), [5]);
         assert_eq!(part("crates/a/src/keys/tests.rs", "// PAR-006"), [6]);
-        assert!(part("docs/a.md", "#[cfg(test)] PAR-007").is_empty());
+        assert_eq!(part("crates/a/src/deploy/perform_tests.rs", "// PAR-008"), [8]);
+        assert!(part("docs/a.md", "#[cfg(test)] mod tests { // PAR-007").is_empty());
+        let elsewhere = "#[cfg(test)]\nmod tests;\n// PAR-009 is here\nfn f() {}\n";
+        assert!(part("crates/a/src/lib.rs", elsewhere).is_empty(), "the tests are in another file");
+        let both = format!("{elsewhere}#[cfg(test)]\npub(crate) mod tests {{ // PAR-010\n}}");
+        assert_eq!(part("crates/a/src/lib.rs", &both), [10]);
     }
 
     #[test]

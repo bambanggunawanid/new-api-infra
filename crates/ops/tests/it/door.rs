@@ -8,7 +8,7 @@ use blance_testkit::plain_client;
 use crate::console::Console;
 
 /// Every address of the console, read from its source: `(path, takes a POST)`.
-fn addresses() -> Vec<(String, bool)> {
+pub fn addresses() -> Vec<(String, bool)> {
     fn files(folder: &Path, out: &mut Vec<String>) {
         for entry in std::fs::read_dir(folder).unwrap().flatten() {
             if entry.path().is_dir() {
@@ -142,6 +142,7 @@ async fn what_does_not_exist_is_a_page_that_says_so() {
     }
 }
 
+/// PAR-320
 #[tokio::test]
 async fn files_are_kept_for_good_only_under_their_own_name() {
     let console = Console::open().await;

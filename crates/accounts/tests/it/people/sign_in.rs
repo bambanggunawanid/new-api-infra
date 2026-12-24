@@ -100,6 +100,7 @@ async fn an_old_password_hash_is_renewed_by_the_next_sign_in() {
     shop.sign_in(&mut browser, "budi", "pa55word-lama").await.unwrap();
 }
 
+/// PAR-297
 /// E03: 200 wrong passwords by strangers while the known browser gets in.
 #[tokio::test]
 async fn strangers_cannot_lock_the_customer_out() {

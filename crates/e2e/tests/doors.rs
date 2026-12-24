@@ -2,38 +2,35 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test ends with the reason")]
 
 use std::net::{IpAddr, Ipv4Addr};
+use std::path::Path;
 
 use blance_common::{Dev, Id, Key, Req, Tgl, Tok};
 use blance_e2e::{Plan, Slot, Stack};
 use http::Method;
 
-/// Addresses of the operators' console that the website does not have (50-web.md 4).
-const OPERATORS: &[&str] = &[
-    "/customers",
-    "/customers/new",
-    "/customers/usr_7Kq2mZx9PbLw4NsT",
-    "/find",
-    "/invite",
-    "/log",
-    "/log/audit",
-    "/log/credit",
-    "/log/privacy",
-    "/me",
-    "/metrics",
-    "/money",
-    "/money/codes",
-    "/money/margin",
-    "/money/unknown",
-    "/operators",
-    "/operators/invite",
-    "/readyz",
-    "/service/health",
-    "/service/models",
-    "/service/providers",
-    "/service/settings",
-    "/service/switches",
-    "/setup-2fa",
-];
+/// Every address of the operators' console, as its crate gives them out, and two that only this machine may ask. What the
+/// website has too, such as the sign-in, is left out.
+fn operators() -> Vec<String> {
+    fn read(folder: &Path, out: &mut String) {
+        for entry in std::fs::read_dir(folder).unwrap().flatten() {
+            if entry.path().is_dir() {
+                read(&entry.path(), out);
+            } else {
+                *out += &std::fs::read_to_string(entry.path()).unwrap();
+            }
+        }
+    }
+    let mut code = String::new();
+    read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../ops/src"), &mut code);
+    let named = |part: &str| if part.starts_with('{') { "1".to_owned() } else { part.to_owned() };
+    let both = ["/", "/login", "/login/code", "/logout", "/favicon.svg", "/apple-touch-icon.png", "/assets/1"];
+    let paths = code.split(".route(\"").skip(1).map(|part| part.split('"').next().unwrap());
+    let paths = paths.map(|path| path.split('/').map(named).collect::<Vec<_>>().join("/"));
+    let mut paths: Vec<String> = paths.filter(|path| !both.contains(&path.as_str())).collect();
+    paths.extend(["/metrics".to_owned(), "/readyz".to_owned()]);
+    assert!(paths.len() > 80, "{paths:?}");
+    paths
+}
 
 fn client_from(last: u8) -> reqwest::Client {
     let builder = reqwest::Client::builder().tls_certs_only([]).no_proxy().redirect(reqwest::redirect::Policy::none());
@@ -62,6 +59,7 @@ async fn knock(client: &reqwest::Client, url: &str, host: &str, door: Option<&st
     (answer.status().as_u16(), answer.text().await.unwrap())
 }
 
+/// PAR-309, PAR-310
 #[tokio::test]
 async fn e30_no_address_of_the_operators_exists_at_another_door() {
     let stack = Stack::start().await;
@@ -69,7 +67,7 @@ async fn e30_no_address_of_the_operators_exists_at_another_door() {
     visitor.sign_in(&stack.customer("rina").await).await;
     let client = client_from(1);
     let [_, _, internal] = stack.listeners(Slot::Blue);
-    for path in OPERATORS {
+    for path in &operators() {
         assert_eq!(visitor.get(path).await.status, 404, "{path} on the website");
         assert_eq!(client.get(format!("{}{path}", stack.api)).send().await.unwrap().status(), 404, "{path} on the API");
         assert_eq!(
@@ -89,6 +87,7 @@ async fn e30_no_address_of_the_operators_exists_at_another_door() {
     }
 }
 
+/// PAR-311, PAR-316
 #[tokio::test]
 async fn security_11_only_the_fixed_neighbours_are_heard_and_what_strangers_say_counts_nothing() {
     // The proxies of this server are at other addresses than the test.

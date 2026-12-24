@@ -109,7 +109,7 @@ Open [Money](/app/money).
 
 You pay exactly the amount you choose, and exactly that amount is added. We pay the fee of the payment provider.
 
-- There is a highest amount for any 24 hours. The page shows how much of it is left. Payments that still wait count, and so does a payment you have just cancelled, because it can still be paid.
+- In any 24 hours you can add at most {{ pay.daily }}. The page shows how much of it is left. Payments that still wait count, and so does a payment you have just cancelled, because it can still be paid.
 - Only a few payments can wait at the same time. Finish or cancel one before you start the next.
 - Every payment has an end time, shown on its page. Money that arrives later is still added.
 - Crypto (USDT or USDC) is offered only where it is allowed, and not in Indonesia. You see it on the page only when you can use it. The smallest amount for crypto is {{ pay.crypto_min }}.

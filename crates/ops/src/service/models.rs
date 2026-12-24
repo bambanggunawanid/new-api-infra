@@ -34,6 +34,9 @@ pub(super) fn short(price: Option<&Price>) -> Value {
 }
 
 pub(super) async fn list(desk: Desk) -> Answer {
+    if let Some(back) = desk.without_key("/service/models") {
+        return back;
+    }
     let query = desk.query().clone();
     let (view, q) = (query.get("view"), query.get("q").to_lowercase());
     let page: usize = query.get("page").parse().unwrap_or(1).clamp(1, MOST_PAGES);

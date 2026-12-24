@@ -19,6 +19,9 @@ fn unit(most: Micros) -> Micros {
 }
 
 pub(super) async fn page(desk: Desk) -> Answer {
+    if let Some(back) = desk.without_key("/customers") {
+        return back;
+    }
     let query = desk.query().clone();
     let (view, sort, q) = (query.get("view"), query.get("sort"), query.get("q"));
     let filter = CustomerFilter {

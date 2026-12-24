@@ -6,7 +6,7 @@ use blance_money::{Micros, Usage};
 use blance_shapes::{Code, Live};
 use blance_store::ledger::{self, Ending, Settle};
 use blance_store::refusals::{self, Refused};
-use blance_testkit::{Browser, Look, TestKey, TestModel};
+use blance_testkit::{Browser, Look, TestKey, TestModel, eventually};
 use blance_ui::check;
 use blance_web::base::Pages;
 use blance_web::live::{Pace, pages_at};
@@ -198,17 +198,23 @@ async fn a_stopping_server_sends_every_page_to_the_other_one() {
     assert_eq!(agent.listen("/app/live").await.status, 503);
 }
 
+/// PAR-044: spending shows at once.
 #[tokio::test]
 async fn e01_an_open_page_shows_the_hold_then_the_cost_and_what_somebody_typed_stays() {
     let Some(browser) = Browser::start().await else { return };
     let shop = shop().await;
     shop.stage.db.request(&shop.key, &shop.model, 10).await;
     let page = shop.stage.page(&browser, Look::desktop(), Some("budi")).await;
+    shop.stage.db.later(Duration::from_secs(5));
     page.goto(&format!("{}/app", shop.stage.url)).await;
+    // The page listens before anything happens: whatever came earlier would only make it load itself again.
+    eventually(Duration::from_secs(5), || async { shop.stage.db.store.live().listeners() == 1 }).await;
+    page.run("document.querySelector('main').dataset.old = 'yes'; 0").await;
     shop.stage.db.later(Duration::from_secs(1));
     let held = shop.stage.db.hold(&shop.key, &shop.model, 2_000).await;
     page.wait_for("#running .running-row").await;
     page.wait_for_text("#held", "is held by").await;
+    assert_eq!(page.count("main[data-old]").await, 1, "this came as a part, and the page did not load itself again");
     shop.stage.picture(&page, "home-first-request").await;
     page.look(&Look::desktop()).await;
     shop.settle(held.request, 700).await;
@@ -237,7 +243,7 @@ async fn e34_signing_out_in_another_tab_leads_an_open_page_to_the_sign_in() {
     page.wait_for("[data-find]").await;
     // The stream has to be open before the session ends.
     let opened = || shop.stage.db.store.live().listeners();
-    blance_testkit::eventually(Duration::from_secs(5), || async { opened() == 1 }).await;
+    eventually(Duration::from_secs(5), || async { opened() == 1 }).await;
     let ended = "UPDATE sessions SET ended_at = 1, end_reason = 'signed_out'";
     shop.stage.db.sql(ended).await;
     shop.stage

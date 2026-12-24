@@ -67,6 +67,26 @@ fn par_224_the_published_signatures_come_out() {
     );
 }
 
+/// PAR-231
+#[test]
+fn par_231_a_payment_page_has_tls_and_only_the_sandbox_may_do_without() {
+    let long = format!("https://pay.example/{}", "x".repeat(2_000));
+    for (link, live, sandbox) in [
+        ("https://pay.example/1", true, true),
+        ("http://pay.example/1", false, true),
+        ("HTTP://pay.example/1", false, true),
+        ("ftp://pay.example/1", false, false),
+        ("javascript:alert(1)", false, false),
+        ("//pay.example/1", false, false),
+        ("https:", false, false),
+        ("", false, false),
+        (long.as_str(), false, false),
+    ] {
+        assert_eq!(is_safe_page(link, PayMode::Production), live, "{link}");
+        assert_eq!(is_safe_page(link, PayMode::Sandbox), sandbox, "{link} in the sandbox");
+    }
+}
+
 #[test]
 fn a_signature_is_compared_whole() {
     let right = sign::hmac_sha256("k", &[b"text"]);

@@ -282,10 +282,7 @@ impl Adapters {
             Self::Duitku(p) => p.create(order, contact).await,
             Self::Oxapay(p) => p.create(order).await,
         }?;
-        // A page without TLS could be changed on its way to the customer (PAR-231).
-        let link = url::Url::parse(&checkout.link).ok().filter(|url| url.has_host() && checkout.link.len() <= 2_000);
-        let is_good = link
-            .is_some_and(|url| url.scheme() == "https" || (url.scheme() == "http" && self.mode() == PayMode::Sandbox));
+        let is_good = is_safe_page(&checkout.link, self.mode());
         let has_reference = (1..=100).contains(&checkout.reference.len());
         if is_good && has_reference {
             Ok(checkout)
@@ -394,4 +391,11 @@ fn fee(value: &Value) -> Option<Micros> {
 fn pick(from: &Value, fields: &[&str]) -> Value {
     let kept = fields.iter().filter_map(|name| Some(((*name).to_owned(), from.get(*name)?.clone())));
     Value::Object(kept.collect())
+}
+
+/// Whether a customer may be sent to this address of a provider. A page without TLS could be changed on its way to the
+/// customer, so only the sandbox may have one (PAR-231).
+fn is_safe_page(link: &str, mode: PayMode) -> bool {
+    let url = url::Url::parse(link).ok().filter(|url| url.has_host() && link.len() <= 2_000);
+    url.is_some_and(|url| url.scheme() == "https" || (url.scheme() == "http" && mode == PayMode::Sandbox))
 }

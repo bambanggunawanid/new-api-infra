@@ -250,6 +250,7 @@ mod tests {
         Ok(first.is_some())
     }
 
+    /// PAR-297: networks and names are counted apart.
     #[test]
     fn a_network_that_tries_many_names_first_shows_a_person_and_then_waits() {
         let throttles = Throttles::new();

@@ -14,6 +14,7 @@ async fn balance(console: &Console) -> i64 {
     console.count("SELECT balance / 1000000 FROM wallets").await
 }
 
+/// PAR-119, PAR-135
 #[tokio::test]
 async fn credit_is_added_after_a_review_that_shows_before_and_after() {
     let console = Console::open().await;
@@ -58,6 +59,7 @@ async fn credit_is_added_after_a_review_that_shows_before_and_after() {
     assert!(console.log().await.contains(&"credit.added".to_owned()));
 }
 
+/// PAR-120, PAR-135: at most what is free is taken, and all of it with one choice.
 #[tokio::test]
 async fn a_code_works_once_and_a_missing_note_changes_nothing() {
     let console = Console::open().await;
@@ -82,7 +84,10 @@ async fn a_code_works_once_and_a_missing_note_changes_nothing() {
         form.push(("code", code));
         ayu.post(&path, &form).await
     };
-    assert_eq!(send("", once[0], &code).await.status, 422);
+    for short in ["", " a ", "ab"] {
+        let answer = send(short, once[0], &code).await;
+        assert_eq!((answer.status, answer.has("#note-error")), (422, true), "{short:?}");
+    }
     assert_eq!(balance(&console).await, 10_000);
     assert_eq!(send("a mistake", once[1], &code).await.status, 303, "the code was not used up by a form with mistakes");
     let again = send("a mistake", once[2], &code).await;
@@ -96,6 +101,7 @@ async fn a_code_works_once_and_a_missing_note_changes_nothing() {
     assert_eq!(balance(&console).await, 0);
 }
 
+/// PAR-137
 #[tokio::test]
 async fn an_account_on_hold_answers_nothing_and_comes_back_as_it_was() {
     let console = Console::open().await;
@@ -150,6 +156,7 @@ async fn one_key_is_stopped_and_allowed_and_never_shown() {
     );
 }
 
+/// PAR-139, PAR-140: nothing is deleted at a click, and the money stays in the books.
 #[tokio::test]
 async fn an_account_is_closed_opened_again_and_erased_by_its_typed_name() {
     let console = Console::open().await;
@@ -207,6 +214,7 @@ async fn a_customer_made_by_hand_gets_a_link_that_is_shown_once() {
     assert!(!ayu.page(&format!("/customers/{id}")).await.has("a[href$='/password-link']"));
 }
 
+/// PAR-136
 #[tokio::test]
 async fn facts_limits_and_the_mark_internal_are_changed_with_a_note() {
     let console = Console::open().await;

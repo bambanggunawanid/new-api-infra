@@ -497,6 +497,7 @@ pub mod tests {
         assert_eq!(report.warnings.len(), 4, "{:?}", report.warnings);
     }
 
+    /// PAR-324
     #[test]
     fn everything_that_is_missing_is_named_at_once() {
         let report = check(&Env::from_pairs([("MAIL_MODE", "smtp")]));
@@ -529,6 +530,7 @@ pub mod tests {
         assert_eq!(Contacts::read(&env).telegram.unwrap().1, "-5");
     }
 
+    /// PAR-327, PAR-340
     #[test]
     fn a_floating_tag_is_refused() {
         assert!(problems(&[("NGINX_PIN", "stable-alpine")])[0].starts_with("NGINX_PIN: write version@sha256"));
@@ -565,6 +567,7 @@ pub mod tests {
         assert!(problems(&[("TURNSTILE_SITE_KEY", "k")])[0].contains("TURNSTILE_SECRET_KEY"));
     }
 
+    /// PAR-324
     #[test]
     fn payment_settings_fit_together() {
         assert_eq!(problems(&[("PAY_PROVIDER", "tripay")]).len(), 4);

@@ -38,6 +38,8 @@ pub fn for_page(kind: Kind, private: bool) -> Vec<(&'static str, &'static str)> 
         ("x-frame-options", "DENY"),
         ("cross-origin-opener-policy", "same-origin"),
         ("strict-transport-security", "max-age=31536000"),
+        // No page of ours asks for any of these, so no script on one of them ever can.
+        ("permissions-policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()"),
     ];
     if private {
         out.push(("cache-control", "no-store"));
@@ -52,6 +54,36 @@ mod tests {
 
     fn value(headers: &[(&str, &'static str)], name: &str) -> Option<&'static str> {
         headers.iter().find(|h| h.0 == name).map(|h| h.1)
+    }
+
+    /// PAR-318
+    #[test]
+    fn par_318_every_kind_of_page_has_every_header() {
+        for kind in [Kind::Page, Kind::BotCheck, Kind::Authorize] {
+            let page = for_page(kind, true);
+            for (name, says) in [
+                ("x-content-type-options", "nosniff"),
+                ("x-frame-options", "DENY"),
+                ("referrer-policy", "same-origin"),
+                ("strict-transport-security", "max-age=31536000"),
+                ("x-robots-tag", "noindex"),
+                ("cache-control", "no-store"),
+            ] {
+                assert_eq!(value(&page, name), Some(says), "{kind:?}");
+            }
+            assert!(
+                value(&page, "permissions-policy").unwrap().starts_with("camera=(), microphone=(), geolocation=()")
+            );
+            // PAR-319: nothing inside a page counts as code or style, and nobody can put a page into a frame.
+            let policy = value(&page, "content-security-policy").unwrap();
+            assert!(
+                !policy.contains("unsafe-") && !policy.contains("https:;") && !policy.contains('*')
+                    || kind == Kind::Authorize
+            );
+            for rule in ["default-src 'none'", "frame-ancestors 'none'", "form-action 'self'", "style-src 'self'"] {
+                assert!(policy.contains(rule), "{kind:?}: {rule}");
+            }
+        }
     }
 
     #[test]

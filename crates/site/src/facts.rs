@@ -57,6 +57,8 @@ pub(crate) struct Pay {
     pub packs: String,
     pub min: String,
     pub max: String,
+    /// The most in 24 hours.
+    pub daily: String,
     pub crypto_min: String,
 }
 
@@ -150,6 +152,7 @@ impl Facts {
                 packs: phrase(&pay.packs_idr),
                 min: idr(pay.min_idr),
                 max: idr(pay.max_idr),
+                daily: idr(pay.daily_idr),
                 crypto_min: idr(pay.crypto_min_idr.max(pay.min_idr)),
             },
             keys: Keys { default_cap: idr(settings.keys.default_cap_idr), max: number(settings.keys.max) },

@@ -27,13 +27,18 @@ async fn add_provider(ayu: &Person<'_>, maker: &MockModel, name: &str, countries
     format!("/service/providers/{id}")
 }
 
+/// PAR-144
 #[tokio::test]
 async fn a_model_goes_on_sale_step_by_step() {
     let console = Console::open().await;
     let ayu = console.owner().await;
     let maker = MockModel::start().await;
     assert!(ayu.page("/service/providers").await.words("main").contains("No provider yet."));
-    assert!(ayu.page("/service/providers/new").await.words("main").contains("Anthropic"));
+    let presets = ayu.page("/service/providers/new").await;
+    for name in ["Anthropic", "OpenAI", "Google Gemini", "OpenRouter", "DeepSeek", "xAI", "Mistral AI", "Moonshot AI"] {
+        assert!(presets.words(".presets b").contains(name), "{name}: {}", presets.words(".presets b"));
+    }
+    assert!(presets.has(".presets a[href$='preset=custom']"), "every other maker by its address");
     let provider = add_provider(&ayu, &maker, "Maker", "ID sg").await;
     let page = ayu.page(&provider).await;
     assert!(!page.html.contains(maker.key()), "the key is never shown");
@@ -111,6 +116,7 @@ async fn a_model_goes_on_sale_step_by_step() {
     assert_eq!(late.status, 409, "somebody else has changed it: {}", late.problems());
 }
 
+/// PAR-145, PAR-150
 #[tokio::test]
 async fn a_provider_is_changed_and_its_keys_are_never_written_back() {
     let console = Console::open().await;
@@ -212,6 +218,7 @@ async fn a_price_is_compared_checked_and_never_overwritten() {
     assert!(ayu.page("/service/models/maker%2Fsonnet").await.words("main").contains("Rp 500 for each request"));
 }
 
+/// PAR-146: the name there, priority and weight.
 #[tokio::test]
 async fn a_model_is_added_from_a_preset_changed_and_given_another_way() {
     let console = Console::open().await;
@@ -336,6 +343,7 @@ async fn stops_are_set_fast_and_lifted_with_a_code() {
     assert!(ayu.page("/service/switches").await.words("h1").contains("8 stops"));
 }
 
+/// PAR-164
 #[tokio::test]
 async fn a_setting_is_checked_reviewed_and_not_overwritten() {
     let console = Console::open().await;
@@ -357,6 +365,7 @@ async fn a_setting_is_checked_reviewed_and_not_overwritten() {
     let review = ayu.post(gift, &[("value", "10.000"), ("go", "review")]).await;
     assert!(review.has("#code"), "it gives credit away");
     assert!(ayu.act(gift, &[("value", "10.000")]).await.contains("saved"));
+    assert!(ayu.page("/service/settings").await.words("main").contains("MAIL_MODE=smtp"), "the state of mail");
     let closed = ayu.post("/service/settings/signup.open", &[("value", "no"), ("go", "review")]).await;
     assert!(closed.words("main").contains("Nobody can make an account"));
     ayu.act("/service/settings/signup.open", &[("value", "no")]).await;

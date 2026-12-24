@@ -54,6 +54,7 @@ const TEXT: [(&str, &str); 19] = [
 const EDGES: [(&str, &str); 6] =
     [("edge", "wall"), ("edge", "slab"), ("gold-edge", "gold"), ("ink", "gold"), ("gold", "wall"), ("fill", "wall")];
 
+/// PAR-110
 #[test]
 fn everything_can_be_read_in_both_themes() {
     let css = include_str!("../static/css/tokens.css");

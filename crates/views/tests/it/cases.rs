@@ -62,8 +62,10 @@ async fn par_006_and_007_the_banner_comes_below_three_days_and_when_nothing_is_l
     shop.db.later(Duration::from_secs(3 * 86_400));
     assert_eq!(shop.home().await.low, None, "seven days at Rp 7.000 a day");
     let more = shop.db.key(&shop.rina).await;
-    shop.db.request(&more, &shop.model, 30_000).await;
-    assert_eq!(shop.home().await.low, Some(Low::Days { days: 1 }));
+    for (cost, low) in [(20_000, None), (5_000, Some(2)), (5_000, Some(1))] {
+        shop.db.request(&more, &shop.model, cost).await;
+        assert_eq!(shop.home().await.low, low.map(|days| Low::Days { days }), "three days are enough, two are not");
+    }
     shop.db.request(&more, &shop.model, 20_000).await;
     let low = shop.home().await;
     assert_eq!((low.low, shown(low.balance.balance_idr_micro)), (Some(Low::Days { days: 0 }), "Rp 1.000".to_owned()));

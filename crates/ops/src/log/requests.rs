@@ -68,6 +68,9 @@ const fn state_name(state: StateFilter) -> &'static str {
 }
 
 pub(super) async fn page(desk: Desk) -> Answer {
+    if let Some(back) = desk.without_key("/log") {
+        return back;
+    }
     let query = desk.query().clone();
     let get = |name: &str| query.get(name).to_owned();
     let (days, day, customer) = (get("days"), get("day"), get("q"));
