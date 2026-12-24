@@ -72,17 +72,33 @@ impl Picks {
         found.ok_or(SetupError::NoModel(tool.name()))
     }
 
-    /// Codex is made for the models of OpenAI. Another one only when the customer names it.
+    /// Codex is made for the models of OpenAI. Another one only when the customer names it. It gets the newest `sol`,
+    /// OpenAI's model for daily work, and without one the newest of all: the price list may begin with the oldest.
     pub(super) fn for_codex(&self) -> Result<&ModelCard, SetupError> {
         if self.wished.is_some() {
             return self.one(Endpoint::Responses, Tool::Codex);
         }
         let ours = |m: &&ModelCard| m.maker.eq_ignore_ascii_case("openai") || m.id.starts_with("gpt-");
-        self.with(Endpoint::Responses).find(ours).ok_or(SetupError::NoModel(Tool::Codex.name()))
+        let all: Vec<&ModelCard> = self.with(Endpoint::Responses).filter(ours).collect();
+        let daily = newest(all.iter().copied().filter(|m| m.id.ends_with("-sol")), |m| &m.id);
+        daily.or_else(|| newest(all, |m| &m.id)).ok_or(SetupError::NoModel(Tool::Codex.name()))
     }
 
-    /// The first model whose id names this family.
+    /// The newest model whose id names this family. The price list may have an older one before it.
     pub(super) fn family(&self, name: &str) -> Option<&str> {
-        self.with(Endpoint::Messages).find(|m| m.id.contains("claude") && m.id.contains(name)).map(|m| m.id.as_str())
+        let ids = self.with(Endpoint::Messages).map(|m| m.id.as_str());
+        newest(ids.filter(|id| id.contains("claude") && id.contains(name)), |id| id)
     }
+}
+
+/// The one with the highest version. Of two that are as new, the first in the list.
+fn newest<T>(all: impl IntoIterator<Item = T>, id: impl Fn(&T) -> &str) -> Option<T> {
+    all.into_iter().reduce(|best, one| if version(id(&one)) > version(id(&best)) { one } else { best })
+}
+
+/// The numbers of a model's id: the version, then the day when it has one. `claude-opus-5-6` is newer than
+/// `claude-opus-4-1-20250805`.
+fn version(id: &str) -> (Vec<u32>, Vec<u32>) {
+    let numbers = id.split(|c: char| !c.is_ascii_digit()).filter_map(|number| number.parse::<u32>().ok());
+    numbers.partition(|number| *number < 1_000)
 }

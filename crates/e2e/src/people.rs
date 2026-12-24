@@ -56,13 +56,19 @@ impl Stack {
         self.token_that_may(person, vec![Scope::AccountRead]).await
     }
 
-    /// A personal token with these rights.
+    /// A personal token with these rights. The keys that it makes may spend nothing.
     pub async fn token_that_may(&self, person: &Person, scopes: Vec<Scope>) -> String {
+        self.token_with(person, scopes, 0).await
+    }
+
+    /// A personal token with these rights, whose keys may spend this much in a month.
+    pub async fn token_with(&self, person: &Person, scopes: Vec<Scope>, allowance: i64) -> String {
         self.db.clock.set(self.now());
         let door = |text: &str| Origin::parse(text).unwrap();
         let config = blance_accounts::Config::new(door(&self.site), door(&self.api), door(&self.ops));
         let accounts = Accounts::new(self.db.store.clone(), config);
-        let new = NewToken { name: "laptop".to_owned(), scopes, days: 30, ..NewToken::default() };
+        let allowance = Micros::rupiah(allowance);
+        let new = NewToken { name: "laptop".to_owned(), scopes, allowance, days: 30, ..NewToken::default() };
         let made = accounts.create_token(&self.db.visit(&person.buyer), new, None).await.unwrap();
         made.secret.expose().clone()
     }

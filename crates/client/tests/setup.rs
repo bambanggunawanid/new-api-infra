@@ -340,6 +340,36 @@ fn codex_gets_a_model_of_openai_unless_another_one_is_named() {
     assert!(matches!(bench.plan(Tool::Codex), Err(SetupError::NoModel("Codex"))));
 }
 
+/// The price list is sorted by name, so an older model often stands before the newer one of its family.
+#[test]
+fn claude_code_gets_the_newest_model_of_each_family() {
+    let mut bench = Bench::new();
+    for (ids, newest) in [
+        (["claude-opus-5-5", "claude-opus-5-6"], "claude-opus-5-6"),
+        (["claude-opus-5-6", "claude-opus-5-5"], "claude-opus-5-6"),
+        (["claude-opus-4-20250514", "claude-opus-4-1-20250805"], "claude-opus-4-1-20250805"),
+        (["claude-3-opus-20240229", "claude-opus-4-20250514"], "claude-opus-4-20250514"),
+    ] {
+        bench.facts.picks.models = ids.map(|id| card(id, &[Messages], "x")).to_vec();
+        let text: String = bench.edit(Tool::ClaudeCode).diff().into_iter().map(|line| line.text).collect();
+        assert!(text.contains(&format!("\"ANTHROPIC_DEFAULT_OPUS_MODEL\": \"{newest}\"")), "{ids:?}: {text}");
+    }
+}
+
+/// The first in the list was the smallest one of an old generation, about which Codex even warns.
+#[test]
+fn codex_gets_the_newest_model_for_daily_work() {
+    let mut bench = Bench::new();
+    for (ids, newest) in [
+        (["gpt-5.4-mini", "gpt-5.6-sol", "gpt-6.2-sol", "gpt-6.3-astra"], "gpt-6.2-sol"),
+        (["gpt-5.4-mini", "gpt-6-luna", "gpt-6.1-terra", "claude-opus-9"], "gpt-6.1-terra"),
+    ] {
+        bench.facts.picks.models = ids.map(|id| card(id, &[Responses], "x")).to_vec();
+        let text: String = bench.edit(Tool::Codex).diff().into_iter().map(|line| line.text + "\n").collect();
+        assert!(text.contains(&format!("model = \"{newest}\"\n")), "{ids:?}: {text}");
+    }
+}
+
 #[test]
 fn a_tool_gets_only_models_that_work_there() {
     let mut bench = Bench::new();
@@ -395,6 +425,12 @@ fn a_tool_can_be_started_with_our_settings_and_no_file_of_the_customer_changes()
     assert!(!bench.settings(Tool::Codex).exists());
     let aider = start(Tool::Aider).unwrap();
     assert_eq!((aider.args[1].as_str(), aider.variables[1].1.expose().as_str()), ("openai/claude-opus-5-6", KEY));
+    // Without this file Aider sends a temperature, and the request is refused.
+    let list = "- {\"name\":\"openai/claude-opus-5-6\",\"use_temperature\":false}\n";
+    assert_eq!(
+        (aider.args[2].as_str(), fs::read_to_string(&aider.args[3]).unwrap()),
+        ("--model-settings-file", list.to_owned())
+    );
     for tool in [Tool::Zed, Tool::OpenCode, Tool::Cline] {
         assert!(matches!(start(tool), Err(SetupError::CannotStart(..))));
     }

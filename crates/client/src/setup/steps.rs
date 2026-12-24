@@ -59,7 +59,14 @@ pub(super) fn steps(tool: Tool, facts: &Facts) -> Result<Steps, SetupError> {
             (steps, Vec::new())
         }
         Tool::Aider => (
-            vec!["Set these variables, then start Aider with this model.".to_owned()],
+            vec![
+                format!(
+                    "Aider sends a temperature, and most models of today take none. Add this line to the file \
+                     .aider.model.settings.yml in your home folder: {}",
+                    no_temperature(&chat()?.id)
+                ),
+                "Set these variables, then start Aider with this model.".to_owned(),
+            ],
             vec![
                 export("OPENAI_API_BASE", &v1),
                 export("OPENAI_API_KEY", KEY),
@@ -103,7 +110,8 @@ pub fn missing(tool: Tool, service: &str) -> Option<Missing> {
     match tool {
         // Not for the whole shell: there it would also pay for our own program, which then could not show costs.
         Tool::OpenCode => Some(Missing {
-            says: "OpenCode still needs the key. It reads BLANCE_API_KEY when it starts, so start it like this:"
+            says: "OpenCode has to be version 2 or newer; an older one passes over these settings. It still needs the \
+                   key and reads BLANCE_API_KEY when it starts, so start it like this:"
                 .to_owned(),
             line: if cfg!(windows) {
                 format!("$env:BLANCE_API_KEY = (blance token {id}); opencode")
@@ -120,6 +128,12 @@ pub fn missing(tool: Tool, service: &str) -> Option<Missing> {
         }),
         _ => None,
     }
+}
+
+/// A line of Aider's own list of models. Without it every request has `temperature: 0`.
+pub(super) fn no_temperature(model: &str) -> String {
+    // JSON is YAML too, so no name of a model can be more than a name.
+    format!("- {}", json!({"name": format!("openai/{model}"), "use_temperature": false}))
 }
 
 /// One value in a line for the shell. Names of models come from the server.

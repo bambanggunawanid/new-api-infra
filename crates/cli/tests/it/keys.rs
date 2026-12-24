@@ -101,6 +101,10 @@ async fn what_a_program_may_not_do_leads_to_the_website() {
         ran.err.contains("This has to be confirmed on the website.\nConfirm it here: http://localhost:"),
         "{ran:?}"
     );
+    // The key of this computer has all that was allowed at sign-in, so there is no room for another one at first.
+    let room = "Or stay here. The key of this computer counts with its whole cap of Rp 50.000 per month.\n\
+                Lower it first: blance keys cap rina-laptop AMOUNT\n";
+    assert!(ran.err.contains(room), "{ran:?}");
 }
 
 #[tokio::test]

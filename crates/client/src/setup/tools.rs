@@ -1,7 +1,7 @@
 //! What each tool gets. The names are those of the tools' own documentation, noted in `research/clients.md` 4.10.
 
 use blance_shapes::{Endpoint, ModelCard};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::{Facts, SetupError, Tool};
 
@@ -88,13 +88,17 @@ pub(super) fn codex(facts: &Facts) -> Result<Vec<(Vec<String>, Value)>, SetupErr
     ])
 }
 
+/// `opencode run` does not wait for the list from the server: it knows only the models that stand here.
 fn open_code(facts: &Facts) -> Value {
+    let models: Map<String, Value> =
+        facts.picks.with(Endpoint::Chat).map(|model| (model.id.clone(), json!({}))).collect();
     json!({
         "name": facts.service,
         "package": "@opencode/ai/providers/openai-compatible",
         "settings": {"baseURL": format!("{}/v1", facts.api)},
         "env": ["BLANCE_API_KEY"],
         "discovery": {"format": "openai"},
+        "models": models,
     })
 }
 

@@ -8,6 +8,7 @@ use blance_common::Secret;
 use blance_money::Micros;
 use blance_shapes::{CapPeriod, Code, Key, KeyChange, NewKey};
 
+use super::keys::shell_word;
 use crate::app::{App, Payer};
 use crate::fail::{Done, Failure};
 use crate::screen::text::cap;
@@ -30,6 +31,18 @@ pub struct Made {
 fn account(payer: &Payer) -> Done<&Account> {
     let missing = || Failure::usage("A key of its own needs a sign-in.").todo("Run: blance login");
     payer.account.as_ref().ok_or_else(missing)
+}
+
+/// How a sign-in gets room for another key: the one of this computer counts with its whole cap, and at first that is all
+/// that the customer has allowed. `None`: that key is not known here.
+pub async fn make_room(app: &App, account: &Account) -> Option<String> {
+    let own = app.credential().await.ok().flatten()?.key_id?;
+    let key = account.key(own).await.ok()?;
+    let most = cap(key.cap_idr_micro, key.cap_period);
+    Some(format!(
+        "The key of this computer counts with its whole cap of {most}.\nLower it first: blance keys cap {} AMOUNT",
+        shell_word(&key.name)
+    ))
 }
 
 impl Wish {
@@ -92,7 +105,20 @@ impl Wish {
         match self {
             Self::AsItIs => Ok(None),
             Self::New(new) => {
-                let created = account?.create_key(&new).await?;
+                let account = account?;
+                let created = match account.create_key(&new).await {
+                    Ok(created) => created,
+                    // A key that is made on the website would not reach the tool: there must be room for one here.
+                    Err(error) if error.is(Code::ConfirmInBrowser) => {
+                        let how = make_room(app, account).await;
+                        let failure = Failure::from(error);
+                        return Err(match how {
+                            Some(how) => failure.todo(how),
+                            None => failure,
+                        });
+                    }
+                    Err(error) => return Err(error.into()),
+                };
                 let made = Made { key: created.key, secret: Secret::new(created.secret) };
                 let (site, stored) =
                     (payer.site.clone(), ToolKey { key: made.secret.clone(), key_id: Some(made.key.id) });

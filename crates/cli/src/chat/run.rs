@@ -94,6 +94,8 @@ struct Talk<'a> {
     beside: FuturesUnordered<BoxFuture<'static, Beside>>,
     /// Counts conversations, so that a late cost does not land in another one.
     number: u32,
+    /// Counts the looks at the balance: an earlier one that took longer must not cover the newest.
+    looks: u32,
     typed_at: Option<Instant>,
     /// The window was closed.
     gone: bool,
@@ -121,7 +123,7 @@ enum Step {
 
 /// What arrives beside an answer.
 enum Beside {
-    Floor(Option<Box<Floor>>),
+    Floor { look: u32, floor: Option<Box<Floor>> },
     Key(Option<Box<Key>>),
     Cost { number: u32, at: usize, answer: Option<String>, told: Box<Told> },
 }
@@ -161,6 +163,7 @@ impl<'a> Talk<'a> {
             live: None,
             beside: FuturesUnordered::new(),
             number: 0,
+            looks: 0,
             typed_at: Some(Instant::now()),
             gone: false,
         };
@@ -508,18 +511,22 @@ impl<'a> Talk<'a> {
 
     fn look_at_floor(&mut self) {
         if let Some(account) = self.payer.account.clone() {
-            self.beside.push(Box::pin(async move { Beside::Floor(account.floor(None).await.ok().map(Box::new)) }));
+            self.looks += 1;
+            let look = self.looks;
+            self.beside.push(Box::pin(async move {
+                Beside::Floor { look, floor: account.floor(None).await.ok().map(Box::new) }
+            }));
         }
     }
 
     fn beside(&mut self, beside: Beside) {
         match beside {
-            Beside::Floor(Some(floor)) => {
+            Beside::Floor { look, floor: Some(floor) } if look == self.looks => {
                 self.chat.balance = Some(floor.held_idr_micro + floor.free_idr_micro);
                 self.chat.drawn = Some(blance_client::floor::Drawn::new(&floor, &self.chat.when.zone));
             }
             Beside::Key(Some(key)) => self.chat.key = Some(*key),
-            Beside::Floor(None) | Beside::Key(None) => {}
+            Beside::Floor { .. } | Beside::Key(None) => {}
             Beside::Cost { number, at, answer, told } => {
                 if number != self.number {
                     return;

@@ -30,6 +30,7 @@
 
 # Aider
 
+- Aider sends a temperature, and most models of today take none. Add this line to the file .aider.model.settings.yml in your home folder: - {"name":"openai/claude-opus-5-6","use_temperature":false}
 - Set these variables, then start Aider with this model.
     export OPENAI_API_BASE="https://api.example.com/v1"
     export OPENAI_API_KEY="YOUR_API_KEY"

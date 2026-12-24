@@ -234,7 +234,16 @@ async fn create(app: &mut App, account: &Account, mut new: NewKey) -> Done {
         return Err(Failure::usage("Every key needs a cap.")
             .todo(format!("For example: blance keys create {} --cap 50.000", shell_word(&new.name))));
     }
-    let created = account.create_key(&new).await?;
+    let created = match account.create_key(&new).await {
+        Ok(created) => created,
+        Err(error) => {
+            let how =
+                if error.is(Code::ConfirmInBrowser) { super::tool_key::make_room(app, account).await } else { None };
+            let failure = Failure::from(error);
+            let todo = failure.todo.iter().chain(&how).map(String::as_str).collect::<Vec<_>>().join("\nOr stay here. ");
+            return Err(if todo.is_empty() { failure } else { failure.todo(todo) });
+        }
+    };
     if app.out.json {
         return app.out.as_json(&created);
     }
@@ -254,7 +263,7 @@ const fn period(period: CapPeriod) -> &'static str {
 }
 
 /// A name as it must be typed in a shell.
-fn shell_word(name: &str) -> String {
+pub(super) fn shell_word(name: &str) -> String {
     let plain = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c));
     if plain { name.to_owned() } else { format!("\"{}\"", name.replace(['"', '\\', '$', '`'], "")) }
 }

@@ -35,22 +35,18 @@ fn reason(said: &Said) -> &'static str {
     }
 }
 
-fn call_id(id: &str, at: usize) -> String {
-    if id.is_empty() { format!("call_Mock{at:020}") } else { id.to_owned() }
-}
-
 /// The answer as one JSON object.
 pub(super) fn whole(message: &Message, ask: &Ask, flavour: Flavour, id: &str) -> Value {
     let said = message.within(ask.limit());
     let mut text = String::new();
     let mut thoughts = String::new();
     let mut calls = Vec::new();
-    for (at, spoken) in said.blocks.iter().enumerate() {
+    for spoken in &said.blocks {
         match &spoken.block {
             Block::Text { .. } => text.push_str(&spoken.whole()),
             Block::Thinking(thinking) => thoughts.push_str(&thinking.text),
             Block::Tool { id, name, .. } => calls.push(json!({
-                "id": call_id(id, at), "type": "function", "function": {"name": name, "arguments": spoken.whole()},
+                "id": id, "type": "function", "function": {"name": name, "arguments": spoken.whole()},
             })),
         }
     }
@@ -121,7 +117,7 @@ pub(super) fn events(message: &Message, ask: &Ask, flavour: Flavour, id: &str) -
     last.push("data: [DONE]\n\n".to_owned());
 
     let mut tools = 0_usize;
-    let blocks = said.blocks.into_iter().enumerate().flat_map(move |(at, spoken)| -> Events {
+    let blocks = said.blocks.into_iter().flat_map(move |spoken| -> Events {
         let delta = delta.clone();
         match &spoken.block {
             Block::Text { .. } => Box::new(spoken.pieces().map(move |text| delta(json!({"content": text})))),
@@ -133,7 +129,7 @@ pub(super) fn events(message: &Message, ask: &Ask, flavour: Flavour, id: &str) -
                 let index = tools;
                 tools += 1;
                 let open = delta(json!({"tool_calls": [{
-                    "index": index, "id": call_id(id, at), "type": "function",
+                    "index": index, "id": id, "type": "function",
                     "function": {"name": name, "arguments": ""},
                 }]}));
                 Box::new(std::iter::once(open).chain(spoken.pieces().map(move |piece| {

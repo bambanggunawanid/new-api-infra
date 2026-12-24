@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "description": "The programs of others that are run against our server. Not part of any program of ours.",
+  "dependencies": {
+    "@anthropic-ai/claude-code": "2.1.358",
+    "@anthropic-ai/sdk": "1.25.0",
+    "@continuedev/cli": "1.5.47",
+    "@openai/codex": "0.180.0",
+    "@opencode/cli": "2.6.7",
+    "cline": "3.0.77",
+    "openai": "7.82.1"
+  }
+}

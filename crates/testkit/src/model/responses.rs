@@ -54,36 +54,65 @@ fn text_part(text: &str) -> Value {
     json!({"type": "output_text", "text": text, "annotations": [], "logprobs": []})
 }
 
+/// How a request has offered a tool. A model answers with the same kind of call.
+#[derive(Clone, Default)]
+struct Offer {
+    /// `custom`: the input is free text and not JSON.
+    is_custom: bool,
+    namespace: Option<String>,
+}
+
+/// Looks for the tool in `tools`, in the namespaces there, and in the items that bring more tools.
+fn offer(ask: &Ask, name: &str) -> Offer {
+    let lists = ask.body["input"].as_array().into_iter().flatten().map(|item| &item["tools"]);
+    std::iter::once(&ask.body["tools"]).chain(lists).find_map(|tools| find(tools, name, None)).unwrap_or_default()
+}
+
+fn find(tools: &Value, name: &str, namespace: Option<&str>) -> Option<Offer> {
+    tools.as_array()?.iter().find_map(|tool| match tool["type"].as_str() {
+        Some("namespace") => find(&tool["tools"], name, tool["name"].as_str()),
+        kind => (tool["name"] == name)
+            .then(|| Offer { is_custom: kind == Some("custom"), namespace: namespace.map(str::to_owned) }),
+    })
+}
+
 /// An output item as it stands at its beginning or at its end.
-fn item(spoken: &Spoken, at: usize, sealed: bool, done: bool) -> Value {
+fn item(spoken: &Spoken, ask: &Ask, at: usize, sealed: bool, done: bool) -> Value {
     let status = if done { "completed" } else { "in_progress" };
     match &spoken.block {
         Block::Text { .. } => {
             let content = if done { vec![text_part(&spoken.whole())] } else { Vec::new() };
-            json!({"type": "message", "id": item_id(spoken, at), "status": status, "role": "assistant", "content": content})
+            json!({"type": "message", "id": item_id(spoken, ask, at), "status": status, "role": "assistant", "content": content})
         }
         Block::Thinking(thinking) => {
-            let mut item = json!({"type": "reasoning", "id": item_id(spoken, at), "summary": []});
+            let mut item = json!({"type": "reasoning", "id": item_id(spoken, ask, at), "summary": []});
             if sealed && done {
                 item["encrypted_content"] = seal(thinking).into();
             }
             item
         }
         Block::Tool { id, name, .. } => {
-            let call = if id.is_empty() { format!("call_Mock{at:020}") } else { id.clone() };
-            let arguments = if done { spoken.whole() } else { String::new() };
-            json!({
-                "type": "function_call", "id": item_id(spoken, at), "status": status, "call_id": call,
-                "name": name, "arguments": arguments,
-            })
+            let words = if done { spoken.whole() } else { String::new() };
+            let offer = offer(ask, name);
+            let (kind, field) =
+                if offer.is_custom { ("custom_tool_call", "input") } else { ("function_call", "arguments") };
+            let mut item = json!({
+                "type": kind, "id": item_id(spoken, ask, at), "status": status, "call_id": id, "name": name,
+                field: words,
+            });
+            if let Some(namespace) = offer.namespace {
+                item["namespace"] = namespace.into();
+            }
+            item
         }
     }
 }
 
-fn item_id(spoken: &Spoken, at: usize) -> String {
+fn item_id(spoken: &Spoken, ask: &Ask, at: usize) -> String {
     let kind = match &spoken.block {
         Block::Text { .. } => "msg",
         Block::Thinking(_) => "rs",
+        Block::Tool { name, .. } if offer(ask, name).is_custom => "ctc",
         Block::Tool { .. } => "fc",
     };
     format!("{kind}_mock{at:020}")
@@ -93,7 +122,7 @@ fn item_id(spoken: &Spoken, at: usize) -> String {
 fn finished(message: &Message, ask: &Ask, id: &str, said: &Said) -> (&'static str, Value) {
     let sealed = ask.includes(SEALED);
     let mut out = shell(message, ask, id);
-    out["output"] = said.blocks.iter().enumerate().map(|(at, spoken)| item(spoken, at, sealed, true)).collect();
+    out["output"] = said.blocks.iter().enumerate().map(|(at, spoken)| item(spoken, ask, at, sealed, true)).collect();
     let cut = match said.stop {
         Stop::Done | Stop::Sequence(_) => None,
         Stop::Limit => Some("max_output_tokens"),
@@ -155,7 +184,9 @@ pub(super) fn events(message: &Message, ask: &Ask, id: &str) -> Events {
     ];
     let (name, end) = finished(message, ask, id, &said);
     let last = json!({"type": name, "response": end});
-    let items = said.blocks.into_iter().enumerate().flat_map(move |(at, spoken)| item_events(at, &spoken, sealed));
+    let asked = ask.clone();
+    let items =
+        said.blocks.into_iter().enumerate().flat_map(move |(at, spoken)| item_events(at, &spoken, &asked, sealed));
     let all = first.into_iter().chain(items).chain(std::iter::once(last));
     Box::new(all.enumerate().map(move |(number, mut data)| {
         if hides_length && data.get("delta").is_some() {
@@ -165,11 +196,12 @@ pub(super) fn events(message: &Message, ask: &Ask, id: &str) -> Events {
     }))
 }
 
-fn item_events(at: usize, spoken: &Spoken, sealed: bool) -> Box<dyn Iterator<Item = Value> + Send> {
-    let id = item_id(spoken, at);
+fn item_events(at: usize, spoken: &Spoken, ask: &Ask, sealed: bool) -> Box<dyn Iterator<Item = Value> + Send> {
+    let id = item_id(spoken, ask, at);
     let open =
-        json!({"type": "response.output_item.added", "output_index": at, "item": item(spoken, at, sealed, false)});
-    let done = json!({"type": "response.output_item.done", "output_index": at, "item": item(spoken, at, sealed, true)});
+        json!({"type": "response.output_item.added", "output_index": at, "item": item(spoken, ask, at, sealed, false)});
+    let done =
+        json!({"type": "response.output_item.done", "output_index": at, "item": item(spoken, ask, at, sealed, true)});
     match &spoken.block {
         Block::Text { .. } => {
             let part = move |name: &str, more: &[(&str, Value)]| {
@@ -193,10 +225,14 @@ fn item_events(at: usize, spoken: &Spoken, sealed: bool) -> Box<dyn Iterator<Ite
             Box::new([open, before].into_iter().chain(deltas).chain(after))
         }
         Block::Thinking(_) => Box::new([open, done].into_iter()),
-        Block::Tool { .. } => {
-            let name = "response.function_call_arguments";
+        Block::Tool { name, .. } => {
+            let (name, field) = if offer(ask, name).is_custom {
+                ("response.custom_tool_call_input", "input")
+            } else {
+                ("response.function_call_arguments", "arguments")
+            };
             let whole = json!({
-                "type": format!("{name}.done"), "item_id": id, "output_index": at, "arguments": spoken.whole(),
+                "type": format!("{name}.done"), "item_id": id, "output_index": at, field: spoken.whole(),
             });
             let deltas = spoken.pieces().map(move |piece| {
                 json!({"type": format!("{name}.delta"), "item_id": id, "output_index": at, "delta": piece})

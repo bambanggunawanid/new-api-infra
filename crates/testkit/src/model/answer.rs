@@ -213,6 +213,20 @@ impl Answer {
         self
     }
 
+    /// Gives every call of a tool an id that no other answer has: programs that go on for several turns take two calls
+    /// with one id for the same call.
+    pub(super) fn name_the_calls(&mut self, number: usize, anthropic: bool) {
+        let kind = if anthropic { "toolu_01" } else { "call_" };
+        let What::Message(message) = &mut self.what else { return };
+        for (at, block) in message.blocks.iter_mut().enumerate() {
+            if let Block::Tool { id, .. } = block
+                && id.is_empty()
+            {
+                *id = format!("{kind}Mock{number:010}x{at:09}");
+            }
+        }
+    }
+
     /// Adds a part.
     #[must_use]
     pub fn block(self, block: Block) -> Self {

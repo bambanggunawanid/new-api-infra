@@ -185,7 +185,7 @@ blance keys delete ci
 - Write amounts as `50000`, `50.000` or `"Rp 50.000"`. `50k` is refused, because it is easy to misread.
 - Commands that delete something ask first. In a script, add `--yes`.
 
-You can pause, delete, rename and limit every key. Creating a key, raising a cap and resuming a key are different, because they let more money be spent. They work only for keys made with this sign-in, and only up to the amount you allowed at sign-in. For everything else, the program shows the page where you confirm it. The rule is explained under [Allowance](/docs/account-api#allowance).
+You can pause, delete, rename and limit every key. Creating a key, raising a cap and resuming a key are different, because they let more money be spent. They work only for keys made with this sign-in, and only up to the amount you allowed at sign-in. At first the key of this computer takes all of that amount. Before you create another key here, lower its cap, for example `blance keys cap budi-laptop 20000`. For everything else, the program shows the page where you confirm it. The rule is explained under [Allowance](/docs/account-api#allowance).
 
 ## Coding tools
 

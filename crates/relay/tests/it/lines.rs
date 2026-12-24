@@ -169,9 +169,13 @@ async fn relay_5_9_when_no_further_connection_comes_requests_wait_for_their_turn
     // A little later it is tried again.
     shop.maker.refuse_connections(false);
     shop.world.db.later(Duration::from_secs(6));
-    let answers = join_all((0..40).map(|_| shop.ask("/v1/chat/completions", &body))).await;
-    assert!(answers.iter().all(|told| told.status == 200));
-    assert!(shop.world.relay.health().providers[0].connections > 2);
+    // On a busy machine the first two may be done with a crowd before the further one is there. The next crowd asks again.
+    eventually(PATIENCE, async || {
+        let answers = join_all((0..40).map(|_| shop.ask("/v1/chat/completions", &body))).await;
+        assert!(answers.iter().all(|told| told.status == 200));
+        shop.world.relay.health().providers[0].connections > 2
+    })
+    .await;
     shop.world.is_clean().await;
 }
 

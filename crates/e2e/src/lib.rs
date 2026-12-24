@@ -36,6 +36,7 @@ mod outside;
 mod people;
 mod programs;
 mod stack;
+mod tap;
 mod visitor;
 
 pub use caller::{Caller, PATIENCE, Row, Told, chat, id_of, messages, read_until, responses, streamed, with};
@@ -45,4 +46,5 @@ pub use outside::Outside;
 pub use people::{OPERATOR_PASSWORD, PASSWORD, Person};
 pub use programs::{Output, Program};
 pub use stack::{Plan, Slot, Stack};
+pub use tap::{Exchange, Tap};
 pub use visitor::{Got, Visitor};

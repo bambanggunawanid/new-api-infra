@@ -1,5 +1,6 @@
 //! The chat: the full screen in a real terminal, and line by line.
 
+use axum::response::IntoResponse as _;
 use blance_client::history::Said;
 use blance_shapes::{ApiError, Code, RequestState};
 use insta::assert_snapshot;
@@ -44,6 +45,8 @@ async fn a_question_and_its_answer_with_the_cost() {
     chat.keys("\r");
     chat.sees("312 out").await;
     chat.sees("this chat Rp 6,00").await;
+    // The receipt says Rp 202.227; then the server is asked once more.
+    chat.sees("Rp 202.268").await;
     assert_snapshot!(still(&chat.text()));
     chat.keys("\u{3}");
     assert_eq!(chat.ended().await, 0);
@@ -60,11 +63,42 @@ async fn a_question_and_its_answer_with_the_cost() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_look_at_the_balance_that_took_too_long_does_not_cover_a_newer_one() {
+    let house = House::new().await;
+    let (let_go, wait) = tokio::sync::oneshot::channel::<()>();
+    let wait = std::sync::Mutex::new(Some(wait));
+    house.stand.once("GET /api/v1/floor", move |_| {
+        let mut old: blance_shapes::Floor = crate::house::sample("floor");
+        old.free_idr_micro += blance_money::Micros::rupiah(1_000_000);
+        let (wait, body) = (wait.lock().unwrap().take().unwrap(), serde_json::to_vec(&old).unwrap());
+        let late = futures_util::stream::once(async move {
+            let _ = wait.await;
+            Ok::<_, std::io::Error>(body)
+        });
+        ([("content-type", "application/json")], axum::body::Body::from_stream(late)).into_response()
+    });
+    let person = person(&house);
+    let mut chat = Terminal::start(&person, &["chat"], 90, 30);
+    chat.home = Some(person);
+    chat.sees("Write a question").await;
+    chat.keys("Cara hemat?\r");
+    chat.sees("312 out").await;
+    chat.sees("Rp 202.268").await;
+    let_go.send(()).unwrap();
+    for word in ["satu", "dua", "tiga"] {
+        chat.keys(word);
+        chat.sees(word).await;
+    }
+    assert!(chat.text().contains("Rp 202.268"), "{}", chat.text());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn on_a_narrow_terminal_the_balance_stays() {
     let house = House::new().await;
     let mut chat = open(&house, &["chat"], 44, 24).await;
     chat.keys("Cara hemat?\r");
     chat.sees("312 out").await;
+    chat.sees("Rp 202.268").await;
     assert_snapshot!(still(&chat.text()));
     chat.resize(24, 12);
     chat.wait("the small screen", |text| text.lines().next().is_some_and(|line| line.trim() == "Rp 202.268")).await;

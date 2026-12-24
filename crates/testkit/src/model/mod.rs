@@ -366,7 +366,10 @@ impl State {
     }
 
     async fn answer(&self, ask: Ask, anthropic: bool, request_id: &str) -> Reply {
-        let answer = self.choose(&ask);
+        let mut answer = self.choose(&ask);
+        if let Some(answer) = &mut answer {
+            answer.name_the_calls(ask.call.number, anthropic);
+        }
         if let Some(answer) = &answer {
             answer.play.before_status().await;
             match answer.what {

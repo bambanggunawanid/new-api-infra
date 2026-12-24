@@ -84,7 +84,7 @@ How long a conversation may be depends on the model. The [price list](/docs/mode
 
 An answer without streaming comes in one piece at the end. If it takes longer than 90 seconds, we send the status 200 and then one space every 15 seconds, so that no connection on the way is closed for silence. The spaces stand before the JSON. Every JSON reader ignores them, the SDKs included.
 
-If the model fails after that point, we close the connection without a complete answer. Your client sees a connection error, and the request costs nothing. With [streaming](/docs/streaming) you see such an error as a clear message, so stream long answers.
+If the model fails after that point, we close the connection without a complete answer. Your client sees a connection error, or in Node.js a `TypeError` with the text `terminated`, and the request costs nothing. With [streaming](/docs/streaming) you see such an error as a clear message, so stream long answers.
 
 Set the timeout of your client to at least 600 seconds, the default of the SDKs. If your client gives up earlier, you pay for the input and for what the model wrote until then.
 

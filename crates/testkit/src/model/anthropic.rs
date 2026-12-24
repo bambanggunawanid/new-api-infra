@@ -84,7 +84,7 @@ fn head(id: &str, model: &str) -> Value {
     })
 }
 
-fn whole_block(spoken: &Spoken, at: usize, ask: &Ask) -> Value {
+fn whole_block(spoken: &Spoken, ask: &Ask) -> Value {
     match &spoken.block {
         Block::Text { .. } => json!({"type": "text", "text": spoken.whole(), "citations": null}),
         Block::Thinking(thinking) => {
@@ -93,20 +93,16 @@ fn whole_block(spoken: &Spoken, at: usize, ask: &Ask) -> Value {
         }
         Block::Tool { id, name, .. } => {
             let input: Value = serde_json::from_str(&spoken.whole()).unwrap_or_else(|_| json!({}));
-            json!({"type": "tool_use", "id": tool_id(id, at), "name": name, "input": input})
+            json!({"type": "tool_use", "id": id, "name": name, "input": input})
         }
     }
-}
-
-fn tool_id(id: &str, at: usize) -> String {
-    if id.is_empty() { format!("toolu_01Mock{at:020}") } else { id.to_owned() }
 }
 
 /// The answer as one JSON object.
 pub(super) fn whole(message: &Message, ask: &Ask, id: &str) -> Value {
     let said = message.within(ask.limit());
     let mut out = head(id, message.model.as_deref().unwrap_or(&ask.model));
-    out["content"] = said.blocks.iter().enumerate().map(|(at, block)| whole_block(block, at, ask)).collect();
+    out["content"] = said.blocks.iter().map(|block| whole_block(block, ask)).collect();
     out["stop_reason"] = json!(reason(&said));
     out["stop_sequence"] = json!(sequence(&said.stop));
     out["stop_details"] = details(&said.stop);
@@ -160,7 +156,7 @@ fn block_events(at: usize, spoken: &Spoken, pings: usize, shows: bool, estimates
         Block::Text { .. } => json!({"type": "text", "text": ""}),
         Block::Thinking(_) => json!({"type": "thinking", "thinking": "", "signature": ""}),
         Block::Tool { id, name, .. } => {
-            json!({"type": "tool_use", "id": tool_id(id, at), "name": name, "input": {}})
+            json!({"type": "tool_use", "id": id, "name": name, "input": {}})
         }
     };
     let start = event(&json!({"type": "content_block_start", "index": at, "content_block": empty}));

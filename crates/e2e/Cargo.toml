@@ -18,6 +18,7 @@ blance-vault.workspace = true
 
 argon2.workspace = true
 axum.workspace = true
+futures-util.workspace = true
 hyper-util.workspace = true
 http.workspace = true
 reqwest.workspace = true
@@ -30,11 +31,17 @@ url.workspace = true
 [dev-dependencies]
 blance-api.workspace = true
 blance-client.workspace = true
+blance-relay.workspace = true
 blance-web.workspace = true
 bytes.workspace = true
 flate2.workspace = true
 rusqlite.workspace = true
 zip.workspace = true
+
+portable-pty.workspace = true
+tempfile.workspace = true
+toml.workspace = true
+vt100.workspace = true
 
 [lints]
 workspace = true

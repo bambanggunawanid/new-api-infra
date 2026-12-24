@@ -82,6 +82,19 @@ async fn a_tool_can_have_a_key_and_a_cap_of_its_own() {
     assert!(!person.home(".codex/config.toml").exists());
 }
 
+#[tokio::test]
+async fn a_key_of_its_own_that_has_no_room_says_how_to_make_some() {
+    let house = House::new().await;
+    house.stand.on("POST /api/v1/keys", |_| {
+        crate::common::error(&blance_shapes::ApiError::new(blance_shapes::Code::ConfirmInBrowser))
+    });
+    let person = Person::signed_in(&house);
+    let ran = person.run("setup codex --cap 25.000 --yes").await;
+    // A key made on the website would never reach the tool, so nobody is sent there.
+    assert!(ran.code == 1 && ran.err.contains("Lower it first: blance keys cap rina-laptop AMOUNT"), "{ran:?}");
+    assert!(!ran.err.contains("website\n") && !person.home(".codex/config.toml").exists(), "{ran:?}");
+}
+
 /// A server that remembers one key.
 fn one_key(house: &House, cap: i64) {
     let key = std::sync::Arc::new(std::sync::Mutex::new(Key {

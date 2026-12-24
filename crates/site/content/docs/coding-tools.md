@@ -39,13 +39,14 @@ blance setup claude-code
 2. It shows the exact change and asks before it writes.
 3. It makes a copy of the file, with the date, and changes only its own entries.
 
-To give a tool a cap of its own, add `--cap`:
+To give a tool a cap of its own, add `--cap`. The new key has to fit into the amount you allowed at sign-in, and at first the key of this computer takes all of it. `blance keys` shows its name. Lower its cap once, then set up the tool:
 
 ```bash
-blance setup claude-code --cap 50000
+blance keys cap budi-laptop 20000
+blance setup claude-code --cap 30000
 ```
 
-This makes a key for the tool, named for example "claude-code on budi-laptop", with a cap of Rp 50.000 a month, and stores it in the keychain of your system. The new key has to fit into the amount you allowed at sign-in. If it does not, the command shows an address, and you confirm the key there in the browser. The rule is explained under [Allowance](/docs/account-api#allowance). If you sign in with `blance login --device`, tick the box that lets this computer change keys, or `--cap` cannot make one.
+This makes a key for the tool, named for example "claude-code on budi-laptop", with a cap of Rp 30.000 a month, and stores it in the keychain of your system. If there is not enough room, nothing is changed and the command says so. The rule is explained under [Allowance](/docs/account-api#allowance). If you sign in with `blance login --device`, tick the box that lets this computer change keys, or `--cap` cannot make one.
 
 | Option | What it does |
 |---|---|
@@ -127,13 +128,15 @@ To keep it, put the same names into the `env` block of `~/.claude/settings.json`
 
 Tools that run at the model's maker, such as its web search, are not offered here. A request that contains one is refused with [`feature_not_offered`](/docs/errors#feature_not_offered). The message names the tool. The full list is under [Refused fields and tools](/docs/messages#refused-fields-and-tools).
 
+The prices in US dollars that Claude Code shows in `/model` and `/cost` are those of the model's maker. What you pay stands in [Models and pricing](/docs/models) and on [Requests](/app/requests).
+
 ### Undo the Claude Code setup
 
 By hand: remove the lines above from `~/.claude/settings.json`, or close the terminal window if you used `export`. With the command line: `blance setup claude-code --undo`.
 
 ## Codex
 
-Codex uses `/v1/responses`. Choose an OpenAI model from the model list.
+Codex uses `/v1/responses`. Choose an OpenAI model from the model list. Codex warns "Model metadata not found" when it does not know a model, for example `gpt-5.4-mini`. The model works all the same, but Codex cannot adapt to it.
 
 {% set codex_with_blance %}### Set up Codex with blance
 
@@ -205,7 +208,10 @@ Add a provider to `~/.config/opencode/opencode.json`:
         "baseURL": "{{ api }}/v1"
       },
       "env": ["BLANCE_API_KEY"],
-      "discovery": { "format": "openai" }
+      "discovery": { "format": "openai" },
+      "models": {
+        "YOUR_MODEL": {}
+      }
     }
   }
 }
@@ -217,7 +223,9 @@ Set the key before you start OpenCode:
 export BLANCE_API_KEY="YOUR_API_KEY"
 ```
 
-With `discovery`, OpenCode reads the model list from the API. To undo, remove the `blance` entry.
+With `discovery`, OpenCode reads the model list from the API, but only after it has started. `opencode run` does not wait for that and says "Model unavailable" for a model that is not under `models`. `blance setup opencode` enters all models that your key may use. To undo, remove the `blance` entry.
+
+This is the form of OpenCode 2. OpenCode 1, for example from the npm package `opencode-ai`, passes over it without a word. If no model of ours is in the list, look at `opencode --version` and update.
 
 ## Zed
 
@@ -305,13 +313,21 @@ To undo, choose your earlier provider again.
 
 ## Aider
 
+Aider sends a temperature with every request, and most current models take none. Without the next line, the answer is "This model has a fixed temperature." Add it to `~/.aider.model.settings.yml`:
+
+```yaml .aider.model.settings.yml
+- {"name": "openai/YOUR_MODEL", "use_temperature": false}
+```
+
+Then start Aider with your key and the model:
+
 ```bash
 export OPENAI_API_BASE="{{ api }}/v1"
 export OPENAI_API_KEY="YOUR_API_KEY"
 aider --model openai/YOUR_MODEL
 ```
 
-Write `openai/` before the model ID, for every model. It names the format, not the maker. To undo, remove the two variables.
+Write `openai/` before the model ID, for every model. It names the format, not the maker. To undo, remove the two variables and the line.
 
 ## llm
 

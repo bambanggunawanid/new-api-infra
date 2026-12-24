@@ -5,6 +5,7 @@ use blance_shapes::Endpoint;
 use serde_json::{Map, Value};
 
 use super::files::{program_name, settings_file};
+use super::steps::no_temperature;
 use super::tools::{claude_code, codex};
 use super::{Facts, SetupError, Tool, find_program, toml};
 use crate::files::write_private;
@@ -63,7 +64,11 @@ pub fn launch(tool: Tool, facts: &Facts, vars: &Vars, places: &Places) -> Result
                 ("OPENAI_API_BASE", Secret::new(format!("{}/v1", facts.api))),
                 ("OPENAI_API_KEY", facts.key.clone()),
             ];
-            (vec!["--model".to_owned(), format!("openai/{}", model.id)], variables)
+            let path = places.config.join("setup").join("aider-run.yml");
+            write(&path, &format!("{}\n", no_temperature(&model.id)))?;
+            let args =
+                ["--model", &format!("openai/{}", model.id), "--model-settings-file", &path.display().to_string()];
+            (args.map(str::to_owned).to_vec(), variables)
         }
         _ => return Err(cannot()),
     };

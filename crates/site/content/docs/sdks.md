@@ -87,7 +87,7 @@ SDKs that speak only Google's Gemini format do not work here.
 |---|---|
 | `Authorization`, `x-api-key` | Your key. It is never sent on to the maker of the model. |
 | `anthropic-version` | Reaches Claude models. If it is missing, we send `2023-06-01`. |
-| `anthropic-beta` | Reaches Claude models with all its values. |
+| `anthropic-beta` | Reaches Claude models with all its values. We can add `thinking-token-count-2026-05-13`, so that we know how much an answer cost that breaks while the model thinks. Thinking deltas of a stream then carry `estimated_tokens`. |
 | `openai-beta` | Reaches OpenAI models. |
 | `Content-Encoding` | `gzip` is accepted for request bodies. |
 | `x-blance-receipt: 1` | Asks for the cost with the answer. See [Cost with the answer](#cost-with-the-answer). |
@@ -161,6 +161,7 @@ raw = client.messages.with_raw_response.create(
     messages=[{"role": "user", "content": "Say hello in Indonesian."}],
 )
 print("Request:", raw.headers.get("request-id"))
+# None when the limit you asked for was used.
 print("Answer limit:", raw.headers.get("x-blance-max-tokens"))
 message = raw.parse()
 print(message.stop_reason)
@@ -182,6 +183,7 @@ const { data, response } = await client.messages
   })
   .withResponse();
 console.log("Request:", response.headers.get("request-id"));
+// null when the limit you asked for was used.
 console.log("Answer limit:", response.headers.get("x-blance-max-tokens"));
 console.log(data.stop_reason);
 ```
@@ -199,7 +201,7 @@ Send the header `x-blance-receipt: 1` and an answer without streaming carries th
 
 Amounts are whole numbers in millionths of a rupiah: `1500000` is Rp 1,50. Your balance is not in these headers, because everybody who holds the key could read it.
 
-A stream sends the same facts as one more event at its normal end, `event: blance_receipt`. Read it with your own event reader; the SDKs do not know this event. An answer that takes longer than 90 seconds without streaming comes without these headers. The [Account API](/docs/account-api) has the cost of every request.
+A stream sends the same facts as one more event at its normal end, `event: blance_receipt`. It is the last event, on `/v1/chat/completions` behind `data: [DONE]`. Read it with your own event reader; the SDKs do not know this event. An answer that takes longer than 90 seconds without streaming comes without these headers. The [Account API](/docs/account-api) has the cost of every request.
 
 ## Retries
 

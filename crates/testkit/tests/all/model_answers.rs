@@ -165,7 +165,8 @@ async fn chat_streams_and_wholes_agree_and_usage_comes_only_when_asked() {
     let starts: Vec<&Value> =
         all.iter().filter_map(|e| e.pointer("/choices/0/delta/tool_calls/0")).filter(|c| c["id"].is_string()).collect();
     assert_eq!((&starts[0]["index"], &starts[1]["index"]), (&json!(0), &json!(1)));
-    assert_eq!(starts[0]["id"], calls[0]["id"]);
+    let id = |call: &Value| call["id"].as_str().unwrap().to_owned();
+    assert!(id(starts[0]).starts_with("call_Mock") && id(starts[0]) != id(&calls[0]), "no two answers share an id");
 
     let other = MockModel::builder().other_maker().start().await;
     other.always(Answer::text("Halo").think(20));
@@ -202,7 +203,33 @@ async fn responses_repeat_the_request_and_seal_reasoning_only_when_asked() {
     assert_eq!(kinds, ["reasoning", "message", "function_call"]);
     assert_eq!(end["output"][2]["arguments"], "{\"kota\":\"Jakarta\"}");
     let (_, whole) = ask(&model, "/v1/responses", &body).await;
-    assert_eq!((&whole["output"], &whole["usage"]), (&end["output"], &end["usage"]));
+    // Every answer has ids of its own for its calls.
+    let without = |output: &Value| {
+        let mut output = output.clone();
+        output[2]["call_id"] = Value::Null;
+        output
+    };
+    assert_ne!(whole["output"][2]["call_id"], end["output"][2]["call_id"]);
+    assert_eq!((without(&whole["output"]), &whole["usage"]), (without(&end["output"]), &end["usage"]));
+}
+
+/// Codex offers the newest models one tool in free text, in a namespace that comes with the input.
+#[tokio::test]
+async fn a_custom_tool_is_called_with_free_text() {
+    let model = MockModel::start().await;
+    model.always(Answer::tool("exec", "text(1 + 1)"));
+    let tools = json!([{"type": "namespace", "name": "functions", "description": "Tools", "tools": [
+        {"type": "custom", "name": "exec", "description": "Runs a script"}]}]);
+    let body = json!({"model": "gpt-6.2-sol", "max_output_tokens": 500, "stream": true, "input": [
+        {"type": "additional_tools", "role": "developer", "tools": tools}, {"role": "user", "content": "Add"}]});
+    let all = events(&stream(&model, "/v1/responses", &body, "").await);
+    let names: Vec<&str> = all.iter().filter_map(|e| e["type"].as_str()).collect();
+    let (delta, done) = ("response.custom_tool_call_input.delta", "response.custom_tool_call_input.done");
+    assert!(names.contains(&delta) && names.contains(&done), "{names:?}");
+    let call = &all[all.len() - 1]["response"]["output"][0];
+    let told = ["type", "namespace", "name", "input"].map(|field| call[field].as_str().unwrap_or_default());
+    assert_eq!(told, ["custom_tool_call", "functions", "exec", "text(1 + 1)"]);
+    assert_eq!(call["arguments"], Value::Null);
 }
 
 #[tokio::test]
