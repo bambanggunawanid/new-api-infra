@@ -29,9 +29,10 @@ impl Look {
         Self::size(1_360, 860)
     }
 
-    /// Any size.
+    /// Any size. Pictures that people will look at closely are taken with `LOOK_SCALE=2`: twice as many pixels.
     pub fn size(width: u32, height: u32) -> Self {
-        Self { width, height, scale: 1.0, phone: false, dark: false, scripts: true, less_motion: false }
+        let scale = std::env::var("LOOK_SCALE").ok().and_then(|scale| scale.parse().ok()).unwrap_or(1.0);
+        Self { width, height, scale, phone: false, dark: false, scripts: true, less_motion: false }
     }
 
     /// A phone, 390 by 844.
