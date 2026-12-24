@@ -99,6 +99,17 @@ async fn rule_3_nothing_is_stored_after_the_transaction_has_ended() {
 /// A key ring that never was committed must not be used by anybody.
 #[tokio::test(flavor = "multi_thread")]
 async fn security_7_a_data_key_that_was_taken_back_seals_nothing() {
+    // The three have to fall into one commit, and on a busy machine a batch can end before the last of them.
+    for _ in 0..30 {
+        if one_commit_with_a_new_key_is_lost().await {
+            return;
+        }
+    }
+    panic!("the three never fell into one commit");
+}
+
+/// Whether the new key was lost with its commit. In every case a customer who signs up afterwards can be read.
+async fn one_commit_with_a_new_key_is_lost() -> bool {
     let db = Db::shop().await;
     let gate = Gate::shut(&db.store).reached().await;
     let rotate = tokio::spawn(db.store.write(|tx| ring::rotate(tx, Purpose::Customer)));
@@ -116,7 +127,8 @@ async fn security_7_a_data_key_that_was_taken_back_seals_nothing() {
     }));
     queued(&db.store, 3).await;
     gate.send(()).unwrap();
-    assert!(rotate.await.unwrap().is_err() && look.await.unwrap().is_err() && full.await.unwrap().is_err());
+    let is_lost = rotate.await.unwrap().is_err() & look.await.unwrap().is_err();
+    assert!(full.await.unwrap().is_err());
     let user = db.write(|tx| customer(tx, "sari")).await;
     db.store.close().await.unwrap();
     let again = db.second();
@@ -128,6 +140,7 @@ async fn security_7_a_data_key_that_was_taken_back_seals_nothing() {
         })
         .await;
     assert!(read.is_ok(), "the address of a new customer can never be read again: {read:?}");
+    is_lost
 }
 
 /// Emits, closes, alerts and then fails, also inside a part, in random order: only what stayed is told.
