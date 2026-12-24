@@ -128,7 +128,7 @@ fn receipt(at: At, c: &Conversation, m: &Message, a: &Answer, hub: &Hub, cx: &Ap
     let versions = c.place(m).1 > 1;
     // With several versions side by side it matters who wrote this one, and then there is no room for the seconds.
     let author = (a.model != c.model || versions).then(|| short_name(state.model_name(&a.model)).to_owned());
-    let numbers = a.receipt.as_ref().map(|r| {
+    let numbers = a.receipt.as_ref().filter(|r| r.cost.is_some()).map(|r| {
         let hint = format!("{}, {}, {}", a.model, text::seconds(r.millis), r.request);
         let hint = SharedString::from(hint);
         div()
@@ -236,10 +236,18 @@ fn trouble(index: usize, c: &Conversation, m: &Message, a: &Answer, words: Strin
             (w.t("Add credit", "Tambah saldo"), Act::AddCredit),
             (w.t("Use a shorter answer", "Pakai jawaban lebih pendek"), Act::Shorter { conversation, answer }),
         ],
-        Some(End::Refused(Refusal::Cap { .. } | Refusal::KeyStopped)) => vec![
-            (w.t("Change the cap", "Ubah batasnya"), Act::OpenKey(state.spending_key().map(|k| k.id))),
-            (w.t("Use another key", "Pakai kunci lain"), Act::Go(crate::model::View::Keys)),
-        ],
+        Some(End::Refused(why @ (Refusal::Cap { .. } | Refusal::KeyStopped))) => {
+            // A paused key does not go on with a higher cap. What it needs stands in its own line.
+            let first = if matches!(why, Refusal::KeyStopped) {
+                w.t("Open the key", "Buka kuncinya")
+            } else {
+                w.t("Change the cap", "Ubah batasnya")
+            };
+            vec![
+                (first, Act::OpenKey(state.spending_key().map(|k| k.id))),
+                (w.t("Use another key", "Pakai kunci lain"), Act::Go(crate::model::View::Keys)),
+            ]
+        }
         Some(End::Refused(Refusal::TooLong)) => vec![(w.t("New conversation", "Percakapan baru"), Act::New), another],
         Some(End::Refused(Refusal::ModelAway)) => vec![another, retry],
         Some(End::Refused(Refusal::TooFast | Refusal::Other(_)) | End::Failed(Failure::Ours | Failure::Other(_))) => {

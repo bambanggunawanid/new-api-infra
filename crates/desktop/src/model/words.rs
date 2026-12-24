@@ -18,7 +18,7 @@ impl Words {
         }
     }
 
-    fn say(self, en: String, id: String) -> String {
+    pub(crate) fn say(self, en: String, id: String) -> String {
         if self.0 == Lang::En { en } else { id }
     }
 
@@ -75,6 +75,13 @@ impl Words {
         let cost = answer.cost().map(rupiah);
         let with_cost = |first: &str| match &cost {
             Some(cost) => format!("{first} {}", self.say(format!("It cost {cost}."), format!("Biayanya {cost}."))),
+            None if answer.cost_is_elsewhere() => format!(
+                "{first} {}",
+                self.t(
+                    "What it cost is on the website under Requests.",
+                    "Biayanya ada di situs web di halaman Permintaan.",
+                )
+            ),
             None => format!("{first} {}", self.t("Checking what it cost\u{2026}", "Memeriksa biayanya\u{2026}")),
         };
         match answer.end()? {
@@ -282,6 +289,11 @@ mod tests {
         assert_eq!(
             ended(End::Broken, None),
             "The connection broke. The part above is saved. Checking what it cost\u{2026}"
+        );
+        let unknown = Receipt { request: String::new(), cost: None, input: 0, output: 0, millis: 0 };
+        assert_eq!(
+            EN.ending(&Answer::from_history("m", "x", End::CutOff, Some(unknown))).unwrap(),
+            "This answer was cut off when the app closed. What it cost is on the website under Requests."
         );
         assert_eq!(ended(End::Broken, Some(r(212))), "The connection broke. The part above is saved. It cost Rp 212.");
         assert_eq!(ended(End::CutOff, Some(r(212))), "This answer was cut off when the app closed. It cost Rp 212.");

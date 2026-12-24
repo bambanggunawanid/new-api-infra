@@ -17,6 +17,7 @@ name = "blance-desktop"
 path = "src/main.rs"
 
 [dependencies]
+blance-client = { path = "../client" }
 blance-common = { path = "../common" }
 blance-money = { path = "../money" }
 blance-shapes = { path = "../shapes" }
@@ -33,9 +34,11 @@ interprocess = "2.4"
 async-channel = "2"
 futures-util = { version = "0.3", default-features = false, features = ["std", "async-await"] }
 # The engine's own thread. The window never uses it.
-tokio = { version = "1.54", default-features = false, features = ["rt", "time"] }
+tokio = { version = "1.54", default-features = false, features = ["rt-multi-thread", "macros", "sync", "time"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# The settings, as the command line keeps its own.
+toml = "0.9"
 # A date and a time in the customer's zone come from blance-common; nothing else here knows a calendar.
 
 # Wayland lets no program listen to all keys; the desktop is asked through its portal.
@@ -43,14 +46,24 @@ serde_json = "1"
 ashpd = { version = "0.14", default-features = false, features = ["async-io", "global_shortcuts"] }
 
 [dev-dependencies]
+# The real server with stand-ins for everything outside: tests/server.rs.
+blance-e2e = { path = "../e2e" }
+blance-testkit = { path = "../testkit" }
 gpui-kit = { version = "=1.1.0", default-features = false, features = ["test-support"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 proptest = "1.12"
 tempfile = "3"
+tokio = { version = "1.54", default-features = false, features = ["net", "io-util"] }
 
 # Draws the pictures in tests/pixels.rs. Its own main function, because the renderer wants the main thread.
 [[test]]
 name = "pixels"
+harness = false
+test = false
+
+# Pictures of the app in front of the real server. Needs the finished server, as tests/server.rs does.
+[[test]]
+name = "connected"
 harness = false
 test = false
 

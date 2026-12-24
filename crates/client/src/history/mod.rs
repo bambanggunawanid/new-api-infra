@@ -17,7 +17,7 @@ mod writer;
 pub use blobs::FileRef;
 pub use conversation::{Conversation, End, Message, OpenAnswer, ReadOnly, Said, stop};
 pub use export::{export_all, from_json, to_json, to_markdown};
-pub use folder::{Head, History};
+pub use folder::{Head, History, LISTS};
 pub use line::{Line, Meta};
 pub use search::Hit;
 pub use writer::{Ask, NewQuestion, Writer};

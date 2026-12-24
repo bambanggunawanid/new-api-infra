@@ -313,18 +313,27 @@ impl Reader {
             if self.quick { window.viewport_size().width.as_f32() } else { super::window::pane_width(window, &look) };
         let wide = pane >= look.s(COLUMN - 40.0).as_f32();
         let side = if self.quick { 16.0 } else { SIDE };
+        // One article for a screen reader, however many rows an answer has: it stands behind the highest one in sight, as
+        // the last frame had it. The rows themselves keep their names, because the toolkit remembers under them how far
+        // code is scrolled.
+        let mut article = false;
+        if row.shows != Shows::Question {
+            article = self.articles.get(&row.number) == Some(&index);
+            // While the end is followed, the toolkit names the place behind the last row as the top.
+            if index >= self.top || self.top >= self.rows.len() {
+                let highest = self.in_frame.entry(row.number).or_insert(index);
+                *highest = index.min(*highest);
+                if !self.articles.contains_key(&row.number) {
+                    // It is seen for the first time, so the next frame knows where it begins.
+                    let me = cx.entity();
+                    cx.defer(move |cx| me.update(cx, |_, cx| cx.notify()));
+                }
+            }
+        }
         let state = self.hub.state(cx);
         let Some((c, m)) = self.conversation(state).and_then(|c| Some((c, c.message(&row.message)?))) else {
             return div().into_any_element();
         };
-        // One article for a screen reader, however many rows an answer has: it stands behind the highest one in sight, as
-        // the last frame had it. The rows themselves keep their names, because the toolkit remembers under them how far
-        // code is scrolled.
-        let article = row.shows != Shows::Question && *self.articles.get(&row.number).unwrap_or(&index) == index;
-        if row.shows != Shows::Question && index >= self.top {
-            let highest = self.in_frame.entry(row.number).or_insert(index);
-            *highest = index.min(*highest);
-        }
         let body =
             div().relative().w_full().max_w(look.s(COLUMN) + look.s(side) * 2.0).mx_auto().px(look.s(side)).when(
                 article,

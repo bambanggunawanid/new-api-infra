@@ -542,7 +542,13 @@ impl Render for Side {
     }
 }
 
-/// The column as a view that is only drawn again when something in it changed.
-pub fn cached(side: &Entity<Side>, width: gpui_kit::Pixels) -> impl IntoElement {
-    side.clone().cached(gpui_kit::StyleRefinement::default().w(width).h_full().flex_none())
+/// The column as a view that is only drawn again when something in it changed. The toolkit forgets the names of what it
+/// draws from memory, so for a screen reader it is drawn each time.
+pub fn cached(side: &Entity<Side>, width: gpui_kit::Pixels, window: &gpui_kit::Window) -> gpui_kit::AnyElement {
+    if window.is_a11y_active() {
+        div().w(width).h_full().flex_none().child(side.clone()).into_any_element()
+    } else {
+        let style = gpui_kit::StyleRefinement::default().w(width).h_full().flex_none();
+        side.clone().cached(style).into_any_element()
+    }
 }

@@ -12,7 +12,7 @@ use super::quick::QuickWindow;
 use super::store::{Engines, Hub, Store};
 use super::window::MainWindow;
 use crate::engine::demo::{Demo, drive, sample};
-use crate::engine::{Command, Door, Inside, door};
+use crate::engine::{Command, Door, Inside, door, real};
 use crate::model::{Act, Looks, Mint, Settings, State};
 use crate::shell::Nothing;
 
@@ -42,6 +42,20 @@ impl Bench {
         });
         let hub = Hub::new(engines, std::sync::Arc::new(clock), Mint::new("test"), Box::new(Nothing), cx);
         Self { hub, sent, engine }
+    }
+
+    /// Connects the app with the real engine, which runs on a thread of its own in real time. `make` gives it a place and
+    /// a server, each time that it is started. The timers of the window stay on the clock of the test. `sent` stays empty.
+    pub fn real(make: impl Fn() -> real::Setup + 'static, cx: &mut App) -> Self {
+        super::prepare(cx);
+        let clock = make().clock;
+        let engines: Engines = Rc::new(move |_| {
+            let (outer, inside) = door();
+            real::spawn(make(), inside).ok().map(|_| outer)
+        });
+        let mint = Mint::new(blance_common::random_base62(12));
+        let hub = Hub::new(engines, clock, mint, Box::new(Nothing), cx);
+        Self { hub, sent: async_channel::bounded(1).1, engine: Rc::default() }
     }
 
     /// The engine falls over, in the middle of whatever it does.
@@ -91,6 +105,11 @@ impl Bench {
         let looks = if dark { Looks::Dark } else { Looks::Light };
         let settings = Settings { looks, text_size, ..self.state(cx).settings.clone() };
         self.act(Act::Set(settings), cx);
+    }
+
+    /// Notices of the system are answered as in the finished app.
+    pub fn answer_notices(&self, cx: &App) {
+        super::answer_notices(&self.hub, cx);
     }
 
     /// The store, to wait for it.

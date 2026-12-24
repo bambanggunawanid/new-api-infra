@@ -12,7 +12,7 @@ use super::writer::Writer;
 use super::{Conversation, FileRef, HistoryError, Meta, ReadOnly, Said, is_id};
 use crate::ask::Turn;
 use crate::attach::Attachment;
-use crate::files::{Lock, read_at_most, write_private};
+use crate::files::{Lock, make_folder, read_at_most, write_private};
 use crate::places::Places;
 
 /// Years of talk in one conversation. A larger file is not ours.
@@ -21,6 +21,9 @@ pub(super) const LARGEST_FILE: u64 = 128 * 1024 * 1024;
 const MOMENT: Duration = Duration::from_millis(100);
 /// More files than this are not looked at.
 const MOST_FILES: usize = 50_000;
+
+/// Files of the desktop app that stand beside the conversations. They name attached files by their checksum.
+pub const LISTS: [&str; 2] = ["presets.json", "drafts.json"];
 
 /// The folder with all conversations.
 #[derive(Clone)]
@@ -37,6 +40,8 @@ pub struct Head {
     pub changed_at: Ms,
     pub cost: Micros,
     pub questions: usize,
+    /// An answer in it has no end, or no cost although the server gave it a number: [`Conversation::open_answers`].
+    pub open: bool,
     pub read_only: Option<ReadOnly>,
 }
 
@@ -49,6 +54,72 @@ impl History {
     /// The folder that holds everything, for the settings page.
     pub fn folder(&self) -> &Path {
         &self.folder
+    }
+
+    /// Every conversation with the time of its last change, to notice what another program has written.
+    ///
+    /// # Errors
+    /// The folder cannot be read.
+    pub fn stamps(&self) -> Result<Vec<(String, SystemTime)>, HistoryError> {
+        Ok(self.files()?.into_iter().map(|(id, _, modified)| (id, modified)).collect())
+    }
+
+    /// Whether this folder holds conversations already.
+    pub fn is_in_use(&self) -> bool {
+        self.conversations().is_dir()
+    }
+
+    /// Takes everything to another folder, and gives the history there. What is there already stays, so a move that was
+    /// interrupted can be done again. The old folder is emptied only after everything has arrived.
+    ///
+    /// # Errors
+    /// [`HistoryError::Busy`] while an answer is written somewhere, or the new folder cannot be written. Everything is
+    /// still in the old folder then.
+    pub fn move_to(&self, folder: &Path) -> Result<Self, HistoryError> {
+        let new = Self { folder: folder.to_owned(), clock: self.clock.clone() };
+        // The same folder under two names would be copied onto itself and then deleted.
+        make_folder(folder)?;
+        if fs::canonicalize(folder)? == fs::canonicalize(&self.folder).unwrap_or_default() {
+            return Ok(new);
+        }
+        let conversations = self.files()?;
+        if conversations.iter().any(|(id, ..)| self.is_busy(id)) {
+            return Err(HistoryError::Busy);
+        }
+        let blobs = fs::read_dir(self.folder.join("files")).into_iter().flatten().flatten();
+        let blobs = blobs.filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file())).map(|entry| entry.path());
+        let lists = LISTS.iter().map(|list| self.folder.join(list)).filter(|path| path.is_file());
+        // What a conversation needs arrives before the conversation.
+        let beside: Vec<PathBuf> = blobs.chain(lists).collect();
+        for from in beside.iter().chain(conversations.iter().map(|(_, path, _)| path)) {
+            self.copy_to(&new, from, false)?;
+        }
+        for (id, path, _) in &conversations {
+            // Another program may have written meanwhile. What it is writing right now stays where it is.
+            let Ok(_lock) = self.lock(id) else { continue };
+            self.copy_to(&new, path, true)?;
+            let _ = fs::remove_file(path);
+            let _ = fs::remove_file(self.lock_path(id));
+        }
+        for path in &beside {
+            let _ = fs::remove_file(path);
+        }
+        Ok(new)
+    }
+
+    /// Copies one file to the same place in another folder. A file that is there stays, unless `newer` and it is shorter.
+    fn copy_to(&self, new: &Self, from: &Path, newer: bool) -> Result<(), HistoryError> {
+        let Ok(inside) = from.strip_prefix(&self.folder) else { return Ok(()) };
+        let (to, was) = (new.folder.join(inside), fs::metadata(from)?);
+        if fs::metadata(&to).is_ok_and(|there| !newer || there.len() >= was.len()) {
+            return Ok(());
+        }
+        if let Some(raw) = read_at_most(from, LARGEST_FILE)? {
+            write_private(&to, &raw)?;
+            // The list is in the order of these times.
+            let _ = was.modified().and_then(|at| fs::File::options().write(true).open(&to)?.set_modified(at));
+        }
+        Ok(())
     }
 
     pub(super) fn now(&self) -> Ms {
@@ -229,7 +300,7 @@ impl History {
     }
 
     fn sweep(&self, sure: &HashSet<String>) {
-        let mut used = HashSet::new();
+        let Some(mut used) = self.named_elsewhere() else { return };
         let Ok(files) = self.files() else { return };
         for (id, path, _) in files {
             match read_file(&path, &id) {
@@ -240,6 +311,18 @@ impl History {
             }
         }
         self.blobs().sweep(&used, sure, self.now());
+    }
+
+    /// Checksums that stand in the lists of the desktop app: presets and drafts have files too. `None`: a list is there
+    /// and cannot be read, so nobody knows what it needs.
+    fn named_elsewhere(&self) -> Option<HashSet<String>> {
+        let mut found = HashSet::new();
+        for list in LISTS {
+            let raw = read_at_most(&self.folder.join(list), LARGEST_FILE).ok()?.unwrap_or_default();
+            let words = raw.split(|b| !b.is_ascii_hexdigit()).filter(|word| word.len() == 64);
+            found.extend(words.map(|word| String::from_utf8_lossy(word).into_owned()));
+        }
+        Some(found)
     }
 
     fn blobs(&self) -> Blobs {
@@ -289,6 +372,7 @@ fn head(id: &str, path: &Path) -> Option<Head> {
         changed_at: all.changed_at(),
         cost: all.cost(),
         questions: all.messages.iter().filter(|m| !m.is_answer()).count(),
+        open: all.open_answers().iter().any(|answer| answer.unfinished || answer.request.is_some()),
         read_only: all.read_only,
         meta: all.meta,
     })

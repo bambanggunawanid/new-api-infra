@@ -6,7 +6,7 @@ use std::path::PathBuf;
 /// The folder below the system's place for settings and data.
 const NAME: &str = "blance";
 /// The app id, which names the folders on macOS. It never changes, or people would lose their conversations.
-const APP_ID: &str = "id.blance.desktop";
+const APP_ID: &str = "com.blanceai.desktop";
 
 /// The environment of the program, taken once. Tests give their own, so a developer's sign-in is never used.
 #[derive(Clone, Default, PartialEq, Eq)]
@@ -153,7 +153,7 @@ mod tests {
     #[test]
     fn mac_and_windows_have_one_folder_and_windows_not_below_appdata() {
         let mac = find(System::Mac, &[("HOME", "/Users/budi")]).unwrap();
-        assert_eq!(mac.data, Path::new("/Users/budi/Library/Application Support/id.blance.desktop"));
+        assert_eq!(mac.data, Path::new("/Users/budi/Library/Application Support/com.blanceai.desktop"));
         let windows = find(System::Windows, &[("USERPROFILE", "/c/Users/Budi"), ("APPDATA", "/c/x")]).unwrap();
         assert_eq!(windows.data, Path::new("/c/Users/Budi/.blance"));
         assert_eq!((windows.config, windows.state), (windows.data.clone(), windows.data));

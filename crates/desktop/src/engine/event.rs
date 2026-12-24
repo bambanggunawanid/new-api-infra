@@ -49,6 +49,16 @@ pub enum Event {
     /// One request began, moved on or ended.
     Request(Box<RequestRow>),
     Update(Option<Update>),
+    /// Another program, usually the command line, has written in the folder of the conversations. `heads` are new or
+    /// changed, `gone` were deleted there.
+    Heads {
+        heads: Vec<Conversation>,
+        gone: Vec<ConversationId>,
+    },
+    /// Where the conversations are now, and their size in bytes.
+    Folder(String, u64),
+    /// The sign-in had to be stored in a file.
+    NoKeychain,
     /// The messages of a conversation.
     Loaded {
         conversation: ConversationId,
@@ -123,6 +133,4 @@ pub struct Start {
     pub folder: (String, u64),
     /// The note of a crash that was not shown yet.
     pub crash: Option<String>,
-    /// The sign-in had to be stored in a file.
-    pub no_keychain: bool,
 }

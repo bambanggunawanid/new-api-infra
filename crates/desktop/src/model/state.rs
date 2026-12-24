@@ -207,7 +207,8 @@ impl State {
 
     /// The model a question from this place would go to.
     pub fn model(&self, place: &Place) -> Option<&str> {
-        if let Some(conversation) = self.target(place) {
+        // Another program may have made a conversation without naming one.
+        if let Some(conversation) = self.target(place).filter(|c| !c.model.is_empty()) {
             return Some(&conversation.model);
         }
         let known = |id: &&str| self.account.models.is_empty() || self.account.model(id).is_some();

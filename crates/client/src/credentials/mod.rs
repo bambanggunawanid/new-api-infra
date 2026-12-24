@@ -176,7 +176,7 @@ impl Credentials {
             key_id: tool.key_id.map(|k| k.to_string()),
             at: None,
         };
-        let account = Self::tool_account(site, name)?;
+        let account = self.tool_account(site, name)?;
         let kept = self.put(&account, &entry)?;
         self.file().remember(&account, true)?;
         Ok(kept)
@@ -187,7 +187,7 @@ impl Credentials {
     /// # Errors
     /// As [`Credentials::load`].
     pub fn tool(&self, site: &Origin, name: &str) -> Result<Option<ToolKey>, StoreError> {
-        let entry = self.take(&Self::tool_account(site, name)?, site)?;
+        let entry = self.take(&self.tool_account(site, name)?, site)?;
         Ok(entry.map(|e| ToolKey { key: Secret::new(e.key), key_id: e.key_id.and_then(|k| k.parse().ok()) }))
     }
 
@@ -198,7 +198,7 @@ impl Credentials {
     pub fn tools(&self, site: &Origin) -> Result<Vec<String>, StoreError> {
         let end = format!("@{}", site.authority());
         let names = self.file().remembered()?;
-        let mine = names.iter().filter_map(|n| n.strip_suffix(&end)?.strip_prefix("tool-"));
+        let mine = names.iter().filter_map(|n| n.strip_suffix(&end)?.strip_prefix(self.tool_prefix()));
         Ok(mine.map(str::to_owned).collect())
     }
 
@@ -207,7 +207,7 @@ impl Credentials {
     /// # Errors
     /// The file cannot be written, or [`StoreError::Locked`]: the key is still in the keychain.
     pub fn forget_tool(&self, site: &Origin, name: &str) -> Result<(), StoreError> {
-        let account = Self::tool_account(site, name)?;
+        let account = self.tool_account(site, name)?;
         self.remove(&account)?;
         self.file().remember(&account, false)
     }
@@ -228,11 +228,19 @@ impl Credentials {
         format!("{}@{}", self.program.short(), site.authority())
     }
 
-    fn tool_account(site: &Origin, name: &str) -> Result<String, StoreError> {
+    /// Each program has its own keys: signing out of one must not take away those of the other.
+    const fn tool_prefix(&self) -> &'static str {
+        match self.program {
+            Program::Desktop => "desktop-tool-",
+            Program::Cli | Program::Bot => "tool-",
+        }
+    }
+
+    fn tool_account(&self, site: &Origin, name: &str) -> Result<String, StoreError> {
         let good = !name.is_empty()
             && name.len() <= 40
             && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'));
-        if good { Ok(format!("tool-{name}@{}", site.authority())) } else { Err(StoreError::WrongName) }
+        if good { Ok(format!("{}{name}@{}", self.tool_prefix(), site.authority())) } else { Err(StoreError::WrongName) }
     }
 
     fn file(&self) -> file::CredentialFile<'_> {

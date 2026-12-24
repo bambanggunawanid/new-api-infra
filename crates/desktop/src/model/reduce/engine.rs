@@ -4,8 +4,8 @@ use blance_shapes::KeyState;
 use crate::engine::{Command, Event, Start};
 use crate::model::clean::tidy;
 use crate::model::{
-    Account, Answer, ConversationId, Effect, End, MessageId, Notice, Phase, Receipt, Refusal, Say, Session, State,
-    Step, View,
+    Account, Answer, Conversation, ConversationId, Effect, End, MessageId, Notice, Phase, Receipt, Refusal, Say,
+    Session, State, Step, View,
 };
 
 /// An answer that took longer than this is worth a notice of the operating system.
@@ -17,7 +17,10 @@ impl State {
             Event::Ready(start) => self.begin_with(*start, out),
             Event::Online(online) => self.online = online,
             Event::Session(session) => self.session(session, out),
-            Event::SigningIn(step) => self.account.sign_in = step,
+            Event::SigningIn(step) => {
+                self.account.sign_in = step;
+                self.tick(out);
+            }
             Event::Site(site) => self.account.site = Some(site.trim_end_matches('/').to_owned()),
             Event::Zone(zone) => self.account.zone = zone,
             Event::Models(models) => self.account.models = models,
@@ -31,6 +34,10 @@ impl State {
                 self.account.own_key = own;
                 self.account.usable = usable;
                 self.key_form.waiting.clear();
+                // It was deleted while the app was closed.
+                if self.settings.key.is_some_and(|key| self.account.key(key).is_none()) {
+                    self.pay_with_the_own_key(out);
+                }
                 self.watch_cap(out);
             }
             Event::Key(key) => {
@@ -43,8 +50,7 @@ impl State {
                 self.account.usable.retain(|k| *k != id);
                 self.key_form.waiting.remove(&id);
                 if self.settings.key == Some(id) {
-                    self.settings.key = None;
-                    self.keep_settings(out);
+                    self.pay_with_the_own_key(out);
                 }
             }
             Event::KeyMade { key, secret } => {
@@ -65,6 +71,9 @@ impl State {
             }
             Event::Request(row) => self.account.put_request(*row),
             Event::Update(update) => self.account.update = update,
+            Event::Heads { heads, gone } => self.heads(heads, &gone, out),
+            Event::Folder(folder, bytes) => self.folder = Some((folder, bytes)),
+            Event::NoKeychain => self.tell(Notice::NoKeychain, out),
             Event::Loaded { conversation, messages, read_only } => {
                 if let Some(c) = self.conversations.get_mut(&conversation) {
                     c.load(messages);
@@ -121,9 +130,6 @@ impl State {
             out.push(Effect::Fill(place));
         }
         self.ready = true;
-        if start.no_keychain {
-            self.tell(Notice::NoKeychain, out);
-        }
         if let Some(report) = start.crash {
             self.tell(Notice::Crashed { report }, out);
         }
@@ -141,6 +147,46 @@ impl State {
         );
     }
 
+    /// Takes over what another program did with the conversations. One that is being written here is ours alone.
+    fn heads(&mut self, heads: Vec<Conversation>, gone: &[ConversationId], out: &mut Step) {
+        for head in heads {
+            match self.conversations.get_mut(&head.id) {
+                Some(known) if known.is_running() => {}
+                Some(known) => {
+                    (known.title, known.model) = (head.title, head.model);
+                    (known.pinned, known.archived) = (head.pinned, head.archived);
+                    (known.changed_at, known.cost) = (head.changed_at, head.cost);
+                    // Read again when it is opened. The messages of the open one come by themselves.
+                    if self.open.as_ref() != Some(&head.id) && self.quick.conversation.as_ref() != Some(&head.id) {
+                        known.unload();
+                    }
+                }
+                None if self.deleted.contains(&head.id) => {}
+                None => {
+                    self.conversations.insert(head.id.clone(), head);
+                }
+            }
+        }
+        for id in gone {
+            if self.conversations.get(id).is_some_and(|c| !c.is_running()) {
+                self.forget(id);
+                if self.quick.conversation.as_ref() == Some(id) {
+                    self.quick.conversation = None;
+                }
+                if self.open.as_ref() == Some(id) {
+                    self.open = None;
+                    out.push(Effect::Fill(self.place()));
+                }
+            }
+        }
+    }
+
+    /// The key that was chosen in Settings is gone. Without it the app spends with the one from its sign-in.
+    fn pay_with_the_own_key(&mut self, out: &mut Step) {
+        self.settings.key = None;
+        self.keep_settings(out);
+    }
+
     fn session(&mut self, session: Session, out: &mut Step) {
         if self.account.session == session {
             return;
@@ -155,6 +201,10 @@ impl State {
             }
             out.push(Effect::Focus(self.place()));
             return;
+        }
+        // The chosen key ended together with the sign-in.
+        if self.account.signed_in() && self.settings.key.is_some() {
+            self.pay_with_the_own_key(out);
         }
         // Nothing of the account may stay on the screen. The conversations belong to this computer and stay.
         let (update, site) = (self.account.update.take(), self.account.site.take());

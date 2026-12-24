@@ -2,7 +2,8 @@
 //! `PICTURES_ONLY=chat` draws only those whose name begins so.
 //!
 //! The test part checks what a person would see at once: a picture of the right size that is not empty, with gold in it
-//! where money is shown.
+//! where money is shown. Twelve of them are also compared with small pictures that somebody has looked at and approved,
+//! in `tests/approved`. After a change that is meant, look at the large ones and run it again with `APPROVE=1`.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -371,6 +372,7 @@ fn main() {
         std::env::var_os("PICTURES").map_or_else(|| std::env::temp_dir().join("blance-pictures"), PathBuf::from);
     std::fs::create_dir_all(&folder).expect("a folder for the pictures");
     let only = std::env::var("PICTURES_ONLY").unwrap_or_default();
+    let mut changed = Vec::new();
     let wanted: Vec<&str> = only.split(',').filter(|w| !w.is_empty()).collect();
     for scene in scenes().into_iter().filter(|s| wanted.is_empty() || wanted.iter().any(|w| s.name.starts_with(w))) {
         let image = draw(&scene);
@@ -381,8 +383,60 @@ fn main() {
         let shows_money = ["chat", "home", "keys", "settings"].iter().any(|n| scene.name.starts_with(n));
         assert!(gold > 1_000 || !shows_money, "{}: {gold} pixels of gold", scene.name);
         image.save(folder.join(format!("{}.png", scene.name))).expect("the picture is written");
-        println!("{}: {wide} x {high}", scene.name);
+        let off = if APPROVED.contains(&scene.name) { compare(&image, scene.name) } else { 0.0 };
+        println!("{}: {wide} x {high}, {off:.2} % changed", scene.name);
+        if off > MOST_CHANGED {
+            changed.push(scene.name);
+        }
     }
+    assert!(changed.is_empty(), "these look different from what was approved: {changed:?}, see {}", folder.display());
+}
+
+const APPROVED: [&str; 12] = [
+    "chat-light",
+    "chat-dark",
+    "chat-light-150",
+    "chat-dark-150",
+    "home-light",
+    "home-dark",
+    "home-light-150",
+    "keys-light",
+    "keys-dark",
+    "keys-light-150",
+    "settings-light",
+    "settings-dark",
+];
+/// One pixel of an approved picture is the mean of so many on each side. The edges of letters, which every graphics
+/// driver draws a little differently, disappear in it.
+const SMALLER: u32 = 8;
+/// How far a colour may be away in such a pixel, of 255.
+const SAME: u8 = 24;
+/// So many of a hundred small pixels may differ. A line of text that is not there is about 0.3.
+const MOST_CHANGED: f64 = 0.1;
+
+/// How many of a hundred small pixels look different from the approved picture.
+fn compare(image: &image::RgbaImage, name: &str) -> f64 {
+    let (wide, high) = (image.width() / SMALLER, image.height() / SMALLER);
+    let small = image::RgbImage::from_fn(wide, high, |x, y| {
+        let mut sum = [0u32; 3];
+        for at in 0..SMALLER * SMALLER {
+            let pixel = image.get_pixel(x * SMALLER + at % SMALLER, y * SMALLER + at / SMALLER);
+            sum.iter_mut().zip(pixel.0).for_each(|(sum, value)| *sum += u32::from(value));
+        }
+        image::Rgb(sum.map(|sum| u8::try_from(sum / (SMALLER * SMALLER)).expect("a mean of colours")))
+    });
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/approved").join(format!("{name}.png"));
+    if std::env::var_os("APPROVE").is_some() {
+        small.save(&path).expect("the approved picture is written");
+        return 0.0;
+    }
+    let approved = image::open(&path).expect("somebody has approved it").to_rgb8();
+    if approved.dimensions() != small.dimensions() {
+        return 100.0;
+    }
+    let differs = |(a, b): (&image::Rgb<u8>, &image::Rgb<u8>)| a.0.iter().zip(b.0).any(|(a, b)| a.abs_diff(b) > SAME);
+    let count = approved.pixels().zip(small.pixels()).filter(|pair| differs(*pair)).count();
+    100.0 * count as f64 / f64::from(wide * high)
 }
 
 fn draw(scene: &Scene) -> image::RgbaImage {

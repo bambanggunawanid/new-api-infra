@@ -2,12 +2,13 @@
 //!
 //! The window sends [`Command`]s and never waits; the engine answers with [`Event`]s whenever it has something. Both
 //! channels are bounded. An engine is anything that owns an [`Inside`]: the demo in [`demo`], or the real one on top of
-//! the shared client.
+//! the shared client in [`real`].
 
 mod command;
 pub mod demo;
 mod event;
 mod pace;
+pub mod real;
 
 pub use command::{Ask, Command, Meta, NewQuestion};
 pub use event::{Event, Start};

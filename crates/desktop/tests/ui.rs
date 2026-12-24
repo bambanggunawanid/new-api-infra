@@ -37,6 +37,8 @@ impl<'a> Open<'a> {
                 Root::new(view, window, cx)
             }
         });
+        // As if a screen reader listened: then the toolkit ends the test when two things have the same name for it.
+        gpui_kit::VisualTestContext::from_window(window.into(), cx).simulate_accessibility_activation();
         let mut open = Self { cx, window, bench };
         open.settle();
         open
@@ -658,4 +660,85 @@ fn a_new_account_sees_what_credit_becomes(cx: &mut TestAppContext) {
     assert_eq!(app.label("hero").as_deref(), Some("Rp 0. Nothing is laid yet. The credit you add becomes tiles."));
     assert_eq!(app.label(("amount", 1usize)).as_deref(), Some("Add Rp 100.000"));
     assert!(app.has("first-question"));
+}
+
+/// What a screen reader finds in the window: the role and the words of everything that has a role.
+fn heard(app: &mut Open<'_>) -> Vec<(String, String)> {
+    app.settle();
+    // A frame as it comes by itself, when only the cursor blinks. What did not change is drawn from memory then.
+    let window = app.window.into();
+    for _ in 0..3 {
+        app.cx.executor().advance_clock(Duration::from_millis(600));
+        app.cx.run_until_parked();
+    }
+    let tree = app.cx.update_window(window, |_, window, _| window.debug_a11y_tree_json());
+    let tree = tree.unwrap().expect("somebody listens");
+    let tree: serde_json::Value = serde_json::from_str(&tree).unwrap();
+    let word = |aria: &serde_json::Value, name: &str| aria[name].as_str().unwrap_or_default().to_owned();
+    let nodes = tree["nodes"].as_object().unwrap().values().map(|node| &node["aria"]);
+    nodes.map(|aria| (word(aria, "role"), word(aria, "label") + &word(aria, "value"))).collect()
+}
+
+/// Words that are only drawn are not heard. A sentence that matters has a role and says itself.
+#[gpui_kit::test]
+fn a_screen_reader_hears_every_step_of_the_sign_in_and_the_whole_conversation(cx: &mut TestAppContext) {
+    #[track_caller]
+    fn has(app: &mut Open<'_>, words: &str) {
+        let all = heard(app);
+        for (role, said) in &all {
+            let must_speak = matches!(role.as_str(), "Alert" | "Button" | "Heading" | "Article" | "Label" | "ListItem");
+            assert!(!must_speak || !said.is_empty(), "a silent {role}: {all:?}");
+        }
+        assert!(all.iter().any(|(_, said)| said.contains(words)), "nobody hears {words:?}: {all:?}");
+    }
+    let mut app = Open::with(Demo::first_start(sample::moment()), false, cx);
+    has(&mut app, "Every answer shows what it costs.");
+    app.click("sign-in-device");
+    has(&mut app, "on any device and type this code:");
+    has(&mut app, "KQ7M-2XWP");
+    app.click("cancel");
+    app.hear(blance_desktop::engine::Event::SigningIn(Some(blance_desktop::model::SignIn::Failed(
+        "It took long.".into(),
+    ))));
+    has(&mut app, "It took long.");
+    app.click("sign-in");
+    has(&mut app, "Your browser is open.");
+    app.pass(Duration::from_secs(4));
+    app.write("Should the cap be on the key?");
+    app.press("enter");
+    has(&mut app, "Your question: Should the cap be on the key?");
+    app.pass(ANSWER);
+    has(&mut app, "Answer finished, Rp ");
+    has(&mut app, "Copy this answer");
+    for part in ["New conversation", "Conversations", "Balance Rp ", "Message", "Send"] {
+        has(&mut app, part);
+    }
+}
+
+/// Only somebody who looks elsewhere is told by the system, and the notice leads to what it is about.
+#[gpui_kit::test]
+fn a_notice_of_the_system_comes_when_nobody_looks_and_leads_to_the_conversation(cx: &mut TestAppContext) {
+    let mut app = Open::new(cx);
+    app.cx.update(|cx| cx.set_app_identity("com.blanceai.desktop", "BlanceAI"));
+    let bench = app.bench.clone();
+    app.cx.update(|cx| bench.answer_notices(cx));
+    app.act(Act::New);
+    app.write("demo broken");
+    app.press("enter");
+    app.pass(ANSWER);
+    assert!(app.cx.shown_system_notifications().is_empty(), "the customer sees the window");
+    app.act(Act::New);
+    app.write("demo broken, once more");
+    app.press("enter");
+    let id = app.state(|s| s.open.clone()).unwrap();
+    app.act(Act::Seen(false));
+    app.act(Act::New);
+    app.pass(ANSWER);
+    let shown = app.cx.shown_system_notifications();
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    assert_eq!((shown[0].tag.as_ref(), shown[0].title.as_ref()), (id.as_str(), "demo broken, once more"));
+    let pressed = gpui_kit::SystemNotificationResponse { tag: shown[0].tag.clone(), action_id: None };
+    app.cx.simulate_system_notification_response(pressed);
+    app.settle();
+    assert_eq!(app.state(|s| s.open.clone()), Some(id));
 }

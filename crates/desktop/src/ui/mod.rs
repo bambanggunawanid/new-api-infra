@@ -34,7 +34,7 @@ use gpui_kit::{
     WindowDecorations, WindowOptions, px, size,
 };
 
-use crate::model::{Act, Mint};
+use crate::model::{Act, ConversationId, Mint, View};
 use crate::shell::{self, Shell, Signal};
 use look::Look;
 use quick::QuickWindow;
@@ -86,7 +86,19 @@ pub fn run(
         } else {
             show_main(&hub, cx);
         }
+        answer_notices(&hub, cx);
         listen(hub, signals, cx);
+    });
+}
+
+/// Somebody has pressed a notice of the system: its conversation comes to the front, or Home when it is about money.
+fn answer_notices(hub: &Hub, cx: &App) {
+    let hub = hub.clone();
+    cx.on_system_notification_response(move |response, cx| {
+        show_main(&hub, cx);
+        let id = ConversationId::new(response.tag.as_ref());
+        let known = hub.state(cx).conversations.contains_key(&id);
+        hub.act(if known { Act::Open(id) } else { Act::Go(View::Home) }, cx);
     });
 }
 

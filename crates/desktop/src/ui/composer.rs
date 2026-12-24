@@ -4,7 +4,7 @@ use gpui_kit::base::A11yDisabledExt as _;
 use gpui_kit::component::input::{InputEvent, MoveUp, RopeExt as _, Textarea, TextareaState};
 use gpui_kit::{
     App, AppContext as _, ClipboardEntry, Context, Entity, ExternalPaths, Focusable as _, FontWeight,
-    InteractiveElement as _, IntoElement, ParentElement as _, PathPromptOptions, Render, Role, SharedString,
+    InteractiveElement as _, IntoElement, ParentElement, PathPromptOptions, Render, Role, SharedString,
     StatefulInteractiveElement as _, Styled as _, Subscription, TestSupportExt as _, Window, div,
     prelude::FluentBuilder as _, px,
 };
@@ -13,7 +13,7 @@ use super::icons::Icon;
 use super::look::{Look, size};
 use super::store::{Hub, Signal};
 use super::{parts, tiles};
-use crate::model::{Act, Blocked, Overlay, Place};
+use crate::model::{Act, Blocked, Overlay, Place, SignIn};
 
 /// Windows lower than this, at the normal text size, give their height to the answer.
 pub const LOW: f32 = 640.0;
@@ -330,12 +330,15 @@ impl Composer {
     }
 
     /// Why nothing can be sent, in the words of the specification.
-    fn reason(&self, cx: &App) -> Option<impl IntoElement + use<>> {
+    fn reason(&self, cx: &App) -> Option<gpui_kit::AnyElement> {
         let look = Look::of(cx);
         let state = self.hub.state(cx);
         let w = state.words();
         let read_only = state.target(&self.place).is_some_and(|c| c.read_only);
         let hub = self.hub.clone();
+        if let (Some(Blocked::SignedOut), Some(step)) = (state.blocked(), &state.account.sign_in) {
+            return Some(self.signing_in(step, cx).into_any_element());
+        }
         let (words, button): (_, Option<(_, parts::Does)>) = match state.blocked() {
             None if read_only => (
                 w.t(
@@ -360,30 +363,66 @@ impl Composer {
                 (words, button.map(|b| (b, help)))
             }
         };
-        Some(
-            div()
-                .id("blocked")
-                .role(Role::Status)
-                .aria_label(words)
+        let banner = banner(words.into(), &look).children(button.map(|(words, help)| {
+            parts::button("unblock", words, parts::Weight::Quiet, cx, move |_, _, cx| help(cx))
                 .test_support()
-                .flex()
-                .items_center()
-                .gap(look.s(14.0))
-                .px(look.s(14.0))
-                .py(look.s(10.0))
-                .bg(look.band)
                 .text_color(look.on_band)
-                .text_size(look.s(size::BODY))
-                .line_height(look.s(20.0))
-                .child(div().flex_1().min_w_0().child(words))
-                .children(button.map(|(words, help)| {
-                    parts::button("unblock", words, parts::Weight::Quiet, cx, move |_, _, cx| help(cx))
-                        .test_support()
-                        .text_color(look.on_band)
-                        .border_color(look.on_band)
-                })),
-        )
+                .border_color(look.on_band)
+        }));
+        Some(banner.into_any_element())
     }
+
+    /// How far a sign-in is. With conversations on this computer there is no page of its own for it.
+    fn signing_in(&self, step: &SignIn, cx: &App) -> impl IntoElement + use<> {
+        let look = Look::of(cx);
+        let w = self.hub.state(cx).words();
+        let browser = ("unblock", w.t("Sign in", "Masuk"), Act::SignIn { device: false });
+        let code = ("sign-in-device", w.t("Use a code", "Pakai kode"), Act::SignIn { device: true });
+        let cancel = ("cancel-sign-in", w.t("Cancel", "Batal"), Act::CancelSignIn);
+        let (words, buttons) = match step {
+            SignIn::Browser => (
+                w.t(
+                    "Your browser is open. Choose there how much this app may spend.",
+                    "Browser Anda terbuka. Tentukan di sana berapa yang boleh dipakai aplikasi ini.",
+                )
+                .to_owned(),
+                vec![code, cancel],
+            ),
+            SignIn::Code { code, page, .. } => (
+                w.say(
+                    format!("Open {page} on any device and type this code: {code}"),
+                    format!("Buka {page} di perangkat mana pun lalu ketik kode ini: {code}"),
+                ),
+                vec![cancel],
+            ),
+            SignIn::Failed(why) => (why.clone(), vec![code, browser]),
+        };
+        banner(words.into(), &look).children(buttons.into_iter().map(|(id, words, act)| {
+            parts::button(id, words, parts::Weight::Quiet, cx, self.hub.on(act))
+                .test_support()
+                .text_color(look.on_band)
+                .border_color(look.on_band)
+        }))
+    }
+}
+
+/// The line above the field that says why nothing can be sent.
+fn banner(words: SharedString, look: &Look) -> impl ParentElement + IntoElement + use<> {
+    div()
+        .id("blocked")
+        .role(Role::Status)
+        .aria_label(words.clone())
+        .test_support()
+        .flex()
+        .items_center()
+        .gap(look.s(14.0))
+        .px(look.s(14.0))
+        .py(look.s(10.0))
+        .bg(look.band)
+        .text_color(look.on_band)
+        .text_size(look.s(size::BODY))
+        .line_height(look.s(20.0))
+        .child(div().flex_1().min_w_0().child(words))
 }
 
 impl Render for Composer {

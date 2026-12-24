@@ -1,18 +1,19 @@
 //! The desktop app `blance-desktop`.
 
+use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use blance_common::{Ms, SharedClock, SystemClock, random_base62};
 use blance_desktop::engine::demo::{Demo, sample, spawn};
-use blance_desktop::engine::door;
+use blance_desktop::engine::{door, real};
 use blance_desktop::model::Mint;
 use blance_desktop::shell::{self, First, Shell, System};
 use blance_desktop::ui;
 
 const HELP: &str = "\
-blance-desktop [--demo | --demo-first-start]
+blance-desktop [--hidden | --demo | --demo-first-start]
 
   --demo              Try the app with sample data. Nothing is sent anywhere and nothing is stored.
                       Ask \"demo balance\", \"demo cap\", \"demo busy\" or \"demo broken\" to see what happens then.
@@ -21,6 +22,7 @@ blance-desktop [--demo | --demo-first-start]
   --version           Print the version.";
 
 /// What the first argument asks for.
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Start {
     Demo,
     SignedOut,
@@ -44,34 +46,38 @@ fn main() -> std::process::ExitCode {
             }
         }
     }
-    shell::watch_for_crashes(state_folder());
-    let demo: fn(Ms) -> Demo = match start {
-        Start::Demo => Demo::new,
-        Start::SignedOut => Demo::first_start,
-        Start::Real => {
-            // The connection to the server is a part of its own; see `engine`.
-            eprintln!("This build has no connection to a server yet. Start it with --demo.");
-            return std::process::ExitCode::FAILURE;
-        }
-    };
+    if start == Start::Real
+        && let Err(why) = real::Setup::of_this_computer()
+    {
+        eprintln!("The app cannot start. {why}");
+        return std::process::ExitCode::FAILURE;
+    }
     let (signals, incoming) = async_channel::bounded(16);
-    let _guard = match shell::first_or_wake(&format!("{}-{}", shell::APP_ID, user()), &signals) {
+    // The sample data must not bring the real app to the front, or the other way round.
+    let name = if start == Start::Real { shell::APP_ID.to_owned() } else { format!("{}.demo", shell::APP_ID) };
+    let _guard = match shell::first_or_wake(&format!("{name}-{}", user()), &signals) {
         First::Woken => return std::process::ExitCode::SUCCESS,
         First::Yes(guard) => Some(guard),
         First::Unknown => None,
     };
+    let crash = Rc::new(Cell::new(shell::last_crash(&state_folder())));
+    shell::watch_for_crashes(state_folder());
     // Called again when the engine has ended and the customer starts it again.
     let engines: ui::Engines = Rc::new(move |_| {
         let (outer, inside) = door();
-        match spawn(demo(sample::moment()), inside) {
-            Ok(_) => Some(outer),
-            Err(error) => {
-                eprintln!("The app could not start its engine: {error}");
-                None
+        let started = match start {
+            Start::Demo => spawn(Demo::new(sample::moment()), inside),
+            Start::SignedOut => spawn(Demo::first_start(sample::moment()), inside),
+            Start::Real => {
+                let crash = crash.take().map(|crash| crash.file.display().to_string());
+                real::Setup::of_this_computer()
+                    .map_err(std::io::Error::other)
+                    .and_then(|setup| real::spawn(real::Setup { crash, ..setup }, inside))
             }
-        }
+        };
+        started.map(|_| outer).map_err(|error| eprintln!("The app could not start its engine: {error}")).ok()
     });
-    let clock: SharedClock = Arc::new(DemoClock::new());
+    let clock: SharedClock = if start == Start::Real { Arc::new(SystemClock) } else { Arc::new(DemoClock::new()) };
     let shell = move || Box::new(System::new(&signals)) as Box<dyn Shell>;
     ui::run(engines, clock, Mint::new(random_base62(12)), incoming, hidden, shell);
     std::process::ExitCode::SUCCESS

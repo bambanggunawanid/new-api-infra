@@ -22,7 +22,10 @@ impl State {
             Some(id) => id,
             None => self.begin(place, &draft, &model),
         };
-        let Some(conversation) = self.conversations.get(&id) else { return };
+        let Some(conversation) = self.conversations.get_mut(&id) else { return };
+        if conversation.model.is_empty() {
+            conversation.model = model;
+        }
         // An edited question stands where the old one stood; a new one follows the last answer that is shown.
         let parent = match draft.edits.as_ref().and_then(|old| conversation.message(old)) {
             Some(old) => old.parent.clone(),
@@ -164,7 +167,7 @@ impl State {
     }
 
     fn longest(&self, id: &ConversationId) -> u64 {
-        const USUAL: u64 = 8_192;
+        const USUAL: u64 = 16_000;
         let Some(conversation) = self.conversations.get(id) else { return USUAL };
         let preset = conversation.preset.as_ref().and_then(|p| self.presets.iter().find(|q| q.id == *p));
         let model = self.account.model(&conversation.model).map(|m| m.max_output_tokens.min(USUAL));

@@ -67,7 +67,7 @@ pub struct ReleaseFile {
     pub system: String,
     /// `x86_64`, `aarch64`, `universal`
     pub processor: String,
-    /// `tar.gz`, `zip`, `deb`, `rpm`, `dmg`, `exe`
+    /// `tar.gz`, `zip`, `deb`, `rpm`, `AppImage`, `dmg`, `exe`
     pub kind: String,
     pub sha256: String,
     pub size: u64,

@@ -187,6 +187,8 @@ pub enum Timer {
     Delete(ConversationId),
     /// A brief notice has been read.
     Fade(u64),
+    /// The code of a sign-in is valid for one second less.
+    Tick,
 }
 
 /// What must happen because of an input.

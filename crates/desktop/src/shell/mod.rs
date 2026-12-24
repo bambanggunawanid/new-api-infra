@@ -14,7 +14,7 @@ use crate::model::Lang;
 
 /// The fixed name of the app: bundle identifier, window class, `.desktop` file, keychain service. It never changes,
 /// because a system takes another name for another program.
-pub const APP_ID: &str = "id.blance.desktop";
+pub const APP_ID: &str = "com.blanceai.desktop";
 
 /// The global shortcut that is offered. The usual ones are taken by other programs and by the keyboard language.
 pub const QUICK_KEYS: &str = if cfg!(target_os = "macos") { "Alt+Shift+Space" } else { "Ctrl+Shift+Space" };

@@ -4,6 +4,7 @@
 //! `cargo xtask parity`: everything the old product could do has a test.
 //! `cargo xtask young`: no dependency is younger than a week.
 //! `cargo xtask e2e`: the end-to-end tests.
+//! `cargo xtask desktop`: the desktop app in front of the real server.
 //! `cargo xtask sealed`: a program for customers is not a test build.
 
 mod e2e;
@@ -24,6 +25,7 @@ Usage: cargo xtask <command>
   parity           lists what the old product could do and no test names yet
   young [days]     lists dependencies published less than 7 days ago
   e2e [filter]     builds the programs and runs the end-to-end tests
+  desktop [filter] builds the server and runs the desktop app's tests against it
   try              builds the programs and starts the whole service here, with stand-ins for everything outside
   sealed <program> finds programs that were built for tests and must not be released";
 
@@ -49,6 +51,7 @@ fn main() -> ExitCode {
         },
         ["try"] => e2e::keep_open(&root()),
         ["e2e", ref filter @ ..] => e2e::run(&root(), filter),
+        ["desktop", ref filter @ ..] => e2e::desktop(&root(), filter),
         ["sealed", ref programs @ ..] if !programs.is_empty() => sealed::run(programs),
         _ => {
             eprintln!("{USAGE}");

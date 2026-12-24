@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Signs the programs for macOS and packs them, only with tools of Apple:
+# Signs the command line for macOS and packs it, only with tools of Apple. The desktop app: desktop/macos.sh.
 #
-#   deploy/dist/sign-macos.sh <folder with blance and maybe BlanceAI.app> <version> <folder for the results>
+#   deploy/dist/sign-macos.sh <folder with blance> <version> <folder for the results>
 #
 # Certificate and account come from APPLE_CERTIFICATE (a .p12 file in base64), APPLE_CERTIFICATE_PASSWORD, APPLE_IDENTITY,
-# APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID. Without a certificate the command line is packed as it is, with a mark for
-# release.sh, and the desktop app is left out, because macOS would block it.
+# APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID. Without a certificate it is packed as it is, with a mark
+# for release.sh.
 set -Eeuo pipefail
 
 programs="$1" version="$2" out="$3"
 archive="${out}/blance-${version}-macos-universal.tar.gz"
 
 if [[ -z "${APPLE_CERTIFICATE:-}" ]]; then
-  echo "::notice::macOS: no Apple certificate. install.sh works; a file loaded with the browser is blocked at first, and there is no desktop app."
+  echo "::notice::macOS: no Apple certificate. install.sh works; a file loaded with the browser is blocked at first."
   touch "${archive}.unsigned"
   tar -czf "${archive}" -C "${programs}" blance
   exit 0
@@ -38,16 +38,3 @@ sign "${programs}/blance"
 ditto -c -k "${programs}/blance" "${work}/blance.zip"
 ask_apple "${work}/blance.zip"
 tar -czf "${archive}" -C "${programs}" blance
-
-app="$(find "${programs}" -maxdepth 1 -name '*.app')"
-[[ -n "${app}" ]] || exit 0
-sign "${app}"
-mkdir "${work}/disk"
-ditto "${app}" "${work}/disk/$(basename "${app}")"
-ln -s /Applications "${work}/disk/Applications"
-image="${out}/blance-desktop-${version}-macos-universal.dmg"
-hdiutil create -volname "$(basename "${app}" .app)" -srcfolder "${work}/disk" -format UDZO "${image}"
-codesign --force --timestamp --sign "${APPLE_IDENTITY}" "${image}"
-ask_apple "${image}"
-# So that the first start works without a network.
-xcrun stapler staple "${image}"

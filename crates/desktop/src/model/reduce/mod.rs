@@ -11,7 +11,7 @@ use std::time::Duration;
 use blance_common::Ms;
 
 use super::pages::code_at;
-use super::{Act, Conversation, Effect, Input, Notice, Overlay, Place, Say, State, Step, Timer};
+use super::{Act, Conversation, Effect, Input, Notice, Overlay, Place, Say, SignIn, State, Step, Timer};
 use crate::engine::Command;
 
 /// How long Undo is offered after a conversation was deleted.
@@ -176,6 +176,16 @@ impl State {
                 }
             }
             Timer::Fade(number) => self.notices.retain(|n| n.0 != number),
+            Timer::Tick => self.tick(out),
+        }
+    }
+
+    /// Counts down in the window as long as a code waits to be typed.
+    fn tick(&self, out: &mut Step) {
+        if let Some(SignIn::Code { until, .. }) = &self.account.sign_in
+            && *until > self.now
+        {
+            out.push(Effect::After(Duration::from_secs(1), Timer::Tick));
         }
     }
 

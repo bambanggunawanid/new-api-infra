@@ -85,6 +85,7 @@ fn systems(release: &Release, program: &str) -> Vec<System> {
                 "rpm" => "Package for Fedora and openSUSE",
                 "dmg" => "Disk image",
                 "exe" => "Installer",
+                "AppImage" => "Runs without installing",
                 _ => "Archive",
             },
             size_words: megabytes(file.size),

@@ -118,7 +118,7 @@ impl Drop for Temporary {
 }
 
 /// Reads a file of at most `most` bytes; `None` when there is none.
-pub(crate) fn read_at_most(path: &Path, most: u64) -> io::Result<Option<Vec<u8>>> {
+pub fn read_at_most(path: &Path, most: u64) -> io::Result<Option<Vec<u8>>> {
     let file = match File::open(path) {
         Ok(file) => file,
         // The second: something above it is a file, so there is nothing below it either.

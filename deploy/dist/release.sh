@@ -26,7 +26,7 @@ rm -f SHA256SUMS stable.json blance.rb blance.json
 list='[]'
 for file in "${files[@]}"; do
   [[ "${file}" != *.unsigned ]] || continue
-  [[ "${file}" =~ ^blance(-desktop)?-${version//./\\.}-(linux|macos|windows)-(x86_64|aarch64|universal)(-setup)?\.(tar\.gz|zip|deb|rpm|dmg|exe)$ ]] \
+  [[ "${file}" =~ ^blance(-desktop)?-${version//./\\.}-(linux|macos|windows)-(x86_64|aarch64|universal)(-setup)?\.(tar\.gz|zip|deb|rpm|AppImage|dmg|exe)$ ]] \
     || die "'${file}' does not follow the names at the top of this script"
   program=cli; [[ -z "${BASH_REMATCH[1]}" ]] || program=desktop
   signed=true; [[ ! -e "${file}.unsigned" ]] || signed=false

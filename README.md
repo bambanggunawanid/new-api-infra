@@ -42,7 +42,7 @@ Tests need no internet and no fixed port. Those with a browser use Chromium if i
 | `young` | lists dependencies that are younger than 7 days |
 | `sealed <program>` | fails when a program was built for tests |
 
-The desktop app is a workspace of its own: `cd crates/desktop && cargo run`.
+The desktop app is a workspace of its own: `cd crates/desktop && cargo run -- --demo`. `cargo xtask desktop` runs it against the real server.
 
 ## Where things are
 

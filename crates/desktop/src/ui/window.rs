@@ -365,7 +365,7 @@ impl Render for MainWindow {
             }))
             .when(new, |d| d.child(self.welcome.clone()))
             .when(!new, |d| {
-                d.when(!narrow, |d| d.child(side::cached(&self.side, width))).child(
+                d.when(!narrow, |d| d.child(side::cached(&self.side, width, window))).child(
                     div()
                         .flex_1()
                         .min_w_0()

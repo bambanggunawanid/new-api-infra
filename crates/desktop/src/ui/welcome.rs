@@ -101,6 +101,20 @@ impl Render for Welcome {
                 .child(words)
         };
         let step = state.account.sign_in.clone();
+        let valid = |end| -> SharedString {
+            format!("{} {}", w.t("It is valid for another", "Berlaku selama"), until(end, state.now)).into()
+        };
+        let open = w.t(
+            "Your browser is open. Choose there how much this app may spend.",
+            "Browser Anda terbuka. Tentukan di sana berapa yang boleh dipakai aplikasi ini.",
+        );
+        let how = |page: &str| -> SharedString {
+            let (open, code) = (
+                w.t("Open", "Buka"),
+                w.t("on any device and type this code:", "di perangkat mana pun lalu ketik kode ini:"),
+            );
+            format!("{open} {page} {code}").into()
+        };
         let body = match &step {
             None | Some(SignIn::Failed(_)) => div()
                 .flex()
@@ -112,6 +126,7 @@ impl Render for Welcome {
                         div()
                             .id("sign-in-failed")
                             .role(Role::Alert)
+                            .aria_label(SharedString::from(why.clone()))
                             .text_color(look.stop)
                             .text_size(look.s(size::BODY))
                             .child(why.clone()),
@@ -151,13 +166,11 @@ impl Render for Welcome {
                     div()
                         .id("waiting")
                         .role(Role::Status)
+                        .aria_label(open)
                         .test_support()
                         .text_size(look.s(size::HEAD))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child(w.t(
-                            "Your browser is open. Choose there how much this app may spend.",
-                            "Browser Anda terbuka. Tentukan di sana berapa yang boleh dipakai aplikasi ini.",
-                        )),
+                        .child(open),
                 )
                 .child(
                     parts::button("cancel", w.t("Cancel", "Batal"), Weight::Plain, cx, self.hub.on(Act::CancelSignIn))
@@ -168,14 +181,7 @@ impl Render for Welcome {
                 .flex_col()
                 .items_start()
                 .gap(look.s(14.0))
-                .child(text(
-                    format!(
-                        "{} {page} {}",
-                        w.t("Open", "Buka"),
-                        w.t("on any device and type this code:", "di perangkat mana pun lalu ketik kode ini:")
-                    )
-                    .into(),
-                ))
+                .child(text(how(page)).id("how").role(Role::Label).aria_label(how(page)))
                 .child(
                     parts::code(code.clone(), size::START, cx)
                         .id("code")
@@ -185,9 +191,7 @@ impl Render for Welcome {
                         .line_height(look.s(54.0))
                         .font_weight(FontWeight::SEMIBOLD),
                 )
-                .child(text(
-                    format!("{} {}", w.t("It is valid for another", "Berlaku selama"), until(*end, state.now)).into(),
-                ))
+                .child(text(valid(*end)))
                 .child(
                     parts::button("cancel", w.t("Cancel", "Batal"), Weight::Plain, cx, self.hub.on(Act::CancelSignIn))
                         .test_support(),
@@ -253,6 +257,10 @@ impl Render for Welcome {
                             .line_height(look.s(if small { 36.0 } else { 48.0 }))
                             .font_family(DISPLAY_FACE)
                             .font_weight(FontWeight::BOLD)
+                            .id("headline")
+                            .role(Role::Heading)
+                            .aria_level(1)
+                            .aria_label(w.t("Every answer shows what it costs.", "Setiap jawaban menunjukkan biayanya."))
                             .child(w.t("Every answer\nshows what it costs.", "Setiap jawaban\nmenunjukkan biayanya.")),
                     )
                     .child(div().max_w(look.s(430.0)).child(text(w.t(

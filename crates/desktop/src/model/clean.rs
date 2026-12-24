@@ -83,7 +83,13 @@ pub(super) fn tidy(mut event: Event) -> Event {
             FileTrouble::Kind(name) | FileTrouble::TooLarge(name) | FileTrouble::Unreadable(name) => line(name),
             FileTrouble::TooMuch => {}
         },
-        Event::Exported { path } => line(path),
+        Event::Exported { path } | Event::Folder(path, _) => line(path),
+        Event::Heads { heads, .. } => {
+            for head in heads {
+                line(&mut head.title);
+                line(&mut head.model);
+            }
+        }
         _ => {}
     }
     event

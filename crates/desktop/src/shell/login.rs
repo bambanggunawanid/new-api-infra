@@ -21,7 +21,15 @@ mod system {
 
     pub fn set(on: bool, program: &Path) -> io::Result<()> {
         let folder = folder().ok_or(io::ErrorKind::NotFound)?;
-        set_in(&folder, on, program)
+        let named = |name: &str| std::env::var_os(name).map(PathBuf::from);
+        set_in(&folder, on, &lasting(named("APPIMAGE"), named("APPDIR"), program))
+    }
+
+    /// An AppImage runs from a folder that is gone when it ends. It names that folder in `APPDIR`, and the file itself,
+    /// which stays, in `APPIMAGE`. Programs that it starts inherit both, so they count only for one in that folder.
+    fn lasting(image: Option<PathBuf>, folder: Option<PathBuf>, program: &Path) -> PathBuf {
+        let inside = folder.is_some_and(|folder| folder.is_absolute() && program.starts_with(folder));
+        image.filter(|image| inside && image.is_absolute()).unwrap_or_else(|| program.to_owned())
     }
 
     pub fn set_in(folder: &Path, on: bool, program: &Path) -> io::Result<()> {
@@ -60,12 +68,23 @@ mod system {
         fn it_is_written_and_taken_away_again() {
             let folder = tempfile::tempdir().unwrap();
             set_in(folder.path(), true, Path::new("/opt/My $App/blance-desktop")).unwrap();
-            let file = folder.path().join("id.blance.desktop.desktop");
+            let file = folder.path().join("com.blanceai.desktop.desktop");
             let text = fs::read_to_string(&file).unwrap();
             assert!(text.contains("Exec=\"/opt/My \\\\$App/blance-desktop\" --hidden\n"), "{text}");
             set_in(folder.path(), false, Path::new("/x")).unwrap();
             assert!(!file.exists());
             set_in(folder.path(), false, Path::new("/x")).unwrap();
+        }
+
+        #[test]
+        fn an_appimage_is_started_again_by_its_own_file() {
+            let (image, folder) =
+                (PathBuf::from("/home/rina/BlanceAI.AppImage"), PathBuf::from("/tmp/.mount_BlanceAbC"));
+            let find = |program: &str| lasting(Some(image.clone()), Some(folder.clone()), Path::new(program));
+            assert_eq!(find("/tmp/.mount_BlanceAbC/usr/bin/blance-desktop"), image);
+            // Started by another AppImage, for example a terminal.
+            assert_eq!(find("/usr/bin/blance-desktop"), Path::new("/usr/bin/blance-desktop"));
+            assert_eq!(lasting(None, None, Path::new("/x")), Path::new("/x"));
         }
     }
 }

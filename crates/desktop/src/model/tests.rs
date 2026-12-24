@@ -157,7 +157,7 @@ fn a_shorter_answer_asks_for_less_than_the_balance() {
     );
     let step = act(&mut s, Act::Shorter { conversation: id, answer });
     let longest = sent(&step)[0].longest.unwrap();
-    assert_eq!(longest, 8_192 * 1_200 * 9 / (1_900 * 10));
+    assert_eq!(longest, 16_000 * 1_200 * 9 / (1_900 * 10));
 }
 
 #[test]
@@ -237,6 +237,42 @@ fn a_low_balance_is_said_once_until_it_recovers() {
         step.iter().filter(|e| matches!(e, Effect::Announce(_))).count()
     };
     assert_eq!([say(&mut s, 4_000), say(&mut s, 3_900), say(&mut s, 90_000), say(&mut s, 3_000)], [1, 0, 0, 1]);
+}
+
+#[test]
+fn a_chosen_key_that_is_gone_is_chosen_no_more() {
+    let kept = |step: &Step| {
+        step.iter().any(|e| matches!(e, Effect::Engine(Command::KeepSettings(settings)) if settings.key.is_none()))
+    };
+    let mut s = ready();
+    let other = s.account.keys.iter().map(|k| k.id).find(|id| Some(*id) != s.account.own_key).unwrap();
+    s.settings.key = Some(other);
+    let (own, usable) = (s.account.own_key, s.account.usable.clone());
+    // Everything is still there.
+    let keys = s.account.keys.clone();
+    assert!(!kept(&hear(&mut s, Event::Keys { keys: keys.clone(), own, usable: usable.clone() })));
+    assert_eq!(s.settings.key, Some(other));
+    let keys: Vec<_> = keys.into_iter().filter(|k| k.id != other).collect();
+    assert!(kept(&hear(&mut s, Event::Keys { keys, own, usable })));
+    // It ends with the sign-in, and not when the keychain is only locked at the start.
+    s.settings.key = Some(other);
+    assert!(kept(&hear(&mut s, Event::Session(Session::SignedOut))));
+    s.settings.key = Some(other);
+    assert!(!kept(&hear(&mut s, Event::Session(Session::Ended))));
+}
+
+#[test]
+fn the_time_of_a_code_runs_down_until_nobody_waits_for_it() {
+    let ticks = |step: &Step| step.contains(&Effect::After(std::time::Duration::from_secs(1), Timer::Tick));
+    let mut s = ready();
+    let until = s.now.plus(std::time::Duration::from_secs(2));
+    let code = SignIn::Code { code: "KQ7M-2XWP".into(), page: "x".into(), until };
+    assert!(ticks(&hear(&mut s, Event::SigningIn(Some(code)))));
+    let now = s.now.plus(std::time::Duration::from_secs(1));
+    assert!(ticks(&s.take(now, Input::Timer(Timer::Tick))));
+    assert!(!ticks(&s.take(until, Input::Timer(Timer::Tick))), "it is over");
+    assert!(!ticks(&hear(&mut s, Event::SigningIn(None))));
+    assert!(!ticks(&s.take(now, Input::Timer(Timer::Tick))), "it was given up");
 }
 
 #[test]
@@ -389,4 +425,36 @@ proptest! {
             prop_assert!(s.conversations.values().filter(|c| c.is_running()).count() <= s.conversations.len());
         }
     }
+}
+
+#[test]
+fn what_another_program_writes_is_taken_over_but_not_into_a_running_answer() {
+    let mut s = ready();
+    let (running, _, _) = asked(&mut s, "x");
+    let head = |id: &str, title: &str| {
+        let mut head = Conversation::new(ConversationId::new(id), title.into(), "m".into(), sample::moment());
+        head.cost = Micros::rupiah(7);
+        head.unload();
+        head
+    };
+    let known = s.conversations.keys().find(|id| **id != running).unwrap().clone();
+    let deleted = s.conversations.keys().find(|id| **id != running && **id != known).unwrap().clone();
+    let heads = vec![head("new1", "New"), head(known.as_str(), "Changed"), head(running.as_str(), "Foreign")];
+    hear(&mut s, Event::Heads { heads, gone: vec![deleted.clone(), running.clone()] });
+    assert_eq!(s.conversations[&ConversationId::new("new1")].title, "New");
+    let changed = &s.conversations[&known];
+    assert_eq!((changed.title.as_str(), changed.cost, changed.loaded), ("Changed", Micros::rupiah(7), false));
+    assert!(s.conversations[&running].is_running() && s.conversations[&running].title != "Foreign");
+    assert!(!s.conversations.contains_key(&deleted));
+
+    // The time for Undo runs: the file is still there, and the conversation must not come back by itself.
+    act(&mut s, Act::Delete(known.clone()));
+    s.conversations.remove(&known);
+    hear(&mut s, Event::Heads { heads: vec![head(known.as_str(), "Again")], gone: Vec::new() });
+    assert!(!s.conversations.contains_key(&known));
+
+    // The open one is deleted by the other program: the field is empty and works.
+    act(&mut s, Act::Open(ConversationId::new("new1")));
+    hear(&mut s, Event::Heads { heads: Vec::new(), gone: vec![ConversationId::new("new1")] });
+    assert_eq!(s.open, None);
 }

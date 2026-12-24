@@ -322,7 +322,6 @@ pub(super) fn start(now: Ms) -> Start {
         drafts: vec![(Place::Conversation(ConversationId::new("retry")), half)],
         folder: ("~/.local/share/blance".to_owned(), 114_000_000),
         crash: None,
-        no_keychain: false,
     }
 }
 

@@ -57,6 +57,8 @@ impl<'a> Open<'a> {
                 Root::new(view, window, cx)
             }
         });
+        // As if a screen reader listened: then the toolkit ends the test when two things have the same name for it.
+        gpui_kit::VisualTestContext::from_window(window.into(), cx).simulate_accessibility_activation();
         let mut open = Self { cx, window, bench, field: field.unwrap(), stops };
         open.settle();
         open

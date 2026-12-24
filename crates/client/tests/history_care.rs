@@ -8,7 +8,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use blance_client::history::{Ask, HistoryError, NewQuestion, from_json, to_json};
+use blance_client::attach::Attachment;
+use blance_client::history::{Ask, HistoryError, LISTS, NewQuestion, from_json, to_json};
 use blance_money::Micros;
 use common::talk::{history, meta, talk};
 
@@ -195,4 +196,56 @@ fn a_conversation_without_room_for_an_answer_takes_no_new_question_and_can_be_re
     assert!(matches!(refused, Err(HistoryError::TooLarge)), "{refused:?}");
     drop(writer);
     assert_eq!(history.read("full").unwrap().messages.len(), 2);
+}
+
+#[test]
+fn files_of_presets_and_drafts_survive_when_conversations_are_deleted() {
+    let dir = tempfile::tempdir().unwrap();
+    let (history, clock) = history(dir.path());
+    let keep = |text: &str| {
+        let file = Attachment::from_bytes("a.txt", text.as_bytes().to_vec()).unwrap();
+        history.keep_file(&file).unwrap()
+    };
+    let (preset, draft, lost) = (keep("preset"), keep("draft"), keep("nobody"));
+    let mut writer = history.create(None, &meta("x")).unwrap();
+    let id = writer.conversation().id.clone();
+    let new = NewQuestion { text: "x".into(), files: vec![preset.clone()], ..NewQuestion::default() };
+    writer.begin(Ask::Question(new), None, "m").unwrap();
+    drop(writer);
+    for (list, file) in LISTS.iter().zip([&preset, &draft]) {
+        fs::write(history.folder().join(list), serde_json::to_string_pretty(&[file]).unwrap()).unwrap();
+    }
+    clock.advance(Duration::from_secs(3 * 24 * 60 * 60));
+    history.delete(&id).unwrap();
+    assert!(history.load_file(&preset).is_some() && history.load_file(&draft).is_some());
+    assert!(history.load_file(&lost).is_none());
+    history.delete_all().unwrap();
+    assert!(history.load_file(&preset).is_some() && history.load_file(&draft).is_some());
+}
+
+#[test]
+fn everything_moves_to_another_folder_or_nothing_does() {
+    let dir = tempfile::tempdir().unwrap();
+    let (old, _) = history(dir.path());
+    let file = old.keep_file(&Attachment::from_bytes("a.txt", b"satu".to_vec()).unwrap()).unwrap();
+    fs::write(old.folder().join(LISTS[0]), "[]").unwrap();
+    let mut ids = Vec::new();
+    for title in ["first", "second"] {
+        let mut writer = old.create(None, &meta(title)).unwrap();
+        talk(&mut writer, None, "x", "y");
+        ids.push(writer.conversation().id.clone());
+    }
+    let to = dir.path().join("elsewhere");
+    let list = old.list().unwrap();
+    let writer = old.write(&ids[1]).unwrap();
+    assert!(matches!(old.move_to(&to), Err(HistoryError::Busy)));
+    assert_eq!(old.list().unwrap(), list, "nothing has moved");
+    drop(writer);
+
+    let new = old.move_to(&to).unwrap();
+    assert!(new.is_in_use() && old.list().unwrap().is_empty() && old.load_file(&file).is_none());
+    assert_eq!(new.list().unwrap(), list);
+    assert!(new.load_file(&file).is_some() && to.join(LISTS[0]).is_file());
+    // Once more, and to itself: nothing is lost.
+    assert_eq!(new.move_to(&to.join("../elsewhere")).unwrap().list().unwrap(), list);
 }

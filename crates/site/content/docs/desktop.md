@@ -18,6 +18,30 @@ Download the app from the page [Apps](/apps). It lists the files for each system
 
 On a computer without such graphics, use the [command line](/docs/command-line).
 
+For Linux there are a package for Debian and Ubuntu (22.04 or newer), an AppImage for other systems, and an archive with the program alone. The AppImage starts without installing: make the file executable, then open it.
+
+### If your system warns you
+
+Signing a program for macOS and Windows needs certificates from Apple and from a certificate authority. The page Apps marks every file that has none. The app is the same, but the system cannot tell who made it, so it stops you once.
+
+- **macOS** says that the app cannot be opened because Apple cannot check it. Close the message, open System Settings, Privacy & Security, scroll down and select **Open Anyway**. macOS asks for your password and remembers the answer.
+- **Windows** shows "Windows protected your PC". Select **More info**, then **Run anyway**.
+- **Linux** does not check who made a program.
+
+Before you allow it, compare the checksum of the file with the one on the page:
+
+```bash Linux
+sha256sum blance-desktop-*.deb
+```
+```bash macOS
+shasum -a 256 blance-desktop-*.dmg
+```
+```powershell Windows
+Get-FileHash blance-desktop-*-setup.exe
+```
+
+If the checksum is different, delete the file and tell us.
+
 ## Sign in
 
 Select **Sign in with your browser**. Your browser opens and shows the name of the program, the name of your computer and what the app may do. Choose how much the app may spend and for which period, then select Allow.
@@ -68,13 +92,15 @@ In the settings you can also switch on a shortcut that opens a small window for 
 
 ### Where conversations are
 
-Conversations stay on your computer, one file per conversation. We do not store them. The [command line](/docs/command-line#where-conversations-are) uses the same folder, so you can continue a chat in the other program.
+Conversations stay on your computer, one file per conversation. We do not store them. The [command line](/docs/command-line#where-conversations-are) uses the same folder, so you can continue a chat in the other program. What one program writes appears in the other after a few seconds. While one writes an answer, the other cannot write in the same conversation.
+
+Under Settings you can choose another folder. The app moves everything there, also for the command line.
 
 ## Balance, keys and requests
 
 Your balance and the cap of the app's key are always in view. **Home** shows the same floor of tiles as the page Home on the website, the keys near their cap and your last requests. **Keys** has one row for each key with its state, what it spent and its cap. Each key has the same pattern and colour everywhere.
 
-You can pause, delete and rename every key and lower its cap. Creating a key, raising a cap and resuming a key work only for keys made with this sign-in, and only up to the amount you allowed. For everything else you confirm on the website. The rule is explained under [Allowance](/docs/account-api#allowance).
+You can pause every key and lower its cap. Creating a key, raising a cap and resuming a key work only for keys made with this sign-in, and only up to the amount you allowed. When you want more than that, the app opens the page of the key on the website, and you confirm there. Rename and delete keys on the website, under [Keys](/app/keys). The rule is explained under [Allowance](/docs/account-api#allowance).
 
 The app can show a notice when your balance is low, when a key has reached its cap, and when a long answer is finished.
 

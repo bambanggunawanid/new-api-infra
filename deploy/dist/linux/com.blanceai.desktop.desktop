@@ -5,5 +5,5 @@ Comment=Chat with AI models and watch your credit
 Exec=blance-desktop
 Icon=com.blanceai.desktop
 Terminal=false
-Categories=Network;Utility;
+Categories=Network;Chat;
 StartupWMClass=com.blanceai.desktop

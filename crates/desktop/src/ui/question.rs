@@ -94,7 +94,8 @@ pub fn question(
         .id(("question", index))
         .group(group.clone())
         .role(Role::Article)
-        .aria_label(w.t("Your question", "Pertanyaan Anda"))
+        // What is drawn as plain words is not read aloud by itself.
+        .aria_label(SharedString::from(format!("{}: {text}", w.t("Your question", "Pertanyaan Anda"))))
         .test_support()
         .flex()
         .flex_col()

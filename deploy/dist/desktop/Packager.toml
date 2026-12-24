@@ -1,5 +1,5 @@
-# Installers of the desktop app for macOS (dmg) and Windows (nsis), made by cargo-packager in clients.yml.
-# Linux packages: ../linux/blance-desktop.yaml. No AppImage: its start program would come from a foreign address, unchecked.
+# The installer of the desktop app for Windows (nsis), made by cargo-packager in .github/workflows/desktop.yml.
+# Linux: linux.sh. macOS: macos.sh.
 # The finished program lies in bin/ beside this file. The version comes from the workflow, not from here.
 
 name = "blance-desktop"

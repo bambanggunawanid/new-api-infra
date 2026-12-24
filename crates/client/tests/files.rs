@@ -127,7 +127,8 @@ fn without_a_keychain_a_private_file_is_used_and_said() {
 fn keys_of_tools_are_kept_by_name_and_go_with_the_sign_in() {
     let dir = tempfile::tempdir().unwrap();
     let (places, _) = places(dir.path());
-    let store = Credentials::new(&places, Program::Cli, Box::new(Memory::default()));
+    let keychain = Memory::default();
+    let store = Credentials::new(&places, Program::Cli, Box::new(keychain.clone()));
     let (site, other) = (Origin::parse("https://example.com").unwrap(), Origin::parse("https://b.example").unwrap());
     store.save(&credential("https://example.com", KEY)).unwrap();
     for name in ["codex", "claude-code"] {
@@ -143,6 +144,12 @@ fn keys_of_tools_are_kept_by_name_and_go_with_the_sign_in() {
     store.forget(&site).unwrap();
     assert!(store.load(&site).unwrap().is_none() && store.tool(&site, "codex").unwrap().is_none());
     assert_eq!(store.tools(&other).unwrap(), ["codex"]);
+    // The desktop app has the same file and keychain. Its keys are its own.
+    let app = Credentials::new(&places, Program::Desktop, Box::new(keychain));
+    app.save_tool(&other, "codex", &ToolKey { key: secret("sk-app"), key_id: None }).unwrap();
+    store.forget(&other).unwrap();
+    assert_eq!(app.tool(&other, "codex").unwrap().unwrap().key.expose(), "sk-app");
+    assert_eq!((app.tools(&other).unwrap(), store.tools(&other).unwrap()), (vec!["codex".to_owned()], vec![]));
 }
 
 /// Without a D-Bus session there is no keychain, and that is known quickly.

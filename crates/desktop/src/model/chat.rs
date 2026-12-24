@@ -125,6 +125,7 @@ pub enum Failure {
 /// What an answer cost, in the server's numbers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Receipt {
+    /// Empty: the server never told it.
     pub request: String,
     /// `None`: not known yet, because the connection broke.
     pub cost: Option<Micros>,
@@ -191,7 +192,13 @@ impl Answer {
 
     /// It ended but the server has not said what it cost.
     pub fn cost_unknown(&self) -> bool {
-        matches!(self.end(), Some(End::Broken | End::CutOff | End::Stopped)) && self.cost().is_none()
+        let may_cost = matches!(self.end(), Some(End::Broken | End::CutOff | End::Stopped));
+        may_cost && self.cost().is_none() && !self.cost_is_elsewhere()
+    }
+
+    /// The server never told this app the number of the request, so nobody can ask what exactly this one cost.
+    pub fn cost_is_elsewhere(&self) -> bool {
+        self.receipt.as_ref().is_some_and(|r| r.cost.is_none() && r.request.is_empty())
     }
 }
 

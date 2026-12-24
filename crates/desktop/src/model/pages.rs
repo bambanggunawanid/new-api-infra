@@ -114,11 +114,21 @@ impl Pages {
         while let Some(rest) = text.get(self.seen..).filter(|r| !r.is_empty()) {
             self.open.get_or_insert_with(|| page(self.seen, Again::Nothing, None));
             let end = rest.bytes().take(LINE).position(|b| b == b'\n');
-            match end {
-                Some(end) => self.line(text, self.seen..self.seen + end + 1),
-                None if rest.len() >= LINE => self.break_line(text),
-                None => break,
+            if let Some(end) = end {
+                self.line(text, self.seen..self.seen + end + 1);
+                continue;
             }
+            // The line has no end yet, and may never get one, or is a very long one. After code or a table it stands on
+            // its own at once.
+            let block = self.open.as_ref().is_some_and(|p| p.kind != Kind::Words && p.at.start < self.seen);
+            let stands = self.fence.is_none() && self.gap && !self.list && !self.broken;
+            if block && stands && !rest.starts_with(char::is_whitespace) {
+                self.cut(self.seen, Again::Nothing, None);
+            }
+            if rest.len() < LINE {
+                break;
+            }
+            self.break_line(text);
         }
         if let Some(open) = &mut self.open {
             open.at.end = text.len();
@@ -198,6 +208,8 @@ impl Pages {
         let item = marker(rest).is_some_and(|_| !rest.starts_with('>'));
         let fence = opens(rest, &at).filter(|_| begins);
         let kind = self.open.as_ref().map_or(Kind::Words, |p| p.kind);
+        // A cut forgets it, and the end of a list depends on it.
+        let gap = self.gap;
         let new = edge && (fence.is_some() || rest.starts_with('#') || self.gap && !(self.list && item));
         if new && (length >= SOFT || length > 0 && (fence.is_some() || kind != Kind::Words)) {
             self.table = None;
@@ -206,7 +218,7 @@ impl Pages {
             let again = self.table.clone().map_or(Again::Nothing, Again::Table);
             self.cut(at.start, again, None);
         }
-        self.list = item || self.list && !(self.gap && edge);
+        self.list = item || self.list && !(gap && edge);
         if edge && self.before_edge && self.table.is_none() && is_rule_of_table(rest) && self.before.end == at.start {
             let head = self.before.start;
             if self.open.as_ref().is_some_and(|p| head > p.at.start) {
@@ -491,6 +503,21 @@ mod tests {
             "code inside a list stays there"
         );
         assert_eq!(sources(text)[2], "More.\n");
+    }
+
+    #[test]
+    fn words_after_code_or_a_table_are_not_drawn_inside_it_while_their_line_is_open() {
+        for block in ["```sql\nSELECT 1;\n```\n", "```sql\nSELECT 1;\n```\n\n", "| a | b |\n|---|---|\n| 1 | 2 |\n\n"] {
+            for text in ["Every", "| Query |", "Every index\nmore\n", "- one\n"] {
+                let whole = format!("- a list\n\n{block}{text}");
+                let mut grown = Pages::default();
+                (1..=whole.len()).for_each(|end| grown.follow(&whole[..end]));
+                for pages in [Pages::of(&whole), grown] {
+                    assert_eq!(pages.len(), 3, "{whole}");
+                    assert_eq!(pages.get(2).map(|p| (p.kind, &whole[p.at.clone()])), Some((Kind::Words, text)));
+                }
+            }
+        }
     }
 
     #[test]
