@@ -274,11 +274,16 @@ async fn keys_of_an_ended_token_are_paused_with_one_button() {
 #[tokio::test]
 async fn e39_telegram_needs_connect_there_and_allow_here() {
     let (stage, mut agent) = open().await;
-    agent.get("/app/account/telegram").await;
-    let got = agent.send("/app/account/telegram", &[]).await;
-    assert_eq!(got.status, 422);
-    assert!(!got.text(".account-problem").is_empty(), "no bot is switched on");
+    let off = agent.get("/app/account/telegram").await;
+    off.keeps_the_rules();
+    assert!(off.text("h1").starts_with("Telegram is not switched on."), "{}", off.text("h1"));
+    assert_eq!(off.count("form[action='/app/account/telegram']"), 0, "nothing to send while no bot runs");
+    // A page from before the bot was switched off still has the form.
+    let form = agent.form("/logout", &[("cap", "25000")]);
+    let got = agent.post("/app/account/telegram", &form).await;
+    assert_eq!((got.status, got.text(".account-problem").contains("not switched on")), (422, true));
     stage.accounts.remember_bot("example_bot".to_owned()).await.unwrap();
+    agent.get("/app/account/telegram").await;
     let page = agent.send("/app/account/telegram", &[("cap", "25000")]).await;
     page.keeps_the_rules();
     let address = page.attr(".steps a", "href").unwrap();

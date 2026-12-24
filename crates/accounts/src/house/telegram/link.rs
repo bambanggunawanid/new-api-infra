@@ -137,6 +137,11 @@ impl Accounts {
             .await
     }
 
+    /// Whether a bot has ever told its name here. Without one there is nothing to connect to.
+    pub async fn has_bot(&self) -> Result<bool, StoreError> {
+        self.store().read(|c| Ok(settings::recall(c, BOT_NAME)?.is_some())).await
+    }
+
     /// Makes a link for the bot (step 1). Needs a confirmation younger than 15 minutes. An older offer that nobody has
     /// answered ends.
     pub async fn offer_telegram(&self, visit: &Visit, cap: Micros, period: CapPeriod) -> Result<Offer, KeyError> {

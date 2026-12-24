@@ -30,6 +30,8 @@ struct Shows {
     linked: Vec<Link>,
     /// Only in the answer that made it: its secret is kept nowhere.
     offer: Option<Offered>,
+    /// This service runs no bot.
+    is_off: bool,
     has_room: bool,
     #[serde(flatten)]
     spend: SpendField,
@@ -154,6 +156,7 @@ async fn show(
 ) -> Outcome {
     let live = live::address(who, View::Parts);
     let links = who.web().accounts.telegram_links(who.customer()).await?;
+    let is_off = !who.web().accounts.has_bot().await?;
     let one = |state: LinkState| links.iter().find(|link| link.state == state).map(Link::from);
     let mut linked: Vec<Link> = links.iter().filter(|link| link.state == LinkState::Linked).map(Link::from).collect();
     if !linked.is_empty() {
@@ -170,7 +173,8 @@ async fn show(
     let shows = Shows {
         claimed: one(LinkState::Claimed),
         offered: one(LinkState::Offered),
-        has_room: linked.len() < MOST,
+        is_off,
+        has_room: linked.len() < MOST && !is_off,
         linked,
         offer,
         spend: spend.show(who, who.web().store.settings().telegram.cap_idr),

@@ -9,7 +9,7 @@
 {% endblock %}
 {% import "ui/parts/key.html" as keys %}
 {% block main %}
-{% set steps = not offer and not linked %}
+{% set steps = not offer and not linked and has_room %}
 {% if steps %}
 <div class="halves">
 <div class="halves-form account">
@@ -46,7 +46,11 @@
     <form method="post" action="/app/account/telegram/{{ claimed.id }}/refuse">{{ form.hidden() }}<button class="button is-line">Refuse, this is not me</button></form>
   </div>
 {% else %}
+{% if is_off and not linked %}
+  {{ part.title("Telegram is not switched on.", "There is no bot to connect at the moment. Your notices come by mail.") }}
+{% else %}
   {{ part.title(linked|length|plural("Telegram account is", "Telegram accounts are") ~ " connected." if linked else "Telegram is not connected.", "Ask for your balance and get notices there.") }}
+{% endif %}
   {{ account.problem(problem) }}
 {% if linked %}
   <ul class="slabs programs">
