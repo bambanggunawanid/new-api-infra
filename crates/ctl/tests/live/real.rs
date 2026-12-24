@@ -33,13 +33,15 @@ fn the_real_server_from_an_empty_folder_to_a_restore() {
         machine.ctl("server operator invite budi --role staff").good();
         eprintln!("{}", machine.ctl("server doctor --json").good().text);
     });
-    machine.round("another release, the same release, and back", || {
+    machine.round("another release, the same release, and back, while people look at the website", || {
+        let visitors = machine.visitors(20, "/login");
         machine.ctl(&format!("deploy {} --watch 5", machine.good_release())).good();
         machine.whole_real();
         machine.ctl("deploy --same --watch 5").good();
         machine.whole_real();
         let said = machine.ctl("rollback --watch 5").good();
         eprintln!("   rollback {:.1} s", said.took.as_secs_f32());
+        no_loss(&visitors.stop());
         machine.whole_real();
     });
     machine.round("restore", || {
@@ -121,7 +123,7 @@ fn a_new_machine_keeps_closed_what_was_closed_and_cut_audit_lines_are_seen() {
             eprintln!("   before: {}", machine.ctl("server doctor --json").good().text);
             let count = if count_too { "UPDATE sqlite_sequence SET seq = seq - 1 WHERE name = 'audit_log';" } else { "" };
             let cut = "DROP TRIGGER audit_no_delete; DELETE FROM audit_log WHERE id = (SELECT max(id) FROM audit_log);";
-            machine.run(&format!("sqlite3 -bail /opt/blance/data/blance.db \"{cut}{count}\"")).good();
+            machine.run(&format!("sqlite3 -bail -cmd '.timeout 30000' /opt/blance/data/blance.db \"{cut}{count}\"")).good();
             eprintln!("   after:  {}", machine.ctl("server doctor --json").text);
             let backup = machine.ctl("backup");
             let verify = machine.ctl("verify --local");
@@ -185,7 +187,7 @@ fn a_new_machine_keeps_closed_what_was_closed_and_cut_audit_lines_are_seen() {
 #[test]
 fn the_real_server_loses_nothing_while_releases_change() {
     let Some(mut machine) = crate::machine("load", 11, Server::Open) else { return };
-    machine.furnish_model();
+    machine.furnish_model(crate::seed::database());
     let machine = machine;
     machine.write(KEY, machine.private.as_bytes());
     machine.round("first deploy with a customer in the database", || {

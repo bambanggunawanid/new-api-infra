@@ -56,10 +56,22 @@ jobs:
       # No package younger than 7 days: most poisoned ones are found within days.
       - run: cargo xtask young
 
+  # In parts, or the disk of GitHub's machines gets full. Every crate has its part: deploy/check.sh looks after that.
   tests:
-    name: Tests and coverage
+    name: Tests of ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # What must be covered by tests to 90 %, then to 80 % (.github/coverage.sh knows which is which).
+          - {part: money, crates: money wire store pay relay}
+          - {part: accounts, crates: common vault shapes accounts views api client}
+          - {part: pages, crates: tiles markdown ui web site ops}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      # Chrome is on these machines. Without it the tests of pages would be left out, and nobody would notice.
+      BLANCE_NEEDS_BROWSER: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,21 +79,54 @@ jobs:
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: tests
+          shared-key: tests-${{ matrix.part }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: cargo-nextest@0.9.154,cargo-llvm-cov@0.9.4
-      # The end-to-end tests need finished programs; the job below runs them.
-      - run: >-
-          cargo llvm-cov nextest --workspace --exclude blance-e2e --exclude blance-bench --locked --profile ci
-          --json --summary-only --output-path coverage.json
-      - run: .github/coverage.sh coverage.json
+      - name: Tests, and the lines that they reach
+        env:
+          CRATES: ${{ matrix.crates }}
+        run: |
+          read -ra crates <<< "${CRATES}"
+          cargo llvm-cov nextest --locked --profile ci "${crates[@]/#/--package=blance-}" \
+            --json --summary-only --output-path coverage.json
+          .github/coverage.sh coverage.json "${crates[@]}"
 
-  e2e:
-    name: End to end, with nginx and Docker
+  programs:
+    name: Tests of the programs
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      BLANCE_NEEDS_BROWSER: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: programs
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-nextest@0.9.154
+      - run: .github/docker.sh
+      # Alone: together with other packages cargo would build it with their features.
+      - run: cargo nextest run --locked --profile ci -p blance-server
+      - run: >-
+          cargo nextest run --locked --profile ci -p blance-bot -p blance-cli -p blance-ctl -p blance-testkit -p blance-bench -p xtask
+          -E 'default() and not (package(blance-ctl) and binary(docker))'
+      # A deploy with real Docker. It gives files to other users, as on the server, so it runs as root.
+      - run: cargo nextest run --locked --profile ci -p blance-ctl --test docker --no-run
+      - run: sudo --preserve-env env "PATH=${PATH}" cargo nextest run --locked --profile ci -p blance-ctl --test docker
+
+  e2e:
+    name: End to end, with a browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      BLANCE_NEEDS_BROWSER: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,3 +140,51 @@ jobs:
         with:
           tool: cargo-nextest@0.9.154
       - run: cargo xtask e2e
+
+  # The image as customers get it, nginx, blancectl, on machines with systemd and a Docker of their own: E40 to E43.
+  machine-programs:
+    name: Programs for the test machines
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: live
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-nextest@0.9.154
+      - run: cargo xtask live --pack live.tar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: live
+          path: live.tar
+          retention-days: 7
+
+  machine:
+    name: On a machine, ${{ matrix.test }}
+    needs: machine-programs
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [e40, e41, e42, e43]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      BLANCE_NEEDS_BROWSER: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: live
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-nextest@0.9.154
+      - run: .github/docker.sh
+      - run: .github/live.sh live.tar -E "test(${{ matrix.test }}_)"

@@ -263,7 +263,12 @@ fn day_before(now: Ms, days: u64) -> String {
 /// Lets the server look at a database that nobody uses: is the file whole, does the master key fit, do all sums agree. `Err`
 /// only when it is not worth keeping; other findings are in the answer.
 pub fn doctor(ctl: &Ctl, image: &str, folder: &Path) -> Result<Findings> {
-    let output = ctl.aside(image, folder, &ctl.layout.core_env(), &["doctor", "--json"])?;
+    doctor_with(ctl, image, folder, &ctl.layout.core_env())
+}
+
+/// The same with other settings than those of the running server.
+pub fn doctor_with(ctl: &Ctl, image: &str, folder: &Path, core_env: &Path) -> Result<Findings> {
+    let output = ctl.aside(image, folder, core_env, &["doctor", "--json"])?;
     let mut findings: Findings = serde_json::from_slice(&output.out).unwrap_or_default();
     if output.ok() && findings.ok {
         return Ok(Findings { whole: true, problems: Vec::new(), ..findings });

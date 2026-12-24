@@ -38,6 +38,8 @@ struct Killed;
 
 #[derive(Default)]
 pub struct World {
+    /// A word and a master key: a database with this word in it opens only with settings that have this key.
+    pub seal: Option<(String, String)>,
     pub containers: BTreeMap<String, Container>,
     /// What nginx has in memory, not what the file says.
     pub nginx: Option<Slot>,
@@ -391,6 +393,16 @@ impl Docker for Sim {
         self.operation("docker run")?;
         let data = || once.mounts.iter().find(|(_, to, _)| to == "/data").unwrap().0.join("blance.db");
         let args: Vec<&str> = once.args.iter().map(String::as_str).collect();
+        if let ["doctor", ..] | ["after-restore", ..] = args.as_slice()
+            && let Some((word, key)) = &self.world.borrow().seal
+            && std::fs::read_to_string(data()).unwrap().contains(word)
+        {
+            let settings = once.mounts.iter().find(|(_, to, _)| to == "/run/secrets/core.env").unwrap();
+            if !std::fs::read_to_string(&settings.0).unwrap().contains(key) {
+                let err = "The master key does not fit this database.".to_owned();
+                return Ok(Output { code: 1, err, ..Output::default() });
+            }
+        }
         let text = match args.as_slice() {
             ["check-config"] | ["-t", ..] => String::new(),
             ["migrate", "--dry-run"] => String::new(),

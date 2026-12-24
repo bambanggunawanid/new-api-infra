@@ -4,6 +4,7 @@
 //! `cargo xtask parity`: everything the old product could do has a test.
 //! `cargo xtask young`: no dependency is younger than a week.
 //! `cargo xtask e2e`: the end-to-end tests.
+//! `cargo xtask live`: those with a whole machine of their own.
 //! `cargo xtask desktop`: the desktop app in front of the real server.
 //! `cargo xtask sealed`: a program for customers is not a test build.
 
@@ -26,6 +27,7 @@ Usage: cargo xtask <command>
   young [days]     lists dependencies published less than 7 days ago; those in xtask/young.txt may pass until their day
   young release    the same without exceptions
   e2e [filter]     builds the programs and runs the end-to-end tests
+  live [filter]    the same for the tests with a whole machine and real Docker; takes about an hour
   desktop [filter] builds the server and runs the desktop app's tests against it
   try              builds the programs and starts the whole service here, with stand-ins for everything outside
   sealed <program> finds programs that were built for tests and must not be released";
@@ -53,6 +55,7 @@ fn main() -> ExitCode {
         },
         ["try"] => e2e::keep_open(&root()),
         ["e2e", ref filter @ ..] => e2e::run(&root(), filter),
+        ["live", ref filter @ ..] => e2e::live(&root(), filter),
         ["desktop", ref filter @ ..] => e2e::desktop(&root(), filter),
         ["sealed", ref programs @ ..] if !programs.is_empty() => sealed::run(programs),
         _ => {

@@ -10,12 +10,13 @@ use std::time::Duration;
 use blance_common::{Ms, Secret};
 use serde::{Deserialize, Serialize};
 
-use super::{SERVER_FOLDER, audit, doctor, keep, offsite, seal};
+use super::{SERVER_FOLDER, audit, doctor_with, keep, offsite, seal};
 use crate::ctl::{Ctl, Settings};
 use crate::deploy::{drive, route};
 use crate::files::{Own, size};
 use crate::layout::{CORE_UID, Slot};
 use crate::lock::Lock;
+use crate::settings::names::To;
 use crate::state::State;
 use crate::time::{shown, stamp};
 use crate::trouble::{At as _, Result, Trouble};
@@ -81,8 +82,19 @@ pub fn restore(ctl: &Ctl, wish: &Wish) -> Result<()> {
     ctl.files.remove(&staged)?;
     ctl.files.folder(&staged, SERVER_FOLDER)?;
     let image = ctl.image(&settings, &release);
+    // On a new machine the first deploy may have been made with a mistyped master key. The database of now belongs to that
+    // one, the copy to the key that stands in `.env` meanwhile: no deploy accepts it before the copy is in place.
+    let other_keys = crate::settings::has_other_master_keys(&*ctl.files, &ctl.layout, &settings.env)?;
+    let core_env = if other_keys {
+        let text = crate::settings::split(&settings.env, To::Core);
+        let path = staged.join("core.env");
+        ctl.files.write(&path, text.as_bytes(), Own::new(0, CORE_UID, 0o440))?;
+        path
+    } else {
+        ctl.layout.core_env()
+    };
     let checked = prepare(ctl, &settings, wish, &staged).and_then(|()| {
-        let findings = doctor(ctl, &image, &staged)?;
+        let findings = doctor_with(ctl, &image, &staged, &core_env)?;
         if !findings.problems.is_empty() {
             let found = Trouble::new(format!("This copy has a fault:\n    {}", findings.problems.join("\n    ")));
             if !wish.accept_faults {
@@ -90,7 +102,7 @@ pub fn restore(ctl: &Ctl, wish: &Wish) -> Result<()> {
             }
             ctl.line(format!("  Warning: {}", found.what));
         }
-        rehearse(ctl, &image, &staged, &operator)?;
+        rehearse(ctl, &image, &staged, &core_env, &operator)?;
         Ok(findings)
     });
     let findings = match checked {
@@ -105,6 +117,9 @@ pub fn restore(ctl: &Ctl, wish: &Wish) -> Result<()> {
     } else {
         "The copy opens with your key, and the master key fits."
     });
+    if other_keys {
+        ctl.line("  .env names another master key than the running server has. It comes into force with the copy.");
+    }
     if let Some(at) = findings.newest_ledger_at {
         ctl.line(format!("  Its newest entry in the ledger is from {}. Later payments are not in it.", shown(at)));
     }
@@ -126,7 +141,7 @@ pub fn restore(ctl: &Ctl, wish: &Wish) -> Result<()> {
     ctl.line("Restored. Next, in this order:");
     ctl.line("  1. Sign in to the operator console and look at Today.");
     ctl.line("  2. blancectl server payments reconcile --since <the day of the copy>");
-    ctl.line("  3. Lift the switch \"all\" in Service, Switches. Until then nobody is served.");
+    ctl.line("  3. Lift the stop for all model requests on the page Stops. Until then nobody is served.");
     ctl.line("  4. blancectl verify");
     Ok(())
 }
@@ -217,7 +232,9 @@ fn bring_journals(
             Ok(()) => lines = join(&lines, &ctl.files.text(&part)?.unwrap_or_default()),
             Err(error) => {
                 ctl.line(format!("  ATTENTION: {name} cannot be opened: {}", error.what));
-                ctl.line("  What was closed in that time may be open again. Look through the keys before you lift the switch.");
+                ctl.line(
+                    "  What was closed in that time may be open again. Look through the keys before you lift the stop.",
+                );
             }
         }
         ctl.files.remove(&part)?;
@@ -249,7 +266,7 @@ fn join(one: &str, other: &str) -> String {
 
 /// The clean-up of the server on a copy of the copy, while customers are still served: a wrong name, or a database that this
 /// server cannot bring up to date, shows here and costs nobody anything.
-fn rehearse(ctl: &Ctl, image: &str, staged: &Path, operator: &str) -> Result<()> {
+fn rehearse(ctl: &Ctl, image: &str, staged: &Path, core_env: &Path, operator: &str) -> Result<()> {
     let (database, folder) = (staged.join("blance.db"), staged.join("rehearsal"));
     let needed = ctl.files.meta(&database)?.map_or(0, |m| m.size);
     let free = ctl.files.space(staged)?.free;
@@ -265,7 +282,7 @@ fn rehearse(ctl: &Ctl, image: &str, staged: &Path, operator: &str) -> Result<()>
     std::fs::copy(staged.join("closed.jsonl"), &lines).at(&lines)?;
     ctl.files.own(&lines, JOURNAL)?;
     let args = ["after-restore", operator];
-    let output = ctl.aside_with(image, &folder, &folder.join("journal"), &ctl.layout.core_env(), &args)?;
+    let output = ctl.aside_with(image, &folder, &folder.join("journal"), core_env, &args)?;
     ctl.files.remove(&folder)?;
     if output.ok() { Ok(()) } else { Err(Trouble::new(output.tail())) }
 }
@@ -293,11 +310,12 @@ fn swap(ctl: &Ctl, mut state: State, settings: &Settings, slot: Slot, staged: &P
     state.restore = Some(Swap { phase: Phase::Starting, ..swap.clone() });
     ctl.save(&state)?;
     ctl.files.remove(staged)?;
-    if let Err(error) = begin(ctl, state.clone(), slot, &swap) {
+    if let Err(error) = begin(ctl, &state, slot, &swap) {
         ctl.line("The server does not start with the restored database. Putting the one of before back.");
         undo(ctl, state, slot, &swap)?;
         return Err(error.during("The restore did not succeed, and the database of before is back"));
     }
+    finish(ctl, state)?;
     ctl.line(format!(
         "The database of before is in {}. Delete that folder when you do not need it any more.",
         swap.aside.display()
@@ -332,6 +350,11 @@ fn exchange(ctl: &Ctl, state: &mut State, settings: &Settings, swap: &mut Swap, 
         files.write(&journal(ctl), all.as_bytes(), JOURNAL)?;
         ctl.line(format!("  {new} lines about closed keys and accounts came from the sealed journals."));
     }
+    // The servers are down: from here on the settings of `.env` count, when it has other master keys. `undo` gives the old
+    // ones back.
+    if crate::settings::has_other_master_keys(files, &ctl.layout, &settings.env)? {
+        crate::settings::write(files, &ctl.layout, &settings.env)?;
+    }
     // Litestream's notes belong to the old file. Without them it begins a new copy.
     files.remove(&ctl.layout.path("litestream/blance.db"))?;
     files.rename(&staged.join("blance.db"), &data.join("blance.db"))?;
@@ -349,8 +372,11 @@ fn exchange(ctl: &Ctl, state: &mut State, settings: &Settings, swap: &mut Swap, 
 }
 
 /// Every step can be repeated: a file that is not in `aside` any more is already back, or never moved.
-fn undo(ctl: &Ctl, state: State, slot: Slot, swap: &Swap) -> Result<()> {
+fn undo(ctl: &Ctl, mut state: State, slot: Slot, swap: &Swap) -> Result<()> {
     let files = &*ctl.files;
+    // An interruption from here on ends in this function again, also when the server had been started with the new one.
+    state.restore = Some(Swap { phase: Phase::Swapping, ..swap.clone() });
+    ctl.save(&state)?;
     if let Some(container) = ctl.docker.container(slot.service())?.filter(crate::docker::Container::running)
         && files.exists(&swap.aside.join("blance.db"))
     {
@@ -369,15 +395,17 @@ fn undo(ctl: &Ctl, state: State, slot: Slot, swap: &Swap) -> Result<()> {
         }
     }
     files.remove(&ctl.layout.path("data/restore"))?;
-    begin(ctl, state, slot, swap)?;
+    crate::settings::give_back(files, &ctl.layout)?;
+    begin(ctl, &state, slot, swap)?;
+    finish(ctl, state)?;
     files.remove(&swap.aside)
 }
 
 /// Starts everything again and opens the doors.
-fn begin(ctl: &Ctl, mut state: State, slot: Slot, swap: &Swap) -> Result<()> {
+fn begin(ctl: &Ctl, state: &State, slot: Slot, swap: &Swap) -> Result<()> {
     let settings = ctl.settings_or_good()?;
     let release = state.slot(slot).ok_or_else(|| Trouble::new("It is not known which release is live."))?;
-    let compose = ctl.compose(&settings, &state, release, &settings.host.pins);
+    let compose = ctl.compose(&settings, state, release, &settings.host.pins);
     let mut args =
         vec!["up", "--detach", "--no-deps", "--pull", "never", "--no-recreate", "--wait", "--wait-timeout", "120"];
     args.push(slot.service());
@@ -388,7 +416,7 @@ fn begin(ctl: &Ctl, mut state: State, slot: Slot, swap: &Swap) -> Result<()> {
         Ok(output) => ctl.line(format!("  The background jobs begin a little later: {}", output.tail())),
         Err(error) => ctl.line(format!("  The background jobs begin a little later: {}", error.what)),
     }
-    route::others_up(ctl, &settings, &state, slot, &settings.host.pins, false)?;
+    route::others_up(ctl, &settings, state, slot, &settings.host.pins, false)?;
     if settings.host.bot {
         let args = ["up", "--detach", "--no-deps", "--pull", "never", "--no-recreate", "bot"];
         if let Err(error) = ctl.docker.compose(&compose, &args, Duration::from_mins(2)) {
@@ -398,13 +426,23 @@ fn begin(ctl: &Ctl, mut state: State, slot: Slot, swap: &Swap) -> Result<()> {
     if !swap.maintenance {
         maintenance(ctl, false)?;
     }
+    Ok(())
+}
+
+/// The restore is over. The settings of before are deleted first: found by a later deploy, they would be taken for its own.
+fn finish(ctl: &Ctl, mut state: State) -> Result<()> {
+    crate::settings::accept(&*ctl.files, &ctl.layout)?;
     state.restore = None;
     ctl.save(&state)
 }
 
 /// Ends a restore that was interrupted: back to the old database, or on with the new one when it was complete.
 pub fn settle(ctl: &Ctl, state: State) -> Result<State> {
-    let (Some(swap), Some(slot)) = (state.restore.clone(), state.live) else { return Ok(state) };
+    let (Some(swap), Some(slot)) = (state.restore.clone(), state.live) else {
+        // What one that was killed before its first change had opened to look at.
+        ctl.files.remove(&ctl.layout.path("data/restore"))?;
+        return Ok(state);
+    };
     match swap.phase {
         Phase::Swapping => {
             ctl.line("A restore was interrupted. Putting the database of before back.");
@@ -412,7 +450,9 @@ pub fn settle(ctl: &Ctl, state: State) -> Result<State> {
         }
         Phase::Starting => {
             ctl.line("A restore was interrupted after the new database was in place. Starting the server with it.");
-            begin(ctl, state, slot, &swap)?;
+            ctl.files.remove(&ctl.layout.path("data/restore"))?;
+            begin(ctl, &state, slot, &swap)?;
+            finish(ctl, state)?;
         }
     }
     ctl.state()

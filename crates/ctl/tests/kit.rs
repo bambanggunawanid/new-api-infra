@@ -325,9 +325,30 @@ fn par_333_a_push_is_checked_built_signed_and_deployed_and_a_pull_request_never_
         "cargo xtask parity",
         "cargo xtask young",
         "cargo xtask e2e",
-        "nextest --workspace",
+        "cargo llvm-cov nextest --locked --profile ci",
+        ".github/coverage.sh coverage.json",
+        "cargo nextest run --locked --profile ci -p blance-server",
+        "cargo nextest run --locked --profile ci -p blance-ctl --test docker",
+        "cargo xtask live --pack live.tar",
+        ".github/live.sh live.tar",
+        "test: [e40, e41, e42, e43]",
     ] {
         assert!(ci.contains(step), "{step}");
+    }
+    assert!(!ci.contains("continue-on-error"), "what is red stays red");
+    // Tests run in parts, so one crate could be forgotten.
+    let tested = |name: &str| {
+        ci.contains(&format!("-p blance-{name} "))
+            || ci.contains(&format!("-p blance-{name}\n"))
+            || ci
+                .lines()
+                .filter_map(|line| line.split_once("crates: "))
+                .any(|(_, list)| list.trim_end_matches('}').split_whitespace().any(|own| own == name))
+    };
+    for entry in std::fs::read_dir(root().join("crates")).unwrap() {
+        let name = entry.unwrap().file_name().into_string().unwrap();
+        // `cargo xtask e2e` runs one of these two, desktop.yml the other.
+        assert!(["e2e", "desktop"].contains(&name.as_str()) || tested(&name), "no job of ci.yml tests {name}");
     }
     let lint = flow("lint");
     for step in ["deploy/check.sh", "deploy/test/edge.sh", "deploy/test/installers.sh"] {

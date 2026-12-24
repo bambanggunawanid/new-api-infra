@@ -359,3 +359,13 @@ fn an_interrupted_deploy_goes_live_only_when_the_switch_had_begun() {
     // The five minutes are not started again.
     assert_eq!(at(Step::Watch), Some(Action::Watch { slot: Slot::Green, until: Ms::new(1_300_000) }));
 }
+
+#[test]
+fn only_the_first_release_of_a_machine_is_watched_shortly() {
+    let watched = |state: &State, number| {
+        let next = next(state, order(Kind::Deploy, number), NOW).unwrap();
+        next.state.run.unwrap().watch_seconds
+    };
+    assert_eq!(watched(&State::default(), 1), 20);
+    assert_eq!(watched(&state_after(&[1]).0, 2), 300);
+}

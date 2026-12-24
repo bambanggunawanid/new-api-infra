@@ -44,3 +44,17 @@ pub async fn ready() -> Result<(), Failure> {
     TcpStream::connect("127.0.0.1:443").await?;
     Ok(())
 }
+
+/// Passes every connection on, so that a browser outside of the machine reaches the public end of the tunnel.
+pub async fn pass(at: &str, to: &str) -> Result<(), Failure> {
+    let listener = TcpListener::bind(at).await?;
+    loop {
+        let Ok((mut outside, _)) = listener.accept().await else { continue };
+        let to = to.to_owned();
+        tokio::spawn(async move {
+            if let Ok(mut inside) = TcpStream::connect(to).await {
+                let _ = tokio::io::copy_bidirectional(&mut outside, &mut inside).await;
+            }
+        });
+    }
+}

@@ -176,6 +176,10 @@ pub fn forged(look: &Look<'_>) -> Verdict {
     for (provider, call) in &calls {
         match ask(look, WEB, &format!("/api/pay/webhook/{provider}"), call) {
             Ok(reply) if (400..500).contains(&reply.status) => seen.push(format!("{provider} {}", reply.status)),
+            // Tripay hears 200 whatever happened; what counts stands in the body.
+            Ok(reply) if reply.status == 200 && reply.body.to_lowercase().contains("invalid signature") => {
+                seen.push(format!("{provider} \"invalid signature\""));
+            }
             Ok(reply) if reply.status >= 500 => problems.push(format!("{provider} answers {}", reply.status)),
             Ok(reply) => problems.push(format!("{provider} ACCEPTED a forged callback ({})", reply.status)),
             Err(error) => problems.push(error.what),

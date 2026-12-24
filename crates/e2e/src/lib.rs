@@ -43,7 +43,7 @@ pub use caller::{Caller, PATIENCE, Row, Told, chat, id_of, messages, read_until,
 pub use desk::Desk;
 pub use edge::Edge;
 pub use outside::Outside;
-pub use people::{OPERATOR_PASSWORD, PASSWORD, Person};
+pub use people::{OPERATOR_PASSWORD, PASSWORD, Person, customer_in};
 pub use programs::{Output, Program};
 pub use stack::{Plan, Slot, Stack};
 pub use tap::{Exchange, Tap};

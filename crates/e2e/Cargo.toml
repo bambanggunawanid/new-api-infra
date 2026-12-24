@@ -31,11 +31,17 @@ url.workspace = true
 [dev-dependencies]
 blance-api.workspace = true
 blance-client.workspace = true
+# For tests/deploy, which starts the test machines of crates/ctl/tests/live.
+blance-ctl.workspace = true
 blance-relay.workspace = true
 blance-web.workspace = true
 bytes.workspace = true
+data-encoding.workspace = true
 flate2.workspace = true
+minisign.workspace = true
+rcgen.workspace = true
 rusqlite.workspace = true
+sha2.workspace = true
 zip.workspace = true
 
 portable-pty.workspace = true

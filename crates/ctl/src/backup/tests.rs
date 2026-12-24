@@ -270,6 +270,46 @@ fn a_restore_ends_with_one_database_whatever_happens() {
     }
 }
 
+/// A new machine was set up with a mistyped master key, and the right one stands in `.env` now.
+#[test]
+fn a_restore_brings_the_master_key_of_the_copy_into_force_with_it_or_not_at_all() {
+    let key = |byte: u8| data_encoding::BASE64.encode(&[byte; 32]);
+    let (sim, copy) = with_a_copy();
+    let typed = sim.read("secrets/core.env");
+    sim.world.borrow_mut().seal = Some(("monday".to_owned(), key(42)));
+    let mistyped = restore(&sim.ctl(), &wish(&sim, &copy)).unwrap_err();
+    assert!(mistyped.what.contains("Nothing was changed") && mistyped.what.contains("master key"), "{mistyped}");
+    assert_eq!((sim.read("data/blance.db").as_str(), sim.read("secrets/core.env")), ("tuesday", typed.clone()));
+
+    for fuse in [Fuse::KillAt as fn(u64) -> Fuse, Fuse::FailAt] {
+        let mut n = 1;
+        loop {
+            let (sim, copy) = with_a_copy();
+            sim.world.borrow_mut().seal = Some(("monday".to_owned(), key(42)));
+            sim.settings(&[("CORE_MASTER_KEYS", &format!("1:{}", key(42)))]);
+            let wish = wish(&sim, &copy);
+            sim.with(fuse(n), |ctl| restore(ctl, &wish));
+            let done = sim.count.get() < n;
+            up(&sim.ctl()).unwrap_or_else(|error| panic!("operation {n}: {error}"));
+            at_rest(&sim);
+            let (database, settings) = (sim.read("data/blance.db"), sim.read("secrets/core.env"));
+            let new = database == "monday cleaned for budi";
+            assert!(new || database.starts_with("tuesday"), "operation {n}: {database}");
+            assert_eq!(settings.contains(&key(42)), new, "operation {n}: {database} with the other key");
+            assert!(new || settings == typed, "operation {n}: the settings of before are not back");
+            assert!(
+                !sim.path("secrets/core.env.before").exists() && !sim.path("data/restore").exists(),
+                "operation {n}"
+            );
+            if done {
+                assert!(new && n > 25, "a restore has more than {n} operations");
+                break;
+            }
+            n += 1;
+        }
+    }
+}
+
 #[test]
 fn maintenance_that_was_on_stays_on() {
     let (sim, copy) = with_a_copy();

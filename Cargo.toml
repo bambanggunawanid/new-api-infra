@@ -14,6 +14,7 @@ publish = false
 # Each entry says why it is here. A new one needs the same, and a licence that deny.toml allows.
 [workspace.dependencies]
 # Our own crates, from the bottom up
+blance-ctl = { path = "crates/ctl" }
 blance-common = { path = "crates/common" }
 blance-money = { path = "crates/money" }
 blance-vault = { path = "crates/vault" }

@@ -1,3 +1,6 @@
+//! `cargo xtask live`: builds the programs as customers get them and as test builds, and runs the tests that have a whole machine
+//! with Docker of their own.
+//!
 //! `cargo xtask e2e`: builds the programs as test builds, says where they are, and runs the end-to-end tests against them.
 
 use std::path::{Path, PathBuf};
@@ -43,6 +46,74 @@ pub fn keep_open(root: &Path) -> anyhow::Result<Outcome> {
 pub fn run(root: &Path, filter: &[&str]) -> anyhow::Result<Outcome> {
     let mut tests = with_programs(root)?;
     tests.args(["nextest", "run", "--package", "blance-e2e", "--profile", "e2e"]).args(filter);
+    let is_good = tests.status().context("cargo nextest did not start")?.success();
+    Ok(if is_good { Outcome::Fine } else { Outcome::Found })
+}
+
+/// Names in the target folder, and in the file of `--pack`.
+const PROGRAMS: &str = "live-programs";
+const TESTS: &str = "tests.tar.zst";
+
+/// What the test machines need: the programs of a release, test builds of two of them, and the one that plays all others. Built one
+/// after the other, or cargo would join their features and the first would be test builds, too.
+const LIVE: [(&str, &[&str], &[&str]); 3] = [
+    (
+        "",
+        &["--package=blance-server", "--package=blance-bot", "--package=blance-ctl", "--bins"],
+        &["blance-server", "blance-bot", "blancectl"],
+    ),
+    (
+        "testing",
+        // Not `blance-bot/testing`: that means the crate as a dependency of its own tests, and the program stays as it is.
+        &["--package=blance-server", "--package=blance-bot", "--bins", "--features=testing"],
+        &["blance-server", "blance-bot"],
+    ),
+    ("", &["--package=blance-ctl", "--example=live_program"], &["examples/live_program"]),
+];
+
+/// `filter` as in [`run`]. `BLANCE_LIVE_PROGRAMS` names a folder with programs that are finished already, such as those of
+/// a release. `--pack <file>` runs nothing: it puts programs and tests into one file for `.github/live.sh` on other machines.
+pub fn live(root: &Path, filter: &[&str]) -> anyhow::Result<Outcome> {
+    let cargo = cargo();
+    let target = std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("target"), PathBuf::from);
+    let folder = match std::env::var_os("BLANCE_LIVE_PROGRAMS") {
+        Some(folder) => PathBuf::from(folder),
+        None => {
+            let folder = target.join(PROGRAMS);
+            for (place, args, programs) in LIVE {
+                let built = Command::new(&cargo).current_dir(root).arg("build").args(args).status();
+                if !built.context("cargo did not start")?.success() {
+                    bail!("The programs were not built.");
+                }
+                let place = folder.join(place);
+                std::fs::create_dir_all(&place).context("the folder of the programs cannot be made")?;
+                for program in programs {
+                    let from = target.join("debug").join(program);
+                    let to = place.join(program.rsplit('/').next().unwrap_or(program));
+                    // Without the names of its functions a program is half as large, and it travels into every machine.
+                    let stripped = Command::new("strip").arg("-o").args([&to, &from]).status();
+                    if !stripped.context("strip did not start: install binutils")?.success() {
+                        bail!("{} cannot be copied.", from.display());
+                    }
+                }
+            }
+            folder
+        }
+    };
+    let mut tests = Command::new(cargo);
+    tests.current_dir(root).env("BLANCE_LIVE_PROGRAMS", &folder).arg("nextest");
+    let packages = ["--package=blance-ctl", "--package=blance-e2e", "--profile=live"];
+    if let ["--pack", file] = filter {
+        tests.arg("archive").args(packages).arg("--archive-file").arg(target.join(TESTS));
+        if !tests.status().context("cargo nextest did not start")?.success() {
+            bail!("The tests were not packed.");
+        }
+        let mut pack = Command::new("tar");
+        pack.current_dir(root).arg("-cf").arg(file).arg("-C").arg(&target).args([TESTS, PROGRAMS]);
+        let is_good = pack.status().context("tar did not start")?.success();
+        return Ok(if is_good { Outcome::Fine } else { Outcome::Found });
+    }
+    tests.arg("run").args(packages).args(filter);
     let is_good = tests.status().context("cargo nextest did not start")?.success();
     Ok(if is_good { Outcome::Fine } else { Outcome::Found })
 }

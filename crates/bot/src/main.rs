@@ -1,5 +1,6 @@
 //! `blance-bot`: reads its settings, runs both bots, and stops when it is told to.
 
+use std::io::Write as _;
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,7 +17,21 @@ const LOG: &str = "info,hyper=warn,hyper_util=warn,h2=warn,rustls=warn,reqwest=w
 const LAST_ANSWERS: Duration = Duration::from_secs(35);
 
 fn main() -> ExitCode {
+    // Like every program of the image. The only word it knows, so anything else is a mistake that must not start a bot.
+    let words: Vec<String> = std::env::args().skip(1).collect();
+    if words == ["--version"] {
+        let line = concat!("blance-bot ", env!("CARGO_PKG_VERSION"), "\n");
+        return if std::io::stdout().write_all(line.as_bytes()).is_ok() {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
+    }
     start_log();
+    if !words.is_empty() {
+        tracing::error!("this program has no commands: it reads {SETTINGS} and runs");
+        return ExitCode::from(64);
+    }
     let env = match read_settings() {
         Ok(env) => env,
         Err(problems) => return refuse(&problems),

@@ -29,7 +29,7 @@ ARGS ?=
 .PHONY: help init env-check up down restart logs status ps backup deploy redeploy deploy-infra rollback verify verify-local \
         pins restore drill maintenance-on maintenance-off ops-url server new-backup-key confirm-master-key confirm-backup-key \
         backup-before-deploy pin-tag prepin upgrade rollback-config reload-edge rotate-session-secret billing-logs billing-test \
-        fmt lint test check check-deploy edge-test e2e image
+        fmt lint test check check-deploy edge-test e2e live image
 
 help: ## Show this list
 	@awk 'BEGIN {FS = ":.*## "} /^#@ / {printf "\n%s\n", substr($$0, 4)} /^[a-z0-9-]+:.*## / {printf "  %-20s %s\n", $$1, $$2}' $(firstword $(MAKEFILE_LIST))
@@ -156,6 +156,9 @@ edge-test: ## Try both nginx doors and the installers in Docker. About a minute
 
 e2e: ## Finished programs against stand-ins of all providers
 	cargo xtask e2e
+
+live: ## Whole machines with real Docker: deploys, bad releases, restore, who reaches whom. About an hour
+	cargo xtask live
 
 check: ## Everything a pull request is checked for, without the end-to-end tests
 	cargo fmt --all --check

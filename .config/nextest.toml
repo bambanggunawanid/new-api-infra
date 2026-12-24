@@ -1,6 +1,6 @@
 [profile.default]
 # They need the finished programs: `cargo xtask e2e` builds them and uses the profile below.
-# The same for the test machines of blancectl, which take half an hour: `cargo nextest run --profile live`.
+# The same for the tests with a whole machine of their own, which take an hour: `cargo xtask live`.
 default-filter = 'not package(blance-e2e) and not (package(blance-ctl) and binary(live))'
 slow-timeout = { period = "10s", terminate-after = 6 }
 failure-output = "immediate-final"
@@ -20,13 +20,13 @@ test-group = 'docker'
 slow-timeout = { period = "60s", terminate-after = 5 }
 
 [profile.live]
-default-filter = 'package(blance-ctl) and binary(live)'
+default-filter = '(package(blance-ctl) and binary(live)) or (package(blance-e2e) and binary(deploy))'
 test-threads = 1
 slow-timeout = { period = "120s", terminate-after = 20 }
 fail-fast = false
 
 [profile.e2e]
-default-filter = 'package(blance-e2e)'
+default-filter = 'package(blance-e2e) and not binary(deploy)'
 slow-timeout = { period = "60s", terminate-after = 5 }
 fail-fast = false
 

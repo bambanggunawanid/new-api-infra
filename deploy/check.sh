@@ -156,6 +156,18 @@ check_workflows() {
   if awk '/^  [a-z-]+:$/ { job = $1 } job ~ /^(sign|publish)/ && /cargo (build|install|run)|go install/' .github/workflows/clients.yml | grep .; then
     bad "a job with certificates must not compile anything"
   fi
+  # A crate that no job tests would never be missed.
+  local crate missing=()
+  for crate in crates/*/; do
+    crate="$(basename "${crate}")"
+    # The desktop app is a workspace of its own; the end-to-end tests have jobs of their own.
+    [[ "${crate}" == desktop || "${crate}" == e2e ]] && continue
+    grep -qE "crates: .*\\b${crate}\\b|-p blance-${crate}\\b" .github/workflows/ci.yml || missing+=("${crate}")
+  done
+  if (( ${#missing[@]} == 0 )); then ok "every crate has a job that tests it"; else bad "ci.yml tests nowhere: ${missing[*]}"; fi
+  # What a workflow calls must be there and may be started.
+  loose="$(grep -rhoE '(^|[ /"])((\.github|deploy|crates)/[a-z0-9_/-]+\.sh)' .github/workflows | sed 's#^[ "]##' | sort -u | while read -r crate; do [[ -x "${crate}" ]] || echo "${crate}"; done)"
+  if [[ -z "${loose}" ]]; then ok "every script of the workflows is there"; else bad "a workflow calls what is not there: ${loose}"; fi
   optional actionlint "workflows" || return 0
   if actionlint -config-file .github/actionlint.yaml; then ok "actionlint"; else bad "actionlint found something"; fi
 }

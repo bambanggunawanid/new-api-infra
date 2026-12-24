@@ -7,7 +7,7 @@ mod split;
 #[cfg(test)]
 pub use check::tests;
 pub use check::{Contacts, Host, Report, check};
-pub use split::{accept, accept_for, give_back, split, write};
+pub use split::{accept, accept_for, give_back, has_other_master_keys, split, write};
 
 use blance_common::{Env, Problem};
 

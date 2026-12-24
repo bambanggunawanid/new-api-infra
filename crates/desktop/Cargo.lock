@@ -1122,6 +1122,7 @@ dependencies = [
  "blance-store",
  "blance-testkit",
  "blance-vault",
+ "futures-util",
  "http",
  "hyper-util",
  "reqwest",

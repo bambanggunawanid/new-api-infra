@@ -479,7 +479,7 @@ sudo blancectl rollback
 sudo blancectl pins          # which versions are there
 ```
 
-It takes about as long as a deploy and keeps all data. It refuses when the old version cannot read today's database. Then the way forward is a repaired version, not a restore.
+It takes about as long as a deploy and keeps all data. In the first quarter of an hour after a deploy it does not wait for long answers of the version before: they get 30 seconds, then they are cut. It refuses when the old version cannot read today's database. Then the way forward is a repaired version, not a restore.
 
 ### 9.3 Close the shop for some minutes
 
@@ -517,7 +517,7 @@ You should see that a copy was opened and that its sums agree. Nothing of the li
 
 ### 10.3 A new machine
 
-The aim is under 30 minutes. In a rehearsal with a small database the commands from the fourth line on took 6 minutes together, and 5 of these the new server is only watched. The rest is waiting for Oracle and for
+The aim is under 30 minutes. In a rehearsal with a small database the commands from the fourth line on took about 2 minutes together. The rest is waiting for Oracle and for
 Ubuntu's packages, and nobody has measured that on a real machine yet: do it once before you have customers (2.13), and write your own times here.
 
 You need: the reserved address, `.env` and `rclone.conf` from the password manager, the paper with the backup key, access to Oracle, Tailscale and GitHub.
@@ -529,7 +529,7 @@ You need: the reserved address, `.env` and `rclone.conf` from the password manag
 | 1 | `git clone …` as in 2.7. Then `sudo install -d /opt/blance && sudo install -m 0400 <your copy of .env> /opt/blance/.env` |
 | 7 | `sudo RELEASE=sha256:<the digest> bash ~/kit/deploy/host/bootstrap.sh`. It finds your settings and asks for no keys, only whether it may add the firewall rules |
 | 1 | `sudo install -m 0600 <your copy of rclone.conf> /opt/blance/rclone/rclone.conf` |
-| 6 | `sudo blancectl init`, then `sudo blancectl deploy sha256:<the digest>`. It starts empty, and is watched for 5 minutes |
+| 2 | `sudo blancectl init`, then `sudo blancectl deploy sha256:<the digest>`. It starts empty. If you see now that a wrong master key was in `.env`: correct that line and go on, the restore brings the right one into force |
 | 2 | `sudo blancectl restore` lists the copies, those of the second place too. `sudo blancectl restore <name> --operator <your name>`, then the key from the paper, and the word `restore` when it asks |
 | 3 | After the restore: the list below |
 

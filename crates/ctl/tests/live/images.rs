@@ -23,11 +23,13 @@ pub enum Server {
     Stand,
     /// The real one, as customers get it.
     Real,
-    /// The real one built with the feature `testing`: only this one accepts a model maker on the test machine.
+    /// Server and bot built with the feature `testing`: only these accept a model maker, a mail service and Telegram that a
+    /// test plays. They start through `program/wrap.rs`, which can also spoil a release.
     Open,
 }
 
-/// The folder with the finished `blance-server` and `blance-bot`, and `testing/blance-server`.
+/// The folder with the finished `blance-server`, `blance-bot` and `blancectl`, and test builds of the first two in
+/// `testing/`. `cargo xtask live` fills it.
 pub fn finished() -> Option<PathBuf> {
     std::env::var_os("BLANCE_LIVE_PROGRAMS").map(PathBuf::from).filter(|folder| folder.join("blance-server").exists())
 }
@@ -37,17 +39,31 @@ pub struct Images {
     pub tunnel: String,
     /// Holds `ca.pem`, the authority that test machines believe.
     pub certificates: PathBuf,
+    /// The test build of the server in the image, for releases that change it.
+    pub testing: Option<PathBuf>,
 }
 
 pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
 }
 
-pub fn program() -> PathBuf {
+/// A program from `BLANCE_LIVE_PROGRAMS`, else the one that cargo built beside this test.
+fn built(finished_name: &str, own: &str) -> PathBuf {
+    if let Some(file) = finished().map(|folder| folder.join(finished_name)).filter(|file| file.exists()) {
+        return file;
+    }
     let mut place = std::env::current_exe().unwrap();
     place.pop();
     place.pop();
-    place.join("examples/live_program")
+    place.join(own)
+}
+
+pub fn program() -> PathBuf {
+    built("live_program", "examples/live_program")
+}
+
+pub fn blancectl() -> PathBuf {
+    built("blancectl", "blancectl")
 }
 
 /// Why no machine can be started here, if so.
@@ -98,9 +114,10 @@ pub fn build(kind: Server) -> Images {
         Server::Stand => (program(), program()),
         Server::Real | Server::Open => (real.join("blance-server"), real.join("blance-bot")),
     };
-    let open = (kind == Server::Open).then(|| real.join("testing/blance-server"));
-    let files = [program(), PathBuf::from(env!("CARGO_BIN_EXE_blancectl")), server.clone(), bot.clone()];
-    for file in files.into_iter().chain(open.clone()) {
+    let open =
+        (kind == Server::Open).then(|| ["blance-server", "blance-bot"].map(|name| real.join("testing").join(name)));
+    let files = [program(), blancectl(), server.clone(), bot.clone()];
+    for file in files.into_iter().chain(open.iter().flatten().cloned()) {
         hash.update(std::fs::read(file).unwrap());
     }
     for file in sh("find", &[root().join("deploy").to_str().unwrap(), "-type", "f"])
@@ -116,21 +133,26 @@ pub fn build(kind: Server) -> Images {
         std::fs::create_dir_all(&certificates).unwrap();
         make(&place, [&server, &bot], &release, &tunnel, &certificates);
     }
-    let release = match open {
+    let release = match &open {
         None => release,
-        Some(server) => with_testing(&place, &server, &release),
+        Some(programs) => with_testing(&place, programs, &release),
     };
-    Images { release, tunnel, certificates }
+    Images { release, tunnel, certificates, testing: open.map(|[server, _]| server) }
 }
 
-/// `build.sh` refuses a test build, and it must. So the test build is laid over the finished image.
-fn with_testing(place: &Path, server: &Path, release: &str) -> String {
+/// `build.sh` refuses a test build, and it must. So the test builds are laid over the finished image.
+fn with_testing(place: &Path, [server, bot]: &[PathBuf; 2], release: &str) -> String {
     let name = format!("{release}-open");
     if !here(&name) {
         let folder = place.join("open");
         std::fs::create_dir_all(&folder).unwrap();
-        std::fs::copy(server, folder.join("blance-server")).unwrap();
-        let text = format!("FROM {release}\nCOPY --chmod=0555 blance-server /\nENV TEST_LOOPBACK_PROVIDERS=1\n");
+        for (from, to) in [(server, "server.real"), (bot, "bot.real"), (&program(), "wrap")] {
+            std::fs::copy(from, folder.join(to)).unwrap();
+        }
+        let text = format!(
+            "FROM {release}\nCOPY --chmod=0555 server.real /blance-server.real\nCOPY --chmod=0555 bot.real /blance-bot.real\n\
+             COPY --chmod=0555 wrap /blance-server\nCOPY --chmod=0555 wrap /blance-bot\nENV TEST_LOOPBACK_PROVIDERS=1\n"
+        );
         std::fs::write(folder.join("Dockerfile"), text).unwrap();
         sh("docker", &["build", "-q", "--provenance=false", "-t", &name, folder.to_str().unwrap()]);
     }
@@ -144,7 +166,7 @@ fn make(place: &Path, [server, bot]: [&Path; 2], release: &str, tunnel: &str, ce
         (server.to_path_buf(), "blance-server"),
         (bot.to_path_buf(), "blance-bot"),
         (program(), "cloudflared"),
-        (PathBuf::from(env!("CARGO_BIN_EXE_blancectl")), "blancectl"),
+        (blancectl(), "blancectl"),
     ] {
         std::fs::copy(from, programs.join(to)).unwrap();
     }

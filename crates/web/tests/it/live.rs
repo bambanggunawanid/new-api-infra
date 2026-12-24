@@ -195,7 +195,14 @@ async fn a_stopping_server_sends_every_page_to_the_other_one() {
     shop.stage.db.store.live().hang_up();
     ear.hear("resync").await;
     while ear.next().await.is_some() {}
-    assert_eq!(agent.listen("/app/live").await.status, 503);
+    // A page that still lands here is not refused: a browser would give up. It looks at the page again and comes back.
+    let mut again = agent.listen("/app/live").await;
+    assert_eq!(
+        (again.status, again.headers["content-type"].to_str().unwrap()),
+        (200, "text/event-stream; charset=utf-8")
+    );
+    assert_eq!(again.next().await, Some(("resync".to_owned(), String::new())));
+    assert_eq!(again.next().await, None);
 }
 
 /// PAR-044: spending shows at once.

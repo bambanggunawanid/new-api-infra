@@ -30,6 +30,7 @@ cargo install --locked cargo-nextest cargo-deny     # once
 cargo nextest run --workspace                       # everything but the end-to-end tests
 cargo xtask e2e                                     # the finished programs together
 cargo xtask e2e -E 'test(/^e29/)'                   # some of them
+cargo xtask live -E 'test(e40)'                     # deploys on a whole machine with Docker of its own
 make check                                          # what a pull request is checked for
 ```
 

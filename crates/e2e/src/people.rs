@@ -9,7 +9,7 @@ use blance_money::Micros;
 use blance_pay::{NewCodes, Pay};
 use blance_shapes::Scope;
 use blance_store::names::Role;
-use blance_testkit::{Browser, Buyer, Look, Page, authenticator_code};
+use blance_testkit::{Browser, Buyer, Look, Page, TestDb, authenticator_code};
 use blance_vault::Purpose;
 
 use crate::visitor::Visitor;
@@ -28,6 +28,22 @@ pub struct Person {
     pub buyer: Buyer,
 }
 
+/// A customer who can sign in, in a database without a service around it.
+pub async fn customer_in(db: &TestDb, name: &str, rupiah: i64) -> Person {
+    let buyer = db.customer_with(name, |new| new.credit = Micros::rupiah(rupiah)).await;
+    let user = buyer.user;
+    db.write(move |tx| {
+        let place = blance_store::places::user_password(user);
+        let sealed = tx.seal(Purpose::Customer, &place, cheap_hash().as_bytes())?;
+        let sql = "UPDATE users SET password_enc = ?2, terms_version = '1', terms_at = created_at,
+                   privacy_version = '1' WHERE id = ?1";
+        tx.execute(sql, (user, sealed))?;
+        Ok(())
+    })
+    .await;
+    Person { name: name.to_owned(), buyer }
+}
+
 impl Stack {
     /// A customer with a password, Rp 100.000 and nothing left to answer.
     pub async fn customer(&self, name: &str) -> Person {
@@ -36,19 +52,7 @@ impl Stack {
 
     pub async fn customer_with_credit(&self, name: &str, rupiah: i64) -> Person {
         self.db.clock.set(self.now());
-        let buyer = self.db.customer_with(name, |new| new.credit = Micros::rupiah(rupiah)).await;
-        let user = buyer.user;
-        self.db
-            .write(move |tx| {
-                let place = blance_store::places::user_password(user);
-                let sealed = tx.seal(Purpose::Customer, &place, cheap_hash().as_bytes())?;
-                let sql = "UPDATE users SET password_enc = ?2, terms_version = '1', terms_at = created_at,
-                           privacy_version = '1' WHERE id = ?1";
-                tx.execute(sql, (user, sealed))?;
-                Ok(())
-            })
-            .await;
-        Person { name: name.to_owned(), buyer }
+        customer_in(&self.db, name, rupiah).await
     }
 
     /// A personal token that may read the account, as the page for it makes one.

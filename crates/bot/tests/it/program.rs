@@ -13,6 +13,15 @@ fn program() -> Command {
 }
 
 #[tokio::test]
+async fn it_says_its_version_without_settings_and_knows_no_other_word() {
+    let ended = program().arg("--version").output().await.unwrap();
+    let said = String::from_utf8(ended.stdout).unwrap();
+    assert_eq!((ended.status.code(), said), (Some(0), format!("blance-bot {}\n", env!("CARGO_PKG_VERSION"))));
+    let ended = program().arg("serve").output().await.unwrap();
+    assert_eq!(ended.status.code(), Some(64));
+}
+
+#[tokio::test]
 async fn wrong_settings_are_listed_without_their_values() {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("bot.env");

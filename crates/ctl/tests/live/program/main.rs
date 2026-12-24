@@ -1,6 +1,6 @@
 //! One program that plays the others on a test machine, chosen by the name it was started with: `blance-server` with a real
 //! SQLite file, `blance-bot`, `model-maker` behind the real server, and `cloudflared`, which also plays Cloudflare and the
-//! customers behind it.
+//! customers behind it. In front of a test build of the real server it is `wrap.rs`.
 //!
 //! What a release does wrong is written into its image as `LIVE_MOOD`.
 
@@ -10,6 +10,7 @@ mod load;
 mod maker;
 mod serve;
 mod store;
+mod wrap;
 
 use std::path::Path;
 
@@ -22,7 +23,11 @@ async fn main() -> Result<(), Failure> {
     let name = Path::new(&name).file_name().unwrap_or_default().to_string_lossy().into_owned();
     let args: Vec<String> = args.collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    if let Some(real) = wrap::real(&name) {
+        return wrap::run(&name, &real, &args).await;
+    }
     match (name.as_str(), args.as_slice()) {
+        (_, ["pass", at, to]) => front::pass(at, to).await?,
         (_, ["--version"]) => println!("{name} 0.0.0-live"),
         ("cloudflared", ["tunnel", "--no-autoupdate", "run"]) => front::run().await?,
         ("cloudflared", ["tunnel", "--metrics", _, "ready"]) => front::ready().await?,

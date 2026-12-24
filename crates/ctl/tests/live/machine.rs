@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use crate::images::{Images, NGINX, OTHER_NGINX, REGISTRY, Server, UBUNTU, build, program, root};
+use crate::images::{Images, NGINX, OTHER_NGINX, REGISTRY, Server, UBUNTU, blancectl, build, program, root};
 
 /// Where the releases of a machine are, and nothing else.
 pub const IMAGE: &str = "127.0.0.1:5000/shop/blance";
@@ -98,15 +98,19 @@ pub struct Change<'a> {
     pub mood: &'a str,
     /// Files below `/kit` of the image: place, text to find, text to put there.
     pub kit: &'a [(&'a str, &'a str, &'a str)],
+    /// Words in the test build of the server, for example in its style sheet, and others of the same length.
+    pub words: Option<(&'a str, &'a str)>,
 }
 
 pub struct Machine {
     pub name: String,
-    images: Images,
+    pub images: Images,
     signer: minisign::KeyPair,
     pub private: String,
     /// An API key of the real server, for the customers. Empty: the stand-in is asked.
     pub key: String,
+    /// Settings that only test builds take, and that `blancectl` would refuse: they are written into every release.
+    pub hidden: Vec<(&'static str, String)>,
     number: Cell<u64>,
     /// What rounds found. A machine takes a minute to build, so one fault does not end the look at everything else.
     faults: RefCell<Vec<String>>,
@@ -135,9 +139,11 @@ impl Machine {
     /// its own, or a full disk of this computer would be a full disk of the machine.
     pub fn new(name: &str, number: u8, server: Server) -> Self {
         let images = build(server);
-        let name = format!("blance-live-{name}");
+        // `LIVE_LANE=1` to 9: the same tests a second time beside the first ones, to see whether they always end alike.
+        let lane = std::env::var("LIVE_LANE").ok().and_then(|lane| lane.parse().ok()).unwrap_or(0);
+        let (name, net) = (format!("blance-live-{name}-{lane}"), number + 24 * lane);
         remove(&name);
-        sh("docker", &["network", "create", "--subnet", &format!("172.31.{number}.0/24"), &name]);
+        sh("docker", &["network", "create", "--subnet", &format!("172.31.{net}.0/24"), &name]);
         let volume = format!("{name}-images:/var/lib/containerd");
         let args = [
             "run",
@@ -185,6 +191,7 @@ impl Machine {
             signer: minisign::KeyPair::generate_unencrypted_keypair().unwrap(),
             private: private.expose().clone(),
             key: String::new(),
+            hidden: Vec::new(),
             number: Cell::new(100),
             faults: RefCell::default(),
         };
@@ -215,6 +222,12 @@ impl Machine {
     }
 
     pub fn end(self) {
+        self.no_faults();
+    }
+
+    /// Fails when a round has found something.
+    #[track_caller]
+    pub fn no_faults(&self) {
         let faults = self.faults.borrow().join("\n\n");
         assert!(faults.is_empty(), "{faults}");
     }
@@ -222,7 +235,9 @@ impl Machine {
     fn furnish(&self) {
         self.until("systemd", 60, || self.run("systemctl is-system-running").text != "starting");
         // Mostly a hole: it takes only what is written into it.
-        self.run("truncate -s 8G /opt/disk && mkfs.ext4 -q -m 0 /opt/disk && mkdir /opt/blance && echo '/opt/disk /opt/blance ext4 loop 0 0' >> /etc/fstab && mount /opt/blance").good();
+        self.run("truncate -s 8G /opt/disk && mkfs.ext4 -q -m 0 /opt/disk && mkdir /opt/blance && echo '/opt/disk /opt/blance ext4 loop 0 0' >> /etc/fstab").good();
+        // Two machines that begin together reach for the same free loop device, and one of them has to look again.
+        self.until("the disk", 60, || self.run("mount /opt/blance").code == 0);
         self.write(
             "/etc/ssl/certs/ca-certificates.crt",
             &std::fs::read(self.images.certificates.join("ca.pem")).unwrap(),
@@ -249,7 +264,7 @@ impl Machine {
         }
         self.run(&format!("docker tag {} cloudflare/cloudflared:live", self.images.tunnel)).good();
         self.run(&format!("docker run -d --name registry --restart always -p 127.0.0.1:5000:5000 {REGISTRY}")).good();
-        self.write("/usr/local/sbin/blancectl", &std::fs::read(env!("CARGO_BIN_EXE_blancectl")).unwrap());
+        self.write("/usr/local/sbin/blancectl", &std::fs::read(blancectl()).unwrap());
         self.write("/usr/local/sbin/model-maker", &std::fs::read(program()).unwrap());
         self.run("chmod 755 /usr/local/sbin/blancectl /usr/local/sbin/model-maker; mkdir -p /opt/blance/systemd /opt/blance/rclone").good();
         for folder in ["systemd", "host"] {
@@ -364,6 +379,20 @@ impl Machine {
             self.write(&format!("{folder}/{n}"), text.replace(from, to).as_bytes());
             dockerfile.push_str(&format!("COPY {n} /kit/{place}\n"));
         }
+        if !self.hidden.is_empty() {
+            let lines: String = self.hidden.iter().map(|(name, value)| format!("{name}='{value}'\n")).collect();
+            dockerfile.push_str(&format!("ENV LIVE_SETTINGS={}\n", data_encoding::HEXLOWER.encode(lines.as_bytes())));
+        }
+        if let Some((from, to)) = change.words {
+            assert_eq!(from.len(), to.len());
+            let mut program = std::fs::read(self.images.testing.as_ref().expect("a test build")).unwrap();
+            let at: Vec<usize> =
+                (0..=program.len() - from.len()).filter(|at| program[*at..].starts_with(from.as_bytes())).collect();
+            assert_eq!(at.len(), 1, "{from} is there so many times");
+            program[at[0]..at[0] + to.len()].copy_from_slice(to.as_bytes());
+            self.write(&format!("{folder}/server.real"), &program);
+            dockerfile.push_str("COPY --chmod=0555 server.real /blance-server.real\n");
+        }
         self.write(&format!("{folder}/Dockerfile"), dockerfile.as_bytes());
         self.push(&folder, &format!("main-{number}"))
     }
@@ -432,10 +461,21 @@ impl Machine {
     }
 
     pub fn customers(&self, workers: u32, streams: u32) -> Customers {
-        let key = &self.key;
-        let line = format!(
-            "docker exec -i -e LIVE_KEY={key} -e LIVE_STREAM=20 blance-cloudflared-1 cloudflared load {workers} {streams} 7200"
-        );
+        self.customers_with(workers, streams, 20)
+    }
+
+    /// The same with streamed answers of so many seconds.
+    pub fn customers_with(&self, workers: u32, streams: u32, seconds: u32) -> Customers {
+        self.load(&format!("-e LIVE_KEY={} -e LIVE_STREAM={seconds}", self.key), workers, streams)
+    }
+
+    /// People who load one page of the website all the time. For a server that has no model to ask.
+    pub fn visitors(&self, workers: u32, page: &str) -> Customers {
+        self.load(&format!("-e LIVE_PAGE={page}"), workers, 0)
+    }
+
+    fn load(&self, wish: &str, workers: u32, streams: u32) -> Customers {
+        let line = format!("docker exec -i {wish} blance-cloudflared-1 cloudflared load {workers} {streams} 7200");
         let child = Command::new("docker")
             .args(["exec", "-i", &self.name, "bash", "-c", &line])
             .stdin(Stdio::piped())
@@ -471,17 +511,21 @@ impl Machine {
     }
 
     /// The model maker that the real server asks, and a database with a customer in it. Before the first deploy.
-    pub fn furnish_model(&mut self) {
-        let seeded = crate::seed::database();
+    pub fn furnish_model(&mut self, seeded: crate::seed::Seeded) {
         self.write("/opt/blance/data/blance.db", &seeded.database);
         self.run("chown -R 10001:10001 /opt/blance/data && chmod 700 /opt/blance/data").good();
+        self.model_maker();
+        self.set("VERIFY_API_KEY", &seeded.key);
+        self.set("VERIFY_MODEL", "small-1");
+        self.key = seeded.key;
+    }
+
+    /// The model maker alone, for a machine whose database comes later.
+    pub fn model_maker(&self) {
         self.run("systemd-run --unit=model-maker --property=Restart=always /usr/local/sbin/model-maker 0.0.0.0:9999")
             .good();
         // Our firewall lets no container reach the machine itself, and here the model maker lives on it.
         self.run("iptables -I BLANCE-IN 1 -p tcp --dport 9999 -j ACCEPT").good();
-        self.set("VERIFY_API_KEY", &seeded.key);
-        self.set("VERIFY_MODEL", "small-1");
-        self.key = seeded.key;
     }
 
     /// The slot whose server really answers customers.

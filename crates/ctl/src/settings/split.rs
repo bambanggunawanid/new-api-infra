@@ -30,6 +30,14 @@ fn quoted(value: &str) -> String {
     }
 }
 
+/// Whether `.env` names other master keys than the server was started with. That happens when a wrong one was typed on a new
+/// machine: its empty database belongs to the wrong one, and only the copy that comes back belongs to the right one.
+pub fn has_other_master_keys(files: &dyn Files, layout: &Layout, env: &Env) -> Result<bool> {
+    let keys = |env: &Env| env.reader().maybe::<Secret<String>>("CORE_MASTER_KEYS").map(|keys| keys.expose().clone());
+    let started_with = files.text(&layout.core_env())?.map(|text| keys(&Env::parse(&text)));
+    Ok(started_with.is_some_and(|before| before != keys(env)))
+}
+
 /// Writes `secrets/core.env` and `secrets/bot.env`. What was in force before is kept until [`accept`] or [`give_back`].
 pub fn write(files: &dyn Files, layout: &Layout, env: &Env) -> Result<()> {
     files.folder(&layout.path("secrets"), Own::PRIVATE_FOLDER)?;

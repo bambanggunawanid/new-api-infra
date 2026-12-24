@@ -193,7 +193,8 @@ fn begin(state: State, order: Order, now: Ms) -> Result<Next, Trouble> {
         release: order.release,
         infra: order.infra,
         accept_faults: order.accept_faults,
-        watch_seconds: order.watch_seconds,
+        // Without a release before it there is nothing to go back to, and nobody is served yet. After a fire these minutes count.
+        watch_seconds: if state.live.is_none() { order.watch_seconds.min(FIRST_WATCH) } else { order.watch_seconds },
         started: now,
         since: now,
         why: None,
@@ -201,6 +202,9 @@ fn begin(state: State, order: Order, now: Ms) -> Result<Next, Trouble> {
     };
     Ok(go(state, run, Step::Verify, now))
 }
+
+/// How long the very first release of a machine is watched, in seconds: time for the smoke test, which is repeated then.
+const FIRST_WATCH: u64 = 20;
 
 /// Enters a step and asks for its action.
 fn go(mut state: State, mut run: Run, step: Step, now: Ms) -> Next {

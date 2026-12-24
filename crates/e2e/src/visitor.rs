@@ -30,8 +30,13 @@ pub struct Got {
 impl Visitor {
     pub(crate) fn new(origin: &str) -> Self {
         let client = Client::builder().tls_certs_only([]).no_proxy().redirect(reqwest::redirect::Policy::none());
+        Self::with(client.build().unwrap(), origin)
+    }
+
+    /// The same with a client that knows another way to the website. It must not follow redirects.
+    pub fn with(client: Client, origin: &str) -> Self {
         Self {
-            client: client.build().unwrap(),
+            client,
             origin: origin.to_owned(),
             cookies: BTreeMap::new(),
             headers: vec![("user-agent", "Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Firefox/146.0".to_owned())],

@@ -19,6 +19,7 @@ use crate::Failure;
 const SITE: &str = "http://edge-proxy";
 /// The hosts of the two doors; the real server looks at them.
 const API: &str = "api.shop.test";
+const WEB: &str = "shop.test";
 /// Go's client, and so cloudflared, keeps an idle connection for this long.
 const IDLE: Duration = Duration::from_secs(90);
 
@@ -29,15 +30,18 @@ type Http = Client<HttpConnector, Full<Bytes>>;
 struct Wish {
     /// `LIVE_KEY`: a key of the real server, which then gets real questions to a model. Without it, the stand-in is asked.
     key: Option<Arc<str>>,
+    /// `LIVE_PAGE`: a page of the website, for a server that has no model to ask.
+    page: Option<Arc<str>>,
     /// `LIVE_STREAM`: how many seconds one streamed answer lasts.
     stream: u64,
 }
 
 impl Wish {
     fn ask(&self, nonce: String) -> hyper::http::Result<Request<Full<Bytes>>> {
-        match &self.key {
-            None => Request::post(format!("{SITE}/v1/do")).body(Full::from(nonce)),
-            Some(key) => Self::question(key, false, 0),
+        match (&self.page, &self.key) {
+            (Some(page), _) => Request::get(format!("{SITE}:8080{page}")).header("host", WEB).body(Full::default()),
+            (None, None) => Request::post(format!("{SITE}/v1/do")).body(Full::from(nonce)),
+            (None, Some(key)) => Self::question(key, false, 0),
         }
     }
 
@@ -99,8 +103,10 @@ impl Count {
 /// Runs for so many seconds, or until somebody writes a line, and prints the result.
 pub async fn run(workers: u64, streams: u64, seconds: u64) -> Result<(), Failure> {
     let begin = Instant::now();
+    let said = |name: &str| std::env::var(name).ok().filter(|text| !text.is_empty()).map(Into::into);
     let wish = Wish {
-        key: std::env::var("LIVE_KEY").ok().filter(|key| !key.is_empty()).map(Into::into),
+        key: said("LIVE_KEY"),
+        page: said("LIVE_PAGE"),
         stream: std::env::var("LIVE_STREAM").ok().and_then(|text| text.parse().ok()).unwrap_or(20),
     };
     let count = Arc::new(Mutex::new(Count::default()));
@@ -178,18 +184,32 @@ async fn ask(http: &Http, wish: &Wish, worker: u64, n: u64, nonce: String) -> Re
     let request = from_customer(wish.ask(nonce)?, &from)?;
     let answer = tokio::time::timeout(Duration::from_secs(60), http.request(request))
         .await
-        .map_err(|_| "no answer in 60 s")??;
+        .map_err(|_| "no answer in 60 s")?
+        .map_err(|error| whole(&error))?;
     let status = answer.status();
     let body = answer.into_body().collect().await?.to_bytes();
     let text = String::from_utf8_lossy(&body).into_owned();
-    let text = if wish.key.is_some() && status.is_success() { "real".to_owned() } else { text };
+    let text =
+        if (wish.key.is_some() || wish.page.is_some()) && status.is_success() { "real".to_owned() } else { text };
     if status.is_success() { Ok(text) } else { Err(format!("{status} {text}").into()) }
+}
+
+/// An error with everything behind it. Whether the request had been sent, or the connection was closed before, decides if
+/// the tunnel could have sent it again without harm.
+fn whole(error: &dyn std::error::Error) -> String {
+    let mut text = error.to_string();
+    let mut next = error.source();
+    while let Some(cause) = next {
+        text.push_str(&format!(": {cause}"));
+        next = cause.source();
+    }
+    text
 }
 
 /// What Cloudflare adds.
 fn from_customer(mut request: Request<Full<Bytes>>, address: &str) -> Result<Request<Full<Bytes>>, Failure> {
     let headers = request.headers_mut();
-    headers.insert("host", API.parse()?);
+    headers.entry("host").or_insert(API.parse()?);
     headers.insert("cf-connecting-ip", address.parse()?);
     headers.insert("cf-ipcountry", "ID".parse()?);
     Ok(request)

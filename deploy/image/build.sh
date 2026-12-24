@@ -27,8 +27,10 @@ for program in blance-server blance-bot blancectl; do
   # The base brings glibc 2.41 and the machine 2.39. A program that wants more would not start there.
   newest="$(readelf --version-info "${programs}/${program}" | grep -oE 'GLIBC_[0-9.]+' | sort -uV | tail -n 1)"
   [[ "$(printf '%s\nGLIBC_2.39\n' "${newest:-GLIBC_2.0}" | sort -V | tail -n 1)" == GLIBC_2.39 ]] || die "${program} needs ${newest}, newer than Ubuntu 24.04 has"
-  # Test builds can change the clock and the addresses of providers.
-  if grep -qaF TEST_CLOCK_FILE "${programs}/${program}"; then die "${program} was built with the feature \"testing\""; fi
+  # Test builds can change the clock and the addresses of providers. The words are those of `cargo xtask sealed`.
+  if grep -qaF -e TEST_CLOCK_FILE -e TEST_LOOPBACK_PROVIDERS -e ready-file "${programs}/${program}"; then
+    die "${program} was built with the feature \"testing\""
+  fi
   cp "${programs}/${program}" "${work}/"
 done
 

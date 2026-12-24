@@ -30,12 +30,19 @@ fn line<'l>(lines: &'l [String], id: &str) -> &'l str {
 fn each_check_finds_its_fault() {
     let sim = after(&[1]);
     good_doors(&sim);
+    // As the server answers Tripay, which takes nothing but 200 for an answer.
+    let tripay = |body: &str| {
+        let page = (200, body.to_owned());
+        sim.world.borrow_mut().pages.insert("8080/api/pay/webhook/tripay".to_owned(), page);
+    };
+    tripay(r#"{"success":false,"message":"Invalid signature"}"#);
     let (_, all) = lines(&sim, Scope::Local);
     for id in ["01", "02", "07", "11", "12", "15", "16", "19", "20", "24", "25"] {
         assert!(line(&all, id).starts_with("PASS"), "{}", line(&all, id));
     }
     assert!(line(&all, "14").starts_with("WARN"), "payments are off");
 
+    tripay(r#"{"success":true}"#);
     {
         let mut world = sim.world.borrow_mut();
         world.pages.insert("8080/customers".to_owned(), (200, "secret".to_owned()));
@@ -53,7 +60,7 @@ fn each_check_finds_its_fault() {
         ("07", "cloudflared is exited"),
         ("11", "ops-proxy runs nginx:latest"),
         ("12", "/customers answers 200 instead of 404"),
-        ("15", "duitku ACCEPTED"),
+        ("15", "tripay ACCEPTED a forged callback (200); duitku ACCEPTED"),
         ("16", "without a cap would be accepted"),
         ("19", "jobs run in green, customers are in blue"),
     ] {

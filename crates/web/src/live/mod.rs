@@ -65,7 +65,7 @@ async fn live(front: Front, Asks(asked): Asks<Asked>, pace: Pace) -> Outcome {
     let seat = match accounts.open_stream(who.customer(), session).await {
         Ok(seat) => seat,
         Err(StreamError::Full(_)) => return Err(Answer::too_many(15)),
-        Err(StreamError::Store(StoreError::Closed)) => return Err(Answer::bare(StatusCode::SERVICE_UNAVAILABLE)),
+        Err(StreamError::Store(StoreError::Closed)) => return Ok(elsewhere().into()),
         Err(StreamError::Store(error)) => return Err(error.into()),
     };
     // The session was good a moment ago. From now on a signal says when it ends, so nothing is missed in between.
@@ -79,14 +79,24 @@ async fn live(front: Front, Asks(asked): Asks<Asked>, pace: Pace) -> Outcome {
     let from = last.or_else(|| asked.from.parse().ok()).filter(|from| (0..=now).contains(from)).map(Ms::new);
     let stream = match Stream::open(who, view, from, seat, pace).await {
         Ok(stream) => stream,
-        // The other server has the streams now.
-        Err(StoreError::Closed) => return Err(Answer::bare(StatusCode::SERVICE_UNAVAILABLE)),
+        Err(StoreError::Closed) => return Ok(elsewhere().into()),
         Err(error) => return Err(error.into()),
     };
-    let mut response = Response::new(Body::from_stream(stream.chunks()));
+    Ok(events(Body::from_stream(stream.chunks())).into())
+}
+
+/// The other server has the streams now. For a minute after a deploy the tunnel still has connections that lead here, so a
+/// page can come back to this one. A refusal would end its live updates for many seconds, because a browser gives up after
+/// one; so it hears that it should look again, and comes back.
+fn elsewhere() -> Response {
+    events(Body::from("retry: 2000\nevent: resync\ndata:\n\n"))
+}
+
+fn events(body: Body) -> Response {
+    let mut response = Response::new(body);
     let headers = response.headers_mut();
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("text/event-stream; charset=utf-8"));
     // Nothing on the way may collect the parts.
     headers.insert("x-accel-buffering", HeaderValue::from_static("no"));
-    Ok(response.into())
+    response
 }

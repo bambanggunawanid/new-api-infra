@@ -90,6 +90,11 @@ impl Browser {
     /// Starts Chromium without a window. `None`, with a message for the test's output, when it is not installed; with
     /// `BLANCE_NEEDS_BROWSER=1`, as in CI, that ends the test instead.
     pub async fn start() -> Option<Self> {
+        Self::start_with(&[]).await
+    }
+
+    /// The same with more words on its command line. A later one counts instead of an earlier one of the same name.
+    pub async fn start_with(more: &[&str]) -> Option<Self> {
         let Some(program) = chromium() else {
             let text = "skipped: no Chromium is installed (set CHROMIUM to its path)";
             assert!(std::env::var_os("BLANCE_NEEDS_BROWSER").is_none(), "{text}");
@@ -102,6 +107,7 @@ impl Browser {
         let output = File::create(&log).expect("the temporary folder can be written");
         let mut process = Command::new(&program)
             .args(FLAGS)
+            .args(more)
             .arg(format!("--user-data-dir={}", folder.path().display()))
             .arg("about:blank")
             .stdin(Stdio::null())
