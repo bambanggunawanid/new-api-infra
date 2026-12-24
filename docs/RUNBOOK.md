@@ -769,7 +769,7 @@ Until the first release the page for downloads says that there is none yet.
 | 22 | disk, updates, timers |
 | 23 | no runner, or the repository is private |
 | 24 | nobody has cut or changed the log of what operators did |
-| 25 | requests of the last 10 minutes ended without errors of ours, and few were turned away |
+| 25 | requests of the last 5 minutes ended without errors of ours, and few were turned away |
 | 26 | our firewall rules and those of Docker are in place |
 | 27 | only root can read the files with secrets |
 | 30, 31 | you have proved both papers |

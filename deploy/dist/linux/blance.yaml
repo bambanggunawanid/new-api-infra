@@ -1,0 +1,21 @@
+---
+# Packages of the command line program for Debian, Ubuntu, Fedora and their relatives.
+# clients.yml sets VERSION, ARCH (amd64 or arm64), PROGRAM (path of the binary) and SITE.
+name: blance
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: utils
+priority: optional
+maintainer: BlanceAI <support@blanceai.com>
+description: |
+  Command-line client for BlanceAI.
+  Ask AI models from the terminal, manage API keys and see the balance in rupiah.
+homepage: ${SITE}
+license: Proprietary
+contents:
+  - src: ${PROGRAM}
+    expand: true
+    dst: /usr/bin/blance
+    file_info:
+      mode: 0755

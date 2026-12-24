@@ -1,0 +1,33 @@
+---
+# Packages of the desktop app for Debian, Ubuntu, Fedora and their relatives. clients.yml sets the same values as for
+# blance.yaml. The names below are what a window needs from the system; the program brings everything else.
+name: blance-desktop
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: net
+priority: optional
+maintainer: BlanceAI <support@blanceai.com>
+description: |
+  Desktop app for BlanceAI.
+  Chat with AI models and watch your credit in rupiah.
+homepage: ${SITE}
+license: Proprietary
+overrides:
+  deb:
+    depends: [libc6, libfontconfig1, libxkbcommon0, libxkbcommon-x11-0]
+    recommends: [libvulkan1]
+  rpm:
+    depends: [fontconfig, libxkbcommon, libxkbcommon-x11]
+    recommends: [vulkan-loader]
+contents:
+  - src: ${PROGRAM}
+    expand: true
+    dst: /usr/bin/blance-desktop
+    file_info:
+      mode: 0755
+  # Both files carry the app id, so the system connects them with the window.
+  - src: deploy/dist/linux/com.blanceai.desktop.desktop
+    dst: /usr/share/applications/com.blanceai.desktop.desktop
+  - src: deploy/dist/desktop/icon.png
+    dst: /usr/share/icons/hicolor/512x512/apps/com.blanceai.desktop.png

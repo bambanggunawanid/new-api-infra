@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# The rules of this server's own firewall, beside those of Oracle, Docker and Tailscale.
+#
+#   blance-firewall show      print the rules without changing anything
+#   blance-firewall apply     put them in place; safe to repeat
+#   blance-firewall check     exit 0 when all of them, and those of Docker, are in place
+#   blance-firewall remove    take them away again
+#
+# No rule opens a port. They live in chains of their own, so Oracle's rules in /etc/iptables/rules.v4 stay untouched.
+# iptables-persistent runs "start" at every start of the machine, and when somebody starts it again (plugin 50-blance).
+set -Eeuo pipefail
+
+RUNNER_USER="${RUNNER_USER:-ghrunner}"
+NET=172.30.0.0/16
+METADATA=169.254.169.254
+
+# One rule on each line: chain, then what follows "iptables -A <chain>".
+rules() {
+  # Only root may talk to the containers and to the operator door. Another program on this machine could otherwise
+  # write any header it likes, for example the name of an operator.
+  echo "BLANCE-OUT -d ${NET} -m conntrack --ctstate NEW -m owner ! --uid-owner 0 -j REJECT"
+  echo "BLANCE-OUT -d 127.0.0.1 -p tcp --dport 8082 -m conntrack --ctstate NEW -m owner ! --uid-owner 0 -j REJECT"
+  # The page with this machine's identity at Oracle is nothing for the runner ...
+  if id "${RUNNER_USER}" > /dev/null 2>&1; then
+    echo "BLANCE-OUT -d ${METADATA} -p tcp --dport 80 -m owner --uid-owner $(id -u "${RUNNER_USER}") -j REJECT"
+  fi
+  # ... nor for a container. Only port 80: Oracle's name server has the same address.
+  echo "DOCKER-USER -d ${METADATA} -p tcp --dport 80 -j REJECT"
+  # A container never opens a connection to the machine itself.
+  echo "BLANCE-IN -s ${NET} -m conntrack --ctstate NEW -j REJECT"
+}
+
+apply() {
+  local chain rule
+  for chain in BLANCE-OUT BLANCE-IN; do
+    iptables -w -N "${chain}" 2>/dev/null || iptables -w -F "${chain}"
+  done
+  # Docker makes this chain too and leaves it alone when it exists.
+  iptables -w -N DOCKER-USER 2>/dev/null || true
+  while read -r chain rule; do
+    # shellcheck disable=SC2086 # the rule is a list of words on purpose
+    if [[ "${chain}" == DOCKER-USER ]]; then
+      iptables -w -C "${chain}" ${rule} 2>/dev/null || iptables -w -I "${chain}" 1 ${rule}
+    else
+      iptables -w -A "${chain}" ${rule}
+    fi
+  done < <(rules)
+  iptables -w -C OUTPUT -j BLANCE-OUT 2>/dev/null || iptables -w -I OUTPUT 1 -j BLANCE-OUT
+  iptables -w -C INPUT -j BLANCE-IN 2>/dev/null || iptables -w -I INPUT 1 -j BLANCE-IN
+}
+
+# Docker's own chains are gone when something loaded Oracle's file again: then nginx does not reach the server any more.
+docker_is_connected() {
+  pgrep -x dockerd > /dev/null || return 0
+  [[ "$(iptables -w -S FORWARD)" == *"-j DOCKER"* ]]
+}
+
+start() {
+  apply
+  # Docker writes its rules only when it starts. Our containers go on meanwhile (live-restore).
+  docker_is_connected || systemctl --no-block restart docker
+}
+
+check() {
+  local chain rule missing=0
+  while read -r chain rule; do
+    # shellcheck disable=SC2086
+    if ! iptables -w -C "${chain}" ${rule} 2>/dev/null; then echo "missing: ${chain} ${rule}" >&2; missing=1; fi
+  done < <(rules; echo "OUTPUT -j BLANCE-OUT"; echo "INPUT -j BLANCE-IN")
+  if ! docker_is_connected; then echo "missing: the rules of Docker itself. Repair: systemctl restart docker" >&2; missing=1; fi
+  return "${missing}"
+}
+
+remove() {
+  local chain rule
+  iptables -w -D OUTPUT -j BLANCE-OUT 2>/dev/null || true
+  iptables -w -D INPUT -j BLANCE-IN 2>/dev/null || true
+  for chain in BLANCE-OUT BLANCE-IN; do
+    iptables -w -F "${chain}" 2>/dev/null || true
+    iptables -w -X "${chain}" 2>/dev/null || true
+  done
+  while read -r chain rule; do
+    # shellcheck disable=SC2086
+    if [[ "${chain}" == DOCKER-USER ]]; then iptables -w -D "${chain}" ${rule} 2>/dev/null || true; fi
+  done < <(rules)
+}
+
+case "${1:-}" in
+  show) rules | sed 's/^/iptables -A /' ;;
+  apply|start|check|remove)
+    (( EUID == 0 )) || { echo "blance-firewall: type sudo in front" >&2; exit 1; }
+    "$1" ;;
+  *) sed -n '4,7p' "$0" | sed 's/^# *//' >&2; exit 2 ;;
+esac

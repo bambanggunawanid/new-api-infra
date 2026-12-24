@@ -1,0 +1,16 @@
+//! Deploying without a failed request: the steps in [`machine`], and what they do to the machine.
+
+pub mod check;
+pub mod drive;
+pub mod kit;
+pub mod machine;
+#[cfg(test)]
+mod machine_tests;
+pub mod observe;
+mod perform;
+#[cfg(test)]
+pub mod perform_tests;
+pub mod route;
+pub mod smoke;
+
+pub use perform::end_overdue;

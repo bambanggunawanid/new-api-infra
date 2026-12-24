@@ -1,0 +1,28 @@
+// Who may reach this machine in your tailnet. It is not read from here: copy it to
+// https://login.tailscale.com/admin/acls/file and write the name that you sign in to Tailscale with in all three places.
+//
+// Remove the rule that allows everything ("src": ["*"], "dst": ["*:*"]), or the rules below limit nothing. Keep your rules
+// for other machines beside these.
+//
+// The device stays yours. A tag would take your name away from it, and the operator console asks for that name.
+{
+	"hosts": {
+		// tailscale ip -4   on the server
+		"blance": "100.64.0.1",
+	},
+
+	"acls": [
+		// 8443: the operator console. 22: SSH. No other port, for nobody.
+		{"action": "accept", "src": ["you@example.com"], "dst": ["blance:22,8443"]},
+	],
+
+	// Tailscale SSH. "check" asks you to sign in to Tailscale again every 12 hours.
+	"ssh": [
+		{"action": "check", "src": ["you@example.com"], "dst": ["autogroup:self"], "users": ["ubuntu"]},
+	],
+
+	// Tailscale refuses the file when one of these is not true.
+	"tests": [
+		{"src": "you@example.com", "accept": ["blance:22", "blance:8443"], "deny": ["blance:80", "blance:8082"]},
+	],
+}

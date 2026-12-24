@@ -1,0 +1,23 @@
+---
+# Continuous copy of the database to one bucket. The copy is not encrypted by us: it holds user names, addresses and
+# payments, never a readable key or secret. Its token must open this bucket only.
+
+# Any moment of the last 7 days can be restored.
+snapshot:
+  interval: 24h
+  retention: 168h
+
+shutdown-sync-timeout: 30s
+
+dbs:
+  - path: /data/blance.db
+    meta-path: /meta/blance.db
+    busy-timeout: 5s
+    replica:
+      type: s3
+      endpoint: ${R2_ENDPOINT}
+      region: auto
+      bucket: ${R2_BUCKET}
+      path: live/blance.db
+      # 5 s stays inside the free number of uploads a month; 1 s could go beyond it.
+      sync-interval: 5s

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=BlanceAI
+Comment=Chat with AI models and watch your credit
+Exec=blance-desktop
+Icon=com.blanceai.desktop
+Terminal=false
+Categories=Network;Utility;
+StartupWMClass=com.blanceai.desktop

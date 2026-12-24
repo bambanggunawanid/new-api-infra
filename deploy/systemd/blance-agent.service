@@ -1,0 +1,26 @@
+# For a machine without GitHub's runner: fetches a new signed release by itself. Off until somebody switches it on:
+#   sudo systemctl enable --now blance-agent.service
+# Never together with the runner.
+[Unit]
+Description=BlanceAI agent: looks for a new signed release
+Documentation=file:///opt/blance/docs/RUNBOOK.md
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+ConditionPathExists=/opt/blance/state.json
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/blancectl agent
+Environment=RCLONE_CONFIG=/opt/blance/rclone/rclone.conf
+UMask=0022
+Restart=always
+RestartSec=60s
+# A running deploy needs time to go back.
+TimeoutStopSec=2min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target

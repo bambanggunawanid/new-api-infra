@@ -1,0 +1,26 @@
+---
+# Laid over compose.yml by deploy/test/edge.sh. Networks, addresses, nginx and all protections stay the real ones.
+x-standin: &standin
+  image: nginx:${NGINX_PIN}
+  user: "101:101"
+  entrypoint: ["nginx", "-c", "/standin/standin.conf", "-g", "daemon off;"]
+  tmpfs: !override ["/tmp:uid=101,size=128m"]
+  volumes: !override ["${STANDIN}:/standin:ro"]
+  healthcheck: {test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/"]}
+
+x-shell: &shell
+  image: nginx:${NGINX_PIN}
+  user: "101:101"
+  entrypoint: ["sleep", "3600"]
+  tmpfs: !override ["/tmp:uid=101,size=128m"]
+  stop_signal: SIGKILL
+  volumes: !override []
+  healthcheck: {disable: true}
+
+services:
+  core-blue: {<<: *standin, command: !reset [], hostname: blue}
+  core-green: {<<: *standin, command: !reset [], hostname: green}
+  # A shell with curl at the address of cloudflared, the bot and litestream.
+  cloudflared: {<<: *shell, command: !reset []}
+  bot: {<<: *shell, command: !reset []}
+  litestream: {<<: *shell, command: !reset []}

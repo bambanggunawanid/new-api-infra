@@ -6,15 +6,56 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[lib]
+name = "blance_ctl"
+path = "src/lib.rs"
+
 [[bin]]
 name = "blancectl"
 path = "src/main.rs"
 
+# The database is never opened here. Everything that touches it is a command of the server, run in its container, so this
+# tool stays small and can never disagree with the server about the file.
 [dependencies]
 blance-common.workspace = true
+blance-vault.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+url.workspace = true
+sha2.workspace = true
+data-encoding.workspace = true
+minisign-verify.workspace = true
+age.workspace = true
+zstd.workspace = true
+tar.workspace = true
+flate2.workspace = true
+rustix.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+minisign.workspace = true
+rcgen.workspace = true
+proptest.workspace = true
+tempfile.workspace = true
+tokio-stream.workspace = true
+# For tests/live: a database of the real server with a customer in it.
 blance-money.workspace = true
-blance-shapes.workspace = true
 blance-store.workspace = true
+blance-testkit.workspace = true
+# For tests/live: a stand-in server with a real database file, HTTPS as Cloudflare speaks it, a client that never repeats.
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+rusqlite.workspace = true
+rustls.workspace = true
+tokio-rustls.workspace = true
+
+[[example]]
+name = "live_program"
+path = "tests/live/program/main.rs"
 
 [lints]
 workspace = true

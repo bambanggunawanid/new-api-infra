@@ -1,118 +1,43 @@
 ---
-# Static checks for pull requests. Runs on GitHub-hosted runners ON PURPOSE:
-# pull-request code must never execute on the production VM's self-hosted runner.
+# Everything around the program: Compose file, both nginx doors, scripts, units, workflows.
+# ci.yml calls it for every pull request. By hand: Actions, lint, Run workflow. On your computer: make check-deploy
 
 name: lint
 
 on:
-  pull_request:
+  workflow_call:
   workflow_dispatch:
-
-concurrency:
-  group: lint-${{ github.ref }}
-  cancel-in-progress: true
 
 permissions:
   contents: read
 
+env:
+  # Version of the checker for workflows. Go compares what it downloads with a public list of checksums.
+  ACTIONLINT: v1.7.12
+
 jobs:
-  lint:
-    name: yamllint, compose config, shellcheck, web, ops, billing, nginx -t
-    runs-on: ubuntu-latest
+  files:
+    name: Compose, nginx, scripts, units, workflows
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Checkout
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: .env must be ignored and must not be tracked
+      - name: Tools
         run: |
-          set -euo pipefail
-          git check-ignore -q .env \
-            || { echo "::error::.env is not covered by .gitignore"; exit 1; }
-          tracked="$(git ls-files -- '.env' '.env.*' 'rclone.conf' '*.db' '*.db.gz' | grep -vx '.env.example' || true)"
-          if [ -n "${tracked}" ]; then
-            echo "::error::secret or state files are tracked by git:"
-            echo "${tracked}"
-            exit 1
-          fi
+          command -v yamllint > /dev/null || sudo apt-get install -y -qq yamllint
+          go install "github.com/rhysd/actionlint/cmd/actionlint@${ACTIONLINT}"
+          echo "$(go env GOPATH)/bin" >> "${GITHUB_PATH}"
+      - run: deploy/check.sh
 
-      - name: yamllint
-        run: |
-          set -euo pipefail
-          command -v yamllint >/dev/null || pipx install yamllint
-          yamllint --strict .
-
-      - name: docker compose config
-        run: |
-          set -euo pipefail
-          SESSION_SECRET=lint TUNNEL_TOKEN=lint \
-            docker compose --env-file .env.example -f compose/docker-compose.yml config -q
-
-      - name: No container port may be published beyond 127.0.0.1
-        run: |
-          set -euo pipefail
-          published="$(SESSION_SECRET=lint TUNNEL_TOKEN=lint \
-            docker compose --env-file .env.example -f compose/docker-compose.yml config --format json \
-            | jq -r '.services | to_entries[] | .key as $svc | (.value.ports // [])[]
-                     | select((.host_ip // "") != "127.0.0.1") | "\($svc): \(.host_ip // "0.0.0.0"):\(.published)"')"
-          if [ -n "${published}" ]; then
-            echo "::error::ports published on a non-loopback address:"
-            echo "${published}"
-            exit 1
-          fi
-
-      - name: shellcheck
-        run: |
-          set -euo pipefail
-          bash -n scripts/*.sh
-          shellcheck -x scripts/*.sh
-
-      - name: Website and operator console scripts parse (web/, ops/)
-        run: |
-          set -euo pipefail
-          find web ops -name '*.js' -print0 | xargs -0 -n 1 node --check
-          # Both have a strict Content-Security-Policy: no inline scripts or styles.
-          if grep -rnE '<script(>| [^>]*[^c]>)[^<]|<style|[[:space:]]style="|[[:space:]]on[a-z]+="' web ops --include='*.html'; then
-            echo "::error::inline script, inline style or inline event handler found in web/ or ops/ *.html (blocked by the CSP)"
-            exit 1
-          fi
-          # The docs search index is committed by hand (no build step): it must match the pages.
-          node web/docs/make-search-index.js
-          if ! git diff --exit-code -- web/docs/search-index.json web/llms.txt; then
-            echo "::error::web/docs/search-index.json or web/llms.txt is stale: run node web/docs/make-search-index.js and commit them"
-            exit 1
-          fi
-
-      # Standard library only and no build step: the stock image runs the code as it is,
-      # so a syntax error would only show when the container starts on the server.
-      - name: Billing service compiles and its unit tests pass (services/billing)
-        run: |
-          set -euo pipefail
-          test -d services/billing/billing
-          docker run --rm --network none --read-only --tmpfs /tmp --user 10001:10001 \
-            -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/app -w /app \
-            -v "${PWD}/services/billing:/app:ro" python:3.12-alpine \
-            sh -euc 'python - <<"EOF"
-          import pathlib, sys
-          root = pathlib.Path("/app")
-          bad = 0
-          for path in sorted(root.rglob("*.py")):
-              rel = path.relative_to(root)
-              try:
-                  compile(path.read_text(encoding="utf-8"), str(rel), "exec")
-              except SyntaxError as exc:
-                  print(f"::error file=services/billing/{rel},line={exc.lineno}::{exc.msg}")
-                  bad = 1
-          sys.exit(bad)
-          EOF
-          python -m unittest discover -s tests -p "test*.py" -v'
-
-      - name: nginx -t (edge-proxy and ops-proxy configs)
-        run: |
-          set -euo pipefail
-          docker run --rm --network none --tmpfs /var/log/edge \
-            -v "${PWD}/compose/edge-proxy:/etc/nginx/conf.d:ro" nginx:stable-alpine nginx -t
-          docker run --rm --network none --tmpfs /var/log/ops \
-            -v "${PWD}/compose/ops-proxy:/etc/nginx/conf.d:ro" nginx:stable-alpine nginx -t
+  doors:
+    name: Both nginx doors and the installers, tried in Docker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: deploy/test/edge.sh
+      - run: deploy/test/installers.sh

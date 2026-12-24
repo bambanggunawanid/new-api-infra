@@ -1,0 +1,23 @@
+[Unit]
+Description=BlanceAI drill: restore the newest copy beside the live database and count it again
+Documentation=file:///opt/blance/docs/RUNBOOK.md
+Wants=network-online.target
+After=network-online.target docker.service
+ConditionPathExists=/opt/blance/state.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/blancectl drill
+Environment=RCLONE_CONFIG=/opt/blance/rclone/rclone.conf
+UMask=0077
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+TimeoutStartSec=60min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/blance
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectControlGroups=true

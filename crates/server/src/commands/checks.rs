@@ -48,6 +48,8 @@ pub(super) async fn migrate(folders: &Folders, dry_run: bool) -> anyhow::Result<
 /// What `doctor` found.
 #[derive(Default)]
 struct Findings {
+    /// The file can be read to its end and the master key opens it, whatever else is wrong. Such a copy is worth keeping.
+    whole: bool,
     problems: Vec<String>,
     /// What is good to know and nobody's fault.
     remarks: Vec<String>,
@@ -62,6 +64,7 @@ pub(super) async fn doctor(folders: &Folders, as_json: bool) -> anyhow::Result<(
     if as_json {
         let body = json!({
             "ok": is_good,
+            "whole": found.whole,
             "problems": found.problems,
             "remarks": found.remarks,
             "newest_ledger_at": found.newest,
@@ -104,6 +107,7 @@ async fn look(folders: &Folders) -> Findings {
     }
     let path = folders.database();
     let now = SystemClock.now();
+    let is_undamaged;
     let inspected = tokio::task::spawn_blocking({
         let path = path.clone();
         move || inspect(path, now)
@@ -111,6 +115,7 @@ async fn look(folders: &Folders) -> Findings {
     match inspected.await.map_err(anyhow::Error::from).and_then(|result| Ok(result?)) {
         Ok(inspection) => {
             found.newest = inspection.newest;
+            is_undamaged = inspection.damage.is_empty();
             found.problems.extend(inspection.damage.iter().map(|what| format!("The file is damaged: {what}")));
             found.problems.extend(inspection.violations.iter().map(|what| format!("The ledger is wrong: {what}")));
         }
@@ -122,8 +127,9 @@ async fn look(folders: &Folders) -> Findings {
     // The master key alone is enough to look at the rest, whatever else is wrong in the settings.
     let Some(masters) = env.reader().need::<Masters>("CORE_MASTER_KEYS") else { return found };
     match Store::preview(&path, &masters) {
-        Ok(waiting) if waiting.is_empty() => {}
+        Ok(waiting) if waiting.is_empty() => found.whole = is_undamaged,
         Ok(waiting) => {
+            found.whole = is_undamaged;
             found.remarks.push(format!("{} changes of the database are waiting.", waiting.len()));
             return found;
         }

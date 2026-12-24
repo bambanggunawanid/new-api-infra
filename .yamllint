@@ -3,7 +3,8 @@ extends: default
 
 rules:
   line-length:
-    max: 140
+    # Workflows hold long commands with explanations.
+    max: 180
     level: warning
   truthy:
     # "on:" is a GitHub Actions key, not a boolean.

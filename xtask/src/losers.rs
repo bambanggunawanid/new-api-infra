@@ -125,7 +125,8 @@ pub const LOSERS: &[Loser] = &[
     only(PAGES, &word(">Usage<", "Requests")),
     only(PAGES, &word(">Billing<", "Money")),
     only(PAGES, &word(">Settings<", "Account")),
-    word("blance-core", "blance-server"),
+    // The containers are called blance-core-blue-1 and blance-core-green-1: the project and its services.
+    only(&[".toml"], &word("blance-core", "blance-server")),
     text("core restore", "blancectl restore"),
     word("core:9090", "the bot's own port :9091"),
     word("BOT_CORE_TOKEN", "BOT_SERVICE_TOKEN"),
