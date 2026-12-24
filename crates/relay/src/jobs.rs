@@ -9,13 +9,12 @@ use blance_store::StoreError;
 use blance_store::jobs::minute;
 use blance_store::ledger::open_holds;
 use blance_store::names::ProviderState;
-use http::{HeaderMap, Method};
+use http::Method;
 
-use crate::headers::{self, Extra};
+use crate::headers;
 use crate::presets;
 use crate::provider::{Pieces, check_options};
 use crate::relay::Relay;
-use crate::route::Way;
 
 const MINUTE: Schedule = Schedule::Every(Duration::from_secs(60));
 /// A provider that got nothing for this long is asked something, so that its connections stay awake.
@@ -63,12 +62,10 @@ impl Relay {
                 .filter(|provider| provider.state == ProviderState::On)
                 .and_then(|provider| presets::provider(&provider.preset)?.hello.as_deref());
             let Some(hello) = hello.filter(|_| upstream.quiet_for() >= QUIET) else { continue };
-            let extra = Extra { version: None, count_thinking: false, profile: None };
-            let head = headers::outgoing(&HeaderMap::new(), Way::Native, upstream.wire(), &extra);
-            let scheme = if upstream.target.is_https { "https" } else { "http" };
-            let url = format!("{scheme}://{}{hello}", upstream.target.authority());
+            let url = format!("{}{hello}", upstream.target.origin());
             // It needs no key. What it answers does not matter, only that the connection works.
-            let _ = self.ask(&upstream, (Method::HEAD, &url), head, None, Pieces::default()).await;
+            let _ =
+                self.ask(&upstream, (Method::HEAD, &url), headers::own(upstream.wire()), None, Pieces::default()).await;
         }
         Ok(())
     }

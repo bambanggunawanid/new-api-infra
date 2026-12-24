@@ -19,7 +19,6 @@ blance-wire.workspace = true
 blance-store.workspace = true
 blance-accounts.workspace = true
 
-arc-swap.workspace = true
 axum.workspace = true
 bytes.workspace = true
 data-encoding.workspace = true

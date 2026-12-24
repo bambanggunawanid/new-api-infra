@@ -35,7 +35,7 @@ pub struct Seen {
     reported: Option<Reported>,
     /// The provider has counted output, and not only opened the stream with a first number.
     output_counted: bool,
-    /// The answer comes as one JSON text, so before its end the customer has nothing.
+    /// The customer gets the answer in one piece, so before its end he has nothing.
     in_one_piece: bool,
 }
 
@@ -102,6 +102,13 @@ impl Tap {
             last: LastResponse::default(),
         };
         Self { splitter: Splitter::default(), line }
+    }
+
+    /// The customer did not ask for a stream: what arrives is collected and handed over at its end.
+    #[must_use]
+    pub const fn collected(mut self) -> Self {
+        self.line.seen.in_one_piece = true;
+        self
     }
 
     /// This maker reports thinking next to the output and not inside it.

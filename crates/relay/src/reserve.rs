@@ -6,18 +6,18 @@ use std::time::Duration;
 
 use blance_common::{Id, ModelId, Req};
 use blance_money::{Grant, Micros, grant};
-use blance_shapes::{Code, Endpoint as Name};
+use blance_shapes::Code;
 use blance_store::Admitted;
 use blance_store::ledger::{Refusal, Reserve, Short, worst_case};
-use blance_wire::error::{Answer, Judged, judge};
-use blance_wire::{Endpoint, bound, usage};
+use blance_wire::error::{Judged, judge};
+use blance_wire::{bound, usage};
 use http::HeaderMap;
 
-use crate::admit::{Booked, Caller, Guest, Upload};
+use crate::admit::{Booked, Caller, CounterFull, Guest, Upload};
 use crate::headers::{self, Extra};
 use crate::plan::{Draft, Plan, Size, model_size};
 use crate::relay::Relay;
-use crate::route::{Choice, Way};
+use crate::route::{Choice, Way, name_of};
 use crate::running::{Place, What};
 use crate::words::{self, Deny};
 
@@ -61,15 +61,6 @@ pub(crate) struct Asked<'a> {
     pub client: Option<String>,
 }
 
-const fn name(endpoint: Endpoint) -> Name {
-    match endpoint {
-        Endpoint::Messages | Endpoint::CountTokens => Name::Messages,
-        Endpoint::Chat => Name::Chat,
-        Endpoint::Responses => Name::Responses,
-        Endpoint::Embeddings => Name::Embeddings,
-    }
-}
-
 impl Relay {
     /// Bounds a request, counts it if that is needed, and holds the most it can cost.
     pub(crate) async fn hold(
@@ -82,7 +73,7 @@ impl Relay {
         let (caller, price) = (asked.caller, &plan.price.price);
         let sizes = plan.model().map(model_size).ok_or_else(|| Deny::plain(Code::Internal))?;
         let id = asked.id.to_string();
-        let count = || self.count((plan, upload, draft), choice, (asked.headers, &id), profile);
+        let count = || self.count(asked, (plan, upload, draft), choice, (&id, profile));
         let (mut input, mut counted, mut counting) = (size.input, None, Duration::ZERO);
         let began = || self.timer.now();
         let ask = |input: u64| worst_case(price, input, size.cache, size.asked, size.thinking);
@@ -162,7 +153,7 @@ impl Relay {
             model,
             provider: choice.provider,
             price: plan.price.id,
-            endpoint: name(plan.endpoint),
+            endpoint: name_of(plan.endpoint),
             streamed: asked.streamed,
             ask,
             country: caller.visitor,
@@ -181,20 +172,22 @@ impl Relay {
     /// Asks the provider how many tokens the input has. Free, and nothing of it is stored there.
     async fn count(
         &self,
+        asked: &Asked<'_>,
         (plan, upload, draft): (&Plan, &Upload, &Draft),
         choice: &Choice,
-        (client, id): (&HeaderMap, &str),
-        profile: Option<&str>,
+        (id, profile): (&str, Option<&str>),
     ) -> Result<u64, Deny> {
         let unavailable = || Deny::plain(Code::ModelUnavailable);
-        self.guests
-            .may_count_at(choice.provider, &choice.options, self.store.now())
-            .map_err(|wait| unavailable().after(wait))?;
+        let may_count = self.guests.may_count_at(asked.guest, choice.provider, &choice.options, self.store.now());
+        may_count.map_err(|full| match full {
+            CounterFull::ForAccount(wait) => words::too_much_counting(wait),
+            CounterFull::ForAll(wait) => unavailable().after(wait),
+        })?;
         let (path, body) = plan.count_body(upload, draft, choice).ok_or_else(unavailable)?;
         let wire = choice.upstream.wire();
         let version = if let Draft::Converted(converted) = draft { converted.anthropic_version } else { None };
         let extra = Extra { version, count_thinking: false, profile };
-        let mut head = headers::outgoing(client, plan.way, wire, &extra);
+        let mut head = headers::outgoing(asked.headers, plan.way, wire, &extra);
         if plan.way != Way::Native {
             head.insert(http::header::ACCEPT, http::HeaderValue::from_static("application/json"));
         }
@@ -205,15 +198,8 @@ impl Relay {
         if said.status.is_success() {
             return usage::read_count(&said.body).ok_or_else(unavailable);
         }
-        let answer = Answer {
-            status: said.status.as_u16(),
-            body: &said.body,
-            retry_after: headers::number(&said.headers, "retry-after"),
-            should_retry: headers::should_retry(&said.headers),
-            model: &choice.model,
-        };
         // What the counter refuses, the model would refuse as well.
-        match judge(&answer, id) {
+        match judge(&said.answer(&choice.model), id) {
             Judged::Request { error, .. } => Err(error.into()),
             _ => Err(unavailable()),
         }

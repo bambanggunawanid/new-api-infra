@@ -3,12 +3,9 @@
 use std::pin::pin;
 use std::time::Duration;
 
-use blance_money::{Micros, Price, Usage};
-use blance_shapes::{Code, Live};
-use blance_store::StoreError;
-use blance_store::ledger::{self, Bill, Ending as Closing, Resized, Settle, is_worth_resizing};
+use blance_shapes::Live;
 use blance_wire::ending::Ending;
-use blance_wire::error::{ApiError, judge_stream};
+use blance_wire::error::{AccountSign, about_account, judge_stream};
 use bytes::Bytes;
 
 use super::attempt::failed;
@@ -41,7 +38,7 @@ impl Exchange {
             self.after_seeing().await?;
             if let Some(error) = &self.eyes.seen().error {
                 let error = judge_stream(error, &self.id.to_string());
-                self.note_stream_error(&error);
+                self.note_stream_error();
                 self.give_part(out).await?;
                 return Err(Broken::Failed(error));
             }
@@ -79,8 +76,7 @@ impl Exchange {
             let body = self.eyes.take_body().ok_or_else(|| Broken::Failed(failed()))?;
             return self.give_whole(body).await;
         }
-        let ending = if self.outlet.is_gone() { Ending::CustomerLeft } else { Ending::Complete };
-        self.settle(ending, None);
+        self.settle(self.ending(), None);
         self.give(last).await?;
         if self.wants_receipt && self.outlet.is_open() {
             let receipt = self.receipt().await;
@@ -91,127 +87,13 @@ impl Exchange {
 
     /// Looks at what the last piece has changed.
     async fn after_seeing(&mut self) -> Result<(), Broken> {
-        if !self.is_input_known {
-            let seen = self.eyes.seen();
-            if seen.input_reported() {
-                self.is_input_known = true;
-                self.follow_input().await?;
-            } else if seen.written.any() {
-                // This format says only at the end how much input it was.
-                self.is_input_known = true;
-                self.lower_input();
-            }
-        }
+        self.follow_input().await?;
         let now = self.relay.timer.now();
         if now >= self.next_progress {
             self.next_progress = now + PROGRESS;
             self.tell_progress();
         }
         Ok(())
-    }
-
-    /// The provider has counted the input. The hold follows it (10-money.md 3.3).
-    async fn follow_input(&mut self) -> Result<(), Broken> {
-        let Some(used) = self.eyes.used() else { return Ok(()) };
-        let price = self.plan.price.price;
-        let Price::Tokens { .. } = price else { return Ok(()) };
-        let input = Usage { output: 0, thinking: 0, ..used.usage };
-        let output = Micros::of_tokens(self.reserved.limit, price.worst_output_rate(input.total_input()));
-        let amount = price.cost(&input).saturating_add(output);
-        if amount <= self.reserved.hold || !is_worth_resizing(self.reserved.hold, amount) {
-            self.lower_hold(amount, Some(input.total_input()));
-            return Ok(());
-        }
-        Box::pin(self.raise_hold(amount, input)).await
-    }
-
-    /// More input than was held for. Nothing goes to the customer before the credit for it is there.
-    async fn raise_hold(&self, amount: Micros, input: Usage) -> Result<(), Broken> {
-        let request = self.reserved.request;
-        let (provider, route) = (self.choice().provider, self.choice().route);
-        let (user, id, tokens) = (self.caller.user, self.id, input.total_input());
-        let raised = self
-            .relay
-            .store
-            .write(move |tx| {
-                let resized = ledger::resize(tx, request, amount)?;
-                match resized {
-                    Resized::NoRoom { .. } => {
-                        // In the same transaction, or a crash in between would leave the loss unknown.
-                        let settle = Settle {
-                            usage: input,
-                            bill: Bill::Us,
-                            provider: Some(provider),
-                            route: Some(route),
-                            http_status: Some(402),
-                            error_code: Some(Code::InputLarger.as_str().to_owned()),
-                            ..Settle::new(request, Closing::Stopped)
-                        };
-                        ledger::settle(tx, &settle)?;
-                    }
-                    Resized::Done { hold } | Resized::Kept { hold } => {
-                        tx.emit(user, first_byte(id, tx.now(), Some(tokens), hold));
-                    }
-                    Resized::Gone => {}
-                }
-                Ok::<_, StoreError>(resized)
-            })
-            .await;
-        match raised {
-            Ok(Resized::NoRoom { .. }) => {
-                Err(Broken::TooExpensive(ApiError::new(Code::InputLarger, Code::InputLarger.info().says)))
-            }
-            Ok(_) => Ok(()),
-            // The settlement will raise the hold itself, as far as there is room.
-            Err(error) => {
-                tracing::error!(%error, request = %self.id, "a hold could not be raised");
-                Ok(())
-            }
-        }
-    }
-
-    /// Before the provider has counted, the first output says that the input was accepted. The generous bound is then
-    /// lowered to a likely size.
-    fn lower_input(&mut self) {
-        let price = self.plan.price.price;
-        let Price::Tokens { .. } = price else { return self.lower_hold(self.reserved.hold, None) };
-        let input = self.likely_input.min(self.bound);
-        // The same rates as at the reservation: which of them will count is still open.
-        let Some(per_token) = self.held_per_input_token() else { return };
-        let output = Micros::of_tokens(self.reserved.limit, price.worst_output_rate(self.bound));
-        let amount = Micros::of_tokens(input, per_token).saturating_add(output);
-        self.lower_hold(amount.min(self.reserved.hold), None);
-    }
-
-    /// What one token of input was held at.
-    fn held_per_input_token(&self) -> Option<i64> {
-        let output = self.plan.price.price.worst_output_rate(self.bound);
-        let input = self.reserved.hold.minus_or_zero(Micros::of_tokens(self.reserved.limit, output));
-        let bound = i64::try_from(self.bound).ok().filter(|bound| *bound > 0)?;
-        Some(input.get() / bound)
-    }
-
-    /// Lowers the hold beside the stream: nobody waits for it. Pages that watch hear that the answer has begun.
-    fn lower_hold(&self, amount: Micros, input_tokens: Option<u64>) {
-        let (store, user, id) = (self.relay.store.clone(), self.caller.user, self.id);
-        let (hold, request) = (self.reserved.hold, self.reserved.request);
-        if !is_worth_resizing(hold, amount) || amount > hold {
-            if store.live().is_wanted(user) {
-                store.live().emit(user, first_byte(id, store.now(), input_tokens, hold));
-            }
-            return;
-        }
-        self.relay.tasks.spawn_to_the_end(async move {
-            let lowered = store.write(move |tx| {
-                if let Resized::Done { hold } | Resized::Kept { hold } = ledger::resize(tx, request, amount)? {
-                    tx.emit(user, first_byte(id, tx.now(), input_tokens, hold));
-                }
-                Ok::<_, StoreError>(())
-            });
-            if let Err(error) = lowered.await {
-                tracing::warn!(%error, request = %id, "a hold could not be lowered");
-            }
-        });
     }
 
     /// Tells the pages that watch how far the answer is. Counted by us, so estimated.
@@ -228,21 +110,12 @@ impl Exchange {
         );
     }
 
-    /// An error inside a stream can also be about the owner's account.
-    fn note_stream_error(&self, error: &ApiError) {
-        if error.code == Code::ModelUnavailable {
-            let choice = self.choice();
-            let why = self.eyes.seen().error.as_ref().map_or("", |error| error.message.as_str());
-            self.relay.account_trouble(&choice.upstream, why);
+    /// An error inside a stream can also be about the owner's account. Words alone do not count here: the request that
+    /// could have the same ones is gone already.
+    fn note_stream_error(&self) {
+        let Some(error) = &self.eyes.seen().error else { return };
+        if about_account(&error.kind, &error.code, &error.message) == Some(AccountSign::Name) {
+            self.relay.account_trouble(&self.choice().upstream, &error.message);
         }
     }
-}
-
-fn first_byte(
-    id: blance_common::Id<blance_common::Req>,
-    at: blance_common::Ms,
-    input_tokens: Option<u64>,
-    held: Micros,
-) -> Live {
-    Live::FirstByte { request_id: id, at, input_tokens, held_idr_micro: held }
 }

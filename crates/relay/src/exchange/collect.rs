@@ -7,8 +7,7 @@ use std::time::Duration;
 use axum::body::Body;
 use blance_shapes::Code;
 use blance_wire::convert::LARGEST_ANSWER;
-use blance_wire::ending::Ending;
-use blance_wire::error::{ApiError, judge_stream};
+use blance_wire::error::judge_stream;
 use bytes::{Bytes, BytesMut};
 use http::{Response, header};
 
@@ -17,6 +16,7 @@ use super::{Broken, Exchange};
 use crate::admit::budget::Room;
 use crate::headers;
 use crate::provider::Arriving;
+use crate::words::usual;
 
 /// The provider writes the answer when it has it, so there is no reason to stop in the middle.
 const SILENCE: Duration = Duration::from_secs(300);
@@ -33,7 +33,7 @@ impl Exchange {
             let length = all.len() + first.as_ref().map_or(0, Bytes::len) + piece.len();
             if length > LARGEST_ANSWER || !room.grow_for_answer(piece.len() as u64) {
                 tracing::error!(request = %self.id, length, "an answer is too large to be kept");
-                return Err(Broken::Failed(ApiError::new(Code::Busy, Code::Busy.info().says)));
+                return Err(Broken::Failed(usual(Code::Busy)));
             }
             // The usual answer comes in one piece, which is kept as it is.
             if first.is_none() && all.is_empty() {
@@ -58,9 +58,8 @@ impl Exchange {
 
     /// Settles a complete answer and hands it over.
     pub(super) async fn give_whole(&mut self, body: Bytes) -> Result<(), Broken> {
-        let ending = if self.outlet.is_gone() { Ending::CustomerLeft } else { Ending::Complete };
         self.first_byte = Some((self.relay.timer.now(), self.relay.store.now()));
-        self.settle(ending, None);
+        self.settle(self.ending(), None);
         if !self.outlet.is_waiting() {
             // The head went out long ago, so there is no place for a receipt.
             return self.give(body).await;

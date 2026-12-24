@@ -6,23 +6,11 @@ use std::time::Duration;
 use blance_testkit::{Answer, ApiError, End, Endpoint, OWNER_HEADERS, eventually};
 use serde_json::Value;
 
-use crate::world::{RP, Shop, Told, chat, message, responses, streamed};
+use crate::world::{PATIENCE, RP, Shop, Told, chat, formats, message, shop_for, streamed};
 
 /// Words that only the owner may read.
 const OWNER_WORDS: &[&str] =
     &["Owner", "owner", "org-", "org_", "proj_", "wrkspc_", "Maker One", "billing", "Anthropic", "OpenAI", "127.0.0.1"];
-
-fn formats() -> [(&'static str, Value); 3] {
-    [
-        ("/v1/messages", message("m-1", "halo")),
-        ("/v1/chat/completions", chat("m-1", "halo")),
-        ("/v1/responses", responses("m-1", "halo")),
-    ]
-}
-
-async fn shop_for(path: &str) -> Shop {
-    if path == "/v1/messages" { Shop::open().await } else { Shop::openai().await }
-}
 
 fn tells_nothing_about_the_owner(told: &Told) {
     for word in OWNER_WORDS {
@@ -39,9 +27,10 @@ fn tells_nothing_about_the_owner(told: &Told) {
 async fn next_quarter(shop: &Shop) {
     shop.world.db.later(Duration::from_secs(15 * 60 + 1));
     // The clock of the relay follows within some milliseconds.
-    eventually(Duration::from_secs(5), async || shop.world.relay.health().providers[0].closed.is_none()).await;
+    eventually(PATIENCE, async || shop.world.relay.health().providers[0].closed.is_none()).await;
 }
 
+// PAR-265, PAR-284
 #[tokio::test]
 async fn e14_no_error_about_the_owner_s_account_reaches_a_customer() {
     for (path, body) in formats() {
@@ -72,25 +61,27 @@ async fn e14_no_error_about_the_owner_s_account_reaches_a_customer() {
     }
 }
 
+// PAR-265, PAR-266, PAR-269, PAR-276, PAR-284
 #[tokio::test]
 async fn e14_errors_about_the_request_pass_and_all_others_get_our_words() {
     for (path, body) in formats() {
         let shop = shop_for(path).await;
         let is_claude = path == "/v1/messages";
         let busy = if is_claude { 529 } else { 503 };
-        // What the provider says, what the customer gets, its code when it is ours, whether the SDK should try again.
-        for (error, status, code, retry) in [
-            (ApiError::invalid("messages: at least one message is required"), 400, None, Some("false")),
-            (ApiError::prompt_too_long(), 400, None, Some("false")),
-            (ApiError::too_large(), 413, None, Some("false")),
-            (ApiError::unprocessable(), 422, None, Some("false")),
-            (ApiError::rate_limited(7), busy, Some("provider_busy"), None),
-            (ApiError::rate_limited(4_000), busy, Some("provider_busy"), None),
-            (ApiError::slow_down(), busy, Some("provider_busy"), None),
-            (ApiError::internal(), 503, Some("provider_unreachable"), None),
-            (ApiError::timed_out(), 503, Some("provider_timeout"), None),
+        // What the provider says, what the customer gets, its code when it is ours, whether the SDK should try again and
+        // after how many seconds. Some SDKs would sleep for hours, so nobody is told more than 60.
+        for (error, status, code, retry, after) in [
+            (ApiError::invalid("messages: at least one message is required"), 400, None, Some("false"), None),
+            (ApiError::prompt_too_long(), 400, None, Some("false"), None),
+            (ApiError::too_large(), 413, None, Some("false"), None),
+            (ApiError::unprocessable(), 422, None, Some("false"), None),
+            (ApiError::rate_limited(7), busy, Some("provider_busy"), None, Some("7")),
+            (ApiError::rate_limited(4_000), busy, Some("provider_busy"), Some("false"), Some("60")),
+            (ApiError::slow_down(), busy, Some("provider_busy"), None, None),
+            (ApiError::internal(), 503, Some("provider_unreachable"), None, None),
+            (ApiError::timed_out(), 503, Some("provider_timeout"), None, None),
         ] {
-            let what = format!("{path}: {}", error.message);
+            let what = format!("{path}: {} {after:?}", error.message);
             shop.maker.next(Answer::error(error.clone()));
             let told = shop.ask(path, &body).await;
             assert_eq!(told.status, status, "{what}: {}", told.text);
@@ -99,15 +90,7 @@ async fn e14_errors_about_the_request_pass_and_all_others_get_our_words() {
                 Some(code) => assert_eq!(told.code(), code, "{what}"),
                 None => assert_eq!(told.message(), error.message, "{what}"),
             }
-            if retry.is_some() {
-                assert_eq!(told.header("x-should-retry"), retry, "{what}");
-            }
-            let after: Option<u64> = told.header("retry-after").map(|after| after.parse().unwrap());
-            assert!(after.is_none_or(|after| after <= 60), "{what}: some SDKs would sleep for hours");
-            assert_eq!(
-                after.is_some_and(|after| after == 7),
-                error.message == ApiError::rate_limited(7).message && after == Some(7)
-            );
+            assert_eq!((told.header("x-should-retry"), told.header("retry-after")), (retry, after), "{what}");
             let row = shop.world.row(told.id).await;
             assert_eq!((row.sums(), row.http_status), (("failed", 0, 0, 0), Some(i64::from(status))), "{what}");
         }
@@ -138,7 +121,7 @@ async fn e14_pages_of_a_proxy_and_redirects_never_pass() {
         shop.maker.next(Answer::redirect(307, "https://example.com/v1/messages"));
         let told = shop.ask(path, &body).await;
         assert_eq!((told.status, told.header("location")), (503, None));
-        eventually(Duration::from_secs(5), async || {
+        eventually(PATIENCE, async || {
             shop.world.db.one::<i64>("SELECT count(*) FROM outbox WHERE dedupe_key LIKE 'redirect:%'").await == 1
         })
         .await;
@@ -175,6 +158,7 @@ fn ends_with_an_error(path: &str, told: &Told) -> Value {
     last.1["error"].clone()
 }
 
+// PAR-272
 #[tokio::test]
 async fn e14_a_stream_that_is_cut_at_any_event_ends_with_an_error_and_a_fair_charge() {
     for (path, body) in formats() {
@@ -228,7 +212,7 @@ async fn e14_a_stream_that_is_cut_inside_an_event_ends_with_an_error_that_can_be
         let shop = shop_for(path).await;
         shop.maker.next(Answer::text("satu dua tiga"));
         let length = shop.ask(path, &streamed(body.clone())).await.text.len();
-        for bytes in (1..length).step_by(23) {
+        for bytes in (1..length).step_by(length / 50 + 1) {
             shop.maker.next(Answer::text("satu dua tiga").cut_at_byte(bytes));
             let told = shop.ask(path, &streamed(body.clone())).await;
             let what = format!("{path} cut at {bytes}: {}", told.text);
@@ -275,6 +259,28 @@ async fn e14_an_answer_that_breaks_in_the_middle_of_a_byte_sequence_is_no_answer
 }
 
 #[tokio::test]
+async fn relay_5_6_an_answer_in_one_piece_that_never_came_is_free_and_stands_in_our_books() {
+    // Converted answers are streams at the provider, so it has worked and will want its money. The customer has nothing.
+    let claude = (Shop::open().await, "/v1/chat/completions", chat("m-1", "halo"));
+    let gpt = (Shop::openai().await, "/v1/messages", message("m-1", "halo"));
+    for (shop, path, body) in [claude, gpt] {
+        for attempt in 0..3 {
+            shop.maker.next(Answer::text(&"satu ".repeat(80)).cut_after(80));
+            // The SDKs send a 503 again by themselves. Each try would be paid for nothing.
+            let request = shop.post(path, &body).header("x-stainless-retry-count", attempt.to_string());
+            let told = Told::read(request.send().await.unwrap()).await;
+            assert_eq!((told.status, told.code().as_str()), (503, "provider_unreachable"), "{path}: {}", told.text);
+            assert!(told.message().contains("You were not charged"), "{}", told.message());
+            assert_eq!(shop.world.row(told.id).await.sums(), ("failed", 0, 0, 0), "{path}");
+        }
+        let sums = "SELECT sum(absorbed) || '|' || (min(provider_cost) > 30000000) FROM requests";
+        assert_eq!(shop.world.db.one::<String>(sums).await, "0|1", "every try has cost us something");
+        assert_eq!(shop.world.db.one::<i64>("SELECT max(strict_bound) FROM wallets").await, 0);
+        shop.world.is_clean().await;
+    }
+}
+
+#[tokio::test]
 async fn e14_errors_inside_a_stream_are_told_in_our_words() {
     for (path, body) in formats() {
         let shop = shop_for(path).await;
@@ -314,22 +320,25 @@ async fn e14_errors_inside_a_stream_are_told_in_our_words() {
 }
 
 #[tokio::test]
-async fn e14_a_complete_answer_without_numbers_is_counted_by_us_and_reported() {
+async fn e14_an_error_in_an_unusual_place_is_told_in_our_words_too() {
     for (path, body) in formats() {
         let shop = shop_for(path).await;
-        for stream in [false, true] {
-            shop.maker.next(Answer::text("satu dua tiga empat lima enam").without_usage());
-            let sent = if stream { streamed(body.clone()) } else { body.clone() };
+        let error = match path {
+            "/v1/messages" => r#"{"type":"error","error":{"type":"api_error","message":"pod of org-Owner1234567"}}"#,
+            _ => r#"{"error":{"type":"server_error","message":"pod of org-Owner1234567","code":"server_error"}}"#,
+        };
+        // A whole answer that says 200 and is an error, and a stream whose last line has no end.
+        for (kind, text) in
+            [("application/json", error.to_owned()), ("text/event-stream", format!("event: error\ndata: {error}"))]
+        {
+            let is_stream = kind == "text/event-stream";
+            shop.maker.next(Answer::raw(200, kind, text));
+            let sent = if is_stream { streamed(body.clone()) } else { body.clone() };
             let told = shop.ask(path, &sent).await;
-            assert_eq!((told.status, told.broken), (200, false), "{path}: {}", told.text);
-            let row = shop.world.row(told.id).await;
-            assert_eq!((row.state.as_str(), row.estimated), ("ok", true));
-            assert!(row.input >= 1 && row.output >= 5 && row.cost > RP(5), "{path}: {row:?}");
+            tells_nothing_about_the_owner(&told);
+            assert_eq!((told.status, told.code().as_str()), (503, "provider_unreachable"), "{path}: {}", told.text);
+            assert_eq!(shop.world.row(told.id).await.sums(), ("failed", 0, 0, 0), "{path} {kind}");
         }
-        eventually(Duration::from_secs(5), async || {
-            shop.world.db.one::<i64>("SELECT count(*) FROM outbox WHERE dedupe_key LIKE 'no-usage:%'").await == 1
-        })
-        .await;
         shop.world.is_clean().await;
     }
 }

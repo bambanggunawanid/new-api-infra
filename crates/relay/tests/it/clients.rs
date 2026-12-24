@@ -123,6 +123,7 @@ async fn shop_for(is_openai: bool, models: &[&str]) -> Shop {
     shop
 }
 
+// PAR-192, PAR-253
 #[tokio::test]
 async fn e12_requests_of_the_four_sdks_arrive_as_they_were_sent() {
     let anthropic = shop_for(false, &["claude-sonnet-5-6"]).await;
@@ -168,6 +169,7 @@ async fn e12_requests_of_the_four_sdks_arrive_as_they_were_sent() {
     }
 }
 
+// PAR-281
 #[tokio::test]
 async fn e12_claude_code_and_codex_arrive_as_they_were_sent() {
     let claude = Recorded::read(CLAUDE_CODE);
@@ -225,6 +227,7 @@ async fn security_2_customers_are_kept_apart_at_the_provider() {
     assert!(!all.contains(&shop.buyer.id.to_string()) && !all.contains("someone-else"));
 }
 
+// PAR-270
 #[tokio::test]
 async fn relay_5_8_what_is_not_sent_is_named_and_the_numbers_are_hidden_when_nobody_asked() {
     let shop = Shop::openai().await;
@@ -260,6 +263,7 @@ async fn relay_5_8_other_makers_get_only_the_fields_they_know() {
     assert!(shop.maker.refused().is_empty(), "{:?}", shop.maker.refused());
 }
 
+// PAR-252
 #[tokio::test]
 async fn relay_5_1_the_customer_s_version_beta_and_bytes_stay() {
     let shop = Shop::open().await;

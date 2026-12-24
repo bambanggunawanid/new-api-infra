@@ -4,15 +4,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use blance_common::{Ms, ProviderId, UserId};
-use blance_shapes::Code;
+use blance_shapes::{Code, Endpoint as Name};
 use blance_store::catalogue::{Catalogue, Model, PriceRow, Provider, Route};
-use blance_store::names::{ModelKind, ModelState, ProviderState, Wire};
+use blance_store::endpoints::endpoints;
+use blance_store::names::{ModelKind, ModelState, ProviderState};
 use blance_wire::{Endpoint, error::ApiError};
-use tokio::time::Instant;
 
 use crate::admit::Caller;
 use crate::provider::{Closed, Options, Providers, Upstream};
-use crate::words::Deny;
+use crate::words::{self, Deny};
 
 /// Seconds that a client can be asked to wait. Some SDKs would obey a longer time to the letter.
 const LONGEST_WAIT: u64 = 60;
@@ -55,12 +55,10 @@ pub(crate) fn model<'c>(
 ) -> Result<(&'c Model, &'c PriceRow), Deny> {
     let model = catalogue.model(name).filter(|model| model.state != ModelState::Off);
     let Some((model, price)) = model.and_then(|model| Some((model, model.price_at(now)?))) else {
-        let shown: String = name.chars().filter(|c| !c.is_control()).take(100).collect();
-        let text = format!("The model '{shown}' does not exist here. The list of models has the right names.");
-        return Err(ApiError::new(Code::ModelNotFound, text).at("model").into());
+        return Err(words::unknown_model(name));
     };
     if !caller.may_use(&model.slug) {
-        return Err(ApiError::new(Code::ModelNotAllowed, Code::ModelNotAllowed.info().says).at("model").into());
+        return Err(words::usual(Code::ModelNotAllowed).at("model").into());
     }
     Ok((model, price))
 }
@@ -75,11 +73,21 @@ fn is_approved(provider: &Provider, caller: &Caller) -> bool {
     provider.approval_ref.is_some() || caller.is_internal
 }
 
-fn way(endpoint: Endpoint, wire: Wire, options: &Options) -> Option<Way> {
-    match (endpoint, wire) {
-        _ if options.has(endpoint, wire) => Some(Way::Native),
-        (Endpoint::Chat, Wire::Anthropic) => Some(Way::ChatToMessages),
-        (Endpoint::Messages, Wire::OpenAi) if options.responses => Some(Way::MessagesToResponses),
+/// The name of an endpoint in lists and in the database. Counting belongs to Messages.
+pub(crate) const fn name_of(endpoint: Endpoint) -> Name {
+    match endpoint {
+        Endpoint::Messages | Endpoint::CountTokens => Name::Messages,
+        Endpoint::Chat => Name::Chat,
+        Endpoint::Responses => Name::Responses,
+        Endpoint::Embeddings => Name::Embeddings,
+    }
+}
+
+fn way(endpoint: Endpoint, options: &Options) -> Option<Way> {
+    match endpoint {
+        _ if options.has(name_of(endpoint)) => Some(Way::Native),
+        Endpoint::Chat if options.has(Name::Messages) => Some(Way::ChatToMessages),
+        Endpoint::Messages if options.has(Name::Responses) => Some(Way::MessagesToResponses),
         _ => None,
     }
 }
@@ -93,7 +101,6 @@ pub(crate) fn choose(
     model: &Model,
     endpoint: Endpoint,
     tied: bool,
-    now: Instant,
 ) -> Result<Choices, Deny> {
     if (model.kind == ModelKind::Embedding) != (endpoint == Endpoint::Embeddings) {
         return Err(wrong_endpoint(catalogue, model));
@@ -108,7 +115,7 @@ pub(crate) fn choose(
             continue;
         }
         let options = Options::of(provider);
-        let Some(way) = way(endpoint, provider.wire, &options) else {
+        let Some(way) = way(endpoint, &options) else {
             wrong_format = true;
             continue;
         };
@@ -143,11 +150,11 @@ pub(crate) fn choose(
             return Err(wait_for_it(LONGEST_WAIT));
         }
         let upstream = providers.get(provider).map_err(|error| Deny::internal(&error))?;
-        if let Some(closed) = upstream.health.closed(now) {
+        if let Some(closed) = upstream.health.closed() {
             rest = Some(rest.filter(|r| r.time() <= closed.time()).unwrap_or(closed));
             continue;
         }
-        if !upstream.health.is_skipped(route.id, now) {
+        if !upstream.health.is_skipped(route.id) {
             list.push(Choice {
                 route: route.id,
                 provider: provider.id,
@@ -186,19 +193,10 @@ fn seconds(time: Duration) -> u64 {
 
 /// Says where this model can be used instead.
 fn wrong_endpoint(catalogue: &Catalogue, model: &Model) -> Deny {
-    let mut paths: Vec<&str> = Vec::new();
-    for route in model.routes.iter().filter(|route| route.enabled) {
-        let Some(provider) = catalogue.provider(route.provider).filter(|p| p.state == ProviderState::On) else {
-            continue;
-        };
-        let options = Options::of(provider);
-        for endpoint in [Endpoint::Messages, Endpoint::Chat, Endpoint::Responses, Endpoint::Embeddings] {
-            let fits = (endpoint == Endpoint::Embeddings) == (model.kind == ModelKind::Embedding);
-            if fits && way(endpoint, provider.wire, &options).is_some() && !paths.contains(&endpoint.path()) {
-                paths.push(endpoint.path());
-            }
-        }
-    }
+    let routes = model.routes.iter().filter(|route| route.enabled);
+    let providers = routes.filter_map(|route| catalogue.provider(route.provider));
+    let answering = endpoints(model.kind, providers.filter(|provider| provider.state == ProviderState::On));
+    let paths: Vec<&str> = answering.into_iter().map(Name::path).collect();
     if paths.is_empty() {
         return unavailable(None);
     }

@@ -167,6 +167,20 @@ async fn money_3_2_refused_with_402_for_the_cap_when_the_cap_is_the_smaller_side
 }
 
 #[tokio::test]
+async fn security_5_a_refusal_for_the_cap_names_what_the_key_has_and_never_what_the_account_has() {
+    let db = Db::shop().await;
+    // Of the credit of Rp 100.000 another key holds Rp 90.000. This one has spent nothing of its Rp 12.000.
+    let other = db.write(|tx| key(tx, UserId(1), RP(95_000), CapPeriod::Total)).await;
+    db.write(move |tx| ledger::reserve(tx, &ledger::Reserve { key: other, ..want(whole(90_000)) })).await;
+    db.write(|tx| ledger::set_cap(tx, KeyId(1), RP(12_000), CapPeriod::Total, tx.now())).await;
+    let refusal = short(db.refusal(Ask { input: RP(9_000), ..output(8_000) }).await);
+    assert_eq!((refusal.code, refusal.left, refusal.fits), (Code::KeyCap, RP(12_000), 3_000));
+    // One that the cap allows only waits for the others.
+    let refusal = short(db.refusal(Ask { input: RP(7_000), ..output(8_000) }).await);
+    assert_eq!((refusal.code, refusal.left, refusal.fits), (Code::CreditReserved, RP(10_000), 3_000));
+}
+
+#[tokio::test]
 async fn money_3_2_refused_with_402_for_the_balance_when_the_balance_is_the_smaller_side_or_equal() {
     let db = Db::shop().await;
     db.write(|tx| ledger::set_cap(tx, KeyId(1), RP(100_000), CapPeriod::Total, tx.now())).await;

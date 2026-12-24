@@ -6,8 +6,8 @@
 //!   admit      keys, limits, bodies        plan      what is sent, and how large it is
 //!   route      which provider              reserve   bounding, counting, holding the credit (5.4)
 //! exchange   one task for every request: asks a provider, passes the answer on, settles (5.5 to 5.7)
-//! provider   warm connections, addresses, breakers (5.9)
-//! trouble    keys that stop working, accounts that cannot pay (35-security.md 1)
+//! provider   warm connections, addresses, breakers (5.9)        ask   small questions of our own
+//! trouble    keys that stop working, accounts that cannot pay, models that are gone (35-security.md 1)
 //! inside, operator, jobs, profiles   what the other crates call
 //! ```
 //!
@@ -21,6 +21,7 @@
 //! ```
 
 mod admit;
+mod ask;
 mod config;
 mod door;
 mod exchange;

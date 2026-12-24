@@ -2,10 +2,9 @@
 
 use blance_money::Usage;
 use blance_shapes::{Code, Notice, StreamReceipt};
-use blance_store::ledger::{self, Bill, Ending as Closing, Refusal as Refused, Settle, Settled};
-use blance_store::signals::Stop;
+use blance_store::ledger::{Bill, Ending as Closing, Settle, Settled};
 use blance_wire::Dialect;
-use blance_wire::ending::{Ending, Facts, State, Verdict, settle};
+use blance_wire::ending::{Doubt, Ending, Facts, State, Verdict, settle};
 use blance_wire::error::ApiError;
 use bytes::Bytes;
 use http::HeaderMap;
@@ -13,7 +12,7 @@ use http::HeaderMap;
 use super::{Broken, Exchange};
 use crate::headers;
 use crate::numbers::micros;
-use crate::running::Why;
+use crate::words::usual;
 
 /// What a customer is told instead of an answer.
 pub(super) struct Refusal {
@@ -73,16 +72,27 @@ impl Exchange {
     }
 
     /// Hands the numbers to the ledger, without waiting. Only the first call counts. `refusal` is what the customer is told
-    /// instead of an answer.
+    /// instead of an answer, if he was not told before.
     pub(super) fn settle(&mut self, ending: Ending, refusal: Option<&Refusal>) {
         let Some(hold) = self.hold.take() else { return };
         let verdict = self.verdict(ending);
-        // A refusal that the provider does not bill keeps its numbers, so that the receipt can show them.
-        let used = if verdict.free_refusal { self.eyes.used().unwrap_or_default() } else { verdict.used };
+        let used = if verdict.free_refusal {
+            // A refusal that the provider does not bill keeps its numbers, so that the receipt can show them.
+            self.eyes.used().unwrap_or_default()
+        } else if verdict.state == State::Failed && self.eyes.seen().written.any() {
+            // The customer got nothing of it and pays nothing. For the provider it is work like any other: our cost.
+            self.verdict(Ending::Stopped).used
+        } else {
+            verdict.used
+        };
         let choice = &self.choices[self.chosen];
-        // With the head the status 200 is out, whatever comes after it.
-        let refusal = refusal.map(|refusal| (refusal.status(self.dialect), refusal.error.code));
-        let status = refusal.filter(|_| self.outlet.is_waiting()).map_or(200, |(status, _)| status);
+        // Once something was sent, its status stands, whatever comes after it.
+        let status = match (self.http_status, refusal) {
+            (0, Some(refusal)) => refusal.status(self.dialect),
+            (0, None) => 200,
+            (sent, _) => sent,
+        };
+        let error_code = refusal.map(|refusal| refusal.error.code).or(self.told);
         let settle = Settle {
             usage: used.usage,
             parts: used.parts,
@@ -91,7 +101,7 @@ impl Exchange {
             provider: Some(choice.provider),
             route: Some(choice.route),
             http_status: Some(status),
-            error_code: refusal.map(|(_, code)| code.as_str().to_owned()),
+            error_code: error_code.map(|code| code.as_str().to_owned()),
             stop_reason: self.eyes.seen().stop_reason.clone(),
             first_byte_at: self.first_byte.map(|(_, at)| at),
             core_us: i64::try_from(micros(self.times.own)).ok(),
@@ -103,30 +113,48 @@ impl Exchange {
             let uncached = used.usage.total_input().saturating_sub(used.usage.read);
             booked.report(self.relay.store.now(), uncached, used.usage.output);
         }
-        if verdict.alert {
-            self.tell_missing_usage();
+        if let Some(doubt) = verdict.doubt {
+            self.tell_doubt(doubt);
         }
-        self.outcome =
-            Some(Outcome { state: verdict.state, usage: used.usage, error_code: refusal.map(|(_, code)| code) });
+        self.outcome = Some(Outcome { state: verdict.state, usage: used.usage, error_code });
     }
 
-    /// A complete answer without numbers: the customer paid what we counted, and somebody should look (PAR-283).
-    fn tell_missing_usage(&self) {
+    /// Somebody should look at the numbers of this provider (PAR-283). Once a day for every model.
+    fn tell_doubt(&self, doubt: Doubt) {
         let (provider, model) = (&self.choice().upstream.name, self.plan.slug());
-        let what =
-            format!("{provider} finished an answer of {model} without saying what it used. Our own count was charged.");
-        let day = self.relay.store.now().get() / 86_400_000;
-        self.relay.tell_operators(Notice::Oddity { what }, format!("no-usage:{provider}:{model}:{day}"));
+        let told = self.eyes.used().map(|used| used.usage).unwrap_or_default();
+        let (input, output) = (told.total_input(), told.output);
+        let (kind, what) = match doubt {
+            Doubt::Missing => (
+                "no-usage",
+                format!(
+                    "{provider} finished an answer of {model} without saying what it used. Our own count was charged."
+                ),
+            ),
+            Doubt::Nothing => (
+                "zero-usage",
+                format!(
+                    "{provider} says that an answer of {model} which was not empty used {input} input and {output} output \
+                     tokens. That is what was charged."
+                ),
+            ),
+            Doubt::TooMuch => (
+                "much-usage",
+                format!(
+                    "{provider} says that a request to {model} used {input} input and {output} output tokens. The limit for \
+                     its output was {}. What the model cannot have used was not charged, and is not in our cost either.",
+                    self.reserved.limit
+                ),
+            ),
+        };
+        let dedupe = format!("{kind}:{provider}:{model}:{}", self.relay.today());
+        self.relay.tell_operators(Notice::Oddity { what }, dedupe);
     }
 
     /// Settles what has not been settled yet, and says what the customer still has to hear.
-    pub(super) async fn settle_result(&mut self, result: Result<(), Broken>) -> Option<Refusal> {
-        let (ending, refusal): (Ending, Refusal) = match result {
+    pub(super) fn settle_result(&mut self, result: Result<(), Broken>) -> Option<Refusal> {
+        let mut refusal: Refusal = match result {
             Ok(()) => return None,
-            Err(Broken::Left) => {
-                self.settle(Ending::CustomerLeft, None);
-                return None;
-            }
             Err(Broken::TooExpensive(error)) => {
                 // It was settled together with the refused raise. The hold is gone, so this changes nothing.
                 drop(self.hold.take());
@@ -134,53 +162,23 @@ impl Exchange {
                 self.outcome = Some(Outcome { state: State::Stopped, usage, error_code: Some(error.code) });
                 return Some(error.into());
             }
-            Err(Broken::Stopped(why)) => {
-                // The flag stays up. What is still to be said must not be stopped by it again.
-                self.stop = tokio::sync::watch::channel(None).1;
-                (Ending::Stopped, self.why_stopped(&why).await.into())
+            Err(Broken::Over) => {
+                self.settle(self.ending(), None);
+                return None;
             }
-            Err(Broken::TooLong) => {
-                let text = "A request may run for 60 minutes. What had arrived until then is charged.";
-                (Ending::Stopped, ApiError::new(Code::ProviderTimeout, text).never_again().into())
-            }
-            Err(Broken::TooSlow) => {
-                (Ending::ProviderFailed, ApiError::new(Code::ProviderTimeout, Code::ProviderTimeout.info().says).into())
-            }
-            Err(Broken::Failed(error)) => (Ending::ProviderFailed, error.into()),
+            // The answer is complete and paid. What fails now is only the way of its last bytes to the customer.
+            Err(_) if self.hold.is_none() => return None,
+            Err(Broken::TooSlow) => usual(Code::ProviderTimeout).into(),
+            Err(Broken::Failed(error)) => error.into(),
             Err(Broken::Refused { status, body, retry, error }) => {
-                (Ending::ProviderFailed, Refusal { error, passed: Some((status, body, retry)) })
+                Refusal { error, passed: Some((status, body, retry)) }
             }
         };
-        let mut refusal = refusal;
-        if self.eyes.seen().delivered() && matches!(ending, Ending::ProviderFailed) && refusal.passed.is_none() {
+        if self.eyes.seen().delivered() && refusal.passed.is_none() {
             refusal.error = in_the_middle(refusal.error, self.eyes.seen().error.is_some());
         }
-        self.settle(ending, Some(&refusal));
+        self.settle(Ending::ProviderFailed, Some(&refusal));
         Some(refusal)
-    }
-
-    /// Finds the reason a customer can understand: a paused key, a stopped model, an account on hold.
-    async fn why_stopped(&self, why: &Why) -> ApiError {
-        let usual = |code: Code| ApiError::new(code, code.info().says);
-        let asked = "This request was stopped. What had arrived until then is charged.";
-        match why {
-            Why::Shutdown => {
-                let text = "The server had to restart before this answer was complete. What had arrived until then is charged.";
-                ApiError::new(Code::ServicePaused, text).after(5)
-            }
-            Why::Signal(Stop::Model(_)) => usual(Code::ModelPaused),
-            Why::Signal(Stop::Provider(_) | Stop::CustomerProvider(..)) => usual(Code::ModelUnavailable),
-            Why::Signal(Stop::Country(_)) => usual(Code::CountryNotSupported),
-            Why::Signal(Stop::All) => usual(Code::ServicePaused),
-            Why::Signal(_) => {
-                // The key or the account has changed: what it says now is the reason.
-                let key = self.caller.key;
-                match self.relay.store.read(move |c| ledger::can_start(c, key)).await {
-                    Ok(Some(Refused::NotActive(code))) => usual(code),
-                    _ => ApiError::new(Code::ServicePaused, asked),
-                }
-            }
-        }
     }
 
     /// What the settlement has made of it. `None`: the store was closed first.

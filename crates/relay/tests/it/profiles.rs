@@ -1,10 +1,11 @@
 //! Customers have profiles of their own at a provider, so that a ban there hits one of them and not everybody.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Json;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::routing::{get, post};
 use blance_testkit::{TestDb, serve};
@@ -27,7 +28,12 @@ async fn make(State(state): State<Arc<Profiles>>, headers: HeaderMap, Json(body)
     Json(json!({"id": format!("uprof_{}", made.len()), "type": "user_profile", "enforcement_status": "unrestricted"}))
 }
 
-async fn list(State(state): State<Arc<Profiles>>) -> Json<Value> {
+/// The second page has the banned ones, the first page one that nobody here knows.
+async fn list(State(state): State<Arc<Profiles>>, Query(asked): Query<HashMap<String, String>>) -> Json<Value> {
+    if asked.get("page").map(String::as_str) != Some("two & last") {
+        let stranger = json!({"id": "uprof_9", "enforcement_status": "restricted"});
+        return Json(json!({"data": [stranger], "next_page": "two & last"}));
+    }
     let banned = state.banned.lock().unwrap().clone();
     let data: Vec<Value> = banned.iter().map(|id| json!({"id": id, "enforcement_status": "banned"})).collect();
     Json(json!({"data": data, "next_page": null}))
@@ -106,6 +112,11 @@ async fn relay_5_8_every_paying_customer_has_a_profile_and_a_ban_hits_only_one()
     assert_eq!(ask(1).await.status, 200, "everybody else goes on");
     assert_eq!(world.db.one::<String>("SELECT state FROM end_users WHERE profile = 'uprof_1'").await, "banned");
     assert_eq!(world.db.one::<String>("SELECT scope FROM switches").await, "customer_provider");
-    assert!(world.relay.health().providers[0].profiles == "required");
+    assert_eq!(world.relay.health().providers[0].profiles, "required");
+    // Where they are not required, somebody without a profile is served without one.
+    world.db.sql("UPDATE providers SET options = json_set(options, '$.profiles', 'on')").await;
+    world.db.sql("DELETE FROM end_users WHERE profile = 'uprof_2'").await;
+    assert_eq!(ask(1).await.json()["content"][0]["text"], "none");
+    assert_eq!(world.relay.health().providers[0].profiles, "on");
     world.is_clean().await;
 }

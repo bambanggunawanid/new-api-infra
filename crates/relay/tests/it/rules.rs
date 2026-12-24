@@ -6,7 +6,7 @@ use blance_store::switches::{self, NewSwitch, Target};
 use blance_testkit::{Answer, Gate, MockModel, eventually};
 use serde_json::json;
 
-use crate::world::{RP, Shop, Told, World, chat, id_of, message, streamed};
+use crate::world::{PATIENCE, RP, Shop, Told, World, chat, id_of, message, streamed};
 
 #[tokio::test]
 async fn e19_without_the_makers_word_only_our_own_accounts_are_served() {
@@ -63,6 +63,24 @@ async fn e19_a_country_outside_the_providers_list_is_refused_everywhere() {
 }
 
 #[tokio::test]
+async fn security_2_a_country_that_only_another_provider_serves_is_refused_for_this_model() {
+    let shop = Shop::open().await;
+    let (_maker, second) = shop.second_maker(1).await;
+    shop.world.db.model("m-2", second).await;
+    // The second provider serves this country, but without the model.
+    shop.world.db.sql(format!("DELETE FROM routes WHERE provider_id = {} AND model_id = 1", second.id.0)).await;
+    shop.world.db.sql(format!("UPDATE providers SET countries = '[\"SG\"]' WHERE id = {}", shop.provider.id.0)).await;
+    let told = shop.ask("/v1/messages", &message("m-1", "halo")).await;
+    assert_eq!((told.status, told.code().as_str()), (403, "country_not_supported"), "{}", told.text);
+    assert_eq!(shop.ask("/v1/messages", &message("m-2", "halo")).await.status, 200);
+    let list = shop.world.http.get(shop.world.url("/v1/models")).header("authorization", shop.key.bearer());
+    let list = Told::read(list.send().await.unwrap()).await.json();
+    let names: Vec<&str> = list["data"].as_array().unwrap().iter().map(|model| model["id"].as_str().unwrap()).collect();
+    assert_eq!(names, ["m-2"], "the list says the same");
+    assert_eq!(shop.maker.seen().len(), 0);
+}
+
+#[tokio::test]
 async fn e19_every_switch_stops_running_streams_on_two_servers() {
     let shop = Shop::open().await;
     let second = World::on(shop.world.db.second()).await;
@@ -93,6 +111,8 @@ async fn e19_every_switch_stops_running_streams_on_two_servers() {
             let id = id_of(&answer);
             let told = Told::read(answer).await;
             assert!(!told.broken && told.text.contains("event: error"), "{target:?}: {}", told.text);
+            // The last numbers are waited for, for half a second.
+            shop.world.db.later(Duration::from_secs(1));
             assert_eq!(shop.world.row(id).await.state, "stopped", "{target:?}");
         }
         for world in [&shop.world, &second] {
@@ -100,6 +120,9 @@ async fn e19_every_switch_stops_running_streams_on_two_servers() {
                 Told::read(world.post("/v1/messages", &shop.key, &message("m-1", "x")).send().await.unwrap()).await;
             assert_eq!((told.status, told.code().as_str()), (status, code), "{target:?}");
         }
+        let count = json!({"model": "m-1", "messages": [{"role": "user", "content": "x"}]});
+        let told = shop.ask("/v1/messages/count_tokens", &count).await;
+        assert_eq!((told.status, told.code().as_str()), (status, code), "{target:?} at the free counter");
         shop.world.db.write(move |tx| switches::lift(tx, &target).map(|_| ())).await;
         assert_eq!(shop.ask("/v1/messages", &message("m-1", "halo")).await.status, 200, "{target:?} is off again");
     }
@@ -140,7 +163,7 @@ async fn security_3_requests_a_minute_and_at_once_are_limited_per_account() {
     }
     let body = message("m-1", "halo");
     let running: Vec<_> = (0..3).map(|_| tokio::spawn(shop.post("/v1/messages", &body).send())).collect();
-    eventually(Duration::from_secs(5), async || gate.arrived() == 3).await;
+    eventually(PATIENCE, async || gate.arrived() == 3).await;
     // Another key of the same account does not help.
     let second_key = shop.world.db.key(&shop.buyer).await;
     let told = Told::read(shop.world.post("/v1/messages", &second_key, &body).send().await.unwrap()).await;
@@ -192,6 +215,15 @@ async fn security_3_one_account_takes_at_most_a_quarter_of_a_providers_tokens() 
     assert_eq!(request.send().await.unwrap().status(), 200);
     shop.world.db.later(Duration::from_secs(61));
     assert_eq!(shop.ask("/v1/chat/completions", &body).await.status, 200);
+    // The same for what the models write.
+    let options = json!({"output_per_min": 80}).to_string();
+    shop.world.db.sql(format!("UPDATE providers SET options = '{options}'")).await;
+    shop.world.db.later(Duration::from_secs(61));
+    let usage = blance_money::Usage { input: 10, output: 20, ..Default::default() };
+    shop.maker.next(Answer::text("satu").usage(usage));
+    assert_eq!(shop.ask("/v1/chat/completions", &chat("m-1", "halo")).await.status, 200);
+    assert_eq!(shop.ask("/v1/chat/completions", &chat("m-1", "halo")).await.status, 429);
+    shop.world.db.sql("UPDATE providers SET options = '{\"input_per_min\": 100000}'").await;
     // Tokens read from the provider's cache are not counted.
     shop.world.db.later(Duration::from_secs(61));
     let cached = blance_money::Usage { input: 10, read: 90_000, output: 10, ..Default::default() };

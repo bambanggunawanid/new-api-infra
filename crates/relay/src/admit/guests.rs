@@ -9,17 +9,17 @@ use blance_common::{Ms, ProviderId, UserId};
 use blance_store::settings::Limits as Settings;
 use tokio::sync::Semaphore;
 
+use super::Caller;
 use super::budget::{Room, Used};
 use super::minute::Minute;
-use super::{Caller, words};
 use crate::provider::Options;
-use crate::words::Deny;
+use crate::words::{self, Deny};
 
 /// Networks with wrong keys that are remembered.
 const MOST_NETWORKS: usize = 100_000;
 /// How long a network with too many wrong keys is told to wait.
 const BLOCKED: i64 = 60_000;
-/// One account may use one part in this many of a provider's tokens a minute.
+/// One account may use one part in this many of what a provider allows all customers in a minute.
 const SHARE: u64 = 4;
 
 /// One account.
@@ -39,6 +39,17 @@ struct Counts {
     token_counts: Minute,
     /// Input and output at each provider.
     tokens: HashMap<ProviderId, (Minute, Minute)>,
+    /// Calls of each provider's token counter, those that core makes by itself included.
+    counters: HashMap<ProviderId, Minute>,
+}
+
+/// A provider's token counter cannot be asked now. The number is the seconds until it can.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CounterFull {
+    /// This account has used its share.
+    ForAccount(u64),
+    /// All customers together have used theirs.
+    ForAll(u64),
 }
 
 impl Default for Guest {
@@ -194,15 +205,29 @@ impl Guests {
         Ok(())
     }
 
-    /// Whether one more call of a provider's counter fits into the half of its limit that customers may use.
-    pub fn may_count_at(&self, provider: ProviderId, options: &Options, now: Ms) -> Result<(), u64> {
+    /// Counts one more call of a provider's token counter, if it fits. All customers together may use half of the
+    /// provider's limit, and one account a quarter of that: counting is free, so nobody would stop by himself.
+    pub fn may_count_at(
+        &self,
+        guest: &Guest,
+        provider: ProviderId,
+        options: &Options,
+        now: Ms,
+    ) -> Result<(), CounterFull> {
         let Some(most) = options.count_per_min.map(|all| all / 2) else { return Ok(()) };
-        let mut counters = self.counters.lock().unwrap_or_else(PoisonError::into_inner);
-        let minute = counters.entry(provider).or_default();
-        if minute.sum(now) >= most {
-            return Err(minute.wait_for(now, most.saturating_sub(1)));
+        let mut counts = guest.counts();
+        let own = counts.counters.entry(provider).or_default();
+        let share = most.div_ceil(SHARE);
+        if own.sum(now) >= share {
+            return Err(CounterFull::ForAccount(own.wait_for(now, share.saturating_sub(1))));
         }
-        minute.add(now, 1);
+        let mut counters = self.counters.lock().unwrap_or_else(PoisonError::into_inner);
+        let all = counters.entry(provider).or_default();
+        if all.sum(now) >= most {
+            return Err(CounterFull::ForAll(all.wait_for(now, most.saturating_sub(1))));
+        }
+        own.add(now, 1);
+        all.add(now, 1);
         Ok(())
     }
 
@@ -259,7 +284,48 @@ impl Guests {
 mod tests {
     use std::time::Duration;
 
+    use blance_store::catalogue::{Countries, Provider};
+    use blance_store::names::{ProviderState, Wire};
+
     use super::*;
+
+    fn provider_without_options() -> Provider {
+        Provider {
+            id: ProviderId(3),
+            name: "x".to_owned(),
+            wire: Wire::Anthropic,
+            preset: String::new(),
+            base_url: String::new(),
+            state: ProviderState::On,
+            state_reason: None,
+            approval_ref: None,
+            countries: Countries::Everywhere,
+            options: serde_json::Value::Null,
+            keys: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn security_3_one_account_uses_a_quarter_of_what_all_may_count() {
+        let (guests, provider, now) = (Guests::default(), ProviderId(3), Ms::new(1_798_009_200_000));
+        let options = |count_per_min| Options { count_per_min, ..Options::of(&provider_without_options()) };
+        let ann = Guest::default();
+        let ask = |guest: &Guest, now| guests.may_count_at(guest, provider, &options(Some(80)), now);
+        for _ in 0..10 {
+            assert_eq!(ask(&ann, now), Ok(()));
+        }
+        assert_eq!(ask(&ann, now), Err(CounterFull::ForAccount(60)));
+        // Three others use the rest of the half.
+        for other in [Guest::default(), Guest::default(), Guest::default()] {
+            assert!((0..10).all(|_| ask(&other, now).is_ok()));
+        }
+        assert_eq!(ask(&Guest::default(), now), Err(CounterFull::ForAll(60)));
+        assert_eq!(ask(&ann, now.plus(Duration::from_secs(61))), Ok(()));
+        // A limit so small that a quarter of it is less than one, none at all, and one that nobody knows.
+        assert_eq!(guests.may_count_at(&ann, ProviderId(4), &options(Some(2)), now), Ok(()));
+        assert_eq!(guests.may_count_at(&ann, ProviderId(5), &options(Some(0)), now), Err(CounterFull::ForAccount(1)));
+        assert_eq!(guests.may_count_at(&ann, ProviderId(5), &options(None), now), Ok(()));
+    }
 
     #[test]
     fn accounts_and_networks_are_forgotten_after_a_quiet_minute() {

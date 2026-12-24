@@ -4,17 +4,16 @@ use std::io::Read as _;
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::body::Body;
 use blance_shapes::Code;
 use blance_wire::Endpoint;
 use blance_wire::scan::{Scan, scan};
 use bytes::Bytes;
 use http::{HeaderMap, header};
-use http_body_util::BodyExt as _;
 use tokio::sync::Semaphore;
 
 use super::budget::Room;
 use super::guests::Guest;
+use super::parcel::{Pace, Parcel};
 use crate::time::Timer;
 use crate::words::Deny;
 
@@ -23,9 +22,8 @@ const LARGEST: usize = 32 << 20;
 /// A packed body may grow to this many times its size, and a little more.
 const UNPACKS_TO: usize = 20;
 const UNPACKS_MORE: usize = 1 << 20;
-/// A body has this long, and one more second for every [`SLOWEST`] bytes.
+/// A body has this long, and more for every byte that arrives: see [`Pace`].
 const TIME: Duration = Duration::from_secs(60);
-const SLOWEST: usize = 256 << 10;
 /// Larger bodies are worked on outside of the threads that serve everybody.
 const LARGE: usize = 128 << 10;
 
@@ -45,11 +43,11 @@ enum Packing {
     Gzip,
 }
 
-/// Reads a body and scans it.
+/// Reads a body and scans it. After a refusal the rest of it may still be on its way: see [`Parcel::discard`].
 pub(crate) async fn read(
     endpoint: Endpoint,
     headers: &HeaderMap,
-    body: Body,
+    parcel: &mut Parcel,
     guest: &Guest,
     scanners: &Arc<Semaphore>,
     mut room: Room,
@@ -65,7 +63,7 @@ pub(crate) async fn read(
     if announced.is_some_and(|length| length > LARGEST as u64) {
         return Err(Deny::plain(Code::RequestTooLarge));
     }
-    let bytes = receive(body, announced, &mut room, timer).await?;
+    let bytes = receive(parcel, announced, &mut room, timer).await?;
     // How much there will be is only known afterwards, so a packed body counts as large earlier.
     let is_large = match packing {
         Packing::None => bytes.len() > LARGE,
@@ -103,43 +101,23 @@ fn open(endpoint: Endpoint, bytes: Bytes, packing: &Packing, mut room: Room) -> 
 }
 
 /// Takes the bytes as they arrive. Every byte is paid for from the budget before it is kept.
-async fn receive(mut body: Body, announced: Option<u64>, room: &mut Room, timer: &Timer) -> Result<Bytes, Deny> {
-    let began = timer.now();
-    let mut alarm = timer.alarm(began + TIME);
+async fn receive(parcel: &mut Parcel, announced: Option<u64>, room: &mut Room, timer: &Timer) -> Result<Bytes, Deny> {
     let announced = announced.and_then(|length| usize::try_from(length).ok()).unwrap_or(0);
-    let mut first: Option<Bytes> = None;
-    let mut all: Vec<u8> = Vec::new();
-    let mut length = 0;
-    loop {
-        let frame = tokio::select! {
-            biased;
-            frame = body.frame() => frame,
-            () = &mut alarm => {
-                let end = began + TIME + Duration::from_secs((length / SLOWEST) as u64);
-                if timer.now() >= end {
-                    return Err(Deny::plain(Code::RequestTimeout));
-                }
-                alarm.set(end);
-                continue;
-            }
-        };
-        let Some(frame) = frame else { break };
-        // The customer is gone, so nobody reads this answer.
-        let frame = frame.map_err(|_| Deny::plain(Code::RequestTimeout))?;
-        let Ok(piece) = frame.into_data() else { continue };
-        length += piece.len();
-        if length > LARGEST {
+    let (mut pace, mut first, mut all) = (Pace::new(timer, TIME), None::<Bytes>, Vec::new());
+    // When the customer is gone, nobody reads this answer.
+    while let Some(piece) = parcel.next(&mut pace).await.map_err(|_| Deny::plain(Code::RequestTimeout))? {
+        if pace.arrived > LARGEST {
             return Err(Deny::plain(Code::RequestTooLarge));
         }
         if !room.grow(piece.len() as u64) {
             return Err(Deny::plain(Code::Busy).after(1));
         }
         // Most bodies come in one piece, which is kept as it is.
-        if length == piece.len() {
+        if pace.arrived == piece.len() {
             first = Some(piece);
             continue;
         }
-        make_room(&mut all, length, announced);
+        make_room(&mut all, pace.arrived, announced);
         if let Some(first) = first.take() {
             all.extend_from_slice(&first);
         }
@@ -181,25 +159,11 @@ fn unpack(packed: &[u8], room: &mut Room) -> Result<Bytes, Deny> {
     }
 }
 
-/// Reads the rest of a body that nobody wants and throws it away, so that the customer can read our answer: a connection
-/// that is closed with unread bytes in it loses what was written last.
-pub(crate) async fn discard(mut body: Body, timer: Timer) {
-    let read = async {
-        let mut length = 0;
-        while let Some(Ok(frame)) = body.frame().await {
-            length += frame.data_ref().map_or(0, Bytes::len);
-            if length > LARGEST {
-                return;
-            }
-        }
-    };
-    timer.within(Duration::from_secs(10), read).await;
-}
-
 #[cfg(test)]
 mod tests {
     use std::io::Write as _;
 
+    use axum::body::Body;
     use flate2::Compression;
     use flate2::write::GzEncoder;
 
@@ -217,8 +181,8 @@ mod tests {
     async fn try_read(headers: &[(&'static str, &str)], body: Body, budget: u64) -> Result<Upload, Deny> {
         let headers = headers.iter().map(|(n, v)| (n.parse().unwrap(), v.parse().unwrap())).collect();
         let room = Room::new(Arc::new(Used::default()), Arc::new(Used::default()), budget);
-        let scanners = Arc::new(Semaphore::new(1));
-        read(Endpoint::Messages, &headers, body, &Guest::default(), &scanners, room, &Timer::default()).await
+        let (scanners, mut parcel) = (Arc::new(Semaphore::new(1)), Parcel::new(body, &headers));
+        read(Endpoint::Messages, &headers, &mut parcel, &Guest::default(), &scanners, room, &Timer::default()).await
     }
 
     fn code(result: Result<Upload, Deny>) -> &'static str {
@@ -246,9 +210,9 @@ mod tests {
 
     #[tokio::test]
     async fn security_3_a_gzip_bomb_ends_at_its_limit() {
-        // 20 MB of zeros packed to about 20 KB may grow to 1,4 MB.
-        let bomb = gzip(&vec![b'0'; 20 << 20]);
-        assert!(bomb.len() < 25_000);
+        // 2 MB of zeros packed to about 2 KB may grow to a little more than 1 MB.
+        let bomb = gzip(&vec![b'0'; 2 << 20]);
+        assert!(bomb.len() < 3_000);
         let result = try_read(&[("content-encoding", "gzip")], Body::from(bomb), 1 << 30).await;
         assert_eq!(code(result), "request_too_large");
     }
@@ -299,7 +263,8 @@ mod tests {
         let (scanners, guest) = (Arc::new(Semaphore::new(1)), Guest::default());
         let headers = HeaderMap::new();
         let body = Body::from_stream(futures_util::stream::pending::<Result<Bytes, std::io::Error>>());
-        let reading = read(Endpoint::Messages, &headers, body, &guest, &scanners, room, &timer);
+        let mut parcel = Parcel::new(body, &headers);
+        let reading = read(Endpoint::Messages, &headers, &mut parcel, &guest, &scanners, room, &timer);
         let mover = async {
             tokio::task::yield_now().await;
             moved.store(61, std::sync::atomic::Ordering::SeqCst);

@@ -83,8 +83,9 @@ impl AnswerConverter {
     }
 
     fn new(endpoint: Endpoint, source: Source, target: Target) -> Self {
-        let (reader, tap) = (Reader::new(LARGEST_EVENT), Tap::new(endpoint, true));
-        Self { reader, tap, source, target, too_large: false }
+        let tap = Tap::new(endpoint, true);
+        let tap = if matches!(target, Target::Chat(_) | Target::Messages(_)) { tap.collected() } else { tap };
+        Self { reader: Reader::new(LARGEST_EVENT), tap, source, target, too_large: false }
     }
 
     /// Takes the next piece from the provider and gives the bytes for the client, which are often none.

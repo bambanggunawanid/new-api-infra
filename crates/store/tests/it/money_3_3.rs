@@ -290,22 +290,24 @@ async fn money_3_3_the_strict_bound_ends_after_30_days_without_a_loss_or_by_an_o
 
 #[tokio::test]
 async fn money_3_3_every_ending_costs_what_the_table_says() {
-    for (ending, bill, state, cost, tokens) in [
-        (Ending::Ok, Bill::Customer, "ok", 300, 300),
-        (Ending::Cut, Bill::Customer, "cut", 300, 300),
-        (Ending::Left, Bill::Customer, "left", 300, 300),
-        (Ending::Stopped, Bill::Customer, "stopped", 300, 300),
-        // An error before the first content is free, whatever was counted.
-        (Ending::Failed, Bill::Customer, "failed", 0, 0),
+    // Every token costs us half of what the customer pays.
+    for (ending, bill, state, cost, tokens, our_cost) in [
+        (Ending::Ok, Bill::Customer, "ok", 300, 300, 150),
+        (Ending::Cut, Bill::Customer, "cut", 300, 300, 150),
+        (Ending::Left, Bill::Customer, "left", 300, 300, 150),
+        (Ending::Stopped, Bill::Customer, "stopped", 300, 300, 150),
+        // An answer that never came is free, whatever was counted. The provider may have worked all the same.
+        (Ending::Failed, Bill::Customer, "failed", 0, 0, 150),
         // A refusal that the provider does not bill: free, but its tokens are written down.
-        (Ending::Ok, Bill::Nobody, "ok", 0, 300),
+        (Ending::Ok, Bill::Nobody, "ok", 0, 300, 0),
     ] {
         let db = Db::shop().await;
         let held = db.hold(output(500)).await;
         let settled = db.settle(Settle { bill, estimated: true, ..Settle { ending, ..used(held.request, 300) } }).await;
         assert_eq!((settled.cost, settled.absorbed), (RP(cost), Micros::ZERO), "{state}");
         let (was, _, _, ours, _, _) = row(&db, held.request).await;
-        assert_eq!((was.as_str(), ours), (state, Micros::new(cost * 500_000)));
+        assert_eq!((was.as_str(), ours), (state, RP(our_cost)));
+        assert_eq!(db.one::<Micros>("SELECT provider_cost FROM usage_hours").await, ours);
         assert_eq!(db.one::<i64>("SELECT tokens_out FROM requests").await, tokens);
         assert_eq!(db.one::<i64>("SELECT failed FROM usage_hours").await, i64::from(state == "failed"));
         assert!(db.one::<bool>("SELECT estimated FROM requests").await);

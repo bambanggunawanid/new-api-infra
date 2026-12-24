@@ -1,5 +1,5 @@
-//! The API door: which path asks for what (20-relay.md 5.2, PAR-246 to PAR-257). Two mistakes in the base address are so common that they are
-//! simply understood: `/v1` twice, and none at all.
+//! The API door: which path asks for what (20-relay.md 5.2, PAR-246 to PAR-257). Two mistakes in the base address are so
+//! common that they are understood: `/v1` twice, and none at all.
 
 pub(crate) mod answers;
 mod count;
@@ -16,7 +16,7 @@ use blance_common::{Id, Network, Req};
 use blance_shapes::Code;
 use blance_wire::error::ApiError;
 use blance_wire::{Dialect, Endpoint};
-use http::{HeaderMap, Method, Request, Response, StatusCode, header};
+use http::{Method, Request, Response, StatusCode, header};
 use percent_encoding::percent_decode_str;
 
 use crate::admit::Known;
@@ -144,11 +144,6 @@ fn preflight() -> Response<Body> {
 /// How an address stands in the row of a request.
 pub(crate) fn shown_ip(ip: IpAddr) -> String {
     ip.to_canonical().to_string()
-}
-
-/// Whether the client waits for our word before it sends its body.
-pub(crate) fn waits_for_us(headers: &HeaderMap) -> bool {
-    headers.contains_key(header::EXPECT)
 }
 
 #[cfg(test)]

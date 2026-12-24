@@ -1,6 +1,8 @@
-//! The model API in a process of its own, with a second port that tells how it is doing.
+//! The model API in a process of its own, with a second port that tells how it is doing. Its database lies on a real disk
+//! (`TMPDIR` says where), because every request waits for one commit.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, Ordering};
 
 use axum::routing::get;
 use axum::{Json, Router};
@@ -28,9 +30,9 @@ pub struct Stats {
     pub cpu_ms: f64,
     pub in_flight: usize,
     pub holds: i64,
-    /// The time of our own before a request leaves, in microseconds, since somebody last looked.
-    pub own_p50: u64,
-    pub own_p95: u64,
+    /// Our own time before a request leaves, of the requests since somebody last looked: the median, 95 % and 99 % of them,
+    /// in microseconds.
+    pub own: [i64; 3],
 }
 
 impl Stats {
@@ -39,13 +41,19 @@ impl Stats {
     }
 
     pub fn own(&self) -> String {
-        format!("{:.2} ms at the median, {:.2} ms at p95", self.own_p50 as f64 / 1e3, self.own_p95 as f64 / 1e3)
+        let [median, most, nearly_all] = self.own.map(|micros| micros as f64 / 1e3);
+        format!("{median:.2} / {most:.2} / {nearly_all:.2} ms")
     }
 
     async fn read(db: &TestDb, relay: &Arc<Relay>) -> Self {
-        let minute = relay.jobs().into_iter().find(|job| job.name == "speed").unwrap();
-        (minute.run)(db.store.now()).await.unwrap();
-        let speed = relay.health().speed;
+        static SEEN: AtomicI64 = AtomicI64::new(0);
+        let since = SEEN.swap(db.one("SELECT coalesce(max(id), 0) FROM requests").await, Ordering::Relaxed);
+        let own = db.read(move |c| {
+            let sql = "SELECT core_us FROM requests WHERE id > ?1 AND core_us IS NOT NULL ORDER BY core_us";
+            Ok(c.prepare(sql)?.query_map([since], |r| r.get(0))?.collect::<Result<Vec<i64>, _>>()?)
+        });
+        let own = own.await;
+        let at = |percent: usize| own.get(own.len() * percent / 100).copied().unwrap_or(0);
         // The allocator counts anew when it is asked to.
         tikv_jemalloc_ctl::epoch::advance().unwrap();
         let heap = tikv_jemalloc_ctl::stats::allocated::read().unwrap();
@@ -70,8 +78,7 @@ impl Stats {
             cpu_ms: ticks * 10.0,
             in_flight: relay.in_flight(),
             holds: db.one("SELECT count(*) FROM holds").await,
-            own_p50: speed.own_p50.unwrap_or(0),
-            own_p95: speed.own_p95.unwrap_or(0),
+            own: [at(50), at(95), at(99)],
         }
     }
 }
@@ -81,7 +88,7 @@ pub async fn run() {
     let read = |name: &str| std::env::var(name).unwrap();
     let mut roots = RootCertStore::empty();
     roots.add(CertificateDer::from_pem_slice(read("SPEED_CA").as_bytes()).unwrap()).unwrap();
-    let db = TestDb::new();
+    let db = TestDb::on_disk();
     db.write(|tx| {
         for (name, value) in [("limits.per_minute", 1_000_000), ("limits.running", 4_000)] {
             blance_store::settings::set(tx, name, &json!(value), "speed").unwrap();
@@ -93,8 +100,8 @@ pub async fn run() {
     let secure = db
         .provider_with("Secure", |new| (new.base_url, new.secret) = (read("SPEED_SECURE"), read("SPEED_SECURE_KEY")))
         .await;
-    for (slug, provider) in [("paced", plain), ("fast", plain), ("held", secure), ("left", secure)] {
-        db.model(slug, provider).await;
+    for (slug, provider) in [("paced", plain), ("fast", plain), ("held", secure), ("left", secure), ("flood", secure)] {
+        db.model_with(slug, provider, |new| (new.context_tokens, new.max_output) = (1_000_000, 200_000)).await;
     }
     let buyer = db.customer_with("ann", |new| new.credit = Micros::rupiah(900_000_000)).await;
     let key = db.key_with(&buyer, |key| key.cap = Micros::rupiah(900_000_000)).await;

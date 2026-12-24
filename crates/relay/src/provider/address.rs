@@ -46,11 +46,11 @@ impl Target {
         Ok(Self { is_https, host, port, root: url.path().trim_end_matches('/').to_owned() })
     }
 
-    /// `host` or `host:port`, as it stands in a request.
-    pub fn authority(&self) -> String {
-        let usual = if self.is_https { 443 } else { 80 };
+    /// The beginning of every address there: `https://host` or `https://host:port`.
+    pub fn origin(&self) -> String {
+        let (scheme, usual) = if self.is_https { ("https", 443) } else { ("http", 80) };
         let host = if self.host.contains(':') { format!("[{}]", self.host) } else { self.host.clone() };
-        if self.port == usual { host } else { format!("{host}:{}", self.port) }
+        if self.port == usual { format!("{scheme}://{host}") } else { format!("{scheme}://{host}:{}", self.port) }
     }
 
     /// The full address of an endpoint. `path` begins with `/v1/`.
@@ -59,10 +59,9 @@ impl Target {
     /// kind already names the version (`https://openrouter.ai/api/v1`), and one of Anthropic's kind does not
     /// (`https://api.deepseek.com/anthropic`).
     pub fn at(&self, path: &str, is_openai: bool) -> String {
-        let scheme = if self.is_https { "https" } else { "http" };
         let has_version = self.root.ends_with("/v1") || (is_openai && !self.root.is_empty());
         let path = if has_version { path.strip_prefix("/v1").unwrap_or(path) } else { path };
-        format!("{scheme}://{}{}{path}", self.authority(), self.root)
+        format!("{}{}{path}", self.origin(), self.root)
     }
 }
 
@@ -141,10 +140,11 @@ mod tests {
     #[test]
     fn an_address_is_taken_apart() {
         let target = Target::parse("https://api.example.com/", false).unwrap();
-        assert_eq!((target.authority().as_str(), target.port, target.root.as_str()), ("api.example.com", 443, ""));
+        assert_eq!((target.origin().as_str(), target.root.as_str()), ("https://api.example.com", ""));
         assert_eq!(Target::parse("http://127.0.0.1:9", false), Err(BadAddress::NotHttps));
-        assert_eq!(Target::parse("http://127.0.0.1:9", true).unwrap().authority(), "127.0.0.1:9");
-        assert_eq!(Target::parse("https://[2607:6bc0::10]:8443", false).unwrap().authority(), "[2607:6bc0::10]:8443");
+        assert_eq!(Target::parse("http://127.0.0.1:9", true).unwrap().origin(), "http://127.0.0.1:9");
+        let target = Target::parse("https://[2607:6bc0::10]:8443", false).unwrap();
+        assert_eq!(target.origin(), "https://[2607:6bc0::10]:8443");
         for wrong in ["api.example.com", "ftp://a.b", "https://user@a.b", "https://a.b/?x=1", "https://"] {
             assert_eq!(Target::parse(wrong, true), Err(BadAddress::Unreadable), "{wrong}");
         }

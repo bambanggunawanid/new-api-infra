@@ -315,14 +315,13 @@ fn responses(body: &Map<String, Value>) -> Result<(), ApiError> {
         let text = "Invalid 'max_output_tokens': integer below minimum value. Expected a value >= 16.";
         return Err(ApiError::invalid(text).param("max_output_tokens").code("integer_below_min_value"));
     }
-    for (at, item) in body.get("input").and_then(Value::as_array).into_iter().flatten().enumerate() {
-        // Only an id: a stored item, which may belong to another customer of the same account.
-        if item.get("id").is_some() && item.get("type").is_none() && item.get("role").is_none() {
-            let text = format!(
-                "Item with id '{}' not found. Items are not persisted when `store` is set to false.",
-                item["id"].as_str().unwrap_or_default()
-            );
-            return Err(ApiError::invalid(&text).param(&format!("input[{at}]")));
+    for item in body.get("input").and_then(Value::as_array).into_iter().flatten() {
+        // A stored item, which may belong to another customer of the same account: only its id, or thinking that is only
+        // named.
+        let is_reference = item["type"].is_null() && item["role"].is_null();
+        let is_bare = item["type"] == "reasoning" && item["encrypted_content"].is_null() && item["content"].is_null();
+        if let Some(id) = item["id"].as_str().filter(|_| is_reference || is_bare) {
+            return Err(ApiError::item_not_found(id));
         }
     }
     for (at, tool) in body.get("tools").and_then(Value::as_array).into_iter().flatten().enumerate() {

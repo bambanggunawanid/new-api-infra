@@ -4,12 +4,15 @@
 use std::collections::BTreeSet;
 use std::io::Write;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use blance_testkit::{Answer, ApiError};
+use blance_shapes::Live;
+use blance_store::live::Listener;
+use blance_testkit::{Answer, ApiError, Gate};
 use metrics::{Counter, Gauge, Histogram, Key, KeyName, Metadata, SharedString, Unit};
 use serde_json::{Value, json};
 
-use crate::world::{Shop, message, streamed};
+use crate::world::{PATIENCE, RP, Shop, Told, chat, message, read_until, streamed};
 
 #[derive(Clone, Default)]
 struct Page(Arc<Mutex<Vec<u8>>>);
@@ -45,6 +48,7 @@ impl Page {
     }
 }
 
+// PAR-301
 #[tokio::test]
 async fn server_6_one_line_for_every_request_and_no_secret_in_the_log() {
     let shop = Shop::open().await;
@@ -188,4 +192,54 @@ async fn relay_5_1_an_unknown_field_passes_and_the_operators_hear_of_it_once_a_d
         assert_eq!(shop.maker.last().json()[name], json!({"a": 1}));
     }
     shop.world.told_operators("field:", 1).await;
+}
+
+/// Listens until an event of this name has come, and gives the names of all until then.
+async fn hear(live: &mut Listener, last: &str, heard: &mut Vec<&'static str>) -> Arc<Live> {
+    loop {
+        let event = tokio::time::timeout(PATIENCE, live.next()).await.unwrap().unwrap();
+        // The balance and the key have events of their own.
+        if !["balance", "key_state"].contains(&event.name()) {
+            heard.push(event.name());
+        }
+        if event.name() == last {
+            return event;
+        }
+    }
+}
+
+#[tokio::test]
+async fn server_4_a_page_that_watches_hears_of_every_step_of_a_request() {
+    let claude = (Shop::open().await, "/v1/messages", message("m-1", "halo"), Some(25));
+    // This format says only at the end how much input it was.
+    let gpt = (Shop::openai().await, "/v1/chat/completions", chat("m-1", "halo"), None);
+    for (shop, path, body, input) in [claude, gpt] {
+        let (mut live, mut heard) = (shop.world.db.store.live().of(shop.buyer.user), Vec::new());
+        let gate = Gate::new();
+        shop.maker.next(Answer::text("satu dua tiga empat").gate_after(4, &gate));
+        let mut answer = shop.post(path, &streamed(body)).send().await.unwrap();
+        read_until(&mut answer, &mut String::new(), "satu").await;
+        let first = hear(&mut live, "first_byte", &mut heard).await;
+        let Live::FirstByte { input_tokens, held_idr_micro, .. } = &*first else { panic!("{first:?}") };
+        assert!(*input_tokens == input && *held_idr_micro >= RP(100), "{first:?}");
+        // How far it is, they hear once a second.
+        shop.world.db.later(Duration::from_secs(2));
+        gate.open();
+        assert!(Told::read(answer).await.text.contains("empat"));
+        let progress = hear(&mut live, "progress", &mut heard).await;
+        let Live::Progress { output_tokens, cost_idr_micro, .. } = &*progress else { panic!("{progress:?}") };
+        // This model may have thought for the two seconds, at 30 tokens a second.
+        assert!((1..=60).contains(output_tokens) && *cost_idr_micro > RP(0), "{progress:?}");
+        hear(&mut live, "settled", &mut heard).await;
+        assert_eq!(heard, ["admitted", "first_byte", "progress", "settled"], "{path}");
+    }
+}
+
+#[tokio::test]
+async fn a_server_without_its_database_answers_in_plain_words() {
+    let shop = Shop::open().await;
+    shop.world.db.store.close().await.unwrap();
+    let told = shop.ask("/v1/messages", &message("m-1", "halo")).await;
+    assert_eq!((told.status, told.code().as_str()), (500, "internal_error"), "{}", told.text);
+    assert_eq!(told.message(), blance_shapes::Code::Internal.info().says, "nothing about the reason");
 }

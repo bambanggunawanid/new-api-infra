@@ -30,7 +30,8 @@ pub enum Ending {
     Left,
     /// Ended by us or on request.
     Stopped,
-    /// An error before the first content, or the provider was never reached. Always free.
+    /// An error before the first content, or the provider was never reached. Always free, and without tokens. What the
+    /// provider has written for nobody is still on its bill: numbers that are given here count as our cost.
     Failed,
 }
 
@@ -311,7 +312,8 @@ fn clamp(usage: &Usage, context: u64, output: u64) -> Usage {
 }
 
 fn sum(tx: &Tx, s: &Settle, state: RequestState, row: &Row) -> Result<Sum, StoreError> {
-    if matches!(state, RequestState::Failed | RequestState::Lost) {
+    let brought_nothing = matches!(state, RequestState::Failed | RequestState::Lost);
+    if brought_nothing && s.usage == Usage::default() {
         return Ok(Sum {
             usage: Usage::default(),
             cost: Micros::ZERO,
@@ -333,6 +335,11 @@ fn sum(tx: &Tx, s: &Settle, state: RequestState, row: &Row) -> Result<Sum, Store
         tx.prepare_cached(&sql)?.query_row([row.price], |r| Ok((r.get(0)?, rows::price(r, 1)?)))?;
     let cost = priced(&price);
     let provider_cost = route_cost(tx, s, row)?.or_else(|| rows::cost(&own_cost)).map_or(Micros::ZERO, |p| priced(&p));
+    if brought_nothing {
+        let provider_cost = provider_cost.min(MAX_AMOUNT);
+        let usage = Usage::default();
+        return Ok(Sum { usage, cost: Micros::ZERO, provider_cost, is_long: false, is_absurd: false });
+    }
     let free = s.bill == Bill::Nobody;
     Ok(Sum {
         usage,

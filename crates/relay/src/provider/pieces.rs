@@ -78,7 +78,6 @@ impl Body for Pieces {
 pub(crate) struct BrokenBody(pub String);
 
 /// The body of an answer as it arrives.
-#[derive(Debug)]
 pub(crate) struct Arriving {
     body: Incoming,
     /// Its place on an HTTP/2 connection.

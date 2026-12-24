@@ -98,6 +98,17 @@ pub struct Facts<'a> {
     pub free_refusals: &'a [&'a str],
 }
 
+/// What is wrong with the numbers of a provider.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Doubt {
+    /// A complete answer came without them, so our own count is charged.
+    Missing,
+    /// They say 0 for a request or an answer that is not empty. What they say is charged.
+    Nothing,
+    /// They are above what the model can read, or above the limit it was given. Only what is possible is charged.
+    TooMuch,
+}
+
 /// What is charged and stored.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Verdict {
@@ -107,8 +118,8 @@ pub struct Verdict {
     pub used: Used,
     /// At least one of the numbers is our own and not the provider's.
     pub estimated: bool,
-    /// A complete answer came without numbers. The operator should hear about it.
-    pub alert: bool,
+    /// The operator should hear about the numbers of this provider.
+    pub doubt: Option<Doubt>,
     /// The provider refused the request and does not bill it.
     pub free_refusal: bool,
 }
@@ -123,7 +134,7 @@ pub fn settle(facts: &Facts<'_>) -> Verdict {
         Ending::ProviderFailed => State::Failed,
         Ending::Lost => State::Lost,
     };
-    let nothing = |free_refusal| Verdict { state, used: Used::default(), estimated: false, alert: false, free_refusal };
+    let nothing = |free_refusal| Verdict { state, used: Used::default(), estimated: false, doubt: None, free_refusal };
     let charged = facts.sent && !matches!(state, State::Failed | State::Lost) && facts.ending != Ending::OverReserved;
     if !charged {
         return nothing(false);
@@ -133,9 +144,17 @@ pub fn settle(facts: &Facts<'_>) -> Verdict {
     }
 
     let reported = facts.reported.clone();
-    if let Some(used) = reported.clone().filter(|_| facts.seen.usage_is_final) {
-        let used = used.clamp(facts.context_tokens, facts.limit_sent);
-        return Verdict { state, used, estimated: false, alert: false, free_refusal: false };
+    if let Some(told) = reported.clone().filter(|_| facts.seen.usage_is_final) {
+        let (input, output) = (told.usage.total_input(), told.usage.output);
+        let used = told.clamp(facts.context_tokens, facts.limit_sent);
+        let doubt = if used.usage.total_input() < input || used.usage.output < output {
+            Some(Doubt::TooMuch)
+        } else if (input == 0 && facts.own_input > 0) || (output == 0 && facts.seen.written.any()) {
+            Some(Doubt::Nothing)
+        } else {
+            None
+        };
+        return Verdict { state, used, estimated: false, doubt, free_refusal: false };
     }
     // From here on the provider has not said how much it wrote in the end.
     let own = own_output(facts);
@@ -148,7 +167,8 @@ pub fn settle(facts: &Facts<'_>) -> Verdict {
         used.usage.thinking = used.usage.thinking.max(own.thinking);
     }
     let used = used.clamp(facts.context_tokens, facts.limit_sent);
-    Verdict { state, used, estimated: true, alert: facts.ending == Ending::Complete, free_refusal: false }
+    let doubt = (facts.ending == Ending::Complete).then_some(Doubt::Missing);
+    Verdict { state, used, estimated: true, doubt, free_refusal: false }
 }
 
 fn is_free_refusal(facts: &Facts<'_>) -> bool {
@@ -234,7 +254,7 @@ data: {"type":"message_stop"}
     fn end(ending: Ending, stream: &str) -> (State, u64, u64, bool) {
         let tap = tap(Endpoint::Messages, stream);
         let verdict = settle(&facts(ending, &tap));
-        assert_eq!(verdict.alert, ending == Ending::Complete && verdict.estimated);
+        assert_eq!(verdict.doubt == Some(Doubt::Missing), ending == Ending::Complete && verdict.estimated);
         (verdict.state, verdict.used.usage.total_input(), verdict.used.usage.output, verdict.estimated)
     }
 
@@ -352,6 +372,33 @@ data: {"type":"content_block_delta","delta":{"signature":"123456789012"}}
 
 "#;
         assert_eq!(end(Ending::Complete, huge), (State::Ok, 200_000, 2_024, false));
+    }
+
+    #[test]
+    fn par_283_numbers_that_cannot_be_true_are_doubted() {
+        let numbers = |input: u64, output: u64| {
+            format!(
+                "data: {{\"type\":\"message_delta\",\"usage\":{{\"input_tokens\":{input},\"output_tokens\":{output}}},\"delta\":{{\"stop_reason\":\"end_turn\"}}}}\n\n"
+            )
+        };
+        for (before, numbers, doubt) in [
+            (TEXT, numbers(500, 3), None),
+            (TEXT, numbers(0, 3), Some(Doubt::Nothing)),
+            (TEXT, numbers(500, 0), Some(Doubt::Nothing)),
+            // An answer without a word may cost nothing.
+            ("", numbers(500, 0), None),
+            (TEXT, numbers(200_001, 3), Some(Doubt::TooMuch)),
+            // The limit is 1.000, and makers count a few hidden tokens on top of it.
+            (TEXT, numbers(500, 2_024), None),
+            (TEXT, numbers(500, 2_025), Some(Doubt::TooMuch)),
+        ] {
+            let tap = tap(Endpoint::Messages, &[before, &numbers].concat());
+            let verdict = settle(&facts(Ending::Complete, &tap));
+            assert_eq!((verdict.doubt, verdict.estimated), (doubt, false), "{numbers}");
+        }
+        let tap = tap(Endpoint::Messages, &[TEXT, "data: {\"type\":\"message_stop\"}\n\n"].concat());
+        assert_eq!(settle(&facts(Ending::Complete, &tap)).doubt, Some(Doubt::Missing));
+        assert_eq!(settle(&facts(Ending::CustomerLeft, &tap)).doubt, None, "nobody waited for them");
     }
 
     #[test]

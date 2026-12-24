@@ -1,8 +1,8 @@
 //! `providers.options`: what one provider can do and allows, where it differs from its preset.
 
+use blance_shapes::Endpoint;
 use blance_store::catalogue::Provider;
 use blance_store::names::Wire;
-use blance_wire::Endpoint;
 use blance_wire::ending::FREE_REFUSALS;
 use blance_wire::splice::Preset;
 use serde::Deserialize;
@@ -27,6 +27,7 @@ pub(crate) enum Profiles {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 struct Written {
+    /// Read by [`Provider::own_endpoints`], and only checked here.
     endpoints: Option<Vec<String>>,
     input_per_min: Option<u64>,
     output_per_min: Option<u64>,
@@ -47,7 +48,7 @@ impl Written {
             T::deserialize(options.get(name)?).ok()
         }
         Self {
-            endpoints: one(options, "endpoints"),
+            endpoints: None,
             input_per_min: one(options, "input_per_min"),
             output_per_min: one(options, "output_per_min"),
             count_per_min: one(options, "count_per_min"),
@@ -87,9 +88,8 @@ pub fn check_options(options: &Value) -> Result<(), String> {
         return Err(format!("There is no option '{name}'."));
     }
     let written = Written::deserialize(options).map_err(|error| format!("The options cannot be read: {error}."))?;
-    let endpoints = ["messages", "chat", "responses", "embeddings"];
-    if let Some(wrong) = written.endpoints.iter().flatten().find(|name| !endpoints.contains(&name.as_str())) {
-        return Err(format!("There is no endpoint '{wrong}'. Use {}.", endpoints.join(", ")));
+    if let Some(wrong) = written.endpoints.iter().flatten().find(|name| Endpoint::parse(name).is_none()) {
+        return Err(format!("There is no endpoint '{wrong}'. Use {}.", Endpoint::ALL.map(Endpoint::as_str).join(", ")));
     }
     if written.profile_access.is_some_and(|access| !["application", "passthrough"].contains(&access.as_str())) {
         return Err("The option 'profile_access' is application or passthrough.".to_owned());
@@ -102,9 +102,8 @@ pub fn check_options(options: &Value) -> Result<(), String> {
 pub(crate) struct Options {
     /// Which fields it knows.
     pub preset: Preset,
-    pub chat: bool,
-    pub responses: bool,
-    pub embeddings: bool,
+    /// Where it answers in its own format.
+    pub endpoints: Vec<Endpoint>,
     /// Tokens a minute that the maker allows us for all customers together. One account may use a quarter.
     pub input_per_min: Option<u64>,
     pub output_per_min: Option<u64>,
@@ -128,18 +127,9 @@ impl Options {
         let written = Written::read(&provider.options);
         let preset = presets::provider(&provider.preset);
         let is_openai = provider.wire == Wire::OpenAi;
-        let usual: Vec<String> = match preset {
-            Some(preset) => preset.endpoints.clone(),
-            None if is_openai => vec!["chat".to_owned(), "embeddings".to_owned()],
-            None => vec!["messages".to_owned()],
-        };
-        let endpoints = written.endpoints.unwrap_or(usual);
-        let has = |name: &str| is_openai && endpoints.iter().any(|e| e == name);
         Self {
             preset: if provider.preset == "openai" { Preset::OpenAi } else { Preset::Compatible },
-            chat: has("chat"),
-            responses: has("responses"),
-            embeddings: has("embeddings"),
+            endpoints: provider.own_endpoints(),
             input_per_min: written.input_per_min.filter(|n| *n > 0),
             output_per_min: written.output_per_min.filter(|n| *n > 0),
             count_per_min: written.count_per_min,
@@ -160,14 +150,8 @@ impl Options {
     }
 
     /// Whether it answers at this endpoint in its own format.
-    pub const fn has(&self, endpoint: Endpoint, wire: Wire) -> bool {
-        match (endpoint, wire) {
-            (Endpoint::Messages | Endpoint::CountTokens, Wire::Anthropic) => true,
-            (Endpoint::Chat, Wire::OpenAi) => self.chat,
-            (Endpoint::Responses, Wire::OpenAi) => self.responses,
-            (Endpoint::Embeddings, Wire::OpenAi) => self.embeddings,
-            _ => false,
-        }
+    pub fn has(&self, endpoint: Endpoint) -> bool {
+        self.endpoints.contains(&endpoint)
     }
 }
 

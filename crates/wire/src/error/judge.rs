@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use bytes::Bytes;
 
-use super::{ApiError, Code, clean_body};
+use super::{AccountSign, ApiError, Code, about_account, clean_body};
 use crate::json::Node;
 
 /// An answer of a provider that is not a success.
@@ -46,10 +46,22 @@ pub enum Judged {
         /// Our own words for the same.
         error: ApiError,
     },
-    /// The owner's account has a problem: pause the provider and tell the operator.
-    Account(ApiError),
+    /// The owner's account has a problem: pause the provider and tell the operator, unless the sign is only words that
+    /// stand in the request too.
+    Account {
+        /// The answer for the customer. It says nothing about the account.
+        error: ApiError,
+        /// How it is known.
+        sign: AccountSign,
+    },
     /// The provider does not know the model: skip this route and tell the operator.
-    Catalogue(ApiError),
+    Catalogue {
+        /// The answer for the customer.
+        error: ApiError,
+        /// `None`: it is certain. Otherwise it may also be about something that the customer has sent, tools for a model without
+        /// any or a text that is flagged: this is what the refusal means if the provider lists the model after all.
+        otherwise: Option<Box<Judged>>,
+    },
     /// 401, 402 or 403 for another reason: probe the key. If the probe passes, the refusal belongs to the request.
     Credential(ApiError),
     /// The provider has too much to do.
@@ -63,8 +75,8 @@ impl Judged {
     pub const fn error(&self) -> &ApiError {
         match self {
             Self::Request { error, .. }
-            | Self::Account(error)
-            | Self::Catalogue(error)
+            | Self::Account { error, .. }
+            | Self::Catalogue { error, .. }
             | Self::Credential(error)
             | Self::Busy(error)
             | Self::Failed(error) => error,
@@ -82,21 +94,22 @@ const OTHER_ACCOUNT: &str = "This conversation was begun with another account. S
 /// Decides what a provider's error is about, and what the customer is told.
 pub fn judge(answer: &Answer<'_>, request_id: &str) -> Judged {
     let said = Said::read(answer.body);
-    if about_account(&said.kind, &said.code, &said.message) {
-        return Judged::Account(ApiError::new(Code::ModelUnavailable, NOT_AVAILABLE).never_again());
+    if let Some(sign) = about_account(&said.kind, &said.code, &said.message) {
+        return Judged::Account { error: ApiError::new(Code::ModelUnavailable, NOT_AVAILABLE).never_again(), sign };
     }
+    // Core has looked the model up before, so its absence is not the customer's mistake.
+    let missing =
+        |otherwise| Judged::Catalogue { error: ApiError::new(Code::ModelUnavailable, NOT_AVAILABLE), otherwise };
     match answer.status {
-        // Core has looked the model up before, so its absence is not the customer's mistake.
-        404 => Judged::Catalogue(ApiError::new(Code::ModelUnavailable, NOT_AVAILABLE)),
-        403 if said.code == "model_not_found" || names(&said.message, answer.model) => {
-            Judged::Catalogue(ApiError::new(Code::ModelUnavailable, NOT_AVAILABLE))
+        _ if said.code == "model_not_found" => missing(None),
+        403 | 404 if begins_with(&said.message, answer.model) => missing(None),
+        // Something else that a request names can be missing too, an item for example. Makers say where it stands.
+        404 if !matches!(&*said.param, "" | "model") => about_request(answer, &said, request_id),
+        404 => missing(Some(Box::new(about_request(answer, &said, request_id)))),
+        403 if !answer.model.is_empty() && said.message.contains(answer.model) => {
+            missing(Some(Box::new(refused(&said))))
         }
-        401..=403 => {
-            let other = ["another organization", "different organization", "another account", "different account"];
-            let begun_elsewhere = other.iter().any(|words| said.message.contains(words));
-            let text = if begun_elsewhere { OTHER_ACCOUNT } else { REFUSED };
-            Judged::Credential(ApiError::new(Code::ProviderRefused, text))
-        }
+        401..=403 => refused(&said),
         400 | 413 | 422 => about_request(answer, &said, request_id),
         408 | 504 => Judged::Failed(ApiError::new(Code::ProviderTimeout, TOO_SLOW)),
         429 | 503 | 529 => {
@@ -106,6 +119,13 @@ pub fn judge(answer: &Answer<'_>, request_id: &str) -> Judged {
         }
         _ => Judged::Failed(ApiError::new(Code::ProviderUnreachable, FAILED)),
     }
+}
+
+fn refused(said: &Said<'_>) -> Judged {
+    let other = ["another organization", "different organization", "another account", "different account"];
+    let begun_elsewhere = other.iter().any(|words| said.message.contains(words));
+    let text = if begun_elsewhere { OTHER_ACCOUNT } else { REFUSED };
+    Judged::Credential(ApiError::new(Code::ProviderRefused, text))
 }
 
 fn about_request(answer: &Answer<'_>, said: &Said<'_>, request_id: &str) -> Judged {
@@ -123,7 +143,7 @@ fn about_request(answer: &Answer<'_>, said: &Said<'_>, request_id: &str) -> Judg
 
 /// The answer for the customer when the error came inside the stream.
 pub fn judge_stream(error: &StreamError, request_id: &str) -> ApiError {
-    if about_account(&error.kind, &error.code, &error.message) {
+    if about_account(&error.kind, &error.code, &error.message).is_some() {
         return ApiError::new(Code::ModelUnavailable, NOT_AVAILABLE).never_again();
     }
     let is = |names: &[&str]| names.contains(&error.kind.as_str()) || names.contains(&error.code.as_str());
@@ -139,26 +159,12 @@ pub fn judge_stream(error: &StreamError, request_id: &str) -> ApiError {
     }
 }
 
-/// Whether an error is about the owner's account at the provider: credit, spend limits, holds, billing. Customers
-/// must not read such a text, whatever its HTTP status.
-pub fn about_account(kind: &str, code: &str, message: &str) -> bool {
-    let name = |name: &str| {
-        matches!(
-            name,
-            "credit_balance_exhausted" | "organization_on_hold" | "insufficient_quota" | "linked_billing_required"
-        ) || name.ends_with("_spend_limit_reached")
-            || name.ends_with("_spend_limit_exceeded")
-            || name.starts_with("billing_")
-    };
-    name(kind)
-        || name(code)
-        || message.starts_with("You have reached your specified")
-        || message.starts_with("You have reached your API usage limits")
-        || message.to_ascii_lowercase().contains("credit balance is too low")
-}
-
-fn names(message: &str, model: &str) -> bool {
-    !model.is_empty() && message.contains(model)
+/// Whether a text begins with the model, as makers say that they do not have it: `model: x`, ``The model `x` does not
+/// exist``. Words of a customer never stand there.
+fn begins_with(message: &str, model: &str) -> bool {
+    let rest = ["model: ", "The model ", "The requested model "].iter().find_map(|words| message.strip_prefix(words));
+    let rest = rest.map(|rest| rest.trim_start_matches(['`', '\'', '"']));
+    !model.is_empty() && rest.is_some_and(|rest| rest.starts_with(model))
 }
 
 /// What an error body says, in either family's shape.
@@ -166,11 +172,13 @@ struct Said<'a> {
     kind: Cow<'a, str>,
     code: Cow<'a, str>,
     message: Cow<'a, str>,
+    /// The place in the request.
+    param: Cow<'a, str>,
 }
 
 impl<'a> Said<'a> {
     fn read(body: &'a [u8]) -> Self {
-        let empty = Self { kind: "".into(), code: "".into(), message: "".into() };
+        let empty = Self { kind: "".into(), code: "".into(), message: "".into(), param: "".into() };
         let Ok(body) = Node::parse(body) else { return empty };
         let Some(error) = body.get("error") else { return empty };
         if let Some(message) = error.str() {
@@ -180,7 +188,7 @@ impl<'a> Said<'a> {
         if code.is_empty() {
             code = error.get("details").map(|d| d.text("error_code")).unwrap_or_default();
         }
-        Self { kind: error.text("type"), code, message: error.text("message") }
+        Self { kind: error.text("type"), code, message: error.text("message"), param: error.text("param") }
     }
 }
 
@@ -218,7 +226,7 @@ mod tests {
             (429, r#"{"error":{"message":"x","type":"y","code":"project_spend_limit_exceeded"}}"#.to_owned()),
         ] {
             let judged = said(status, &body);
-            let Judged::Account(error) = &judged else { panic!("{body}: {judged:?}") };
+            let Judged::Account { error, .. } = &judged else { panic!("{body}: {judged:?}") };
             assert_eq!((error.code, error.retry), (Code::ModelUnavailable, Some(false)));
             assert_eq!(error.message, NOT_AVAILABLE);
         }
@@ -226,13 +234,39 @@ mod tests {
 
     #[test]
     fn a_missing_model_is_about_the_catalogue() {
+        let openai = |param: &str, code: &str| {
+            format!(r#"{{"error":{{"message":"no","type":"invalid_request_error","param":{param},"code":{code}}}}}"#)
+        };
         for (status, body) in [
             (404, anthropic("not_found_error", "model: claude-opus-5-6", "")),
-            (403, anthropic("permission_error", "No access to claude-opus-5-6 for you", "")),
-            (403, r#"{"error":{"message":"no","type":"invalid_request_error","code":"model_not_found"}}"#.to_owned()),
+            (404, anthropic("x", "The model `claude-opus-5-6` does not exist or you do not have access to it.", "")),
+            (403, anthropic("x", "The model `claude-opus-5-6` is blocked at the organization level.", "")),
+            (400, openai(r#""model""#, r#""model_not_found""#)),
+            (403, openai("null", r#""model_not_found""#)),
         ] {
-            assert!(matches!(said(status, &body), Judged::Catalogue(_)), "{body}");
+            let judged = said(status, &body);
+            assert!(matches!(judged, Judged::Catalogue { otherwise: None, .. }), "{body}: {judged:?}");
         }
+    }
+
+    #[test]
+    fn security_1_what_a_customer_can_provoke_is_not_certain_to_be_about_the_catalogue() {
+        // OpenAI's words for an item that would have to be stored there. Its name is the customer's own.
+        let body = r#"{"error":{"message":"Item with id 'rs_claude-opus-5-6' not found.","type":"invalid_request_error","param":"input","code":null}}"#;
+        let judged = said(404, body);
+        let Judged::Request { status: 404, body: Some(passed), .. } = judged else { panic!("{judged:?}") };
+        assert_eq!(passed, body, "the customer reads it");
+        // Some makers name the model when they refuse a text, or answer 404 when it lacks what the request needs.
+        let otherwise = |status: u16, body: &str| match said(status, body) {
+            Judged::Catalogue { otherwise: Some(otherwise), .. } => *otherwise,
+            judged => panic!("{body}: {judged:?}"),
+        };
+        let flagged = anthropic("permission_error", "claude-opus-5-6 requires moderation. It was flagged", "");
+        assert!(matches!(otherwise(403, &flagged), Judged::Credential(_)));
+        let lacks = r#"{"error":{"message":"No endpoints found that support tool use.","code":404}}"#;
+        let own = |judged: &Judged| matches!(judged, Judged::Request { body: None, .. });
+        assert!(own(&otherwise(404, lacks)), "a body of an unknown kind does not pass");
+        assert!(own(&otherwise(404, "<html>nginx</html>")));
     }
 
     #[test]

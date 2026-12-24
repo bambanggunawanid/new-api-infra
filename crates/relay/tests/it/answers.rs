@@ -6,8 +6,11 @@ use blance_testkit::{Answer, Chunks, End, Gate};
 use futures_util::future::join_all;
 use serde_json::Value;
 
-use crate::world::{RP, Shop, Told, chat, events, id_of, message, responses, streamed};
+use crate::world::{
+    PATIENCE, RP, Shop, Told, chat, events, formats, id_of, message, read_until, responses, shop_for, streamed,
+};
 
+// PAR-268, PAR-271
 #[tokio::test]
 async fn relay_5_1_a_native_answer_passes_byte_for_byte_and_is_charged_exactly() {
     let shop = Shop::open().await;
@@ -47,31 +50,14 @@ async fn relay_5_2_openai_formats_pass_in_their_own_form() {
     shop.world.is_clean().await;
 }
 
-/// Reads until the text has this word.
-async fn read_until(answer: &mut reqwest::Response, text: &mut String, word: &str) {
-    while !text.contains(word) {
-        let piece = tokio::time::timeout(Duration::from_secs(5), answer.chunk()).await;
-        let piece = piece.unwrap_or_else(|_| panic!("no {word} in {text}")).unwrap();
-        text.push_str(std::str::from_utf8(&piece.unwrap_or_else(|| panic!("{text} ended without {word}"))).unwrap());
-    }
-}
-
-/// How each format looks while nothing comes from the provider: path, body, the sign of life.
-fn formats() -> [(&'static str, Value, &'static str); 3] {
-    [
-        ("/v1/messages", message("m-1", "halo"), "event: ping"),
-        ("/v1/chat/completions", chat("m-1", "halo"), ": ping"),
-        ("/v1/responses", responses("m-1", "halo"), ": ping"),
-    ]
-}
-
-async fn shop_for(path: &str) -> Shop {
-    if path == "/v1/messages" { Shop::open().await } else { Shop::openai().await }
+/// What each format sends while nothing comes from the provider.
+fn sign_of_life(path: &str) -> &'static str {
+    if path == "/v1/messages" { "event: ping" } else { ": ping" }
 }
 
 #[tokio::test]
 async fn relay_5_6_every_piece_passes_as_it_comes_however_it_is_cut() {
-    for (path, body, _) in formats() {
+    for (path, body) in formats() {
         let shop = shop_for(path).await;
         for (chunks, crlf) in [(Chunks::Every(1), false), (Chunks::Every(7), true), (Chunks::Every(1 << 20), false)] {
             let answer = Answer::text("satu dua tiga").chunks(chunks);
@@ -92,10 +78,11 @@ async fn relay_5_6_every_piece_passes_as_it_comes_however_it_is_cut() {
     }
 }
 
+// PAR-274
 #[tokio::test]
 async fn relay_5_6_a_silent_provider_is_bridged_with_signs_of_life() {
-    for (path, body, sign) in formats() {
-        let shop = shop_for(path).await;
+    for (path, body) in formats() {
+        let (shop, sign) = (shop_for(path).await, sign_of_life(path));
         let gate = Gate::new();
         shop.maker.next(Answer::text("satu dua tiga").pings(0).gate_after(4, &gate));
         let mut answer = shop.post(path, &streamed(body)).send().await.unwrap();
@@ -121,8 +108,8 @@ async fn relay_5_6_a_silent_provider_is_bridged_with_signs_of_life() {
 
 #[tokio::test]
 async fn relay_5_6_without_a_status_core_begins_the_answer_after_90_s() {
-    for (path, body, sign) in formats() {
-        let shop = shop_for(path).await;
+    for (path, body) in formats() {
+        let (shop, sign) = (shop_for(path).await, sign_of_life(path));
         for stream in [true, false] {
             let gate = Gate::new();
             shop.maker.next(Answer::text("satu dua tiga").pings(0).status_at(&gate));
@@ -133,7 +120,7 @@ async fn relay_5_6_without_a_status_core_begins_the_answer_after_90_s() {
             tokio::task::yield_now().await;
             assert!(!request.is_finished(), "nothing is said before");
             shop.world.db.later(Duration::from_secs(2));
-            let answer = tokio::time::timeout(Duration::from_secs(5), request).await.unwrap().unwrap().unwrap();
+            let answer = tokio::time::timeout(PATIENCE, request).await.unwrap().unwrap().unwrap();
             assert_eq!(answer.status(), 200);
             gate.open();
             let told = Told::read(answer).await;
@@ -150,6 +137,7 @@ async fn relay_5_6_without_a_status_core_begins_the_answer_after_90_s() {
     }
 }
 
+// PAR-277
 #[tokio::test]
 async fn e16_an_answer_in_one_piece_may_take_400_seconds() {
     let shop = Shop::open().await;
@@ -163,7 +151,7 @@ async fn e16_an_answer_in_one_piece_may_take_400_seconds() {
     let mut spaces = answer.chunk().await.unwrap().unwrap().len();
     for _ in 0..20 {
         shop.world.db.later(Duration::from_secs(16));
-        let piece = tokio::time::timeout(Duration::from_secs(5), answer.chunk()).await.unwrap().unwrap().unwrap();
+        let piece = tokio::time::timeout(PATIENCE, answer.chunk()).await.unwrap().unwrap().unwrap();
         assert!(piece.iter().all(|byte| *byte == b' '));
         spaces += piece.len();
     }
@@ -203,9 +191,10 @@ async fn relay_5_6_a_failure_after_the_early_200_never_looks_like_an_answer() {
     shop.world.is_clean().await;
 }
 
+// PAR-273
 #[tokio::test]
 async fn e14_a_provider_that_falls_silent_is_given_up_after_300_s() {
-    for (path, body, _) in formats() {
+    for (path, body) in formats() {
         let shop = shop_for(path).await;
         shop.maker.next(Answer::text("satu dua tiga empat").hang_after(5));
         let mut answer = shop.post(path, &streamed(body)).send().await.unwrap();
@@ -225,7 +214,7 @@ async fn e14_a_provider_that_falls_silent_is_given_up_after_300_s() {
         let row = shop.world.row(id).await;
         assert_eq!((row.state.as_str(), row.error_code.as_deref()), ("cut", Some("provider_timeout")));
         assert!(row.cost > RP(0) && row.output >= 1, "{row:?}");
-        assert!(shop.maker.last().ended_within(Duration::from_secs(2)).await == End::ClientLeft);
+        assert!(shop.maker.last().ended_within(PATIENCE).await == End::ClientLeft);
         shop.world.is_clean().await;
     }
 }
@@ -248,7 +237,7 @@ async fn relay_5_6_nothing_runs_longer_than_60_minutes() {
 
 #[tokio::test]
 async fn relay_5_1_the_settlement_is_queued_before_the_last_chunk() {
-    for (path, body, _) in formats() {
+    for (path, body) in formats() {
         let shop = shop_for(path).await;
         // The key has room for one request at a time: a hold that is still there would be seen at once.
         let key = shop.world.db.key_with(&shop.buyer, |key| key.cap = RP(2_500)).await;

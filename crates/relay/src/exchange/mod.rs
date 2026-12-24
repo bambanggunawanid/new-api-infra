@@ -2,30 +2,33 @@
 //! connection: when somebody leaves, the numbers for the charge may still be on their way.
 //!
 //! ```text
-//! find_answer   ask a provider, judge what it says, perhaps ask another one
-//! stream        events pass as they come      │ meanwhile: signs of life, stops, a customer who leaves,
-//! collect       one JSON text                 │ time limits (all in `wait`)
-//! close         settle, tell the customer, write the log line
+//! attempt    ask a provider, judge what it says, perhaps ask another one
+//! stream     events pass as they come      │ wait: signs of life, stops, a customer who leaves, time limits
+//! collect    one JSON text                 │ hold: the held credit follows the size of the input
+//! settle     what it cost, and what the customer hears instead of an answer
 //! ```
 
 mod attempt;
 mod collect;
 mod customer;
 mod eyes;
+mod hold;
 mod outlet;
 mod settle;
 mod stream;
+mod wait;
 mod whole;
 
-use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use axum::body::Body;
 use blance_common::{Id, Ms, Req};
+use blance_shapes::Code;
 use blance_store::Settling;
 use blance_store::ledger::{Reserved, Settled};
+use blance_wire::bound;
 use blance_wire::error::ApiError;
 use blance_wire::{Dialect, Endpoint};
 use bytes::Bytes;
@@ -41,21 +44,19 @@ use crate::provider::Arriving;
 use crate::relay::Relay;
 use crate::reserve::Held;
 use crate::route::Choice;
-use crate::running::{Place, Why, stopped};
+use crate::running::{Place, Why};
 use crate::time::Alarm;
 
-use customer::SIGN_OF_LIFE;
 use eyes::{Eyes, Wanted};
 use outlet::Outlet;
 use settle::Outcome;
+use wait::Over;
 
 /// Without a word from the provider for this long, core begins the answer itself: the edge cuts silent requests at 125 s.
 const BEGIN_ANYWAY: Duration = Duration::from_secs(90);
 /// How long the head waits for the first event once the provider has said yes. Until the first event an answer can still be
 /// refused with a proper status.
 const HOLD_HEAD: Duration = Duration::from_secs(1);
-/// How long the numbers are waited for after the customer has left.
-const READ_ON: Duration = Duration::from_secs(60);
 /// The longest life of a request.
 const LONGEST: Duration = Duration::from_secs(60 * 60);
 
@@ -89,22 +90,14 @@ pub(crate) struct Start {
 /// Why an answer did not reach its normal end.
 #[derive(Debug)]
 enum Broken {
-    /// The customer has left, and enough is known for the charge.
-    Left,
-    /// Ended by us or on request.
-    Stopped(Why),
-    TooLong,
+    /// Nobody takes the answer any more ([`Over`]), and what the charge needs is known or will not come.
+    Over,
     /// The provider was silent for too long.
     TooSlow,
     /// The provider failed, or never answered.
     Failed(ApiError),
     /// The provider refused the request itself, in words that the customer may read.
-    Refused {
-        status: u16,
-        body: Bytes,
-        retry: Option<bool>,
-        error: ApiError,
-    },
+    Refused { status: u16, body: Bytes, retry: Option<bool>, error: ApiError },
     /// The provider counted more input than the credit covers. It is settled already.
     TooExpensive(ApiError),
 }
@@ -130,11 +123,11 @@ pub(crate) struct Exchange {
     booked: Option<Booked>,
     bound: u64,
     own_input: u64,
-    /// The least input an OpenAI format can be lowered to before it is counted.
+    /// What the hold is lowered to where the provider says only at the end how much input it was.
     likely_input: u64,
     may_think: bool,
     turn: Turn,
-    _place: InFlight,
+    _in_flight: InFlight,
 
     /// The customer wants events.
     wants_stream: bool,
@@ -155,17 +148,20 @@ pub(crate) struct Exchange {
     /// When the head is sent although nothing has come yet.
     begin_at: Instant,
     end: Instant,
-    /// The customer has left; numbers are waited for until then.
-    gone_until: Option<Instant>,
+    /// Nobody takes the answer any more.
+    over: Option<Over>,
     last_out: Instant,
     sent_at: Instant,
     /// Whether the provider got anything of the request. The connection sets it when it takes the first byte.
     is_sent: Arc<AtomicBool>,
-    is_input_known: bool,
+    is_input_followed: bool,
     first_byte: Option<(Instant, Ms)>,
     next_progress: Instant,
     upstream_id: Option<String>,
+    /// What the customer has got; 0 until then.
     http_status: u16,
+    /// The error the customer was told.
+    told: Option<Code>,
 
     settling: Option<Settling>,
     outcome: Option<Outcome>,
@@ -188,8 +184,13 @@ impl Exchange {
         let scan = &start.upload.scan;
         let model = start.plan.model();
         let size = model.map(crate::plan::model_size);
-        let own_input = size.map_or(0, |size| blance_wire::bound::own_input(scan, &size));
-        let images = scan.media.images.saturating_mul(size.map_or(0, |size| size.image_tokens));
+        let own_input = size.map_or(0, |size| bound::own_input(scan, &size));
+        let likely_input = match (start.held.counted, size) {
+            (Some(counted), _) => counted,
+            (None, Some(size)) if !start.caller.is_strict => bound::likely_input(scan, &size),
+            // This account was underestimated before. While nobody has counted, the most that is possible stays held.
+            (None, _) => start.held.bound,
+        };
         let reserved = *start.held.hold;
         let is_limited = reserved.is_lowered() || start.is_limit_changed;
         let (now, stop) = (relay.timer.now(), start.held.place.listen());
@@ -207,7 +208,7 @@ impl Exchange {
             endpoint: start.endpoint,
             dialect: start.dialect,
             own_input: start.held.counted.unwrap_or(own_input),
-            likely_input: start.held.counted.unwrap_or(scan.text_bytes / 2 + images + 1_024),
+            likely_input,
             may_think: model.is_some_and(|m| crate::plan::may_think(m, scan.reasoning)),
             wants_stream: scan.stream,
             asks_stream: scan.stream || start.plan.way != crate::route::Way::Native,
@@ -227,7 +228,7 @@ impl Exchange {
             booked: Some(start.held.booked),
             bound: start.held.bound,
             turn: start.turn,
-            _place: start.permit,
+            _in_flight: start.permit,
             outlet,
             wants_receipt: start.wants_receipt,
             bytes_out: 0,
@@ -237,15 +238,16 @@ impl Exchange {
             began: start.began,
             begin_at: start.arrived + BEGIN_ANYWAY,
             end: start.began + LONGEST,
-            gone_until: None,
+            over: None,
             last_out: now,
             sent_at: now,
             is_sent: Arc::default(),
-            is_input_known: false,
+            is_input_followed: false,
             first_byte: None,
             next_progress: now,
             upstream_id: None,
             http_status: 0,
+            told: None,
             settling: None,
             outcome: None,
             cost: None,
@@ -281,57 +283,10 @@ impl Exchange {
         self.is_sent.load(Ordering::Relaxed)
     }
 
-    /// Waits for something, while the customer may leave (PAR-275), somebody may stop the request, and time passes. The work stays
-    /// where it is: moving it in would keep room for it twice.
-    async fn wait<F: Future>(&mut self, until: Instant, mut work: Pin<&mut F>) -> Result<F::Output, Broken> {
-        loop {
-            // Nobody is there, and more is not needed: the provider need not go on.
-            if self.outlet.is_gone() && (!self.is_sent() || self.eyes.seen().input_reported()) {
-                return Err(Broken::Left);
-            }
-            self.alarm.not_after(self.next_alarm(until));
-            tokio::select! {
-                biased;
-                why = stopped(&mut self.stop) => return Err(Broken::Stopped(why)),
-                value = &mut work => return Ok(value),
-                () = self.outlet.left() => {
-                    self.outlet = Outlet::Gone;
-                    self.gone_until = Some(self.relay.timer.now() + READ_ON);
-                }
-                () = &mut self.alarm => {
-                    let now = self.relay.timer.now();
-                    if self.gone_until.is_some_and(|until| now >= until) {
-                        return Err(Broken::Left);
-                    }
-                    if now >= self.end {
-                        return Err(Broken::TooLong);
-                    }
-                    if now >= until {
-                        return Err(Broken::TooSlow);
-                    }
-                    self.sign_of_life(now);
-                    let next = self.next_alarm(until);
-                    self.alarm.set(next);
-                }
-            }
-        }
-    }
-
-    /// The next moment at which something has to be done if nothing happens.
-    fn next_alarm(&self, until: Instant) -> Instant {
-        let sign = match &self.outlet {
-            Outlet::Waiting(_) => self.begin_at,
-            Outlet::Open(_) => self.last_out + SIGN_OF_LIFE,
-            Outlet::Gone | Outlet::Done => self.end,
-        };
-        until.min(self.end).min(sign).min(self.gone_until.unwrap_or(self.end))
-    }
-
     /// Settles, tells the customer what is left to tell, and writes the request down.
     async fn close(&mut self, result: Result<(), Broken>) {
-        let error = self.settle_result(result).await;
-        if let Some(refusal) = error {
-            self.tell(refusal).await;
+        if let Some(refusal) = self.settle_result(result) {
+            self.tell(refusal);
         }
         self.end_answer().await;
         self.write_down().await;

@@ -7,7 +7,7 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use blance_common::{Country, Ms, ProviderId, Secret, UserId, Usr};
+use blance_common::{Country, Id, Ms, ProviderId, Secret, UserId, Usr};
 use blance_shapes::Code;
 use blance_store::catalogue::Provider;
 use blance_store::names::{EndUserState, ProviderState};
@@ -19,10 +19,10 @@ use http::{HeaderMap, HeaderValue, Method, header};
 use rusqlite::OptionalExtension as _;
 use serde_json::{Value, json};
 
+use crate::headers::OUR_VERSION;
 use crate::provider::{Options, Profiles, USER_AGENT, Upstream};
 use crate::relay::Relay;
 use crate::route::Choice;
-use crate::trouble::first_words;
 use crate::words::Deny;
 
 /// Profiles made in one round: they are made one after the other, because making one twice cannot be undone.
@@ -34,7 +34,7 @@ const MOST_PAGES: usize = 50;
 /// A customer without a profile.
 struct Newcomer {
     user: UserId,
-    id: blance_common::Id<Usr>,
+    id: Id<Usr>,
     country: Option<Country>,
     kind: Option<String>,
     since: Ms,
@@ -95,7 +95,7 @@ impl Relay {
         body: Option<Value>,
     ) -> Result<Value, String> {
         let mut head = HeaderMap::new();
-        head.insert("anthropic-version", HeaderValue::from_static("2026-10-21"));
+        head.insert("anthropic-version", HeaderValue::from_static(OUR_VERSION));
         head.insert(header::USER_AGENT, HeaderValue::from_static(USER_AGENT));
         head.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
         // This credential is a token and goes where tokens go, also at a provider that takes keys in another header.
@@ -106,7 +106,7 @@ impl Relay {
         let body = body.map(|body| body.to_string().into()).unwrap_or_default();
         let said = self.ask(upstream, (method, path), head, None, body).await.map_err(|error| error.to_string())?;
         if !said.status.is_success() {
-            return Err(format!("HTTP {}: {}", said.status.as_u16(), first_words(&said.body)));
+            return Err(format!("HTTP {}: {}", said.status.as_u16(), said.first_words()));
         }
         serde_json::from_slice(&said.body).map_err(|_| "an answer about profiles cannot be read".to_owned())
     }
@@ -205,7 +205,7 @@ fn take_over(tx: &Tx, provider: ProviderId, listed: &[(String, EndUserState)]) -
         let sql = "UPDATE end_users SET state = ?3, checked_at = ?4
                    WHERE provider_id = ?1 AND profile = ?2 AND state <> 'banned'
                    RETURNING (SELECT public_id FROM users WHERE id = user_id)";
-        let changed: Option<blance_common::Id<Usr>> =
+        let changed: Option<Id<Usr>> =
             tx.prepare_cached(sql)?.query_row((provider, profile, state, tx.now()), |r| r.get(0)).optional()?;
         if let Some(customer) = changed.filter(|_| *state == EndUserState::Banned) {
             let switch = NewSwitch {

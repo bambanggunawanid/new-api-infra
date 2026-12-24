@@ -2,136 +2,85 @@
 //! customer waits for a handshake across an ocean.
 //!
 //! Two connections are always kept. When both are busy, further ones are opened before anybody has to wait for them, and
-//! closed again when nobody uses them. A provider that does not speak HTTP/2 is noticed at the first handshake; from then on
-//! its requests go through the [`Pool`](super::pool::Pool).
+//! closed again when nobody uses them. None of them gets old: the next one is there before it retires. A provider that
+//! does not speak HTTP/2 is noticed at the first handshake; from then on its requests go through the
+//! [`Pool`](super::pool::Pool).
 
 use std::future::poll_fn;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, PoisonError, RwLock};
-use std::task::Poll;
+use std::pin::Pin;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use arc_swap::ArcSwapOption;
-use blance_common::Stop;
-use http::{Request, Response};
-use hyper::body::Incoming;
-use hyper::client::conn::http2::{self, SendRequest};
-use hyper_util::rt::{TokioIo, TokioTimer};
-use tokio::sync::{Mutex, Notify, watch};
-use tokio::time::{Instant, sleep, timeout};
+use futures_util::future::{Either, select};
+use tokio::sync::{Notify, watch};
+use tokio::time::{Instant, sleep};
 
-use super::address::Target;
-use super::dial::{DialError, Dialer, Socket};
-use super::pieces::Pieces;
-use super::{SendError, Tasks};
+use super::dial::{DialError, Road};
+use super::http2::{Driver, FULL, Sender, agree, room};
 
 /// Connections that are always open.
 const KEEP: usize = 2;
-/// The most streams on one connection. Providers allow 100 or more.
-const FULL: usize = 80;
-/// Until the provider has said how many it allows, which takes one round trip.
-const UNTIL_IT_IS_KNOWN: usize = 1;
-/// Rounds of five seconds without a stream before a further connection is closed.
-const UNUSED: usize = 12;
 const MOST_CONNECTIONS: usize = 64;
-/// One customer who stops reading can hold back at most the window of the own stream. The window of the connection is
-/// larger than those of all its streams together, so nobody else has to wait (35-security.md 3).
-const STREAM_WINDOW: u32 = 256 * 1024;
-const CONNECTION_WINDOW: u32 = 32 * 1024 * 1024;
+/// A further connection that nobody uses is closed after this time.
+const UNUSED: Duration = Duration::from_secs(60);
+/// After this time a connection takes no new requests; those that run on it end in peace. The memory that the HTTP library
+/// has once needed for waiting pieces stays with the connection, and the provider's name may lead somewhere else by now.
+const MOST_AGE: Duration = Duration::from_secs(600);
 const PAUSE: Duration = Duration::from_millis(100);
 const LONGEST_PAUSE: Duration = Duration::from_secs(30);
 /// How long a provider without HTTP/2 is believed.
 const ASK_AGAIN: Duration = Duration::from_secs(600);
+/// After a further connection could not be opened, the next one is tried no sooner than this.
+const REFUSED: Duration = Duration::from_secs(5);
 
-type Sender = SendRequest<Pieces>;
-
-/// A place for one connection.
-#[derive(Debug, Default)]
-pub(crate) struct Slot {
-    line: ArcSwapOption<Sender>,
-    streams: AtomicUsize,
-    /// How many streams the provider allows on this connection.
-    allowed: AtomicUsize,
-    /// How many times in a row it was found without a stream.
-    unused: AtomicUsize,
+/// An open connection.
+struct Connection {
+    id: u64,
+    sender: Sender,
+    /// Requests on it whose answer has not ended.
+    requests: usize,
+    /// How many it should have at most.
+    room: usize,
+    opened: Instant,
+    /// Since when it has no request.
+    unused_since: Instant,
+    /// One of the [`KEEP`], which a keeper looks after.
+    is_kept: bool,
 }
 
-/// Drives a connection.
-type Driver = http2::Connection<TokioIo<Socket>, Pieces, Tasks>;
-
-impl Slot {
-    /// The connection, unless it is closed or closing.
-    fn open(&self) -> Option<Arc<Sender>> {
-        self.line.load_full().filter(|line| !line.is_closed())
-    }
-
-    fn streams(&self) -> usize {
-        self.streams.load(Ordering::Relaxed)
-    }
-
-    /// How many streams it should have at most.
-    fn room(&self) -> usize {
-        self.allowed.load(Ordering::Relaxed).clamp(1, FULL)
-    }
-
+impl Connection {
     fn is_full(&self) -> bool {
-        self.streams() >= self.room()
-    }
-
-    /// Whether the provider has said how many streams it allows.
-    fn is_known(&self) -> bool {
-        self.allowed.load(Ordering::Relaxed) != UNTIL_IT_IS_KNOWN
-    }
-
-    /// Three quarters full: time to open the next one.
-    fn is_busy(&self) -> bool {
-        self.is_known() && self.streams() >= (self.room() * 3).div_ceil(4)
-    }
-
-    /// Holds a connection until it takes no more requests. It ends when the provider says goodbye, on a missed ping and on
-    /// every socket error. After a goodbye hyper lets running streams finish.
-    async fn hold(&self, sender: Sender, driver: Driver, news: &watch::Sender<News>) {
-        self.allowed.store(driver.current_max_send_streams(), Ordering::Relaxed);
-        self.line.store(Some(Arc::new(sender)));
-        let mut driver = std::pin::pin!(driver);
-        // Whatever arrives wakes this: the limit of the provider counts from the moment it is known.
-        poll_fn(|cx| {
-            let is_over = driver.as_mut().poll(cx).is_ready();
-            let allowed = driver.current_max_send_streams();
-            if self.allowed.swap(allowed, Ordering::Relaxed) != allowed {
-                // Whoever waited for this looks again.
-                news.send_modify(|_| {});
-            }
-            if is_over || self.open().is_none() { Poll::Ready(()) } else { Poll::Pending }
-        })
-        .await;
-        self.line.store(None);
+        self.requests >= self.room
     }
 }
 
-/// One stream of a connection, counted as long as its answer lasts.
-#[derive(Debug)]
-pub(crate) struct Lease(Arc<Slot>);
+#[derive(Default)]
+struct State {
+    open: Vec<Connection>,
+    /// The number of the last connection.
+    last_id: u64,
+    /// Requests that wait for a place.
+    waiting: usize,
+    /// Further connections that are on their way.
+    coming: usize,
+    /// Until then no further one is tried.
+    refused_until: Option<Instant>,
+}
 
-impl Lease {
-    fn new(slot: Arc<Slot>) -> Self {
-        slot.streams.fetch_add(1, Ordering::Relaxed);
-        Self(slot)
+impl State {
+    fn usable(&mut self) -> impl Iterator<Item = &mut Connection> {
+        self.open.iter_mut().filter(|connection| !connection.sender.is_closed())
+    }
+
+    fn find(&mut self, id: u64) -> Option<&mut Connection> {
+        self.open.iter_mut().find(|connection| connection.id == id)
     }
 }
 
-impl Drop for Lease {
-    fn drop(&mut self) {
-        self.0.streams.fetch_sub(1, Ordering::Relaxed);
-    }
-}
-
-/// What the keepers have found out.
+/// What the keepers have found out. Whoever waits looks again at every change.
 #[derive(Clone, Debug, Default)]
 struct News {
-    /// Counts connections that were opened.
-    opened: u64,
-    /// Counts attempts that failed.
+    /// Counts attempts of the keepers that failed.
     failed: u64,
     last: Option<DialError>,
     is_http1: bool,
@@ -139,18 +88,23 @@ struct News {
 
 /// The connections to one provider.
 pub(crate) struct Warm {
-    dialer: Dialer,
-    target: Arc<Target>,
-    /// The first [`KEEP`] are looked after by a keeper each; the others were opened because it was busy.
-    slots: RwLock<Vec<Arc<Slot>>>,
-    growing: Mutex<()>,
-    /// A further connection is on its way although nobody waits for it yet.
-    is_growing: AtomicBool,
+    road: Road,
+    state: Mutex<State>,
     news: watch::Sender<News>,
     /// Somebody waits for a connection: try now, not after the pause.
     wanted: Notify,
-    dials: Arc<AtomicU64>,
-    stop: Stop,
+}
+
+/// A place on a connection, held as long as the answer lasts.
+pub(crate) struct Lease {
+    warm: Arc<Warm>,
+    id: u64,
+}
+
+impl Drop for Lease {
+    fn drop(&mut self) {
+        self.warm.give_back(self.id);
+    }
 }
 
 /// What a request goes out on.
@@ -160,23 +114,33 @@ pub(crate) enum Line {
     Http1,
 }
 
+/// A request that waits for a place. It is counted, so that enough connections are opened.
+struct Waiting<'a> {
+    warm: &'a Warm,
+    is_over: bool,
+}
+
+impl Drop for Waiting<'_> {
+    fn drop(&mut self) {
+        if !self.is_over {
+            self.warm.state().waiting -= 1;
+        }
+    }
+}
+
 impl Warm {
-    pub fn new(dialer: Dialer, target: Arc<Target>, dials: Arc<AtomicU64>, stop: Stop) -> Arc<Self> {
-        let slots = (0..KEEP).map(|_| Arc::default()).collect();
-        let (growing, news, wanted) = (Mutex::default(), watch::Sender::default(), Notify::new());
-        let is_growing = AtomicBool::new(false);
-        Arc::new(Self { dialer, target, slots: RwLock::new(slots), growing, is_growing, news, wanted, dials, stop })
+    pub fn new(road: Road) -> Arc<Self> {
+        Arc::new(Self { road, state: Mutex::default(), news: watch::Sender::default(), wanted: Notify::new() })
     }
 
     /// Opens the connections and keeps them open until the provider is given up.
     pub fn start(self: &Arc<Self>) {
-        let slots: Vec<Arc<Slot>> = self.slots.read().unwrap_or_else(PoisonError::into_inner).clone();
-        for slot in slots {
+        for _ in 0..KEEP {
             let warm = self.clone();
-            self.stop.spawn(async move { warm.keep(&slot).await });
+            self.road.stop.spawn(async move { warm.keep().await });
         }
         let warm = self.clone();
-        self.stop.spawn(async move {
+        self.road.stop.spawn(async move {
             loop {
                 sleep(Duration::from_secs(5)).await;
                 warm.close_unused();
@@ -184,169 +148,232 @@ impl Warm {
         });
     }
 
-    async fn keep(&self, slot: &Slot) {
-        let mut pause = PAUSE;
+    /// Lets go of further connections that are not needed or too old. Without a handle a connection ends with its last
+    /// request.
+    fn close_unused(&self) {
+        let now = self.road.timer.now();
+        let since = |moment: Instant| now.saturating_duration_since(moment);
+        let is_needed = |c: &Connection| c.requests > 0 || since(c.unused_since) < UNUSED;
+        self.state().open.retain(|c| c.is_kept || (is_needed(c) && since(c.opened) < MOST_AGE));
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    async fn keep(self: Arc<Self>) {
+        let (mut pause, mut last) = (PAUSE, None);
         loop {
+            let began = Instant::now();
             match self.open().await {
                 Ok(Some((sender, driver))) => {
-                    pause = PAUSE;
-                    // The place is filled before the news goes out, so whoever hears it finds the connection.
-                    let mut held = std::pin::pin!(slot.hold(sender, driver, &self.news));
-                    let is_over = futures_util::poll!(held.as_mut()).is_ready();
-                    self.news.send_modify(|news| (news.opened, news.is_http1) = (news.opened + 1, false));
-                    if !is_over {
-                        held.await;
+                    let id = self.enter(sender, &driver, true);
+                    // The one before is too old. From now on nobody else begins there.
+                    if let Some(last) = last.take() {
+                        self.leave(last);
+                    }
+                    let work = Box::pin(self.clone().drive(id, driver));
+                    let age = std::pin::pin!(self.road.timer.sleep(MOST_AGE));
+                    if let Either::Right((_, work)) = select(work, age).await {
+                        self.road.stop.spawn(work);
+                        (pause, last) = (PAUSE, Some(id));
+                        continue;
+                    }
+                    // A provider that says goodbye at once is not asked again at once.
+                    if began.elapsed() > LONGEST_PAUSE {
+                        pause = PAUSE;
+                        continue;
                     }
                 }
                 Ok(None) => {
                     self.news.send_modify(|news| news.is_http1 = true);
                     sleep(ASK_AGAIN).await;
+                    continue;
                 }
-                Err(error) => {
-                    self.news.send_modify(|news| (news.failed, news.last) = (news.failed + 1, Some(error)));
-                    tokio::select! {
-                        () = sleep(pause) => {}
-                        () = self.wanted.notified() => {}
-                    }
-                    pause = (pause * 2).min(LONGEST_PAUSE);
-                }
+                Err(error) => self.news.send_modify(|news| (news.failed, news.last) = (news.failed + 1, Some(error))),
             }
+            tokio::select! {
+                () = sleep(pause) => {}
+                () = self.wanted.notified() => {}
+            }
+            pause = (pause * 2).min(LONGEST_PAUSE);
         }
     }
 
-    /// Opens one connection. `None`: the provider does not speak HTTP/2.
+    /// Opens a connection and notes how that went. `None`: the provider does not speak HTTP/2.
     async fn open(&self) -> Result<Option<(Sender, Driver)>, DialError> {
-        self.dials.fetch_add(1, Ordering::Relaxed);
-        let (socket, is_http2) = self.dialer.dial(&self.target).await?;
+        let result = self.dial().await;
+        match &result {
+            Ok(_) => self.road.health.connected(),
+            // While another one is open, the provider is there.
+            Err(error) if self.connections() > 0 => self.road.health.note(error),
+            Err(error) => self.road.health.unreachable(error),
+        }
+        result
+    }
+
+    async fn dial(&self) -> Result<Option<(Sender, Driver)>, DialError> {
+        let (socket, is_http2) = self.road.dial().await?;
         if !is_http2 {
             return Ok(None);
         }
-        http2::Builder::new(Tasks(self.stop.clone()))
-            .timer(TokioTimer::new())
-            .initial_stream_window_size(STREAM_WINDOW)
-            .initial_connection_window_size(CONNECTION_WINDOW)
-            .initial_max_send_streams(UNTIL_IT_IS_KNOWN)
-            .max_concurrent_reset_streams(1024)
-            .keep_alive_interval(Duration::from_secs(30))
-            .keep_alive_timeout(Duration::from_secs(10))
-            .keep_alive_while_idle(true)
-            .handshake(TokioIo::new(socket))
-            .await
-            .map(Some)
-            .map_err(|error| DialError::Http(error.to_string()))
+        agree(socket, self.road.stop.clone()).await.map(Some)
     }
 
-    fn all(&self) -> Vec<Arc<Slot>> {
-        self.slots.read().unwrap_or_else(PoisonError::into_inner).clone()
+    /// Lets requests use a new connection.
+    fn enter(&self, sender: Sender, driver: &Driver, is_kept: bool) -> u64 {
+        let (now, room) = (self.road.timer.now(), room(driver));
+        let mut state = self.state();
+        state.last_id += 1;
+        if !is_kept {
+            state.coming -= 1;
+        }
+        let id = state.last_id;
+        state.open.push(Connection { id, sender, requests: 0, room, opened: now, unused_since: now, is_kept });
+        drop(state);
+        self.news.send_modify(|news| news.is_http1 = false);
+        id
     }
 
-    /// The open connection with the fewest streams, a full one only when all of them are.
-    fn best(&self) -> Option<(Arc<Slot>, Arc<Sender>)> {
-        let slots = self.slots.read().unwrap_or_else(PoisonError::into_inner);
-        let open = slots.iter().filter_map(|slot| slot.open().map(|line| (slot, line)));
-        open.min_by_key(|(slot, _)| (slot.is_full(), slot.streams())).map(|(slot, line)| (slot.clone(), line))
+    /// No further request gets this connection.
+    fn leave(&self, id: u64) -> Option<Connection> {
+        let mut state = self.state();
+        let place = state.open.iter().position(|connection| connection.id == id)?;
+        Some(state.open.swap_remove(place))
+    }
+
+    /// Works for a connection until it ends: when the provider says goodbye, on a missed ping, on every socket error, or when
+    /// nobody has a handle to it any more. In good cases running requests finish before.
+    async fn drive(self: Arc<Self>, id: u64, mut driver: Driver) {
+        let mut last = room(&driver);
+        let end = poll_fn(|cx| {
+            let end = Pin::new(&mut driver).poll(cx);
+            // Every request comes by here, so a limit that the provider changes is noticed soon.
+            let now = room(&driver);
+            if now != last {
+                last = now;
+                if let Some(connection) = self.state().find(id) {
+                    connection.room = now;
+                }
+            }
+            end
+        });
+        let end = end.await;
+        // One that breaks while nobody uses it has done no harm: some providers end quiet connections like that.
+        if let (Err(why), Some(was)) = (end, self.leave(id).filter(|was| was.requests > 0)) {
+            self.road.health.broke(was.opened, &why);
+        }
+    }
+
+    /// Takes a place on the open connection with the fewest requests. `anywhere`: also on a full one, where the request
+    /// waits for its turn.
+    fn take(self: &Arc<Self>, waiting: &mut Option<Waiting<'_>>, anywhere: bool) -> Option<Line> {
+        let mut state = self.state();
+        let best = state.usable().filter(|c| anywhere || !c.is_full()).min_by_key(|c| c.requests)?;
+        best.requests += 1;
+        let line = Line::Http2(Lease { warm: self.clone(), id: best.id }, best.sender.clone());
+        let is_busy = best.requests * 4 >= best.room * 3;
+        // In one step with the place: whoever counts in between must not find a request that waits and one that runs.
+        if let Some(waiting) = waiting.as_mut().filter(|waiting| !waiting.is_over) {
+            waiting.is_over = true;
+            state.waiting -= 1;
+        }
+        // Even the best one is three quarters full: time to open the next, before anybody has to wait for it.
+        if is_busy && state.coming == 0 {
+            self.open_another(&mut state);
+        }
+        Some(line)
+    }
+
+    /// Counts a request that waits.
+    fn wait_for_place(&self) -> Waiting<'_> {
+        self.state().waiting += 1;
+        Waiting { warm: self, is_over: false }
+    }
+
+    /// Opens as many further connections as all requests that wait need together. `false`: none is on its way, and none can
+    /// be opened now.
+    fn open_enough(self: &Arc<Self>) -> bool {
+        let mut state = self.state();
+        let free: usize = state.usable().map(|c| c.room.saturating_sub(c.requests)).sum();
+        let room = state.usable().map(|c| c.room).max().unwrap_or(FULL);
+        while state.waiting > free + state.coming * room && self.open_another(&mut state) {}
+        state.coming > 0 || free > 0
+    }
+
+    fn open_another(self: &Arc<Self>, state: &mut State) -> bool {
+        let is_refused = state.refused_until.is_some_and(|until| self.road.timer.now() < until);
+        if is_refused || state.open.len() + state.coming >= MOST_CONNECTIONS {
+            return false;
+        }
+        state.coming += 1;
+        let warm = self.clone();
+        self.road.stop.spawn(async move {
+            if let Ok(Some((sender, driver))) = warm.open().await {
+                let id = warm.enter(sender, &driver, false);
+                return warm.drive(id, driver).await;
+            }
+            let mut state = warm.state();
+            state.coming -= 1;
+            state.refused_until = Some(warm.road.timer.now() + REFUSED);
+            drop(state);
+            warm.news.send_modify(|_| {});
+        });
+        true
+    }
+
+    fn give_back(&self, id: u64) {
+        let mut state = self.state();
+        let is_awaited = state.waiting > 0;
+        if let Some(connection) = state.find(id) {
+            connection.requests -= 1;
+            connection.unused_since = self.road.timer.now();
+        }
+        drop(state);
+        if is_awaited {
+            self.news.send_modify(|_| {});
+        }
     }
 
     /// A connection for one request. When there is none, the keepers try at once, and the result of that counts.
     pub async fn line(self: &Arc<Self>) -> Result<Line, DialError> {
         let mut news = self.news.subscribe();
+        let failed_before = news.borrow().failed;
+        let mut waiting = None;
         loop {
-            if news.borrow_and_update().is_http1 {
+            let now = news.borrow_and_update().clone();
+            if now.is_http1 {
                 return Ok(Line::Http1);
             }
-            let before = news.borrow().failed;
-            if let Some((slot, line)) = self.best() {
-                if !slot.is_full() {
-                    if slot.is_busy() && !self.is_growing.swap(true, Ordering::Relaxed) {
-                        let warm = self.clone();
-                        self.stop.spawn(async move {
-                            let _ = warm.grow(Slot::is_busy).await;
-                            warm.is_growing.store(false, Ordering::Relaxed);
-                        });
-                    }
-                    return Ok(Line::Http2(Lease::new(slot), Sender::clone(&line)));
+            if let Some(line) = self.take(&mut waiting, false) {
+                return Ok(line);
+            }
+            if self.connections() == 0 {
+                if now.failed > failed_before {
+                    return Err(now.last.unwrap_or(DialError::TooSlow));
                 }
-                // The limit arrives within one round trip. That is sooner than another connection.
-                if !slot.is_known() && timeout(Duration::from_secs(1), news.changed()).await.is_ok() {
-                    continue;
-                }
-                if self.grow(Slot::is_full).await.is_err() {
-                    // Better to wait for a stream there than to fail.
-                    return Ok(Line::Http2(Lease::new(slot), Sender::clone(&line)));
-                }
+                self.wanted.notify_one();
+            } else if waiting.is_none() {
+                // First it is counted, and then it looks again: a place that came free in between was told to nobody.
+                waiting = Some(self.wait_for_place());
                 continue;
+            } else if !self.open_enough()
+                && let Some(line) = self.take(&mut waiting, true)
+            {
+                // Better to wait for a turn on a full connection than to fail.
+                return Ok(line);
             }
-            self.wanted.notify_one();
-            let found = news.wait_for(|news| news.is_http1 || news.failed > before || self.best().is_some()).await;
-            match found {
-                Ok(news) if news.failed > before && self.best().is_none() => {
-                    return Err(news.last.clone().unwrap_or(DialError::TooSlow));
-                }
-                Ok(_) => {}
-                Err(_) => return Err(DialError::TooSlow),
-            }
+            news.changed().await.map_err(|_| DialError::TooSlow)?;
         }
-    }
-
-    /// Opens a further connection, one at a time: whoever waited for the last one looks again first whether it is still
-    /// needed.
-    async fn grow(self: &Arc<Self>, is_needed: fn(&Slot) -> bool) -> Result<(), DialError> {
-        let _alone = self.growing.lock().await;
-        if self.best().is_some_and(|(slot, _)| !is_needed(&slot)) {
-            return Ok(());
-        }
-        if self.all().len() >= MOST_CONNECTIONS {
-            return Err(DialError::Http("this provider has the largest number of connections".to_owned()));
-        }
-        let Some((sender, driver)) = self.open().await? else { return Err(DialError::TooSlow) };
-        let (slot, place) = (Arc::<Slot>::default(), self.slots.write());
-        slot.allowed.store(driver.current_max_send_streams(), Ordering::Relaxed);
-        slot.line.store(Some(Arc::new(sender.clone())));
-        place.unwrap_or_else(PoisonError::into_inner).push(slot.clone());
-        let warm = self.clone();
-        self.stop.spawn(async move { slot.hold(sender, driver, &warm.news).await });
-        Ok(())
-    }
-
-    /// Dropping the last handle closes a connection.
-    fn close_unused(&self) {
-        let mut number = 0;
-        self.slots.write().unwrap_or_else(PoisonError::into_inner).retain(|slot| {
-            number += 1;
-            let unused = if slot.streams() > 0 { 0 } else { slot.unused.load(Ordering::Relaxed) + 1 };
-            slot.unused.store(unused, Ordering::Relaxed);
-            number <= KEEP || (unused < UNUSED && slot.open().is_some())
-        });
     }
 
     /// How many connections are open.
     pub fn connections(&self) -> usize {
-        self.all().iter().filter(|slot| slot.open().is_some()).count()
+        self.state().usable().count()
     }
 
     /// Whether the provider was found to have no HTTP/2.
     pub fn is_http1(&self) -> bool {
         self.news.borrow().is_http1
     }
-}
-
-/// Sends a request on a connection that was chosen for it. The request comes back when it certainly never left.
-pub(crate) async fn send(
-    mut sender: Sender,
-    request: Request<Pieces>,
-) -> Result<Response<Incoming>, (SendError, Option<Request<Pieces>>)> {
-    match sender.try_send_request(request).await {
-        Ok(response) => Ok(response),
-        Err(mut error) => {
-            let back = error.take_message();
-            Err((SendError::Broken(error.into_error().to_string()), back))
-        }
-    }
-}
-
-/// The time a request waited for a connection, in microseconds. 0: it was there.
-pub(crate) fn waited(began: Instant) -> u64 {
-    // Choosing one takes less than this.
-    let time = u64::try_from(began.elapsed().as_micros()).unwrap_or(u64::MAX);
-    if time < 200 { 0 } else { time }
 }

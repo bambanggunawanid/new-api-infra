@@ -14,7 +14,7 @@ const BETA: HeaderName = HeaderName::from_static("anthropic-beta");
 /// What a request without a version gets.
 const OLDEST_VERSION: HeaderValue = HeaderValue::from_static("2023-06-01");
 /// What our own requests to Anthropic's format are written for.
-const OUR_VERSION: &str = "2026-10-21";
+pub(crate) const OUR_VERSION: &str = "2026-10-21";
 /// Makes the provider report how much it thought without showing it. Needed when a customer leaves early.
 const COUNT_THINKING: &str = "thinking-token-count-2026-05-13";
 /// Headers of Anthropic's family that say something about an account. Ours are set by us, the customer's never leave.
@@ -29,7 +29,7 @@ const OPENAI: [&str; 4] = ["openai-beta", "session-id", "thread-id", "originator
 const OPENAI_FAMILIES: [&str; 2] = ["x-codex-", "x-openai-internal-codex-"];
 
 /// What the provider has to know besides the customer's own headers.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Extra<'a> {
     /// `anthropic-version` of a converted body, when it is not the usual one.
     pub version: Option<&'static str>,
@@ -74,6 +74,11 @@ pub(crate) fn outgoing(client: &HeaderMap, way: Way, wire: Wire, extra: &Extra<'
         out.insert(HeaderName::from_static(ABOUT_ACCOUNTS[0]), profile);
     }
     out
+}
+
+/// The headers of a question of our own, without the login.
+pub(crate) fn own(wire: Wire) -> HeaderMap {
+    outgoing(&HeaderMap::new(), Way::Native, wire, &Extra::default())
 }
 
 /// Several headers of this name become one, and ours is added when it is missing.
@@ -193,8 +198,6 @@ mod tests {
         names
     }
 
-    const NOTHING: Extra<'_> = Extra { version: None, count_thinking: false, profile: None };
-
     #[test]
     fn relay_5_1_only_listed_headers_reach_an_anthropic_provider() {
         let sent = headers(&[
@@ -265,7 +268,7 @@ mod tests {
             ("anthropic-version", "2023-06-01"),
             ("x-client-request-id", "1"),
         ]);
-        let out = outgoing(&sent, Way::Native, Wire::OpenAi, &NOTHING);
+        let out = outgoing(&sent, Way::Native, Wire::OpenAi, &Extra::default());
         assert_eq!(
             names(&out),
             [
@@ -285,18 +288,18 @@ mod tests {
 
     #[test]
     fn a_version_is_always_sent_and_betas_are_added_once() {
-        let out = outgoing(&headers(&[]), Way::Native, Wire::Anthropic, &NOTHING);
+        let out = outgoing(&headers(&[]), Way::Native, Wire::Anthropic, &Extra::default());
         assert_eq!(out["anthropic-version"], "2023-06-01");
         assert!(!out.contains_key("anthropic-beta"));
         let sent = headers(&[("anthropic-beta", COUNT_THINKING), ("anthropic-version", "2023-06-01")]);
-        let out = outgoing(&sent, Way::Native, Wire::Anthropic, &Extra { count_thinking: true, ..NOTHING });
+        let out = outgoing(&sent, Way::Native, Wire::Anthropic, &Extra { count_thinking: true, ..Extra::default() });
         assert_eq!(out["anthropic-beta"], COUNT_THINKING);
         // A converted request brings nothing of the customer's.
-        let out = outgoing(&sent, Way::ChatToMessages, Wire::Anthropic, &NOTHING);
+        let out = outgoing(&sent, Way::ChatToMessages, Wire::Anthropic, &Extra::default());
         assert_eq!((&out["anthropic-version"], out.get("anthropic-beta")), (&OUR_VERSION.parse().unwrap(), None));
-        let old = Extra { version: Some("2023-06-01"), ..NOTHING };
+        let old = Extra { version: Some("2023-06-01"), ..Extra::default() };
         assert_eq!(outgoing(&sent, Way::ChatToMessages, Wire::Anthropic, &old)["anthropic-version"], "2023-06-01");
-        assert_eq!(names(&outgoing(&sent, Way::MessagesToResponses, Wire::OpenAi, &NOTHING)).len(), 4);
+        assert_eq!(names(&outgoing(&sent, Way::MessagesToResponses, Wire::OpenAi, &Extra::default())).len(), 4);
     }
 
     #[test]

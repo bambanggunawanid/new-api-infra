@@ -102,6 +102,29 @@ async fn dial(door: &str) -> std::io::Result<Line> {
     Ok(line)
 }
 
+fn request(load: &Load, body: Bytes) -> Request<Full<Bytes>> {
+    Request::post("/v1/messages")
+        .header(header::HOST, &load.door)
+        .header(header::CONTENT_TYPE, "application/json")
+        .header("anthropic-version", "2023-06-01")
+        .header("x-api-key", &load.key)
+        .body(Full::new(body))
+        .unwrap()
+}
+
+fn question(load: &Load, limit: usize) -> Bytes {
+    let messages = json!([{"role": "user", "content": "word ".repeat(200)}]);
+    let body = json!({"model": load.model, "max_tokens": limit, "stream": true, "messages": messages});
+    body.to_string().into()
+}
+
+/// Asks for a very long answer and never reads it. The customer is gone when this is dropped.
+pub async fn never_reads(load: Load) -> impl Sized {
+    let mut line = dial(&load.door).await.unwrap();
+    // The head is read, or nothing of the answer would be on its way.
+    line.send_request(request(&load, question(&load, 100_000))).await.unwrap()
+}
+
 /// One request. `Ok(false)`: the customer has left.
 async fn ask(
     load: &Load,
@@ -111,14 +134,7 @@ async fn ask(
     leaves: bool,
     seen: &mut Result,
 ) -> std::result::Result<bool, String> {
-    let request = Request::post("/v1/messages")
-        .header(header::HOST, &load.door)
-        .header(header::CONTENT_TYPE, "application/json")
-        .header("anthropic-version", "2023-06-01")
-        .header("x-api-key", &load.key)
-        .body(Full::new(body))
-        .map_err(|error| error.to_string())?;
-    let mut answer = line.send_request(request).await.map_err(|error| error.to_string())?;
+    let mut answer = line.send_request(request(load, body)).await.map_err(|error| error.to_string())?;
     if !answer.status().is_success() {
         let status = answer.status();
         let text = answer.collect().await.map_err(|error| error.to_string())?.to_bytes();
@@ -155,9 +171,8 @@ async fn ask(
 
 /// Lets them all work.
 pub async fn run(load: Load) -> Result {
-    let text = "word ".repeat(200);
-    let body = json!({"model": load.model, "max_tokens": load.events, "stream": true, "messages": [{"role": "user", "content": text}]});
-    let (load, body, numbers) = (Arc::new(load), Bytes::from(body.to_string()), Arc::new(AtomicUsize::new(0)));
+    let body = question(&load, load.events);
+    let (load, numbers) = (Arc::new(load), Arc::new(AtomicUsize::new(0)));
     let began = Instant::now();
     let work: Vec<_> = (0..load.clients)
         .map(|_| {

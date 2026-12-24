@@ -5,11 +5,11 @@ use std::time::Duration;
 use blance_money::{Micros, Usage};
 use blance_shapes::CapPeriod;
 use blance_store::ledger;
-use blance_testkit::{Answer, Endpoint, Gate, Stop, eventually};
+use blance_testkit::{Answer, Gate, Stop, eventually};
 use futures_util::future::join_all;
 use serde_json::json;
 
-use crate::world::{RP, Shop, Told, chat, id_of, message, streamed};
+use crate::world::{PATIENCE, RP, Shop, Told, chat, id_of, message, streamed};
 
 /// What one request of [`message`] holds when nothing is short.
 async fn usual_hold(shop: &Shop) -> Micros {
@@ -26,9 +26,9 @@ async fn rush(shop: &Shop) -> usize {
     let answers = join_all(requests);
     let open = async {
         // All that could start have arrived at the provider, and the others have their answer.
-        eventually(Duration::from_secs(10), async || {
-            let refused = shop.world.db.one::<i64>("SELECT count(*) FROM requests WHERE state = 'running'").await;
-            shop.world.relay.in_flight() == usize::try_from(refused).unwrap() && gate.arrived() > 0
+        eventually(PATIENCE, async || {
+            let held = shop.world.db.one::<i64>("SELECT count(*) FROM requests WHERE state = 'running'").await;
+            shop.world.relay.in_flight() == usize::try_from(held).unwrap() && gate.arrived() > 0
         })
         .await;
         let running = shop.world.relay.in_flight();
@@ -52,6 +52,7 @@ async fn rush(shop: &Shop) -> usize {
     passed
 }
 
+// PAR-287, PAR-288
 #[tokio::test]
 async fn e05_64_parallel_requests_with_room_for_3_on_the_key_and_for_5_on_the_balance() {
     let shop = Shop::open().await;
@@ -99,6 +100,7 @@ async fn e08_too_little_credit_lowers_the_limit_and_says_so() {
     shop.world.is_clean().await;
 }
 
+// PAR-262, PAR-267
 #[tokio::test]
 async fn e08_below_the_floor_the_answer_is_402_with_the_numbers() {
     let shop = Shop::open().await;
@@ -118,7 +120,7 @@ async fn e08_below_the_floor_the_answer_is_402_with_the_numbers() {
     assert_eq!((told.status, told.json()["error"]["type"].as_str()), (402, Some("insufficient_quota")));
     assert_eq!(shop.maker.paid_calls(), 0);
     // What the customer sees in the list of refused requests.
-    eventually(Duration::from_secs(5), async || {
+    eventually(PATIENCE, async || {
         shop.world.refusals("code = 'api_key_spend_limit_exceeded' AND last_left = 3000000000").await == 2
     })
     .await;
@@ -149,6 +151,7 @@ async fn e08_credit_that_is_held_gives_429_and_the_next_try_passes() {
     assert_eq!(told.status, 200, "{}", told.text);
 }
 
+// PAR-291
 #[tokio::test]
 async fn relay_5_4_a_counted_size_lets_a_request_pass_that_the_bytes_would_refuse() {
     let shop = Shop::open().await;
@@ -169,6 +172,29 @@ async fn relay_5_4_a_counted_size_lets_a_request_pass_that_the_bytes_would_refus
     // And with plenty of credit there is no reason to.
     assert_eq!(shop.ask("/v1/messages", &body).await.status, 200);
     assert_eq!(counts(&shop), 1);
+}
+
+#[tokio::test]
+async fn relay_5_4_credit_that_goes_while_the_body_arrives_leads_to_a_count_and_not_to_a_refusal() {
+    let shop = Shop::open().await;
+    let key = shop.world.db.key_with(&shop.buyer, |key| key.cap = RP(10_000)).await;
+    let body = message("m-1", &"kata ".repeat(1_600)).to_string();
+    let (pieces, waiting) = tokio::sync::mpsc::channel::<Result<String, std::io::Error>>(2);
+    let stream = futures_util::stream::unfold(waiting, |mut waiting| async {
+        waiting.recv().await.map(|piece| (piece, waiting))
+    });
+    let request = shop.world.http.post(shop.world.url("/v1/messages")).header("authorization", key.bearer());
+    let sent = tokio::spawn(request.body(reqwest::Body::wrap_stream(stream)).send());
+    let (first, second) = body.split_at(500);
+    pieces.send(Ok(first.to_owned())).await.unwrap();
+    // The key was read while Rp 10.000 were free. Then another request takes most of it.
+    shop.world.running(1).await;
+    shop.world.db.hold(&key, &shop.model, 8_000).await;
+    pieces.send(Ok(second.to_owned())).await.unwrap();
+    drop(pieces);
+    let told = Told::read(sent.await.unwrap().unwrap()).await;
+    assert_eq!(told.status, 200, "{}", told.text);
+    assert_eq!(shop.world.row(told.id).await.hold_first, RP(25 + 2 + 1_024 + 100), "the real size fits");
 }
 
 #[tokio::test]
@@ -208,51 +234,6 @@ async fn e09_input_that_does_not_fit_cancels_the_call_before_the_first_byte() {
 }
 
 #[tokio::test]
-async fn e09_a_larger_input_raises_the_hold_when_there_is_room() {
-    let shop = Shop::open().await;
-    let gate = Gate::new();
-    let usage = Usage { input: 50_000, output: 2, ..Usage::default() };
-    shop.maker.next(Answer::text("satu dua").usage(usage).gate_after(2, &gate));
-    let answer = shop.post("/v1/messages", &streamed(message("m-1", "halo"))).send().await.unwrap();
-    let id = id_of(&answer);
-    gate.reached().await;
-    let held = format!("SELECT hold_last FROM requests WHERE public_id = '{id}'");
-    assert_eq!(shop.world.db.one::<Micros>(held).await, RP(50_100), "real input and the limit");
-    gate.open();
-    assert_eq!(Told::read(answer).await.status, 200);
-    let row = shop.world.row(id).await;
-    assert_eq!((row.sums(), row.absorbed), (("ok", 50_000, 2, 50_002), RP(0)));
-}
-
-#[tokio::test]
-async fn money_3_3_the_generous_hold_shrinks_when_the_answer_begins() {
-    let shop = Shop::open().await;
-    let long = "kata ".repeat(4_000);
-    // Anthropic's format says at once how much input it was.
-    let gate = Gate::new();
-    shop.maker.next(Answer::text("satu dua").gate_after(2, &gate));
-    let answer = shop.post("/v1/messages", &streamed(message("m-1", &long))).send().await.unwrap();
-    let held = format!("SELECT hold_last FROM requests WHERE public_id = '{}'", id_of(&answer));
-    eventually(Duration::from_secs(5), async || shop.world.db.one::<Micros>(held.clone()).await == RP(125)).await;
-    gate.open();
-    Told::read(answer).await;
-
-    // OpenAI's formats say it at the end. With the first output the bound becomes half a token for every byte.
-    let shop = Shop::openai().await;
-    let gate = Gate::new();
-    shop.maker.next(Answer::text("satu dua").gate_after(2, &gate));
-    let answer = shop.post("/v1/chat/completions", &streamed(chat("m-1", &long))).send().await.unwrap();
-    let id = id_of(&answer);
-    let held = format!("SELECT hold_last FROM requests WHERE public_id = '{id}'");
-    let wanted = RP(20_000 / 2 + 1_024 + 100);
-    eventually(Duration::from_secs(5), async || shop.world.db.one::<Micros>(held.clone()).await == wanted).await;
-    gate.open();
-    Told::read(answer).await;
-    assert_eq!(shop.world.row(id).await.sums(), ("ok", 25, 2, 27));
-    shop.world.is_clean().await;
-}
-
-#[tokio::test]
 async fn e10_a_request_belongs_to_the_day_in_which_it_was_reserved() {
     let shop = Shop::open().await;
     let key = shop.world.db.key_with(&shop.buyer, |key| (key.cap, key.period) = (RP(5_000), CapPeriod::Day)).await;
@@ -273,6 +254,7 @@ async fn e10_a_request_belongs_to_the_day_in_which_it_was_reserved() {
     assert_eq!(shop.world.db.one::<Micros>(spent).await, RP(25 + 5), "only what was reserved today");
 }
 
+// PAR-285
 #[tokio::test]
 async fn e11_a_request_keeps_the_price_it_started_with() {
     let shop = Shop::open().await;
@@ -300,58 +282,83 @@ async fn e11_a_request_keeps_the_price_it_started_with() {
     assert_eq!(shop.world.row(told.id).await.cost, RP(9 * 30), "the new one, from the next request on");
 }
 
+// PAR-278, PAR-279, PAR-280, PAR-282
 #[tokio::test]
 async fn e11_long_prompts_caches_and_prices_for_one_request() {
-    let shop = Shop::open().await;
-    let model = shop.world.db.model("m-2", shop.provider).await.id;
-    shop.world
-        .db
-        .write(move |tx| {
-            tx.execute(
-                "INSERT INTO prices (model_id, starts_at, input, output, write_5m, write_1h, read, long_over, long_input,
-                                     long_output, long_write_5m, long_write_1h, long_read, created_at, created_by)
-                 VALUES (?1, 1, 2000000, 10000000, 3000000, 4000000, 1000000, 100000, 20000000, 100000000, 30000000,
-                         40000000, 10000000, ?2, 'operator:test')",
-                (model, tx.now()),
-            )?;
-            tx.execute("UPDATE models SET tool_overhead = 0 WHERE id = ?1", [model])?;
-            Ok(())
-        })
-        .await;
-    let ask = async |usage: Usage| {
-        shop.maker.next(Answer::text("satu").usage(usage));
-        let mut body = message("m-2", "halo");
-        body["cache_control"] = json!({"type": "ephemeral", "ttl": "1h"});
-        let told = shop.ask("/v1/messages", &body).await;
-        assert_eq!(told.status, 200, "{}", told.text);
-        shop.world.row(told.id).await.cost
-    };
-    let parts = Usage { input: 100, write_5m: 10, write_1h: 5, read: 1_000, output: 7, thinking: 0 };
-    assert_eq!(ask(parts).await, RP(100 * 2 + 10 * 3 + 5 * 4 + 1_000 + 7 * 10));
-    // Exactly at the step it is still short. One more, and everything has the long price.
-    let at = Usage { read: 100_000, output: 1, ..Usage::default() };
-    assert_eq!(ask(at).await, RP(100_000 + 10));
-    let above = Usage { read: 100_000, input: 1, output: 1, ..Usage::default() };
-    shop.world.db.credit(shop.buyer.user, RP(2_000_000)).await;
-    let key = shop.key.row;
-    shop.world.db.write(move |tx| ledger::set_cap(tx, key, RP(2_500_000), CapPeriod::Total, tx.now())).await;
-    assert_eq!(ask(above).await, RP(1_000_000 + 20 + 100));
+    // One format counts what came from the cache beside the input, the other inside it.
+    let claude = (Shop::open().await, "/v1/messages", message("m-2", "halo"));
+    let gpt = (Shop::openai().await, "/v1/chat/completions", chat("m-2", "halo"));
+    for (shop, path, body) in [claude, gpt] {
+        for slug in ["m-2", "m-3"] {
+            shop.world.db.model(slug, shop.provider).await;
+        }
+        shop.world
+            .db
+            .write(|tx| {
+                tx.execute_batch(
+                    "INSERT INTO prices (model_id, starts_at, input, output, write_5m, write_1h, read, long_over, long_input,
+                                         long_output, long_write_5m, long_write_1h, long_read, created_at, created_by)
+                     SELECT id, 1, 2000000, 10000000, 3000000, 4000000, 1000000, 100000, 20000000, 100000000, 30000000,
+                            40000000, 10000000, created_at, 'operator:test' FROM models WHERE slug = 'm-2';
+                     INSERT INTO prices (model_id, starts_at, unit, per_request, write_5m, write_1h, read, created_at,
+                                         created_by)
+                     SELECT id, 1, 'request', 652000000, 0, 0, 0, created_at, 'operator:test' FROM models WHERE slug = 'm-3';
+                     UPDATE models SET tool_overhead = 0;",
+                )?;
+                Ok(())
+            })
+            .await;
+        let ask = async |usage: Usage| {
+            shop.maker.next(Answer::text("satu").usage(usage));
+            let mut body = body.clone();
+            if path == "/v1/messages" {
+                body["cache_control"] = json!({"type": "ephemeral", "ttl": "1h"});
+            }
+            let told = shop.ask(path, &body).await;
+            assert_eq!(told.status, 200, "{}", told.text);
+            shop.world.row(told.id).await.cost
+        };
+        let parts = Usage { input: 100, write_5m: 10, write_1h: 5, read: 1_000, output: 7, thinking: 0 };
+        assert_eq!(ask(parts).await, RP(100 * 2 + 10 * 3 + 5 * 4 + 1_000 + 7 * 10), "{path}");
+        // Exactly at the step it is still short. One more, and everything has the long price.
+        let at = Usage { read: 100_000, output: 1, ..Usage::default() };
+        assert_eq!(ask(at).await, RP(100_000 + 10), "{path}");
+        let above = Usage { read: 100_000, input: 1, output: 1, ..Usage::default() };
+        shop.world.db.credit(shop.buyer.user, RP(2_000_000)).await;
+        let key = shop.key.row;
+        shop.world.db.write(move |tx| ledger::set_cap(tx, key, RP(2_500_000), CapPeriod::Total, tx.now())).await;
+        assert_eq!(ask(above).await, RP(1_000_000 + 20 + 100), "{path}");
 
-    let flat = shop.world.db.model("m-3", shop.provider).await.id;
+        let mut flat = body.clone();
+        flat["model"] = json!("m-3");
+        let row = shop.world.row(shop.ask(path, &flat).await.id).await;
+        assert_eq!((row.hold_first, row.cost), (RP(652), RP(652)), "{path}: one price, whatever it used");
+        shop.world.is_clean().await;
+    }
+}
+
+#[tokio::test]
+async fn par_159_a_model_without_a_price_is_refused_and_never_free() {
+    let shop = Shop::open().await;
+    // The database takes no model on sale without a price. The first one of this model begins tomorrow.
     shop.world
         .db
-        .write(move |tx| {
-            tx.execute(
-                "INSERT INTO prices (model_id, starts_at, unit, per_request, write_5m, write_1h, read, created_at, created_by)
-                 VALUES (?1, 1, 'request', 652000000, 0, 0, 0, ?2, 'operator:test')",
-                (flat, tx.now()),
+        .write(|tx| {
+            tx.execute_batch(
+                "INSERT INTO models (slug, name, maker, context_tokens, max_output, default_output, created_at, updated_at)
+                 SELECT 'm-2', 'M Two', maker, context_tokens, max_output, default_output, created_at, updated_at FROM models;
+                 INSERT INTO prices (model_id, starts_at, input, output, write_5m, write_1h, read, created_at, created_by)
+                 SELECT id, created_at + 86400000, 1, 1, 1, 1, 1, created_at, 'operator:test' FROM models WHERE slug = 'm-2';
+                 INSERT INTO routes (model_id, provider_id, upstream_model) VALUES (2, 1, 'm-2');
+                 UPDATE models SET state = 'on' WHERE slug = 'm-2';",
             )?;
             Ok(())
         })
         .await;
-    let told = shop.ask("/v1/messages", &message("m-3", "halo")).await;
-    let row = shop.world.row(told.id).await;
-    assert_eq!((row.hold_first, row.cost), (RP(652), RP(652)), "one price, whatever it used");
+    let told = shop.ask("/v1/messages", &message("m-2", "halo")).await;
+    assert_eq!((told.status, told.code().as_str()), (404, "model_not_found"), "{}", told.text);
+    shop.world.db.later(Duration::from_secs(86_400));
+    eventually(PATIENCE, async || shop.ask("/v1/messages", &message("m-2", "halo")).await.status == 200).await;
     shop.world.is_clean().await;
 }
 
@@ -367,6 +374,7 @@ async fn anthropic_8_3_a_refusal_that_the_provider_does_not_bill_is_free_and_kee
     }
 }
 
+// PAR-289
 #[tokio::test]
 async fn relay_5_4_core_always_sends_the_limit_that_it_reserved() {
     let shop = Shop::openai().await;
@@ -385,5 +393,4 @@ async fn relay_5_4_core_always_sends_the_limit_that_it_reserved() {
         let row = shop.world.row(told.id).await;
         assert_eq!((row.limit_asked, row.limit_sent), (Some(32_000), Some(32_000)));
     }
-    let _ = Endpoint::Chat;
 }

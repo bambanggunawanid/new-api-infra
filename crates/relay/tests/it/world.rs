@@ -19,6 +19,10 @@ use tokio::net::TcpListener;
 
 pub const RP: fn(i64) -> Micros = Micros::rupiah;
 
+/// How long a test waits for something before it fails. Whoever waits goes on as soon as it is there, so a long time costs
+/// nothing, and a busy machine makes no test fail.
+pub const PATIENCE: Duration = Duration::from_secs(30);
+
 /// The service and somebody who uses it.
 pub struct World {
     pub db: TestDb,
@@ -88,7 +92,7 @@ impl World {
     /// Waits until a request is settled and returns its row.
     pub async fn row(&self, id: Id<Req>) -> Row {
         let db = self.db.clone();
-        blance_testkit::eventually(Duration::from_secs(5), async || {
+        blance_testkit::eventually(PATIENCE, async || {
             let row = db.read(move |c| Row::read(c, id)).await;
             row.filter(|row| row.state != "running")
         })
@@ -98,7 +102,7 @@ impl World {
     /// Nothing is left over: no hold, no running request, and every sum is right.
     pub async fn is_clean(&self) {
         let db = self.db.clone();
-        blance_testkit::eventually(Duration::from_secs(5), async || {
+        blance_testkit::eventually(PATIENCE, async || {
             db.one::<i64>("SELECT count(*) FROM holds").await == 0 && self.relay.in_flight() == 0
         })
         .await;
@@ -117,7 +121,7 @@ impl World {
 
     /// Waits until this many requests run.
     pub async fn running(&self, count: usize) {
-        blance_testkit::eventually(Duration::from_secs(5), async || self.relay.in_flight() == count).await;
+        blance_testkit::eventually(PATIENCE, async || self.relay.in_flight() == count).await;
     }
 
     /// Does the work of a job once.
@@ -130,8 +134,7 @@ impl World {
     /// The operators were sent this many messages whose dedupe key begins like this.
     pub async fn told_operators(&self, about: &str, count: i64) {
         let sql = format!("SELECT count(*) FROM outbox WHERE channel = 'telegram_ops' AND dedupe_key LIKE '{about}%'");
-        blance_testkit::eventually(Duration::from_secs(5), async || self.db.one::<i64>(sql.clone()).await == count)
-            .await;
+        blance_testkit::eventually(PATIENCE, async || self.db.one::<i64>(sql.clone()).await == count).await;
     }
 
     /// Refusals are written once a second.
@@ -227,6 +230,38 @@ pub fn responses(model: &str, text: &str) -> Value {
     json!({"model": model, "max_output_tokens": 100, "input": text})
 }
 
+/// Reads an answer until its text has this word.
+pub async fn read_until(answer: &mut reqwest::Response, text: &mut String, word: &str) {
+    while !text.contains(word) {
+        let piece = tokio::time::timeout(PATIENCE, answer.chunk()).await;
+        let piece = piece.unwrap_or_else(|_| panic!("no {word} in {text}")).unwrap();
+        text.push_str(std::str::from_utf8(&piece.unwrap_or_else(|| panic!("{text} ended without {word}"))).unwrap());
+    }
+}
+
+/// The three formats, each with a small request.
+pub fn formats() -> [(&'static str, Value); 3] {
+    [
+        ("/v1/messages", message("m-1", "halo")),
+        ("/v1/chat/completions", chat("m-1", "halo")),
+        ("/v1/responses", responses("m-1", "halo")),
+    ]
+}
+
+/// A shop whose provider speaks this format.
+pub async fn shop_for(path: &str) -> Shop {
+    if path == "/v1/messages" { Shop::open().await } else { Shop::openai().await }
+}
+
+/// How many events a provider sends here before its first word.
+pub fn events_before_text(path: &str) -> usize {
+    match path {
+        "/v1/messages" => 3,
+        "/v1/responses" => 4,
+        _ => 1,
+    }
+}
+
 /// The same with `stream`.
 pub fn streamed(mut body: Value) -> Value {
     body["stream"] = true.into();
@@ -276,6 +311,21 @@ impl Shop {
             .await;
     }
 
+    /// The provider gets another address. Its key belongs to the old one, so it is sealed again.
+    pub async fn provider_moves_to(&self, url: String) {
+        let (id, key, secret) = (self.provider.id, self.provider.key, self.maker.key().to_owned());
+        self.world
+            .db
+            .write(move |tx| {
+                let place = blance_store::places::provider_key(key, &url)?;
+                let sealed = tx.seal(blance_vault::Purpose::Provider, &place, secret.as_bytes())?;
+                tx.execute("UPDATE provider_keys SET secret_enc = ?1 WHERE id = ?2", (sealed, key))?;
+                tx.execute("UPDATE providers SET base_url = ?1 WHERE id = ?2", (url, id))?;
+                Ok(())
+            })
+            .await;
+    }
+
     /// Adds a provider of the same kind that serves the model with this priority. The first one has 1.
     pub async fn second_maker(&self, priority: i64) -> (MockModel, TestProvider) {
         let maker = MockModel::start().await;
@@ -293,7 +343,18 @@ impl Shop {
 
     /// Sends a request and reads the whole answer.
     pub async fn ask(&self, path: &str, body: &Value) -> Told {
-        Told::read(self.post(path, body).send().await.unwrap()).await
+        self.ask_with(&self.key, path, body).await
+    }
+
+    /// The same with another key.
+    pub async fn ask_with(&self, key: &TestKey, path: &str, body: &Value) -> Told {
+        Told::read(self.world.post(path, key, body).send().await.unwrap()).await
+    }
+
+    /// The key of somebody else, who has plenty of credit.
+    pub async fn neighbour(&self) -> TestKey {
+        let other = self.world.db.customer_with("neighbour", |new| new.credit = RP(1_000_000)).await;
+        self.world.db.key_with(&other, |key| key.cap = RP(900_000)).await
     }
 }
 

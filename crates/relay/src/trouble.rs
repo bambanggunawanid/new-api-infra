@@ -1,139 +1,78 @@
 //! When a provider refuses us: keys that stopped working, trouble with the owner's account, models it does not know. One
-//! customer must never be able to switch a provider off for everybody, so a refusal is only believed after the key itself
-//! was tried (35-security.md 1).
+//! customer must never be able to take a provider or a model away from everybody, so a refusal is only believed when it
+//! is certain: when its code says so, or after the key itself was tried and the provider's own list was read
+//! (35-security.md 1).
 
-use std::sync::{Arc, PoisonError};
-use std::time::Duration;
+use std::sync::Arc;
 
 use blance_common::{ProviderId, UserId};
 use blance_shapes::Notice;
 use blance_store::catalogue::{Provider, ProviderKey};
 use blance_store::names::{ProviderKeyState, ProviderState};
 use blance_store::{StoreError, Tx, outbox};
-use bytes::Bytes;
-use http::{HeaderMap, Method, Request, StatusCode};
-use tokio::time::Instant;
+use blance_wire::error::{AccountSign, Judged, judge, repeats};
+use http::HeaderMap;
+use percent_encoding::percent_decode_str;
 
-use crate::headers::{self, Extra};
-use crate::provider::{Options, Pieces, SendError, Upstream};
+use crate::ask::{Said, Trial};
+use crate::provider::{Options, Upstream};
 use crate::relay::Relay;
-use crate::route::{Choice, Way};
+use crate::route::Choice;
 
-/// One key is tried at most this often.
-const TRY_AGAIN: Duration = Duration::from_secs(10);
-/// An answer to one of our own small questions has this long.
-const PATIENCE: Duration = Duration::from_secs(20);
-/// And is never larger than this: lists of models can be long.
-const LARGEST: usize = 8 << 20;
+const DAY: i64 = 86_400_000;
 
-/// What came of trying a key.
-#[derive(Clone, Debug)]
-pub(crate) struct Tried {
-    at: Instant,
-    pub result: Trial,
+/// Everything of a request that a customer has written and a provider can repeat.
+pub(crate) struct Sent<'a> {
+    pub headers: &'a HeaderMap,
+    /// What stood behind the path, when it was passed on.
+    pub query: Option<&'a str>,
+    pub body: &'a [u8],
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum Trial {
-    /// The provider accepts it.
-    Works,
-    /// It does not. The text is the provider's, for the operator.
-    Refused(String),
-    /// Nobody knows: the provider was not reached, or has a problem of its own.
-    Unclear(String),
-}
-
-/// An answer to one of our own questions.
-#[derive(Debug)]
-pub(crate) struct Said {
-    pub status: StatusCode,
-    pub headers: HeaderMap,
-    pub body: Bytes,
+impl Sent<'_> {
+    fn has(&self, words: &str) -> bool {
+        let query = self.query.map(|query| percent_decode_str(&query.replace('+', " ")).collect::<Vec<u8>>());
+        repeats(self.body, words)
+            || self.headers.values().any(|value| repeats(value.as_bytes(), words))
+            || query.is_some_and(|query| repeats(&query, words))
+    }
 }
 
 impl Relay {
-    /// Asks a provider something small and reads the whole answer. `path` begins with `/v1/`, or is a full address.
-    pub(crate) async fn ask(
-        &self,
-        upstream: &Upstream,
-        (method, path): (Method, &str),
-        mut head: HeaderMap,
-        key: Option<&str>,
-        body: Pieces,
-    ) -> Result<Said, SendError> {
-        let wire = upstream.wire();
-        if let Some(key) = key {
-            headers::login(&mut head, wire, key);
-        }
-        let url = if path.starts_with("http") { path.to_owned() } else { upstream.url(path) };
-        let mut request = Request::builder().method(method).uri(url);
-        if body.len() > 0 {
-            request = request.header(http::header::CONTENT_LENGTH, body.len());
-        }
-        let mut request = request.body(body).map_err(|error| SendError::Broken(error.to_string()))?;
-        request.headers_mut().extend(head);
-        let work = async {
-            let (response, _) = upstream.send(request).await?;
-            let (head, mut body) = response.into_parts();
-            let body = body.all(LARGEST).await.map_err(|error| SendError::Broken(error.to_string()))?;
-            Ok(Said { status: head.status, headers: head.headers, body })
-        };
-        let answer = self.timer.within(PATIENCE, work).await;
-        let answer = answer.unwrap_or_else(|| Err(SendError::Broken("no answer within 20 seconds".to_owned())));
-        match &answer {
-            Ok(_) => upstream.health.answered(),
-            Err(error) => self.connection_lost(upstream, &error.to_string()),
-        }
-        answer
-    }
-
-    /// Whether the provider accepts this key: it is asked for its list of models. Requests that fail at the same time
-    /// share one trial.
-    pub(crate) async fn try_key(&self, upstream: &Upstream, key: &ProviderKey) -> Trial {
-        let place = {
-            let mut tried = upstream.tried_keys.lock().unwrap_or_else(PoisonError::into_inner);
-            tried.entry(key.id).or_insert_with(|| Arc::new(tokio::sync::Mutex::new(None))).clone()
-        };
-        let mut last = place.lock().await;
-        if let Some(last) = last.as_ref()
-            && self.timer.now().saturating_duration_since(last.at) < TRY_AGAIN
-        {
-            return last.result.clone();
-        }
-        let result = self.try_now(upstream, key).await;
-        *last = Some(Tried { at: self.timer.now(), result: result.clone() });
-        result
-    }
-
-    async fn try_now(&self, upstream: &Upstream, key: &ProviderKey) -> Trial {
-        let Some(secret) = &key.secret else {
-            return Trial::Refused("the key does not open; type it again".to_owned());
-        };
-        let wire = upstream.wire();
-        let extra = Extra { version: None, count_thinking: false, profile: None };
-        let head = headers::outgoing(&HeaderMap::new(), Way::Native, wire, &extra);
-        let question = (Method::GET, "/v1/models");
-        match self.ask(upstream, question, head, Some(secret.expose()), Pieces::default()).await {
-            Ok(said) if said.status.is_success() => Trial::Works,
-            Ok(said) if matches!(said.status.as_u16(), 401..=403) => {
-                Trial::Refused(format!("HTTP {}: {}", said.status.as_u16(), first_words(&said.body)))
+    /// What a refusal is about. Some makers sound as if they did not have the model when they refuse what one customer has
+    /// sent. Nobody else may lose it for that, so where it is not certain, the provider's list of models decides.
+    pub(crate) async fn judged(self: &Arc<Self>, said: &Said, choice: &Choice, id: &str) -> Judged {
+        match judge(&said.answer(&choice.model), id) {
+            Judged::Catalogue { otherwise: Some(otherwise), .. } if self.is_listed(choice).await => {
+                let (provider, model) = (&choice.upstream.name, &choice.model);
+                let what = format!(
+                    "{provider} refused a request to {model} as if it did not have the model, which it still lists. All \
+                     other requests go on. It says: {}",
+                    said.first_words()
+                );
+                self.tell_operators(Notice::Oddity { what }, format!("named:{}:{}", choice.route, self.today()));
+                *otherwise
             }
-            Ok(said) => Trial::Unclear(format!("HTTP {}", said.status.as_u16())),
-            Err(error) => Trial::Unclear(error.to_string()),
+            judged => judged,
         }
     }
 
-    /// Notes a lost connection. Five in a row close the provider for a while.
-    pub(crate) fn connection_lost(&self, upstream: &Upstream, why: &str) {
-        tracing::warn!(provider = upstream.name, why, "a provider could not be reached");
-        if upstream.health.lost(self.timer.now(), self.store.now(), why) {
-            tracing::error!(provider = upstream.name, "connections to a provider keep failing; it rests for a while");
+    /// Tries a key that was refused, and switches it off if it is dead.
+    pub(crate) async fn try_refused_key(&self, choice: &Choice, key: i64) -> Trial {
+        let catalogue = self.store.catalogue();
+        let unclear = || Trial::Unclear("the provider is gone".to_owned());
+        let Some(provider) = catalogue.provider(choice.provider) else { return unclear() };
+        let Some(key) = provider.keys.iter().find(|one| one.id == key) else { return unclear() };
+        let trial = self.try_key(&choice.upstream, key).await;
+        if let Trial::Refused(why) = &trial {
+            self.key_failed(provider, &choice.options, key.id, why).await;
         }
+        trial
     }
 
     /// A key is refused by the provider itself. It is switched off until a trial passes again; without another one the
-    /// provider is switched off too (PAR-153). Returns whether another key is left.
-    pub(crate) async fn key_failed(&self, provider: &Provider, options: &Options, key: i64, why: &str) -> bool {
+    /// provider is switched off too (PAR-153).
+    async fn key_failed(&self, provider: &Provider, options: &Options, key: i64, why: &str) {
         let is_usable = |k: &&ProviderKey| {
             k.state == ProviderKeyState::On && k.secret.is_some() && Some(k.id) != options.profile_key && k.id != key
         };
@@ -143,12 +82,34 @@ impl Relay {
         if let Err(error) = written {
             tracing::error!(%error, "a failed provider key could not be noted");
         }
-        has_another
+    }
+
+    /// The provider refuses a request with an error about the owner's account. When only its words say so and the request
+    /// has the same ones, the provider may just repeat them: then nobody else has to suffer for it.
+    pub(crate) fn account_refused(
+        self: &Arc<Self>,
+        upstream: &Upstream,
+        sign: AccountSign,
+        says: &str,
+        sent: &Sent<'_>,
+    ) {
+        match sign {
+            AccountSign::Words(words) if sent.has(words) => {
+                tracing::warn!(provider = upstream.name, "an error repeats words of the request about our account");
+                let what = format!(
+                    "{} refused a request with a sentence about our account there. The request has the same words, so the \
+                     provider may only repeat them. All other requests go on.",
+                    upstream.name
+                );
+                self.tell_operators(Notice::Oddity { what }, format!("repeated:{}:{}", upstream.id.0, self.today()));
+            }
+            _ => self.account_trouble(upstream, says),
+        }
     }
 
     /// The owner's account at the provider cannot pay or is on hold. Everybody else is sent elsewhere for a while.
     pub(crate) fn account_trouble(self: &Arc<Self>, upstream: &Upstream, why: &str) {
-        let (rest, is_new) = upstream.health.account_trouble(self.timer.now(), self.store.now(), why);
+        let (rest, is_new) = upstream.health.account_trouble(why);
         if is_new {
             tracing::error!(
                 provider = upstream.name,
@@ -165,24 +126,34 @@ impl Relay {
         }
     }
 
+    /// The provider wants to be paid before it serves a request, although the key works. Nobody but the owner pays there, so
+    /// no customer is to blame. An account that is nearly empty may still serve smaller requests, so it is not paused.
+    pub(crate) fn not_paid(self: &Arc<Self>, upstream: &Upstream, why: &str) {
+        let what = format!(
+            "{} refused a request with 402, payment required, although its key works. Look at the balance there. The \
+             provider says: {why}",
+            upstream.name
+        );
+        let dedupe = format!("unpaid:{}:{}", upstream.id.0, self.store.now().get() / 3_600_000);
+        self.tell_operators(Notice::Oddity { what }, dedupe);
+    }
+
     /// The provider does not know the model that our catalogue promises.
     pub(crate) fn unknown_model(self: &Arc<Self>, choice: &Choice, why: &str) {
-        if choice.upstream.health.skip(choice.route, self.timer.now()) {
+        if choice.upstream.health.skip(choice.route) {
             let (provider, model) = (&choice.upstream.name, &choice.model);
             tracing::error!(provider, model, why, "a provider does not offer a model of the catalogue");
             let what = format!(
                 "{provider} does not offer the model {model}. Its route is left out for 10 minutes. The provider says: {why}"
             );
-            let dedupe = format!("route:{}:{}", choice.route, self.store.now().get() / 86_400_000);
-            self.tell_operators(Notice::Oddity { what }, dedupe);
+            self.tell_operators(Notice::Oddity { what }, format!("route:{}:{}", choice.route, self.today()));
         }
     }
 
     /// A provider sent us to another address. No client of ours follows that.
     pub(crate) fn redirected(self: &Arc<Self>, upstream: &Upstream, status: u16) {
         let what = format!("{} answered a request with a redirect ({status}). It was not followed.", upstream.name);
-        let dedupe = format!("redirect:{}:{}", upstream.id.0, self.store.now().get() / 86_400_000);
-        self.tell_operators(Notice::Oddity { what }, dedupe);
+        self.tell_operators(Notice::Oddity { what }, format!("redirect:{}:{}", upstream.id.0, self.today()));
     }
 
     /// The provider refused the content of a customer. That stands on the account, for an operator to look at.
@@ -200,6 +171,11 @@ impl Relay {
                 tracing::error!(%error, "an account could not be marked");
             }
         });
+    }
+
+    /// The number of the day, for messages that are sent once a day.
+    pub(crate) fn today(&self) -> i64 {
+        self.store.now().get() / DAY
     }
 
     /// Sends a message to the operators, once for every `dedupe` text.
@@ -279,13 +255,4 @@ fn mark_working(tx: &Tx, id: ProviderId, name: &str, key: i64) -> Result<(), Sto
         outbox::push(tx, outbox::To::Operators, &notice, &format!("back:{}:{}", id.0, now.get() / 60_000))?;
     }
     Ok(())
-}
-
-/// The beginning of a provider's answer, for the operator. Never for a customer.
-pub(crate) fn first_words(body: &[u8]) -> String {
-    let text = String::from_utf8_lossy(&body[..body.len().min(2_000)]).into_owned();
-    let read: Option<String> = serde_json::from_slice::<serde_json::Value>(body)
-        .ok()
-        .and_then(|json| json.pointer("/error/message").and_then(|m| m.as_str()).map(str::to_owned));
-    read.unwrap_or(text).chars().filter(|c| !c.is_control()).take(300).collect()
 }

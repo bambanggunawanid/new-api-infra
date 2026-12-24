@@ -79,3 +79,10 @@ async fn operators_orders_and_visits_are_ready_to_use() {
     assert_eq!(db.sql("UPDATE users SET state = 'frozen'").await, 1);
     assert_eq!(db.customer_now(rina.user).await.state.as_str(), "frozen");
 }
+
+#[tokio::test]
+async fn a_database_for_measurements_lies_on_the_disk() {
+    let db = TestDb::on_disk();
+    assert!(db.path().starts_with(std::env::temp_dir()), "{:?}", db.path());
+    assert_eq!(db.one::<i64>("SELECT count(*) FROM users").await, 0);
+}

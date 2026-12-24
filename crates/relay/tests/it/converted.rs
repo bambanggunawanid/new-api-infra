@@ -4,7 +4,7 @@
 use blance_testkit::{Answer, ApiError, Endpoint, MockModel, OWNER_HEADERS};
 use serde_json::{Value, json};
 
-use crate::world::{RP, Shop, Told, chat, message, streamed};
+use crate::world::{PATIENCE, RP, Shop, Told, chat, message, streamed};
 
 const CHAT: &str = "/v1/chat/completions";
 const MESSAGES: &str = "/v1/messages";
@@ -212,10 +212,8 @@ async fn e17_errors_and_endings_are_in_the_language_of_the_client() {
                 assert!(!told.headers.contains_key(*name));
             }
             shop.world.db.later(std::time::Duration::from_secs(16 * 60));
-            blance_testkit::eventually(std::time::Duration::from_secs(5), async || {
-                shop.world.relay.health().providers[0].closed.is_none()
-            })
-            .await;
+            blance_testkit::eventually(PATIENCE, async || shop.world.relay.health().providers[0].closed.is_none())
+                .await;
         }
         // In the middle of a stream.
         shop.maker.next(Answer::text("satu dua tiga empat").cut_after(6));
@@ -233,6 +231,21 @@ async fn e17_errors_and_endings_are_in_the_language_of_the_client() {
         let answer = told.json();
         let reason = answer.pointer("/choices/0/finish_reason").or(answer.pointer("/stop_reason")).unwrap();
         assert_eq!(reason, if is_openai { "max_tokens" } else { "length" });
+        shop.world.is_clean().await;
+    }
+}
+
+#[tokio::test]
+async fn relay_5_3_a_long_conversation_is_converted_like_a_short_one() {
+    // Longer than what the threads that serve everybody convert themselves.
+    let long = "kata ".repeat(40_000);
+    for (is_openai, path, body) in [(false, CHAT, chat("m-1", &long)), (true, MESSAGES, message("m-1", &long))] {
+        let shop = if is_openai { Shop::openai().await } else { Shop::open().await };
+        let told = shop.ask(path, &body).await;
+        assert_eq!(told.status, 200, "{}", told.text);
+        assert!(shop.maker.last().text().contains(&long), "every word arrives");
+        assert!(shop.world.row(told.id).await.hold_first > RP(200_000));
+        assert!(shop.maker.refused().is_empty(), "{:?}", shop.maker.refused());
         shop.world.is_clean().await;
     }
 }

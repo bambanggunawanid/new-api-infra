@@ -297,18 +297,21 @@ async fn what_a_gateway_must_never_send_is_refused() {
     let added = json!([{"role": "user", "content": [
         {"type": "tool_addition", "tool": {"definition": {"type": "code_execution_20260521", "name": "x"}}},
     ]}]);
-    for (path, body) in [
+    let bare = json!([{"type": "reasoning", "id": "rs_1", "summary": [], "encrypted_content": null}]);
+    for (path, body, wanted) in [
         // A server tool, also one that is added in the middle of a conversation.
-        (MESSAGES, with(message(), "tools", json!([search]))),
-        (MESSAGES, with(message(), "messages", added)),
+        (MESSAGES, with(message(), "tools", json!([search])), 400),
+        (MESSAGES, with(message(), "messages", added), 400),
         // An item that is only named stands for something stored in the owner's account.
-        (RESPONSES, with(response(), "input", json!([{"role": "user", "content": "Halo"}, {"id": "msg_1"}]))),
-        (COUNT_INPUT, with(response(), "input", json!([{"id": "rs_1"}]))),
+        (RESPONSES, with(response(), "input", json!([{"role": "user", "content": "Halo"}, {"id": "msg_1"}])), 404),
+        (RESPONSES, with(response(), "input", bare), 404),
+        (COUNT_INPUT, with(response(), "input", json!([{"id": "rs_1"}])), 404),
     ] {
         let (status, answer) = ask(&model, path, &body).await;
-        assert_eq!(status, 400, "{path}: {answer}");
+        assert_eq!(status, wanted, "{path}: {answer}");
+        assert!(status == 400 || answer["error"]["param"] == "input", "{answer}");
     }
-    assert_eq!(model.refused().len(), 4);
+    assert_eq!(model.refused().len(), 5);
     let own = json!([{"role": "user", "content": [
         {"type": "tool_addition", "tool": {"definition": {"name": "x", "input_schema": {"type": "object"}}}},
     ]}]);

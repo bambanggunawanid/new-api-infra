@@ -857,7 +857,6 @@ dependencies = [
 name = "blance-relay"
 version = "0.1.0"
 dependencies = [
- "arc-swap",
  "axum",
  "blance-accounts",
  "blance-common",

@@ -4,10 +4,8 @@ use std::sync::Arc;
 
 use axum::body::Body;
 use blance_money::Micros;
-use blance_shapes::Code;
 use blance_store::catalogue::{Catalogue, Model};
 use blance_store::names::ModelState;
-use blance_wire::error::ApiError;
 use blance_wire::models::{Card, list_body, one_body};
 use http::Response;
 
@@ -16,6 +14,7 @@ use crate::admit::Caller;
 use crate::flow::{Trail, Visit};
 use crate::relay::Relay;
 use crate::route::may_serve;
+use crate::words;
 
 impl Relay {
     pub(super) async fn models_door(self: Arc<Self>, visit: Visit, name: Option<String>) -> Response<Body> {
@@ -36,11 +35,7 @@ impl Relay {
         match catalogue.model(&name).filter(may_use) {
             Some(model) => answers::json(200, one_body(&card(model))),
             // Also for models that exist and are not for this key: the list says the same.
-            None => {
-                let shown: String = name.chars().filter(|c| !c.is_control()).take(100).collect();
-                let error = ApiError::new(Code::ModelNotFound, format!("The model '{shown}' does not exist here."));
-                answers::error(&error.at("model"), visit.dialect, visit.id)
-            }
+            None => answers::error(&words::unknown_model(&name).error, visit.dialect, visit.id),
         }
     }
 }

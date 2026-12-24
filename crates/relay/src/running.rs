@@ -16,6 +16,8 @@ use tokio::sync::watch;
 pub(crate) enum Why {
     /// Somebody asked for it.
     Signal(Stop),
+    /// It has run for as long as any request may.
+    TooLong,
     /// The server ends and has waited long enough.
     Shutdown,
 }
@@ -97,10 +99,10 @@ impl Running {
         meant.map(|(_, entry)| entry.end(Why::Signal(stop.clone()))).count()
     }
 
-    /// Ends everything that is left.
+    /// Ends everything that is left, also what was stopped before and still waits for its numbers.
     pub fn end_all(&self) {
         let list = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        list.values().for_each(|entry| entry.end(Why::Shutdown));
+        list.values().for_each(|entry| _ = entry.stop.send_replace(Some(Why::Shutdown)));
     }
 
     pub fn len(&self) -> usize {
@@ -151,9 +153,10 @@ impl Drop for Place {
     }
 }
 
-/// Waits until the request is stopped.
-pub(crate) async fn stopped(listener: &mut watch::Receiver<Option<Why>>) -> Why {
-    let why = listener.wait_for(Option::is_some).await.map(|why| why.clone());
+/// Waits until the request is stopped. `is_over`: nobody takes its answer any more, so only the end of the server is news.
+pub(crate) async fn stopped(listener: &mut watch::Receiver<Option<Why>>, is_over: bool) -> Why {
+    let is_news = |why: &Option<Why>| if is_over { *why == Some(Why::Shutdown) } else { why.is_some() };
+    let why = listener.wait_for(is_news).await.map(|why| why.clone());
     match why {
         Ok(why) => why.unwrap_or(Why::Shutdown),
         // Nobody can stop it any more.
@@ -225,7 +228,12 @@ mod tests {
         place.moves_to(ProviderId(9));
         assert_eq!(running.stop(&Stop::Provider(ProviderId(2))), 0);
         assert_eq!(running.stop(&Stop::Provider(ProviderId(9))), 1);
+        assert_eq!(running.stop(&Stop::All), 1);
+        let mut listener = place.listen();
+        assert_eq!(stopped(&mut listener, false).await, Why::Signal(Stop::Provider(ProviderId(9))), "the first reason");
+        // It still waits for its numbers. Only the end of the server can shorten that.
+        assert!(futures_util::poll!(std::pin::pin!(stopped(&mut listener, true))).is_pending());
         running.end_all();
-        assert_eq!(stopped(&mut place.listen()).await, Why::Signal(Stop::Provider(ProviderId(9))), "the first reason");
+        assert_eq!(stopped(&mut listener, true).await, Why::Shutdown);
     }
 }

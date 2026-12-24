@@ -207,6 +207,21 @@ fn reasoning_and_calls_survive_the_way_through() {
 }
 
 #[test]
+fn relay_5_6_a_collected_answer_that_breaks_was_never_given() {
+    let start = "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_1\",\"usage\":{\"input_tokens\":25,\"output_tokens\":1}}}\n\n";
+    let text = "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"halo\"}}\n\n";
+    let stop = "data: {\"type\":\"message_stop\"}\n\n";
+    for stream in [true, false] {
+        let mut answer = to_chat(stream);
+        run(&mut answer, [start, text].concat().as_bytes(), 50);
+        assert!(answer.seen().written.any());
+        assert_eq!(answer.seen().delivered(), stream, "whoever waits for one piece has nothing yet");
+        run(&mut answer, stop.as_bytes(), 50);
+        assert!(answer.seen().delivered());
+    }
+}
+
+#[test]
 fn every_way_to_stop() {
     let chat = |stop: &str, details: &str| {
         let stream = format!(

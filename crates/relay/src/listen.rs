@@ -29,7 +29,10 @@ use tower::ServiceExt as _;
 
 use crate::time::{Alarm, Timer};
 
-/// Time limits of a door.
+/// How long the loop rests when it can take nobody.
+const PAUSE: Duration = Duration::from_millis(20);
+
+/// Limits of a door.
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
     /// A customer who takes no byte for this long is treated as gone.
@@ -37,11 +40,14 @@ pub struct Limits {
     /// How long a connection may wait for its next request. Longer than the proxy keeps it, or the proxy would use a
     /// connection that is just closing.
     pub idle: Duration,
+    /// Open connections, idle ones included. Whoever comes when there are so many waits in the kernel until one ends. The
+    /// proxy opens far fewer, so this only counts when something is wrong.
+    pub connections: usize,
 }
 
 impl Default for Limits {
     fn default() -> Self {
-        Self { stalled: Duration::from_secs(60), idle: Duration::from_secs(120) }
+        Self { stalled: Duration::from_secs(60), idle: Duration::from_secs(120), connections: 16_384 }
     }
 }
 
@@ -120,13 +126,15 @@ impl Desk {
     async fn accept(self, listener: TcpListener) {
         let mut closing = self.closing.subscribe();
         loop {
+            let is_full = self.connections.load(Ordering::Relaxed) >= self.limits.connections;
             let accepted = tokio::select! {
                 _ = closing.wait_for(|closing| *closing) => return,
-                accepted = listener.accept() => accepted,
+                accepted = listener.accept(), if !is_full => accepted,
+                () = sleep(PAUSE), if is_full => continue,
             };
             let Ok((tcp, peer)) = accepted else {
                 // No file descriptors left, for example. Asking again at once would only burn the processor.
-                sleep(Duration::from_millis(20)).await;
+                sleep(PAUSE).await;
                 continue;
             };
             self.connections.fetch_add(1, Ordering::Relaxed);

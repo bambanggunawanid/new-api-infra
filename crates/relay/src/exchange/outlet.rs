@@ -121,6 +121,19 @@ impl Outlet {
         true
     }
 
+    /// Says the last words of an answer that is not complete, and that nothing follows. Somebody else runs the future: the
+    /// customer may take his time.
+    pub fn last_words(&mut self, bytes: Bytes) -> impl Future<Output = ()> + Send + use<> {
+        let last = std::mem::replace(self, Self::Done);
+        async move {
+            let Self::Open(open) = last else { return };
+            // An error means that nobody is there.
+            if open.pieces.send(Piece::Data(bytes)).await.is_ok() {
+                let _ = open.pieces.send(Piece::End).await;
+            }
+        }
+    }
+
     /// Breaks the connection off, because the status has already promised a good answer.
     pub fn abort(&mut self) {
         *self = Self::Done;
@@ -177,6 +190,9 @@ impl http_body::Body for Stream {
 
 #[cfg(test)]
 mod tests {
+    use std::pin::pin;
+
+    use futures_util::poll;
     use http_body_util::BodyExt as _;
 
     use super::*;
@@ -213,6 +229,24 @@ mod tests {
         body.frame().await.unwrap().unwrap();
         outlet.room().unwrap().await.unwrap().end();
         assert_eq!(body.collect().await.unwrap().to_bytes(), "aab");
+    }
+
+    #[tokio::test]
+    async fn the_last_words_come_after_everything_that_was_said_before() {
+        let (mut outlet, answer) = Outlet::new();
+        outlet.open(Response::new(()), true);
+        for _ in 0..WAITING {
+            assert_eq!(outlet.try_give("a".into()), Ok(()));
+        }
+        // A piece that waits for its place already keeps its place before them.
+        let mut before = pin!(outlet.room().unwrap());
+        assert!(poll!(before.as_mut()).is_pending());
+        let mut last = pin!(outlet.last_words("c".into()));
+        assert!(poll!(last.as_mut()).is_pending());
+        assert!(!outlet.is_open() && outlet.try_end(), "nothing else can follow");
+        let read = async { answer.await.unwrap().into_body().collect().await.unwrap().to_bytes() };
+        let (text, (), ()) = tokio::join!(read, async { before.await.unwrap().give("b".into()) }, last);
+        assert_eq!(text, "aaaabc");
     }
 
     #[tokio::test]

@@ -487,6 +487,27 @@ fn items_of_responses() {
 }
 
 #[test]
+fn security_4_thinking_that_is_only_named_is_a_stored_item() {
+    // As the SDKs give it back when nobody asked for the sealed text.
+    for item in [
+        r#"{"id":"rs_1","summary":[],"type":"reasoning","encrypted_content":null,"content":null,"status":null}"#,
+        r#"{"type":"reas\u006fning","id":"rs_1","summary":[{"type":"summary_text","text":"a"}]}"#,
+    ] {
+        let error = bad(Responses, &input(item));
+        assert_eq!((error.code, error.param.as_deref()), (NO, Some("input[0]")), "{item}");
+        assert!(error.message.contains(r#""include": ["reasoning.encrypted_content"]"#), "{}", error.message);
+    }
+    for item in [
+        r#"{"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"gAAA"}"#,
+        r#"{"type":"reasoning","id":"rs_1","summary":[],"content":[{"type":"reasoning_text","text":"b"}]}"#,
+        r#"{"type":"reasoning","id":null,"summary":[{"type":"summary_text","text":"a"}]}"#,
+        r#"{"type":"function_call","id":"fc_1","call_id":"c","name":"n","arguments":"{}"}"#,
+    ] {
+        good(Responses, &input(item));
+    }
+}
+
+#[test]
 fn content_parts_of_chat_and_responses() {
     let chat = |part: &str| format!(r#""messages":[{{"role":"user","content":[{part}]}}]"#);
     let responses = |part: &str| input(&format!(r#"{{"role":"user","content":[{part}]}}"#));

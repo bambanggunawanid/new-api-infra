@@ -5,13 +5,13 @@ use std::time::Duration;
 use axum::body::Body;
 use blance_common::{Id, Tgl};
 use blance_relay::AskError;
-use blance_testkit::{Answer, ApiError, serve};
+use blance_testkit::{Answer, ApiError, Gate, MockModel, serve};
 use bytes::Bytes;
 use http::Response;
 use http_body_util::BodyExt as _;
 use serde_json::{Value, json};
 
-use crate::world::{RP, Shop, events, message, streamed};
+use crate::world::{PATIENCE, RP, Shop, events, message, streamed};
 
 async fn text(answer: Response<Body>) -> (u16, String) {
     let status = answer.status().as_u16();
@@ -47,6 +47,10 @@ async fn par_099_the_page_try_pays_with_a_key_of_its_own() {
     let cap = shop.world.db.store.settings().playground.cap_idr * 1_000_000;
     assert_eq!(shop.world.db.one::<String>(row).await, format!("1|Playground|{cap}|month"));
 
+    // A page that hears 401 would sign the customer out. What the provider says about our key is not his matter (PAR-102).
+    shop.maker.next(Answer::error(ApiError::bad_key()));
+    let (status, told) = text(relay.playground(&visit, bytes(&body)).await).await;
+    assert_eq!(status, 403, "{told}");
     // Programs have the API for these.
     let picture = json!([{"type": "image", "source": {"type": "url", "url": "https://x.example/a.png"}}]);
     let mut with_picture = message("m-1", "x");
@@ -64,6 +68,25 @@ async fn par_099_the_page_try_pays_with_a_key_of_its_own() {
     shop.world.db.sql("UPDATE providers SET countries = '[\"SG\"]'").await;
     let (status, text) = text(relay.playground(&visit, bytes(&body)).await).await;
     assert_eq!(status, 403, "{text}");
+    shop.world.is_clean().await;
+}
+
+#[tokio::test]
+async fn par_099_whoever_leaves_the_page_try_in_the_middle_pays_for_the_thinking_too() {
+    let shop = Shop::open().await;
+    let visit = shop.world.db.visit(&shop.buyer);
+    let gate = Gate::new();
+    shop.maker.next(Answer::text(&"satu ".repeat(50)).think(500).gate_after(20, &gate));
+    let mut body = streamed(message("m-1", "halo"));
+    body["max_tokens"] = json!(5_000);
+    let mut answer = shop.world.relay.playground(&visit, bytes(&body)).await;
+    let id = answer.headers()["request-id"].to_str().unwrap().parse().unwrap();
+    gate.reached().await;
+    answer.body_mut().frame().await.unwrap().unwrap();
+    drop(answer);
+    let row = shop.world.row(id).await;
+    assert_eq!((row.state.as_str(), row.input, row.estimated), ("left", 25, true), "{row:?}");
+    assert!((500..550).contains(&row.output), "{row:?}");
     shop.world.is_clean().await;
 }
 
@@ -128,6 +151,17 @@ async fn par_147_an_operator_can_try_a_provider_that_is_still_off() {
         let probe = relay.probe(shop.provider.id, "m-1").await.unwrap();
         assert_eq!((probe.ok, probe.status), (true, Some(200)), "{probe:?}");
         assert!(shop.maker.refused().is_empty(), "{:?}", shop.maker.refused());
+        if is_openai {
+            // Models that make embeddings are asked for one, and other makers in the format they have.
+            shop.world.db.model_with("embed-1", shop.provider, |new| new.embedding = true).await;
+            assert!(relay.probe(shop.provider.id, "embed-1").await.unwrap().ok);
+            assert_eq!(shop.maker.last().path, "/v1/embeddings");
+            shop.world.db.sql("UPDATE providers SET options = '{\"endpoints\": [\"chat\"]}'").await;
+            assert!(relay.probe(shop.provider.id, "m-1").await.unwrap().ok);
+            assert_eq!(shop.maker.last().path, "/v1/chat/completions");
+            let other = Shop::with(MockModel::builder().other_maker().start().await, "openai", "deepseek").await;
+            assert!(other.world.relay.probe(other.provider.id, "m-1").await.unwrap().ok);
+        }
         shop.maker.next(Answer::error(ApiError::balance_too_low()));
         let probe = relay.probe(shop.provider.id, "m-1").await.unwrap();
         assert!(
@@ -207,7 +241,7 @@ async fn relay_5_9_quiet_connections_are_kept_awake_and_the_minute_is_written_do
     shop.world.job("provider_lines").await.unwrap();
     assert_eq!(hellos(), 0, "it had something to do a moment ago");
     shop.world.db.later(Duration::from_secs(60));
-    blance_testkit::eventually(Duration::from_secs(5), async || {
+    blance_testkit::eventually(PATIENCE, async || {
         shop.world.job("provider_lines").await.unwrap();
         hellos() == 1
     })

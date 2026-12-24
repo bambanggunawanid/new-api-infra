@@ -16,6 +16,8 @@ use crate::headers;
 
 /// A silent customer connection is told that somebody is still there.
 pub(super) const SIGN_OF_LIFE: Duration = Duration::from_secs(15);
+/// The time for a customer to take the last words of a broken answer.
+const LAST_WORDS: Duration = Duration::from_secs(5);
 
 impl Exchange {
     /// Tells the customer that somebody is still there, if it is time.
@@ -91,9 +93,16 @@ impl Exchange {
         let length = bytes.len() as u64;
         if let Err(bytes) = self.outlet.try_give(bytes) {
             let Some(room) = self.outlet.room() else { return Ok(()) };
-            // A customer who takes nothing is cut off by the socket, and that ends this.
-            if let Some(room) = self.wait(self.end, pin!(room)).await? {
-                room.give(bytes);
+            let mut room = pin!(room);
+            // A customer who takes nothing is cut off by the socket, and that ends this. So does a stop: what the provider
+            // still says matters more than the place of this piece.
+            while self.over.is_none() {
+                if let Some(answer) = self.wait_a_little(self.end, room.as_mut()).await? {
+                    if let Some(room) = answer {
+                        room.give(bytes);
+                    }
+                    break;
+                }
             }
         }
         if self.outlet.is_open() {
@@ -121,8 +130,9 @@ impl Exchange {
 
     /// Tells the customer that the answer has failed: with a status as long as nothing was sent, else inside the stream, and
     /// never with the usual end of a good answer (PAR-272).
-    pub(super) async fn tell(&mut self, refusal: Refusal) {
+    pub(super) fn tell(&mut self, refusal: Refusal) {
         let Refusal { error, passed } = refusal;
+        self.told = Some(error.code);
         match &self.outlet {
             Outlet::Waiting(_) => {
                 let mut answer = match passed {
@@ -136,9 +146,12 @@ impl Exchange {
             }
             Outlet::Open(open) if open.is_events => {
                 let frames = error_frames(self.dialect, &error, &self.id.to_string(), &self.eyes.last_response());
-                // A customer who does not read must not hold up a server that wants to stop.
-                self.end = self.relay.timer.now() + Duration::from_secs(5);
-                let _ = self.give(frames).await;
+                self.bytes_out += frames.len() as u64;
+                let (words, timer) = (self.outlet.last_words(frames), self.relay.timer.clone());
+                self.relay.tasks.spawn_to_the_end(async move {
+                    // A customer who does not read must not hold up a server that wants to stop.
+                    timer.within(LAST_WORDS, words).await;
+                });
             }
             // The status 200 is out, so an error text would pass for an answer. A broken connection does not.
             Outlet::Open(_) => self.outlet.abort(),

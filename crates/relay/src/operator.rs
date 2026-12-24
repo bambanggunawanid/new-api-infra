@@ -4,18 +4,19 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use blance_common::{Ms, ProviderId, Secret};
+use blance_shapes::Endpoint;
 use blance_store::catalogue::Provider;
 use blance_store::names::{ModelKind, ProviderKeyState, ProviderState, Wire};
-use http::{HeaderMap, Method};
+use blance_wire::splice::Preset;
+use http::Method;
 use serde_json::{Value, json};
 
-use crate::headers::{self, Extra};
+use crate::ask::Said;
+use crate::headers;
 use crate::numbers::Speed;
 use crate::presets::{self, BalancePreset};
 use crate::provider::{Closed, Options, Profiles, Upstream};
 use crate::relay::Relay;
-use crate::route::Way;
-use crate::trouble::{Said, first_words};
 
 /// What a small question to a provider has shown (PAR-147).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -112,8 +113,7 @@ impl Relay {
     }
 
     async fn question(&self, desk: &Desk, method: Method, path: &str, body: Option<Value>) -> Result<Said, AskError> {
-        let extra = Extra { version: None, count_thinking: false, profile: None };
-        let head = headers::outgoing(&HeaderMap::new(), Way::Native, desk.upstream.wire(), &extra);
+        let head = headers::own(desk.upstream.wire());
         let body = body.map(|body| body.to_string().into()).unwrap_or_default();
         let said = self.ask(&desk.upstream, (method, path), head, Some(desk.key.expose()), body).await;
         said.map_err(|error| AskError::Unreachable(error.to_string()))
@@ -133,11 +133,12 @@ impl Relay {
             ("/v1/messages", json!({"model": model, "max_tokens": 16, "messages": turn}))
         } else if is_embedding {
             ("/v1/embeddings", json!({"model": model, "input": "OK"}))
-        } else if desk.options.responses {
+        } else if desk.options.has(Endpoint::Responses) {
             ("/v1/responses", json!({"model": model, "max_output_tokens": 16, "store": false, "input": says}))
         } else {
+            let limit = if desk.options.preset == Preset::OpenAi { "max_completion_tokens" } else { "max_tokens" };
             let turn = json!([{"role": "user", "content": says}]);
-            ("/v1/chat/completions", json!({"model": model, "max_tokens": 16, "messages": turn}))
+            ("/v1/chat/completions", json!({"model": model, limit: 16, "messages": turn}))
         };
         let began = self.timer.now();
         let said = self.question(&desk, Method::POST, path, Some(body)).await;
@@ -145,7 +146,7 @@ impl Relay {
         Ok(match said {
             Ok(said) => {
                 let ok = said.status.is_success();
-                let says = if ok { "The model answered.".to_owned() } else { first_words(&said.body) };
+                let says = if ok { "The model answered.".to_owned() } else { said.first_words() };
                 Probe { ok, status: Some(said.status.as_u16()), took, says }
             }
             Err(error) => Probe { ok: false, status: None, took, says: error.to_string() },
@@ -182,8 +183,7 @@ impl Relay {
         let desk = self.desk(provider)?;
         let preset = presets::provider(&desk.preset).and_then(|preset| preset.balance.as_ref());
         let preset = preset.ok_or(AskError::NoBalance)?;
-        let scheme = if desk.upstream.target.is_https { "https" } else { "http" };
-        let url = format!("{scheme}://{}{}", desk.upstream.target.authority(), preset.path);
+        let url = format!("{}{}", desk.upstream.target.origin(), preset.path);
         balance(&read(&self.question(&desk, Method::GET, &url, None).await?)?, preset).ok_or(AskError::Unreadable)
     }
 
@@ -194,11 +194,11 @@ impl Relay {
         let providers = catalogue.providers.iter().filter(|p| p.state == ProviderState::On).filter_map(|provider| {
             let upstream = known.iter().find(|upstream| upstream.id == provider.id)?;
             let options = Options::of(provider);
-            let (last_ok, last_error) = upstream.health.last();
+            let (last_ok, last_error) = upstream.health.last(self.store.now());
             Some(ProviderHealth {
                 id: provider.id,
                 name: provider.name.clone(),
-                closed: upstream.health.closed(self.timer.now()),
+                closed: upstream.health.closed(),
                 connections: upstream.connections(),
                 is_http1: upstream.is_http1(),
                 dials: upstream.dials(),
@@ -230,7 +230,7 @@ fn first_key(provider: &Provider, options: &Options) -> Option<Secret<String>> {
 
 fn read(said: &Said) -> Result<Value, AskError> {
     if !said.status.is_success() {
-        return Err(AskError::Refused { status: said.status.as_u16(), says: first_words(&said.body) });
+        return Err(AskError::Refused { status: said.status.as_u16(), says: said.first_words() });
     }
     serde_json::from_slice(&said.body).map_err(|_| AskError::Unreadable)
 }

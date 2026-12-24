@@ -124,6 +124,27 @@ impl ApiError {
         Self::new(422, "invalid_request_error", "The request could not be processed.")
     }
 
+    /// 404 for an item of `/v1/responses` that would have to be stored at the provider. It is about the request, not about
+    /// the model.
+    pub fn item_not_found(id: &str) -> Self {
+        let text = format!(
+            "Item with id '{id}' not found. Items are not persisted when `store` is set to false. Try again with `store` \
+             set to true, or remove this item from your input."
+        );
+        Self::new(404, "invalid_request_error", &text).param("input")
+    }
+
+    /// 404 as some makers answer when a request needs something that this model does not have. Others can go on using it.
+    pub fn no_tools_here() -> Self {
+        Self::new(404, "not_found_error", "No endpoints found that support tool use.")
+    }
+
+    /// 403 for a text that some makers refuse, in words that name the model. Everybody else can go on using it.
+    pub fn text_flagged(model: &str) -> Self {
+        let text = format!("{model} requires moderation. Your input was flagged for \"violence\".");
+        Self::new(403, "permission_error", &text)
+    }
+
     /// 403: the content is refused. The key itself is fine.
     pub fn content_refused() -> Self {
         Self::new(403, "permission_error", "This request was blocked by our usage policies.")

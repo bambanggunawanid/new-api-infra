@@ -21,10 +21,15 @@ impl From<ApiError> for Deny {
     }
 }
 
+/// An error with the usual sentence of its code.
+pub(crate) fn usual(code: Code) -> ApiError {
+    ApiError::new(code, code.info().says)
+}
+
 impl Deny {
     /// The usual sentence of a code.
     pub fn plain(code: Code) -> Self {
-        ApiError::new(code, code.info().says).into()
+        usual(code).into()
     }
 
     pub fn with(code: Code, sentence: impl Into<String>) -> Self {
@@ -122,6 +127,13 @@ fn too_little(short: &Short, may_see_balance: bool) -> String {
     sentence
 }
 
+/// A name that is not in the catalogue, or not for this key.
+pub(crate) fn unknown_model(name: &str) -> Deny {
+    let shown: String = name.chars().filter(|c| !c.is_control()).take(100).collect();
+    let sentence = format!("The model '{shown}' does not exist here. The list of models has the right names.");
+    ApiError::new(Code::ModelNotFound, sentence).at("model").into()
+}
+
 pub(crate) fn too_many_requests(per_minute: u32, wait: u64) -> Deny {
     let sentence =
         format!("This account may send {} requests a minute. Try again in {wait} s.", text::count(per_minute.into()));
@@ -138,6 +150,12 @@ pub(crate) fn too_many_counts(per_minute: u32, wait: u64) -> Deny {
 
 pub(crate) fn too_many_tokens(wait: u64) -> Deny {
     let sentence = format!("This account has used its share of tokens for this minute. Try again in {wait} s.");
+    Deny::with(Code::RateLimited, sentence).after(wait)
+}
+
+pub(crate) fn too_much_counting(wait: u64) -> Deny {
+    let sentence =
+        format!("This account has used its share of the token counter for this minute. Try again in {wait} s.");
     Deny::with(Code::RateLimited, sentence).after(wait)
 }
 

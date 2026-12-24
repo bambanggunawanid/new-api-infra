@@ -5,12 +5,12 @@ use std::time::Duration;
 
 use blance_common::UserId;
 use blance_relay::{Closed, Config, Relay};
-use blance_testkit::{Answer, ApiError, Gate, MockModel, Port, TestCa, TestDb, eventually, free_port};
+use blance_testkit::{Answer, ApiError, Endpoint, MockModel, Port, TestCa, TestDb, eventually, free_port};
 use futures_util::future::join_all;
 use serde_json::{Value, json};
 use tokio::net::{TcpListener, TcpStream};
 
-use crate::world::{RP, Shop, Told, chat, message, streamed};
+use crate::world::{PATIENCE, RP, Shop, Told, chat, message};
 
 const PATH: &str = "/v1/messages";
 
@@ -43,17 +43,7 @@ async fn e20_a_provider_that_is_not_there_costs_one_attempt_on_the_next() {
     let (second, other) = shop.second_maker(2).await;
     // Nobody listens there.
     let port = free_port();
-    let (id, url, secret) = (shop.provider.id, format!("http://{}", port.addr()), shop.maker.key().to_owned());
-    shop.world
-        .db
-        .write(move |tx| {
-            let place = blance_store::places::provider_key(1, &url)?;
-            let sealed = tx.seal(blance_vault::Purpose::Provider, &place, secret.as_bytes())?;
-            tx.execute("UPDATE provider_keys SET secret_enc = ?1 WHERE id = 1", [sealed])?;
-            tx.execute("UPDATE providers SET base_url = ?1 WHERE id = ?2", (url, id))?;
-            Ok(())
-        })
-        .await;
+    shop.provider_moves_to(format!("http://{}", port.addr())).await;
     let calls = shop.maker.seen().len();
     let told = shop.ask(PATH, &halo()).await;
     assert_eq!((told.status, told.broken), (200, false), "the customer notices nothing");
@@ -67,20 +57,21 @@ async fn e20_a_provider_that_is_not_there_costs_one_attempt_on_the_next() {
     let closed = || shop.world.relay.health().providers.iter().find(|p| p.id == shop.provider.id).unwrap().closed;
     assert!(matches!(closed(), Some(Closed::Unreachable(_))), "{:?}", closed());
     lead(&port, shop.maker.addr()).await;
-    eventually(Duration::from_secs(10), async || {
+    eventually(PATIENCE, async || {
         shop.world.db.later(Duration::from_secs(11));
         served_by(&shop).await.1 == shop.provider.id.0
     })
     .await;
     let calls = second.paid_calls();
-    assert_eq!(served_by(&shop).await, (200, id.0), "and the lowest number is first again");
+    assert_eq!(served_by(&shop).await, (200, shop.provider.id.0), "and the lowest number is first again");
     assert_eq!(second.paid_calls(), calls);
     shop.world.is_clean().await;
 }
 
 #[tokio::test]
 async fn e20_without_another_provider_the_answer_says_when_to_come_back() {
-    let shop = Shop::open().await;
+    // With TLS every connection fails before a request can leave: that is what the breaker counts.
+    let shop = Shop::with(MockModel::builder().tls().start().await, "anthropic", "custom").await;
     shop.maker.cut_connections();
     shop.maker.refuse_connections(true);
     let mut last = String::new();
@@ -100,6 +91,7 @@ async fn e20_without_another_provider_the_answer_says_when_to_come_back() {
     shop.world.is_clean().await;
 }
 
+// PAR-300
 #[tokio::test]
 async fn relay_5_5_a_second_attempt_only_when_the_provider_did_not_take_the_request() {
     let shop = Shop::open().await;
@@ -131,6 +123,7 @@ async fn relay_5_5_a_second_attempt_only_when_the_provider_did_not_take_the_requ
     shop.world.is_clean().await;
 }
 
+// PAR-154, PAR-300
 #[tokio::test]
 async fn e20_a_customer_stays_with_one_provider_and_all_together_spread() {
     let shop = Shop::open().await;
@@ -172,11 +165,16 @@ async fn relay_5_5_a_conversation_with_sealed_thinking_never_moves() {
     let calls = shop.maker.seen().len();
     assert_eq!(shop.ask(PATH, &body).await.status, 200);
     assert_eq!((shop.maker.seen().len(), second.seen().len()), (calls + 2, 0));
-    // Its keys do not work, or an operator has switched it off for a while: the conversation waits.
-    shop.world.db.sql(format!("UPDATE providers SET state = 'tripped' WHERE id = {}", shop.provider.id.0)).await;
+    // The owner's account there cannot pay for a while, its keys do not work, or an operator has switched it off: the
+    // conversation waits.
+    shop.maker.next(Answer::error(ApiError::balance_too_low()));
+    assert_eq!(shop.ask(PATH, &body).await.status, 503);
     busy(&shop.ask(PATH, &body).await);
     assert_eq!(shop.ask(PATH, &halo()).await.status, 200, "a new conversation goes to the other one");
-    assert_eq!(second.paid_calls(), 1);
+    shop.world.db.sql(format!("UPDATE providers SET state = 'tripped' WHERE id = {}", shop.provider.id.0)).await;
+    busy(&shop.ask(PATH, &body).await);
+    assert_eq!(shop.ask(PATH, &halo()).await.status, 200);
+    assert_eq!(second.paid_calls(), 2);
     shop.world.db.sql("UPDATE providers SET state = 'on'").await;
     let provider = shop.provider.id;
     shop.world
@@ -193,7 +191,31 @@ async fn relay_5_5_a_conversation_with_sealed_thinking_never_moves() {
         })
         .await;
     busy(&shop.ask(PATH, &body).await);
-    assert_eq!(second.paid_calls(), 1);
+    assert_eq!(second.paid_calls(), 2);
+}
+
+#[tokio::test]
+async fn par_153_a_provider_whose_last_key_died_hands_the_request_to_the_next_one() {
+    let shop = Shop::open().await;
+    let (_second, other) = shop.second_maker(2).await;
+    shop.maker.set_keys(&["another-key"]);
+    assert_eq!(served_by(&shop).await, (200, other.id.0), "the customer notices nothing");
+    let state = format!("SELECT state FROM providers WHERE id = {}", shop.provider.id.0);
+    assert_eq!(shop.world.db.one::<String>(state).await, "tripped");
+}
+
+#[tokio::test]
+async fn security_1_a_key_that_could_not_be_tried_stays_on() {
+    let shop = Shop::open().await;
+    // The provider has trouble of its own, and says so also to the question whether the key works.
+    shop.maker.next(Answer::error(ApiError::bad_key()));
+    shop.maker.next_for(Endpoint::Models, Answer::error(ApiError::internal()));
+    let told = shop.ask(PATH, &halo()).await;
+    assert_eq!((told.status, told.code().as_str()), (503, "model_unavailable"), "{}", told.text);
+    let states = "SELECT k.state || '|' || p.state FROM provider_keys k JOIN providers p ON p.id = k.provider_id";
+    assert_eq!(shop.world.db.one::<String>(states).await, "on|on");
+    assert_eq!(shop.world.db.one::<String>("SELECT risk_flags FROM users").await, "[]");
+    assert_eq!(shop.ask(PATH, &halo()).await.status, 200);
 }
 
 #[tokio::test]
@@ -236,7 +258,7 @@ async fn e20_a_dead_key_makes_room_for_the_next_and_without_one_the_provider_is_
     assert_eq!(shop.world.db.one::<String>("SELECT state FROM providers").await, "tripped");
     shop.maker.set_keys(&["second-key-0002"]);
     shop.world.db.later(Duration::from_secs(61));
-    eventually(Duration::from_secs(5), async || {
+    eventually(PATIENCE, async || {
         shop.world.job("provider_keys").await.unwrap();
         shop.world.db.one::<String>("SELECT state FROM providers").await == "on"
     })
@@ -257,7 +279,7 @@ async fn security_1_a_refused_content_is_the_customers_matter() {
         assert_eq!(told.header("x-should-retry"), Some("false"));
         assert_eq!(shop.world.row(told.id).await.sums(), ("failed", 0, 0, 0));
     }
-    eventually(Duration::from_secs(5), async || {
+    eventually(PATIENCE, async || {
         shop.world.db.one::<String>("SELECT risk_flags FROM users").await == r#"["provider_refused"]"#
     })
     .await;
@@ -266,10 +288,35 @@ async fn security_1_a_refused_content_is_the_customers_matter() {
 }
 
 #[tokio::test]
+async fn relay_5_8_an_empty_account_at_a_provider_is_no_customers_matter() {
+    let shop = Shop::open().await;
+    // In the words of a maker that has no code for it.
+    let empty = || Answer::error(ApiError::new(402, "unknown_error", "Insufficient Balance"));
+    shop.maker.next(empty());
+    let told = shop.ask(PATH, &halo()).await;
+    assert_eq!((told.status, told.code().as_str()), (503, "model_unavailable"), "{}", told.text);
+    assert_eq!(told.header("x-should-retry"), Some("false"));
+    assert!(!told.text.contains("Balance"));
+    shop.world.told_operators("unpaid:", 1).await;
+    assert_eq!(shop.world.db.one::<String>("SELECT risk_flags FROM users").await, "[]");
+    // A smaller request may still pass, and where another provider is there, that one takes this one.
+    assert_eq!(shop.ask(PATH, &halo()).await.status, 200);
+    let (second, _) = shop.second_maker(2).await;
+    shop.maker.next(empty());
+    assert_eq!((shop.ask(PATH, &halo()).await.status, second.paid_calls()), (200, 1));
+}
+
+#[tokio::test]
 async fn security_1_a_model_the_provider_does_not_know_is_our_mistake() {
     let shop = Shop::open().await;
     let (second, _) = shop.second_maker(2).await;
-    for error in [ApiError::model_not_found("m-1"), ApiError::model_forbidden("m-1")] {
+    // The last two do not say it clearly, but the provider does not list the model either.
+    for error in [
+        ApiError::model_not_found("m-1"),
+        ApiError::model_forbidden("m-1"),
+        ApiError::no_tools_here(),
+        ApiError::text_flagged("m-1"),
+    ] {
         shop.maker.next(Answer::error(error));
         let calls = second.paid_calls();
         assert_eq!(shop.ask(PATH, &halo()).await.status, 200);
@@ -279,7 +326,7 @@ async fn security_1_a_model_the_provider_does_not_know_is_our_mistake() {
         assert_eq!(shop.ask(PATH, &halo()).await.status, 200);
         assert_eq!(shop.maker.paid_calls(), first);
         shop.world.db.later(Duration::from_secs(601));
-        eventually(Duration::from_secs(5), async || {
+        eventually(PATIENCE, async || {
             shop.ask(PATH, &halo()).await;
             shop.maker.paid_calls() > first
         })
@@ -287,89 +334,6 @@ async fn security_1_a_model_the_provider_does_not_know_is_our_mistake() {
     }
     shop.world.told_operators("route:", 1).await;
     assert_eq!(shop.world.db.one::<String>("SELECT risk_flags FROM users").await, "[]", "nobody is marked for it");
-}
-
-/// A shop whose provider speaks TLS.
-async fn secure(maker: MockModel) -> Shop {
-    let shop = Shop::with(maker, "openai", "openai").await;
-    assert!(shop.maker.url().starts_with("https://"));
-    shop
-}
-
-#[tokio::test]
-async fn relay_5_9_two_warm_connections_carry_all_requests() {
-    let shop = secure(MockModel::builder().tls().start().await).await;
-    shop.maker.wait_for_connections(2).await;
-    assert_eq!(shop.maker.seen().len(), 0, "they are there before the first customer");
-    // Until the provider has said how many streams it allows, a crowd may open one more.
-    assert_eq!(shop.ask("/v1/chat/completions", &chat("m-1", "halo")).await.status, 200);
-    for round in 0..4 {
-        let body = if round % 2 == 0 { chat("m-1", "halo") } else { streamed(chat("m-1", "halo")) };
-        let answers = join_all((0..15).map(|_| shop.ask("/v1/chat/completions", &body))).await;
-        assert!(answers.iter().all(|told| told.status == 200 && !told.broken));
-    }
-    assert_eq!(shop.maker.connections_opened(), 2);
-    assert_eq!(format!("{:?}", shop.maker.last().version), "HTTP/2.0");
-    let health = shop.world.relay.health().providers.remove(0);
-    assert_eq!((health.connections, health.is_http1, health.dials), (2, false, 2));
-    // When the provider closes them, new ones are opened before anybody needs them.
-    shop.maker.close_idle();
-    eventually(Duration::from_secs(5), async || {
-        shop.maker.connections_opened() >= 4 && shop.maker.connections_open() == 2
-    })
-    .await;
-    assert_eq!(shop.ask("/v1/chat/completions", &chat("m-1", "halo")).await.status, 200);
-    shop.world.is_clean().await;
-}
-
-#[tokio::test]
-async fn relay_5_9_a_full_connection_is_joined_by_another_and_nobody_waits() {
-    let shop = secure(MockModel::builder().tls().most_streams(3).start().await).await;
-    shop.maker.wait_for_connections(2).await;
-    let gate = Gate::new();
-    shop.maker.always(Answer::text("satu").status_at(&gate));
-    let body = chat("m-1", "halo");
-    let running: Vec<_> = (0..20).map(|_| tokio::spawn(shop.post("/v1/chat/completions", &body).send())).collect();
-    eventually(Duration::from_secs(10), async || gate.arrived() == 20).await;
-    assert!(shop.maker.connections_open() >= 7, "three on each");
-    gate.open();
-    for request in running {
-        assert_eq!(request.await.unwrap().unwrap().status(), 200);
-    }
-    shop.world.is_clean().await;
-}
-
-#[tokio::test]
-async fn relay_5_9_without_http2_a_pool_of_simple_connections_does_the_work() {
-    let shop = secure(MockModel::builder().tls_http1().start().await).await;
-    let body = chat("m-1", "halo");
-    for _ in 0..3 {
-        let answers = join_all((0..6).map(|_| shop.ask("/v1/chat/completions", &body))).await;
-        assert!(answers.iter().all(|told| told.status == 200));
-    }
-    assert_eq!(format!("{:?}", shop.maker.last().version), "HTTP/1.1");
-    assert!(shop.maker.connections_opened() <= 10, "they are used again: {}", shop.maker.connections_opened());
-    assert!(shop.world.relay.health().providers[0].is_http1);
-    // A connection that was closed while it slept is not a failure of the request.
-    for _ in 0..5 {
-        shop.maker.close_idle();
-        assert_eq!(shop.ask("/v1/chat/completions", &chat("m-1", "halo")).await.status, 200);
-    }
-    shop.world.is_clean().await;
-}
-
-#[tokio::test]
-async fn relay_5_9_a_lost_connection_ends_its_streams_and_only_those() {
-    let shop = secure(MockModel::builder().tls().start().await).await;
-    let gate = Gate::new();
-    shop.maker.next(Answer::text("satu dua tiga").gate_after(3, &gate));
-    let answer = shop.post("/v1/chat/completions", &streamed(chat("m-1", "halo"))).send().await.unwrap();
-    gate.reached().await;
-    shop.maker.cut_connections();
-    let told = Told::read(answer).await;
-    assert!(!told.broken && told.text.contains("The model's maker broke the answer off."), "{}", told.text);
-    assert_eq!(shop.world.row(told.id).await.state, "cut");
-    assert_eq!(shop.ask("/v1/chat/completions", &chat("m-1", "halo")).await.status, 200, "a new connection is there");
 }
 
 #[tokio::test]

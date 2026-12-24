@@ -233,7 +233,9 @@ mod tests {
     use std::collections::BTreeSet;
     use std::path::Path;
 
-    use blance_common::Country;
+    use blance_common::{Country, ProviderId};
+    use blance_store::catalogue::{Countries, Provider};
+    use blance_store::names::{ProviderState, Wire};
 
     use super::*;
 
@@ -278,6 +280,27 @@ mod tests {
             }
         }
         assert_eq!(provider("nobody"), None);
+    }
+
+    #[test]
+    fn relay_5_2_a_provider_has_the_endpoints_of_its_preset() {
+        for preset in providers() {
+            let provider = Provider {
+                id: ProviderId(1),
+                name: preset.name.clone(),
+                wire: if preset.wire == "openai" { Wire::OpenAi } else { Wire::Anthropic },
+                preset: preset.key.clone(),
+                base_url: preset.base_url.clone(),
+                state: ProviderState::On,
+                state_reason: None,
+                approval_ref: None,
+                countries: Countries::Everywhere,
+                options: serde_json::Value::Null,
+                keys: Vec::new(),
+            };
+            let own: Vec<&str> = provider.own_endpoints().into_iter().map(|endpoint| endpoint.as_str()).collect();
+            assert_eq!(own, preset.endpoints, "{}: the store has a list of its own", preset.key);
+        }
     }
 
     #[test]

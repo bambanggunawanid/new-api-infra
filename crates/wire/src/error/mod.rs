@@ -1,5 +1,6 @@
 //! Errors of the API door: one value, three dialects.
 
+mod account;
 mod clean;
 mod code;
 mod frames;
@@ -7,10 +8,11 @@ mod judge;
 
 use serde_json::{Map, Value, json};
 
+pub use account::{AccountSign, about_account, repeats};
 pub use blance_shapes::Code;
 pub use clean::clean_body;
 pub use frames::{LastResponse, error_frames, ping_frame};
-pub use judge::{Answer, Judged, StreamError, about_account, judge, judge_stream};
+pub use judge::{Answer, Judged, StreamError, judge, judge_stream};
 
 use crate::Dialect;
 

@@ -6,7 +6,7 @@ use blance_money::CacheAsk;
 use blance_wire::Endpoint::{self, Chat, Embeddings, Messages, Responses};
 use blance_wire::bound::{ModelSize, from_bytes, own_input};
 use blance_wire::convert::{ResponsesModel, messages_to_responses};
-use blance_wire::ending::{Ending, FREE_REFUSALS, Facts, State, Verdict, settle};
+use blance_wire::ending::{Doubt, Ending, FREE_REFUSALS, Facts, State, Verdict, settle};
 use blance_wire::scan::scan;
 use blance_wire::splice::Identity;
 use blance_wire::tap::Tap;
@@ -137,7 +137,7 @@ fn early_numbers_of_a_chat_stream_are_not_the_last_word() {
     assert_eq!(verdict.used.usage.output, 30_000);
     // An end without new numbers does not make the old ones true.
     let verdict = settled(Ending::Complete, &read(Chat, true, &format!("{stream}data: [DONE]\n\n")));
-    assert_eq!((verdict.used.usage.output, verdict.estimated, verdict.alert), (30_000, true, true));
+    assert_eq!((verdict.used.usage.output, verdict.estimated, verdict.doubt), (30_000, true, Some(Doubt::Missing)));
 }
 
 #[test]

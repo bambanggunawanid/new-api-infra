@@ -9,6 +9,8 @@ use crate::json::{Kind, Span, unescape};
 const PARTS: &str = "Send text, images or files.";
 const ITEMS: &str = "";
 const STORED: &str = "Answers are not stored here, so an earlier item has to be sent again as a whole.";
+const SEALED: &str = "Answers are not stored here, so a reasoning item needs its encrypted_content. Ask for it with \
+                      \"include\": [\"reasoning.encrypted_content\"], or leave the item out.";
 
 /// Where an image or a file comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,6 +114,7 @@ impl Walk<'_> {
         let before = self.found.blocks;
         let mut once = Once::default();
         let (mut typed, mut has_role) = (false, false);
+        let (mut is_thinking, mut has_id, mut is_whole) = (false, false, false);
         self.object(|walk, name, key| {
             let mut only_once = |number| once.add(number, key.span.start);
             match name {
@@ -120,8 +123,10 @@ impl Walk<'_> {
                     let (kind, at) = walk.ahead()?;
                     let text = walk.string()?;
                     typed = text.is_some();
+                    let text = text.map(|text| unescape(walk.raw(text)));
+                    is_thinking = text.as_deref() == Some("reasoning");
                     match text {
-                        Some(text) if !is_item(&unescape(walk.raw(text))) => Err(Fault::kind(at, ITEMS)),
+                        Some(text) if !is_item(&text) => Err(Fault::kind(at, ITEMS)),
                         None if kind != Kind::Null => Err(Fault::wrong(at, "The type must be a string.")),
                         _ => Ok(()),
                     }
@@ -137,15 +142,28 @@ impl Walk<'_> {
                         b"summary" => 3,
                         _ => 4,
                     })?;
+                    is_whole |= name == b"content" && walk.cursor.kind()? != Kind::Null;
                     walk.parts()
                 }
                 b"arguments" | b"input" => walk.tool_input(),
+                b"id" => {
+                    has_id = walk.cursor.kind()? != Kind::Null;
+                    walk.loose_value(name)
+                }
+                b"encrypted_content" => {
+                    is_whole |= walk.cursor.kind()? != Kind::Null;
+                    walk.loose_value(name)
+                }
                 _ => walk.loose_value(name),
             }
         })?;
-        // Without a type and a role the provider takes `{"id": …}` for a reference to something it has stored.
+        // Without a type and a role the provider takes `{"id": …}` for a reference to something it has stored, and so it
+        // does with thinking that has only a name and perhaps a summary.
         if !typed && !has_role {
             return Err(Fault::not_offered(start, STORED));
+        }
+        if is_thinking && has_id && !is_whole {
+            return Err(Fault::not_offered(start, SEALED));
         }
         if self.found.blocks == before { self.count_block(start) } else { Ok(()) }
     }

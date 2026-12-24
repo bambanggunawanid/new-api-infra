@@ -1,12 +1,9 @@
 //! HTTP/1.1 connections, for providers that do not offer HTTP/2. One connection carries one request at a time and is used
 //! again afterwards.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
-use blance_common::Stop;
 use futures_util::FutureExt as _;
 use futures_util::future::BoxFuture;
 use http::{Request, Response, Uri};
@@ -16,8 +13,7 @@ use hyper_util::client::legacy::{Client, Error};
 use hyper_util::rt::{TokioIo, TokioTimer};
 use tower::Service;
 
-use super::address::Target;
-use super::dial::{DialError, Dialer, Socket};
+use super::dial::{DialError, Road, Socket};
 use super::pieces::Pieces;
 use super::{SendError, Tasks};
 
@@ -27,14 +23,14 @@ pub(crate) struct Pool {
 }
 
 impl Pool {
-    pub fn new(dialer: Dialer, target: Arc<Target>, dials: Arc<AtomicU64>, stop: Stop) -> Self {
-        let client = Client::builder(Tasks(stop))
+    pub fn new(road: Road) -> Self {
+        let client = Client::builder(Tasks(road.stop.clone()))
             .pool_idle_timeout(Duration::from_secs(90))
             .pool_max_idle_per_host(128)
             .pool_timer(TokioTimer::new())
             .timer(TokioTimer::new())
             .http1_max_buf_size(64 * 1024)
-            .build(Connector { dialer, target, dials });
+            .build(Connector(road));
         Self { client }
     }
 
@@ -65,11 +61,7 @@ fn explain(error: &Error) -> SendError {
 
 /// Opens connections for the library, with our own check of the address.
 #[derive(Clone)]
-struct Connector {
-    dialer: Dialer,
-    target: Arc<Target>,
-    dials: Arc<AtomicU64>,
-}
+struct Connector(Road);
 
 impl Service<Uri> for Connector {
     type Response = TokioIo<Socket>;
@@ -82,11 +74,14 @@ impl Service<Uri> for Connector {
 
     /// The address in the request is ours too, so only the target counts.
     fn call(&mut self, _: Uri) -> Self::Future {
-        let connector = self.clone();
+        let road = self.0.clone();
         async move {
-            connector.dials.fetch_add(1, Ordering::Relaxed);
-            let (socket, _) = connector.dialer.dial(&connector.target).await?;
-            Ok(TokioIo::new(socket))
+            let dialed = road.dial().await;
+            match &dialed {
+                Ok(_) => road.health.connected(),
+                Err(error) => road.health.unreachable(error),
+            }
+            Ok(TokioIo::new(dialed?.0))
         }
         .boxed()
     }

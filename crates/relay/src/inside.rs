@@ -29,6 +29,8 @@ use crate::words::Deny;
 const LARGEST: usize = 256 << 10;
 /// The bot sends pictures and a PDF too: 10 MB are 14 MB in base64.
 const LARGEST_WITH_FILES: usize = 20 << 20;
+/// How long the country of the browser that linked a Telegram account counts.
+const COUNTRY_COUNTS: i64 = 90 * 86_400_000;
 
 /// What may come from inside.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -37,8 +39,6 @@ enum Content {
     /// Pictures and files that are sent along. Never an address that the provider would have to fetch.
     WithFiles,
 }
-/// How long the country of the browser that linked a Telegram account counts.
-const COUNTRY_COUNTS: i64 = 90 * 86_400_000;
 
 impl Relay {
     /// Asks a model for the page "Try". `body` is a request in Anthropic's Messages format, text only. The answer has the
@@ -51,8 +51,8 @@ impl Relay {
         self.ask_inside(key, network, body, Content::Text).await
     }
 
-    /// Asks a model for a linked Telegram user. The key and its cap were chosen when the account was linked, and the country
-    /// is the one of the browser that allowed it.
+    /// Asks a model for a linked Telegram user, with pictures and a PDF where the model reads them. The key and its cap were
+    /// chosen when the account was linked, and the country is the one of the browser that allowed it.
     pub async fn for_telegram(self: &Arc<Self>, link: Id<Tgl>, body: Bytes) -> Response<Body> {
         let found = self.store.read(move |c| {
             let sql = "SELECT api_key_id, country, coalesce(linked_at, created_at) FROM telegram_links
@@ -115,7 +115,9 @@ fn is_conversation(body: &[u8], content: Content) -> Result<(), Deny> {
     let scan = scan(Endpoint::Messages, body)?;
     let has_files = scan.media.images > 0 || scan.media.files > 0;
     if scan.tools > 0 || scan.media.images_by_address > 0 || (has_files && !with_files) {
-        return Err(ApiError::new(Code::FeatureNotOffered, "Only text can be sent here.").at("messages").into());
+        let what = if with_files { "text, and pictures and files that are sent along," } else { "text" };
+        let says = format!("Only {what} can be used here.");
+        return Err(ApiError::new(Code::FeatureNotOffered, says).at("messages").into());
     }
     Ok(())
 }

@@ -3,6 +3,7 @@
 mod address;
 mod dial;
 mod health;
+mod http2;
 mod options;
 mod pieces;
 mod pool;
@@ -28,10 +29,11 @@ pub(crate) use options::{Options, Profiles};
 pub use options::{PROVIDER_OPTIONS, check_options};
 pub(crate) use pieces::{Arriving, Pieces};
 
-use dial::Dialer;
+use dial::{Dialer, Road};
 use pool::Pool;
-use warm::{Line, Warm, waited};
+use warm::{Line, Warm};
 
+use crate::ask::{Listed, Tried};
 use crate::time::Timer;
 
 /// How this server names itself to providers. Never somebody else's name.
@@ -43,9 +45,13 @@ pub(crate) enum SendError {
     /// Nothing left this server.
     #[error("no connection: {0}")]
     NoConnection(DialError),
-    /// The connection broke before an answer. Nobody knows how far the request came, so it is never sent again.
-    #[error("the connection broke: {0}")]
+    /// The connection broke before an answer, or the provider ended this one request. Nobody knows how far it came, so it
+    /// is never sent again.
+    #[error("the request got no answer: {0}")]
     Broken(String),
+    /// The provider took longer than we wait. Its connection is not to blame.
+    #[error("the request got no answer within {} seconds", .0.as_secs())]
+    TooSlow(Duration),
 }
 
 /// Runs the tasks of the HTTP library where they end with us.
@@ -58,6 +64,13 @@ impl<F: Future<Output = ()> + Send + 'static> hyper::rt::Executor<F> for Tasks {
     }
 }
 
+/// The time a request waited for a connection, in microseconds. 0: it was there.
+fn waited(began: Instant) -> u64 {
+    // Choosing one takes less than this.
+    let time = u64::try_from(began.elapsed().as_micros()).unwrap_or(u64::MAX);
+    if time < 200 { 0 } else { time }
+}
+
 /// One provider: its connections and how it is doing.
 pub(crate) struct Upstream {
     pub id: ProviderId,
@@ -68,11 +81,12 @@ pub(crate) struct Upstream {
     warm: Arc<Warm>,
     pool: Pool,
     dials: Arc<AtomicU64>,
-    pub health: Health,
+    pub health: Arc<Health>,
     /// When each key was last tried, and what came of it. Also keeps two requests from trying the same one at once.
-    pub tried_keys: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<Option<crate::trouble::Tried>>>>>,
+    pub tried_keys: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<Option<Tried>>>>>,
+    /// The models it lists, when somebody had to know.
+    pub listed: tokio::sync::Mutex<Option<Listed>>,
     last_sent: Mutex<Instant>,
-    timer: Timer,
     stop: Stop,
 }
 
@@ -85,7 +99,16 @@ impl Upstream {
     ) -> Result<Arc<Self>, BadAddress> {
         let target = Arc::new(Target::parse(&provider.base_url, trust_this_machine)?);
         let (dials, stop) = (Arc::new(AtomicU64::new(0)), Stop::new());
-        let warm = Warm::new(dialer.clone(), target.clone(), dials.clone(), stop.clone());
+        let health = Arc::new(Health::new(provider.name.clone(), timer.clone()));
+        let road = Road {
+            dialer,
+            target: target.clone(),
+            health: health.clone(),
+            timer,
+            stop: stop.clone(),
+            dials: dials.clone(),
+        };
+        let warm = Warm::new(road.clone());
         if target.is_https {
             warm.start();
         }
@@ -95,13 +118,13 @@ impl Upstream {
             is_openai: provider.wire == Wire::OpenAi,
             base_url: provider.base_url.clone(),
             warm,
-            pool: Pool::new(dialer, target.clone(), dials.clone(), stop.clone()),
+            pool: Pool::new(road),
             target,
             dials,
-            health: Health::default(),
+            last_sent: Mutex::new(health.now()),
+            health,
             tried_keys: Mutex::default(),
-            last_sent: Mutex::new(timer.now()),
-            timer,
+            listed: tokio::sync::Mutex::default(),
             stop,
         }))
     }
@@ -117,8 +140,19 @@ impl Upstream {
     }
 
     /// Sends a request and waits for the status. The number is the time it waited for a connection, in microseconds.
-    pub async fn send(&self, mut request: Request<Pieces>) -> Result<(Response<Arriving>, u64), SendError> {
-        *self.last_sent.lock().unwrap_or_else(PoisonError::into_inner) = self.timer.now();
+    pub async fn send(&self, request: Request<Pieces>) -> Result<(Response<Arriving>, u64), SendError> {
+        *self.last_sent.lock().unwrap_or_else(PoisonError::into_inner) = self.health.now();
+        let sent = self.send_now(request).await;
+        match &sent {
+            Ok(_) => self.health.answered(),
+            // What failed on the way to a connection was noted there.
+            Err(SendError::NoConnection(_)) => {}
+            Err(error) => self.health.note(error),
+        }
+        sent
+    }
+
+    async fn send_now(&self, mut request: Request<Pieces>) -> Result<(Response<Arriving>, u64), SendError> {
         let began = Instant::now();
         for _ in 0..3 {
             let line = if self.target.is_https {
@@ -132,7 +166,7 @@ impl Upstream {
                     let response = self.pool.send(request).await?;
                     return Ok((response.map(|body| Arriving::new(body, None)), connect));
                 }
-                Line::Http2(lease, sender) => match warm::send(sender, request).await {
+                Line::Http2(lease, sender) => match http2::send(sender, request).await {
                     Ok(response) => return Ok((response.map(|body| Arriving::new(body, Some(lease))), connect)),
                     // It never left, because that connection was closing. Another one takes it.
                     Err((_, Some(back))) => request = back,
@@ -146,7 +180,7 @@ impl Upstream {
     /// How long nothing was sent.
     pub fn quiet_for(&self) -> Duration {
         let last = *self.last_sent.lock().unwrap_or_else(PoisonError::into_inner);
-        self.timer.now().saturating_duration_since(last)
+        self.health.now().saturating_duration_since(last)
     }
 
     /// Open connections that are kept warm; 0 for a provider without HTTP/2.

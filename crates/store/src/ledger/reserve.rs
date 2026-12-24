@@ -102,13 +102,13 @@ pub enum Refusal {
 pub struct Short {
     /// `credit_reserved`, `api_key_spend_limit_exceeded` or `credit_balance_exhausted`
     pub code: Code,
-    /// What the smaller side has left.
+    /// What the side that the code names has left, key or balance. With `credit_reserved`: the smaller of the two.
     pub left: Micros,
     /// The least it would have needed.
     pub least: Micros,
     /// The most it could have cost.
     pub most: Micros,
-    /// The highest output limit that would have fitted.
+    /// The highest output limit that would have fitted into it.
     pub fits: u64,
     /// The key's last answer was already cut at this many tokens because money was short, and this one would be too.
     pub cut_at: Option<u64>,
@@ -230,6 +230,18 @@ impl Account {
         key.min(balance)
     }
 
+    /// What is left of the side that a refusal names. Other keys can hold nearly all of the balance: whoever is told that
+    /// his cap is too small must read what the key has left, and not what the account has.
+    fn left_of(&self, code: Code) -> Micros {
+        let (key, balance) = self.sides();
+        let left = match code {
+            Code::KeyCap => key,
+            Code::BalanceExhausted => balance,
+            _ => key.min(balance),
+        };
+        left.max(Micros::ZERO)
+    }
+
     /// The side that really has less left. Other keys can hold the balance while this one has hardly used its cap.
     fn smaller_side(&self) -> Code {
         let (key, balance) = self.sides();
@@ -254,12 +266,12 @@ pub fn can_start(c: &Conn, key: KeyId) -> Result<Option<Refusal>, StoreError> {
         return Ok(Some(Refusal::NotActive(code)));
     }
     account.begin(c, key)?;
-    let (least, left) = (Micros::rupiah(1), account.left());
-    if left >= least {
+    let least = Micros::rupiah(1);
+    if account.left() >= least {
         return Ok(None);
     }
     let code = account.code_when_short(least);
-    let left = left.max(Micros::ZERO);
+    let left = account.left_of(code);
     Ok(Some(Refusal::Short(Short { code, left, least, most: least, fits: 0, cut_at: None })))
 }
 
@@ -307,9 +319,11 @@ pub fn reserve(tx: &Tx, r: &Reserve) -> Result<Admission, StoreError> {
             }
             (hold, output)
         }
-        Grant::No { least, most, fits } => {
+        Grant::No { least, most, .. } => {
             let code = account.code_when_short(least);
-            let short = Short { code, left: left.max(Micros::ZERO), least, most, fits, cut_at: None };
+            let left = account.left_of(code);
+            let (Grant::No { fits, .. } | Grant::Yes { output: fits, .. }) = grant(left, &r.ask);
+            let short = Short { code, left, least, most, fits, cut_at: None };
             return refuse(tx, r.key, &account, moment.is_new, short);
         }
     };

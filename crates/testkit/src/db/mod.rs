@@ -35,7 +35,17 @@ impl TestDb {
     pub fn new() -> Self {
         // In memory where that is possible: these tests are about rules, not about the disk.
         let memory = Path::new("/dev/shm");
-        let folder = if memory.is_dir() { tempfile::tempdir_in(memory) } else { tempfile::tempdir() };
+        Self::open_in(if memory.is_dir() { tempfile::tempdir_in(memory) } else { tempfile::tempdir() })
+    }
+
+    /// The same in the system's folder for temporary files, for measurements: on a real disk every commit waits until it is
+    /// written, as in production.
+    #[must_use]
+    pub fn on_disk() -> Self {
+        Self::open_in(tempfile::tempdir())
+    }
+
+    fn open_in(folder: std::io::Result<TempDir>) -> Self {
         let folder = Arc::new(folder.expect("a temporary folder"));
         let path = folder.path().join("blance.db");
         let clock = TestClock::default();

@@ -4,9 +4,11 @@ use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::pin::Pin;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
+use blance_common::Stop;
 use rustls::pki_types::ServerName;
 use rustls::{ClientConfig, RootCertStore};
 use socket2::{SockRef, TcpKeepalive};
@@ -17,9 +19,11 @@ use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
 
 use super::address::{Target, is_public};
+use super::health::Health;
+use crate::time::Timer;
 
-/// The most time for finding the name and connecting, and again for TLS.
-const CONNECT: Duration = Duration::from_secs(5);
+/// The most time for finding the name and connecting, again for TLS, and again for the first word over HTTP/2.
+pub(super) const CONNECT: Duration = Duration::from_secs(5);
 /// A connection whose peer is silently gone is found after this time.
 const LOST_AFTER: Duration = Duration::from_secs(20);
 
@@ -38,6 +42,26 @@ pub(crate) enum DialError {
     TooSlow,
     #[error("{0}")]
     Http(String),
+}
+
+/// The way to one provider, for both kinds of connections.
+#[derive(Clone)]
+pub(super) struct Road {
+    pub dialer: Dialer,
+    pub target: Arc<Target>,
+    pub health: Arc<Health>,
+    pub timer: Timer,
+    pub stop: Stop,
+    /// Connections that were ever opened, or tried.
+    pub dials: Arc<AtomicU64>,
+}
+
+impl Road {
+    /// Opens a connection. The flag says whether the provider chose HTTP/2.
+    pub async fn dial(&self) -> Result<(Socket, bool), DialError> {
+        self.dials.fetch_add(1, Ordering::Relaxed);
+        self.dialer.dial(&self.target).await
+    }
 }
 
 /// Opens connections with the certificates that this program trusts.
@@ -59,8 +83,7 @@ impl Dialer {
         Ok(Self { tls: TlsConnector::from(Arc::new(config)), trust_this_machine })
     }
 
-    /// Opens a connection. The flag says whether the provider chose HTTP/2.
-    pub async fn dial(&self, target: &Target) -> Result<(Socket, bool), DialError> {
+    async fn dial(&self, target: &Target) -> Result<(Socket, bool), DialError> {
         let tcp = timeout(CONNECT, self.connect(target)).await.map_err(|_| DialError::TooSlow)??;
         if !target.is_https {
             return Ok((Socket::Plain(tcp), false));

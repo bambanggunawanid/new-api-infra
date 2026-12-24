@@ -48,11 +48,15 @@ impl Media {
 /// that the scan has taken off the length. Neither says anything about files: `media.files` above 0 needs the
 /// provider's own count.
 pub fn from_bytes(scan: &Scan, body_bytes: u64, size: &ModelSize) -> u64 {
-    let added = scan.tool_overhead.saturating_add(if scan.tools > 0 { size.tool_overhead } else { 0 });
-    of_body(body_bytes, &scan.media, added, size)
+    of_body(body_bytes, &scan.media, added_for_tools(scan, size), size)
 }
 
-/// `added` are the tokens the maker adds for tools.
+/// The tokens the maker adds for the tools of a body.
+const fn added_for_tools(scan: &Scan, size: &ModelSize) -> u64 {
+    scan.tool_overhead.saturating_add(if scan.tools > 0 { size.tool_overhead } else { 0 })
+}
+
+/// `added`: see [`added_for_tools`].
 pub(crate) fn of_body(body_bytes: u64, media: &Media, added: u64, size: &ModelSize) -> u64 {
     let text = body_bytes.saturating_sub(media.base64_bytes);
     let images = media.images.saturating_mul(size.image_tokens);
@@ -67,6 +71,16 @@ pub fn from_count(count: u64, size: &ModelSize) -> u64 {
 /// The fewest output tokens the request may be cut to. A thinking budget has to fit in, with room for an answer.
 pub fn floor(asked: u64, thinking_budget: Option<u64>) -> u64 {
     asked.min(thinking_budget.map_or(FLOOR, |budget| budget.saturating_add(FLOOR)))
+}
+
+/// A likely size with room to spare, for the time in which an answer runs and its provider has not counted yet: half a
+/// token for every byte of text, tools and sealed thinking. Never less than a quarter of a token for every byte of the
+/// whole body, because a body of thousands of tiny messages has more names and brackets than text.
+pub fn likely_input(scan: &Scan, size: &ModelSize) -> u64 {
+    let read = scan.text_bytes.saturating_add(scan.tool_bytes).saturating_add(scan.sealed_bytes);
+    let whole = scan.size.saturating_sub(scan.media.base64_bytes);
+    let text = read.div_ceil(2).max(whole.div_ceil(4)).saturating_add(scan.token_ids);
+    of_body(text, &Media { base64_bytes: 0, ..scan.media }, added_for_tools(scan, size), size)
 }
 
 /// Our own count of the input, for answers the provider never counted. An honest middle and never the bound.
@@ -106,6 +120,41 @@ mod tests {
         let bash = body.replace("\"messages\"", "\"tools\":[{\"type\":\"bash_20250124\"}],\"messages\"");
         let found = scan(Endpoint::Messages, bash.as_bytes()).unwrap();
         assert_eq!(from_bytes(&found, bytes, &SIZE), bytes - 8 + 4_784 + 1_024 + 1_000 + 325);
+    }
+
+    #[test]
+    fn money_3_3_the_likely_size_forgets_nothing_that_is_billed() {
+        let long = "x".repeat(150_000);
+        let small = ModelSize { context_tokens: 1_000_000, ..SIZE };
+        let likely = |endpoint, body: &str| {
+            let found = scan(endpoint, body.as_bytes()).unwrap();
+            let (likely, bound) = (likely_input(&found, &small), from_bytes(&found, body.len() as u64, &small));
+            assert!(own_input(&found, &small) < likely && likely <= bound, "{likely} of {bound}");
+            likely
+        };
+        let half = 75_000..77_500;
+        // Nearly all text, nearly all tools, nearly all arguments of a tool, nearly all sealed thinking.
+        let text = format!(r#"{{"model":"m","messages":[{{"role":"user","content":"{long}"}}]}}"#);
+        let tools = format!(
+            r#"{{"model":"m","messages":[],"tools":[{{"type":"function","function":{{"name":"a","description":"{long}"}}}}]}}"#
+        );
+        let call = format!(
+            r#"{{"model":"m","messages":[{{"role":"assistant","tool_calls":[{{"id":"1","type":"function","function":{{"name":"a","arguments":"{long}"}}}}]}}]}}"#
+        );
+        for body in [text, tools, call] {
+            assert!(half.contains(&likely(Endpoint::Chat, &body)), "{}", likely(Endpoint::Chat, &body));
+        }
+        let sealed =
+            format!(r#"{{"model":"m","input":[{{"type":"reasoning","summary":[],"encrypted_content":"{long}"}}]}}"#);
+        assert!(half.contains(&likely(Endpoint::Responses, &sealed)));
+        // A message costs about five tokens beside its text.
+        let tiny = vec![r#"{"role":"user","content":"a"}"#; 10_000].join(",");
+        assert!(likely(Endpoint::Chat, &format!(r#"{{"model":"m","messages":[{tiny}]}}"#)) > 60_000);
+        // A picture counts in full, and its base64 not at all.
+        let picture = format!(
+            r#"{{"model":"m","messages":[{{"role":"user","content":[{{"type":"image_url","image_url":{{"url":"data:image/png;base64,{long}"}}}}]}}]}}"#
+        );
+        assert!((4_784 + 1_024..6_000).contains(&likely(Endpoint::Chat, &picture)));
     }
 
     #[test]

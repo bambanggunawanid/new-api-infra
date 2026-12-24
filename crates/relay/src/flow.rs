@@ -14,8 +14,8 @@ use http::{HeaderMap, Response};
 use tokio::sync::OwnedSemaphorePermit;
 use tokio::time::Instant;
 
-use crate::admit::{Caller, Found, Known, Upload, discard, find, read};
-use crate::door::{answers, shown_ip, waits_for_us};
+use crate::admit::{Caller, Found, Known, Parcel, Upload, find, read};
+use crate::door::{answers, shown_ip};
 use crate::exchange::{Exchange, Start};
 use crate::headers::{self, client_name};
 use crate::numbers::{Times, micros};
@@ -77,21 +77,17 @@ pub(crate) struct Trail {
 impl Relay {
     /// Works on a request that lets a model work.
     pub(crate) async fn generate(self: Arc<Self>, visit: Visit, body: Body) -> Response<Body> {
-        let (mut trail, mut body) = (Trail::default(), Some(body));
+        let (mut trail, mut parcel) = (Trail::default(), Parcel::new(body, &visit.headers));
         let (id, dialect) = (visit.id, visit.dialect);
         let start = match self.places.clone().try_acquire_owned() {
-            Ok(permit) => Box::pin(self.admit(&visit, &mut body, InFlight::new(permit), &mut trail)).await,
+            Ok(permit) => Box::pin(self.admit(&visit, &mut parcel, InFlight::new(permit), &mut trail)).await,
             Err(_) => Err(Deny::plain(Code::Busy).after(1)),
         };
         let answer = match start {
             Ok(start) => Exchange::begin(self, start).await,
             Err(deny) => {
                 self.refuse(&visit, &trail, &deny);
-                // The rest of the body is read and thrown away, or the client would not get to read our answer. A client
-                // that waits for a word before it sends anything has nothing on the way.
-                if let Some(body) = body.take().filter(|_| !waits_for_us(&visit.headers)) {
-                    self.tasks.spawn(discard(body, self.timer.clone()));
-                }
+                self.discard(parcel);
                 return answers::error(&deny.error, dialect, id);
             }
         };
@@ -101,7 +97,7 @@ impl Relay {
     async fn admit(
         self: &Arc<Self>,
         visit: &Visit,
-        body: &mut Option<Body>,
+        parcel: &mut Parcel,
         permit: InFlight,
         trail: &mut Trail,
     ) -> Result<Start, Deny> {
@@ -113,8 +109,7 @@ impl Relay {
 
         let begun = self.timer.now();
         let room = self.guests.room(&turn.0, limits.body_budget_mb);
-        let body = body.take().unwrap_or_default();
-        let upload = read(visit.endpoint, &visit.headers, body, &turn.0, &self.scanners, room, &self.timer).await?;
+        let upload = read(visit.endpoint, &visit.headers, parcel, &turn.0, &self.scanners, room, &self.timer).await?;
         let arrived = self.timer.now();
         times.body = arrived.saturating_duration_since(begun);
         trail.model.clone_from(&upload.scan.model);
@@ -123,15 +118,8 @@ impl Relay {
 
         let catalogue = self.store.catalogue();
         let (model, price) = route::model(&catalogue, &caller, &upload.scan.model, self.store.now())?;
-        let choices = route::choose(
-            &catalogue,
-            &self.providers,
-            &caller,
-            model,
-            visit.endpoint,
-            upload.scan.tied_to_provider,
-            arrived,
-        )?;
+        let choices =
+            route::choose(&catalogue, &self.providers, &caller, model, visit.endpoint, upload.scan.tied_to_provider)?;
         let vault = self.store.vault();
         let facts = (&*caller, &upload, &*vault);
         let plan = Plan::new(visit.endpoint, &catalogue, (model, price), choices.way, facts);
@@ -193,6 +181,13 @@ impl Relay {
             }
         }
         Err(refused)
+    }
+
+    /// Lets a customer who was refused send his body to its end, so that he can read why.
+    pub(crate) fn discard(&self, parcel: Parcel) {
+        if parcel.is_coming() {
+            self.tasks.spawn(parcel.discard(self.timer.clone()));
+        }
     }
 
     /// Finds out who asks. `is_free`: neither credit nor cap matter.
@@ -260,7 +255,7 @@ impl Relay {
         let is_name = |name: &str| name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
         for name in upload.scan.unknown_fields(&upload.bytes) {
             metrics::counter!("unknown_fields_total").increment(1);
-            let day = self.store.now().get() / 86_400_000;
+            let day = self.today();
             if name.len() <= 40 && is_name(&name) && self.unknown_field_told.swap(day, Ordering::Relaxed) != day {
                 let what = format!(
                     "A customer sends the field '{name}', which this version does not know. It was passed on to the provider."

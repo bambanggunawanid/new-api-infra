@@ -94,6 +94,8 @@ fn refused_by_openai() -> Vec<(&'static str, Value, &'static str)> {
     for (item, place) in [
         (json!({"id": "msg_1"}), "input[0]"),
         (json!({"type": "item_reference", "id": "rs_1"}), "input[0].type"),
+        // What the SDKs give back when nobody asked for the sealed text: only a name for something that is not stored.
+        (json!({"type": "reasoning", "id": "rs_1", "summary": [], "encrypted_content": null}), "input[0]"),
         (json!({"type": "web_search_call", "id": "ws_1"}), "input[0].type"),
         (
             json!({"type": "message", "role": "user", "content": [{"type": "input_image", "file_id": "file-1"}]}),
@@ -165,6 +167,36 @@ async fn e13_every_refusal_names_the_place_and_nothing_was_sent_or_held() {
 }
 
 #[tokio::test]
+async fn relay_5_4_a_pdf_that_nobody_can_count_is_refused_and_the_answer_names_the_way_that_works() {
+    let (claude, gpt) = (Shop::open().await, Shop::openai().await);
+    let source = json!({"type": "base64", "media_type": "application/pdf", "data": "JVBERi0xLjQK"});
+    let pdf = json!({"type": "document", "source": source});
+    let picture = json!({"type": "image", "source": {"type": "url", "url": "https://x.example/a.png"}});
+    let file = json!({"type": "file", "file": {"file_data": "data:application/pdf;base64,JVBERi0xLjQK"}});
+    let of = |mut body: Value, parts: Value| {
+        body["messages"][0]["content"] = parts;
+        body
+    };
+    let refused = async |shop: &Shop, path: &str, body: Value, words: &[&str]| {
+        let told = shop.ask(path, &body).await;
+        assert_eq!((told.status, told.code().as_str()), (400, "feature_not_offered"), "{}", told.text);
+        for word in words {
+            assert!(told.message().contains(word), "{word}: {}", told.message());
+        }
+        assert_eq!(shop.maker.seen().len(), 0);
+        assert_eq!(shop.world.db.one::<i64>("SELECT count(*) FROM requests").await, 0);
+    };
+    let ways = ["/v1/responses", "/v1/messages"];
+    refused(&gpt, CHAT, of(chat("m-1", "x"), json!([file])), &ways).await;
+    let both = of(message("m-1", "x"), json!([pdf, picture]));
+    refused(&claude, MESSAGES, both, &["pictures that are sent inline"]).await;
+    claude.world.db.sql(r#"UPDATE providers SET options = '{"counter": false}'"#).await;
+    let alone = of(message("m-1", "x"), json!([pdf]));
+    refused(&claude, MESSAGES, alone, &["PDF files are not offered for this model."]).await;
+}
+
+// PAR-263
+#[tokio::test]
 async fn e13_broken_bodies_get_a_sentence_and_no_provider_is_asked() {
     let shop = Shop::open().await;
     let deep = format!(r#"{{"model":"m-1","max_tokens":1,"messages":{}{}}}"#, "[".repeat(200), "]".repeat(200));
@@ -190,6 +222,7 @@ async fn e13_broken_bodies_get_a_sentence_and_no_provider_is_asked() {
     assert_eq!(shop.maker.seen().len(), 0);
 }
 
+// PAR-251, PAR-256, PAR-260, PAR-261, PAR-262, PAR-263
 #[tokio::test]
 async fn relay_5_8_every_refusal_has_the_status_type_and_retry_words_of_its_row() {
     let shop = Shop::openai().await;
@@ -230,8 +263,12 @@ async fn relay_5_8_every_refusal_has_the_status_type_and_retry_words_of_its_row(
         assert_eq!(error(&shop.ask(path, &body).await), wanted(status, code, openai, no, None));
         assert_eq!(error(&shop.ask("/v1/messages", &claude).await), wanted(status, code, anthropic, no, Some("3600")));
     }
-    let request = shop.post(path, &body).header("x-real-ip", "198.51.100.9");
-    assert_eq!(request.send().await.unwrap().status(), 200, "from the right network it passes");
+    let from = async |header: &str| {
+        let request = shop.post(path, &body).header(header, "198.51.100.9");
+        request.send().await.unwrap().status().as_u16()
+    };
+    // The address is what our own edge says. A client can write whatever it likes into the other header.
+    assert_eq!((from("x-real-ip").await, from("x-forwarded-for").await), (200, 403));
     db.sql("UPDATE api_keys SET ip_nets = NULL").await;
     db.sql("UPDATE users SET state = 'frozen'").await;
     assert_eq!(error(&shop.ask(path, &body).await), wanted(403, "account_on_hold", "invalid_request_error", no, None));

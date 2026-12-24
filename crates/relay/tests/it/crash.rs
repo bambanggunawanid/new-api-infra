@@ -1,4 +1,5 @@
-//! A server that is killed: every hold comes back, and nobody pays for what was lost (E07).
+//! A server that is killed: every hold comes back, and nobody pays for what was lost (E07). And a request whose task ends
+//! without a word, which is settled all the same.
 //!
 //! The program of these tests starts itself again as the server; what the new process does is in the variable
 //! `RELAY_WORKER`.
@@ -15,7 +16,7 @@ use blance_relay::{Config, Relay};
 use blance_store::{Options, Store, new_instance};
 use blance_testkit::{Answer, Gate, TestCa, TestDb, plain_client};
 
-use crate::world::{RP, Shop, message, streamed};
+use crate::world::{RP, Shop, config, door, id_of, message, read_until, streamed};
 
 fn open(path: &Path) -> Store {
     let options = Options { masters: TestDb::masters(), clock: Arc::new(SystemClock), instance: new_instance() };
@@ -30,7 +31,7 @@ async fn server() {
     let config = Config::default().trusting_this_machine().with_roots(TestCa::shared().roots());
     let relay = Relay::new(config, open(Path::new(&path))).unwrap();
     relay.start().await.unwrap();
-    let door = crate::world::door(&relay, Limits::default()).await;
+    let door = door(&relay, Limits::default()).await;
     println!("@{}", door.addr());
     std::future::pending::<()>().await;
 }
@@ -57,6 +58,7 @@ fn start(path: &Path) -> (Killed, String) {
     (child, address.unwrap())
 }
 
+// PAR-292
 #[tokio::test]
 async fn e07_a_killed_server_gives_every_hold_back_and_costs_nobody_anything() {
     for stage in ["before the answer", "in the middle", "at the end"] {
@@ -96,4 +98,29 @@ async fn e07_a_killed_server_gives_every_hold_back_and_costs_nobody_anything() {
         db.is_sound().await;
         gate.open();
     }
+}
+
+#[tokio::test]
+async fn relay_5_6_a_request_whose_task_is_dropped_is_settled_all_the_same() {
+    let shop = Shop::open().await;
+    // A server whose threads go away in the middle of an answer. The database outlives them.
+    let threads = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().unwrap();
+    let relay = Relay::new(config(&shop.world.db), shop.world.db.store.clone()).unwrap();
+    let work = async move {
+        relay.start().await.unwrap();
+        (door(&relay, Limits::default()).await, relay)
+    };
+    let (door, relay) = threads.spawn(work).await.unwrap();
+    let gate = Gate::new();
+    shop.maker.next(Answer::text("satu dua tiga").gate_after(4, &gate));
+    let request = plain_client().post(format!("http://{}/v1/messages", door.addr()));
+    let request = request.bearer_auth(shop.key.secret.expose()).json(&streamed(message("m-1", "halo")));
+    let mut answer = request.send().await.unwrap();
+    read_until(&mut answer, &mut String::new(), "satu").await;
+    threads.shutdown_background();
+    let row = shop.world.row(id_of(&answer)).await;
+    assert_eq!((row.state.as_str(), row.input, row.estimated), ("stopped", 25, true), "{row:?}");
+    assert!(row.cost > RP(25) && row.cost < RP(60), "what had arrived is paid: {row:?}");
+    shop.world.is_clean().await;
+    drop((door, relay));
 }
