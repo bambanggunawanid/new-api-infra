@@ -38,6 +38,7 @@
  "offered": null,
  "linked": [],
  "offer": null,
+ "is_off": false,
  "has_room": true,
  "presets": [
   {
