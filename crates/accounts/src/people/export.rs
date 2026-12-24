@@ -219,7 +219,7 @@ impl Accounts {
         Ok(self.export_of(user))
     }
 
-    /// The same file for an operator who answers a request about personal data. Needs a fresh code.
+    /// The same file for an operator who answers a request about personal data. Owners only, with a fresh code.
     pub async fn export_for(
         &self,
         by: By,
@@ -227,6 +227,7 @@ impl Accounts {
         note: String,
     ) -> Result<impl Stream<Item = Result<Bytes, StoreError>> + Send + use<>, OpsError> {
         let user = self.act(by, move |tx, acting| {
+            acting.owner()?;
             let subject = customers::Subject::find(tx, id)?;
             let note = needed_note(tx, Some(subject.user), &note)?;
             acting.stepped()?;

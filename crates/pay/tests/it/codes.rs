@@ -97,7 +97,8 @@ async fn e28_one_answer_for_wrong_used_off_and_expired() {
     };
     let first = redeem(&codes[0].expose().to_lowercase().replace('-', " ")).await.unwrap();
     assert_eq!((first.amount, first.balance, first.is_new), (Micros::rupiah(50_000), Micros::rupiah(50_000), true));
-    shop.pay.switch_code(2, false, &rina.visit).await.unwrap();
+    assert_eq!(code(shop.pay.switch_code(2, false, &rina.visit).await), Code::OwnerRequired);
+    shop.pay.switch_code(2, false, &ayu.visit).await.unwrap();
     shop.later(HOUR);
     for text in ["", "BLC-2222-2222-2222-2222", "hello", codes[0].expose(), codes[1].expose(), codes[3].expose()] {
         let error = redeem(text).await.unwrap_err();
@@ -120,7 +121,8 @@ async fn e28_one_answer_for_wrong_used_off_and_expired() {
     assert_eq!(code(shop.pay.switch_code(2, true, &rina.visit).await), Code::OwnerRequired);
     shop.pay.switch_code(2, true, &ayu.visit).await.unwrap();
     assert!(redeem(codes[1].expose()).await.is_ok());
-    shop.pay.delete_code(3, &rina.visit).await.unwrap();
+    assert_eq!(code(shop.pay.delete_code(3, &rina.visit).await), Code::OwnerRequired);
+    shop.pay.delete_code(3, &ayu.visit).await.unwrap();
     for gone in [shop.pay.delete_code(1, &ayu.visit).await, shop.pay.switch_code(1, false, &ayu.visit).await] {
         assert_eq!(code(gone), Code::OrderChanged);
     }

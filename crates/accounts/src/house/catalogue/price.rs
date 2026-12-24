@@ -1,13 +1,14 @@
 use blance_common::{ModelId, Ms, PriceId};
 use blance_money::{LongRates, MAX_AMOUNT, Micros, Price, Rates};
 use blance_store::StoreError;
+use blance_store::catalogue::{Model, REPLACED_WITHIN_MS};
 use rusqlite::OptionalExtension as _;
 use serde_json::{Map, Value, json};
 
 use super::model::Row;
-use crate::Accounts;
-use crate::house::operators::{By, Told};
+use crate::house::operators::{By, Told, needed_note};
 use crate::house::{Field, OpsError};
+use crate::{Accounts, note};
 
 /// A new price for a model, in rupiah for a million tokens. Prices are never changed: a new row takes over at its time.
 #[derive(Clone, Debug, PartialEq)]
@@ -20,6 +21,8 @@ pub struct NewPrice {
     /// `None`: from now on. Running requests keep the price they started with.
     pub starts_at: Option<Ms>,
     pub note: String,
+    /// What the maker's own list says in rupiah, where it is known. A price far below it is probably a typing error.
+    pub list: Option<Price>,
     /// The newest price on the page, so that two people cannot overwrite each other (PAR-158).
     pub seen: Option<PriceId>,
 }
@@ -76,6 +79,71 @@ pub fn compare_prices(before: Option<&Price>, after: &Price) -> Vec<PriceStep> {
         PriceStep { name, before: old, after: new, is_ten_times }
     };
     names.into_iter().map(step).collect()
+}
+
+/// Why a price is probably a typing error. Saving it needs a fresh code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PriceDoubt {
+    /// This part is ten times more or less than before (PAR-156).
+    TenTimes(&'static str),
+    /// The same, compared with the last price of the same kind: another kind stood in between.
+    TenTimesEarlier(&'static str),
+    /// From a price for tokens to one for each request, or back. The two cannot be compared.
+    OtherUnit,
+    /// A tenth or less of what a provider charges us.
+    FarBelowCost(&'static str),
+    /// A tenth or less of what the maker's own list says.
+    FarBelowList(&'static str),
+}
+
+/// The price in force right before a moment.
+fn price_before(model: &Model, at: Ms) -> Option<&Price> {
+    model.prices.iter().rev().find(|row| row.starts_at < at).map(|row| &row.price)
+}
+
+/// Everything that speaks against a new price that begins at `at`.
+pub fn price_doubts(
+    model: &Model,
+    at: Ms,
+    price: &Price,
+    cost: Option<&Price>,
+    list: Option<&Price>,
+) -> Vec<PriceDoubt> {
+    let is_same_unit = |other: &Price| {
+        matches!(
+            (other, price),
+            (Price::Tokens { .. }, Price::Tokens { .. }) | (Price::Request { .. }, Price::Request { .. })
+        )
+    };
+    let far =
+        |before: &Price| compare_prices(Some(before), price).into_iter().filter(|s| s.is_ten_times).map(|s| s.name);
+    let mut doubts = Vec::new();
+    match price_before(model, at) {
+        Some(before) if is_same_unit(before) => doubts.extend(far(before).map(PriceDoubt::TenTimes)),
+        Some(_) => {
+            doubts.push(PriceDoubt::OtherUnit);
+            let earlier = model.prices.iter().rev().filter(|row| row.starts_at < at).map(|row| &row.price);
+            if let Some(before) = earlier.into_iter().find(|price| is_same_unit(price)) {
+                doubts.extend(far(before).map(PriceDoubt::TenTimesEarlier));
+            }
+        }
+        None => {}
+    }
+    // Caches have odd prices, so only the two numbers that everybody pays are compared.
+    let far_below = |other: &Price| {
+        let of = columns(other);
+        let is_far = |(name, value): &(&'static str, i64)| {
+            let theirs = of.iter().find(|(n, _)| n == name).map_or(0, |(_, theirs)| *theirs);
+            matches!(*name, "input" | "output" | "per_request")
+                && theirs > 0
+                && i128::from(*value) * 10 <= i128::from(theirs)
+        };
+        columns(price).into_iter().find(is_far).map(|(name, _)| name)
+    };
+    let routes = model.routes.iter().filter(|route| route.enabled).filter_map(|route| route.cost.as_ref());
+    doubts.extend(cost.into_iter().chain(routes).find_map(far_below).map(PriceDoubt::FarBelowCost));
+    doubts.extend(list.and_then(far_below).map(PriceDoubt::FarBelowList));
+    doubts
 }
 
 /// Whether customers would pay less than we do for any part of a request.
@@ -188,19 +256,75 @@ impl Accounts {
             // The snapshot may be a second old. Then the question "ten times?" looks at the price before that one.
             let catalogue = tx.catalogue();
             let model = catalogue.model_by_id(id);
-            let before = model.and_then(|m| m.price_at(starts_at)).map(|p| p.price);
-            let steps = compare_prices(before.as_ref(), &new.price);
-            if steps.iter().any(|step| step.is_ten_times) {
+            let before = model.and_then(|m| price_before(m, starts_at)).copied();
+            let doubts = model.map(|m| price_doubts(m, starts_at, &new.price, new.cost.as_ref(), new.list.as_ref()));
+            if doubts.is_some_and(|doubts| !doubts.is_empty()) {
                 acting.stepped()?;
             }
+            let starts_at = replaces(tx, id, starts_at)?;
             let price = insert(tx, id, &new, starts_at, &acting.name())?;
             row.touch(tx)?;
             let after = json!({"price": cost_json(Some(&new.price)), "starts_at": starts_at, "id": price.0});
-            let told = Told::change(json!({"price": cost_json(before.as_ref())}), after);
+            let mut told = Told::change(json!({"price": cost_json(before.as_ref())}), after);
+            if new.note.trim().chars().count() >= 3 {
+                told = told.noted(note(tx, None, &new.note)?);
+            }
             acting.log(tx, "price.set", ("model", &row.slug), told)?;
             Ok(price)
         })
         .await
+    }
+
+    /// Takes back a price that has not begun: the one before it goes on. Owners only, with a note.
+    pub async fn withdraw_price(&self, by: By, id: ModelId, price: PriceId, note: String) -> Result<(), OpsError> {
+        self.act(by, move |tx, acting| {
+            acting.owner()?;
+            let row = Row::find(tx, id)?;
+            let note = needed_note(tx, None, &note)?;
+            let catalogue = tx.catalogue();
+            let model = catalogue.model_by_id(id).ok_or(OpsError::NotFound("The model"))?;
+            let planned = model.prices.iter().find(|p| p.id == price).ok_or(OpsError::Changed)?;
+            if planned.starts_at <= tx.now() {
+                return Err(OpsError::refused("This price is in force already. Set a new one instead."));
+            }
+            let before = model.prices.iter().rev().find(|p| p.starts_at < planned.starts_at).ok_or_else(|| {
+                OpsError::refused("There is no price before this one. Set the right one for the same time instead.")
+            })?;
+            let new = NewPrice {
+                price: before.price,
+                cost: before.cost,
+                source: json!({"instead_of": price.0}),
+                starts_at: Some(planned.starts_at),
+                note: String::new(),
+                list: None,
+                seen: None,
+            };
+            let starts_at = replaces(tx, id, planned.starts_at)?;
+            insert(tx, id, &new, starts_at, &acting.name())?;
+            row.touch(tx)?;
+            let before =
+                json!({"price": cost_json(Some(&planned.price)), "starts_at": planned.starts_at, "id": price.0});
+            let told = Told { before: Some(before), note: Some(note), ..Told::default() };
+            acting.log(tx, "price.withdrawn", ("model", &row.slug), told)
+        })
+        .await
+    }
+
+    /// Rupiah for one dollar as it was used last, for any model, and the markup of this model's newest price from dollars.
+    pub async fn last_dollars(&self, id: ModelId) -> Result<(Option<i64>, Option<u32>), StoreError> {
+        self.store()
+            .read(move |c| {
+                let rate =
+                    "SELECT source ->> 'rate' FROM prices WHERE source ->> 'rate' IS NOT NULL ORDER BY id DESC LIMIT 1";
+                let markup =
+                    "SELECT source ->> 'markup' FROM prices WHERE model_id = ?1 AND source ->> 'markup' IS NOT NULL
+                              ORDER BY id DESC LIMIT 1";
+                Ok((
+                    c.prepare_cached(rate)?.query_row((), |r| r.get(0)).optional()?,
+                    c.prepare_cached(markup)?.query_row([id], |r| r.get(0)).optional()?,
+                ))
+            })
+            .await
     }
 
     /// The newest price row of a model: what [`NewPrice::seen`] must carry.
@@ -212,6 +336,17 @@ impl Accounts {
             })
             .await
     }
+}
+
+/// Rows of `prices` never change. So a price that has not begun is replaced by one that begins a thousandth of a second
+/// after it, and [`Catalogue`](blance_store::catalogue::Catalogue) leaves out the first. Returns that free moment.
+fn replaces(tx: &blance_store::Tx, model: ModelId, at: Ms) -> Result<Ms, StoreError> {
+    if at <= tx.now() {
+        return Ok(at);
+    }
+    let sql = "SELECT max(starts_at) FROM prices WHERE model_id = ?1 AND starts_at >= ?2 AND starts_at < ?2 + ?3";
+    let last: Option<i64> = tx.prepare_cached(sql)?.query_row((model, at, REPLACED_WITHIN_MS), |r| r.get(0))?;
+    Ok(last.map_or(at, |last| Ms::new(last + 1)))
 }
 
 fn insert(tx: &blance_store::Tx, model: ModelId, new: &NewPrice, starts_at: Ms, by: &str) -> Result<PriceId, OpsError> {

@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use blance_accounts::{Entry, OpsVisit, audit, note as keep_note};
 use blance_common::{Ms, OrderId};
+use blance_shapes::Code;
 use blance_store::names::PayProvider;
 use blance_store::{Conn, StoreError, Tx, jobs};
 use serde_json::{Value, json};
@@ -122,6 +123,23 @@ impl Pay {
         Ok(report)
     }
 
+    /// The same, asked for by an operator: the log says who, and what came of it.
+    pub async fn compare(&self, from: Ms, by: &OpsVisit) -> Result<ReconcileReport, PayError> {
+        let report = self.reconcile(from).await?;
+        let after = json!({
+            "asked": report.orders.asked, "credited": report.orders.credited, "listed": report.listed,
+            "found": report.found, "unknown": report.unknown.len(), "problems": report.problems.len(),
+        });
+        let by = by.clone();
+        self.store
+            .write(move |tx| {
+                let since = from.rfc3339();
+                audit(tx, &Entry { after: Some(after), ..entry(&by, "payments.compared", ("payments", &since)) })
+            })
+            .await?;
+        Ok(report)
+    }
+
     /// The job behind [`ask_for_reconcile`]: tries every minute until the comparison is complete.
     pub(crate) async fn reconcile_when_asked(&self) -> Result<(), String> {
         let from = self.store.read(wanted).await.map_err(|error| error.to_string())?;
@@ -131,8 +149,11 @@ impl Pay {
     }
 
     /// Lets new payments begin although the comparison is not complete, for example because a provider's list does not
-    /// work. The operator compares with the provider's portal by hand.
+    /// work. The operator, an owner, compares with the provider's portal by hand.
     pub async fn stop_waiting_for_reconcile(&self, note: &str, by: &OpsVisit) -> Result<(), PayError> {
+        if !by.operator.is_owner() {
+            return Err(Code::OwnerRequired.into());
+        }
         let (note, by) = (sentence(note)?, by.clone());
         self.store
             .write(move |tx| {

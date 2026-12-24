@@ -17,7 +17,7 @@ use crate::trail::tell;
 use crate::{Pay, PayError};
 
 impl Pay {
-    /// Takes back credit of an order: at most what is left of it, and at most what the customer has free at this moment. So
+    /// Takes back credit of an order, owners only: at most what is left of it, and at most what the customer has free at this moment. So
     /// less than `amount` may be taken; [`Order::taken_back`] says how much it was.
     ///
     /// `expected_taken_back` is what the operator saw before. When it is different by now, somebody else was faster, and
@@ -34,6 +34,10 @@ impl Pay {
     ) -> Result<Order, PayError> {
         if step_up.operator != by.operator.row {
             return Err(Code::StepUpRequired.into());
+        }
+        // Taking credit is for owners, on every way (30-accounts.md 12).
+        if !by.operator.is_owner() {
+            return Err(Code::OwnerRequired.into());
         }
         if !amount.is_positive() {
             return Err(Code::AmountInvalid.into());

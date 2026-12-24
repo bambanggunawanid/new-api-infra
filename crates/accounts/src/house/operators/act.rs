@@ -2,6 +2,7 @@ use blance_common::{OperatorId, Secret, UserId};
 use blance_money::Micros;
 use blance_store::names::Subject;
 use blance_store::{StoreError, Tx};
+use rusqlite::OptionalExtension as _;
 use serde_json::Value;
 
 use super::session::still_here;
@@ -49,6 +50,20 @@ impl Acting {
             Self::Operator { visit, .. } if visit.operator.role != Role::Owner => Err(OpsError::OwnerOnly),
             _ => Ok(()),
         }
+    }
+
+    /// Ending a stop: an owner any, staff only one that they have set themselves (30-accounts.md 12). `stopped` is the action
+    /// that the log has for the stop.
+    pub(crate) fn may_lift(&self, tx: &Tx, stopped: &str, target: (&str, &str)) -> Result<(), OpsError> {
+        let Self::Operator { visit, .. } = self else { return Ok(()) };
+        let sql = "SELECT actor_id FROM audit_log WHERE target_kind = ?1 AND target_id = ?2 AND action = ?3
+                   ORDER BY id DESC LIMIT 1";
+        let who: Option<Option<OperatorId>> = if visit.operator.role == Role::Owner {
+            return Ok(());
+        } else {
+            tx.prepare_cached(sql)?.query_row((target.0, target.1, stopped), |r| r.get(0)).optional()?
+        };
+        if who.flatten() == Some(visit.operator.row) { Ok(()) } else { Err(OpsError::OwnerOnly) }
     }
 
     /// Only with a fresh code.

@@ -27,6 +27,7 @@
     <div class="side-foot">
       <a class="find-link" href="/find" data-find aria-label="Find or do"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 1.5h9v9h-9zM10 10l5 5"/></svg><span class="find-words">Find or do</span><kbd>/</kbd></a>
       <p class="side-me">Signed in as <a href="/me">{{ page.person.name }}</a></p>
+      <p><a href="/operators">Operators</a></p>
       <form method="post" action="/logout">{{ form.hidden() }}<button class="link">Sign out</button></form>
       <p class="side-host">Private network, times are {{ zone_label() }}</p>
     </div>
@@ -41,6 +42,10 @@
 {% block main %}
 {% endblock %}
 </main>
+{% if page.person %}
+{# On phones the column is only a bar, so what stands at its foot is here. #}
+<footer class="ops-foot phone-only"><p>Signed in as <a href="/me">{{ page.person.name }}</a></p><a href="/operators">Operators</a><form method="post" action="/logout">{{ form.hidden() }}<button class="link">Sign out</button></form></footer>
+{% endif %}
 </div>
 <p class="for-readers" id="said" role="status"></p>
 {% endblock %}

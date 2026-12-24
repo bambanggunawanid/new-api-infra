@@ -1,0 +1,19 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% block main %}
+<div class="page act">
+  <a class="back" href="/money/codes">Top-up codes</a>
+  {{ part.title(codes|length|plural("code", "codes") ~ " for " ~ name ~ ".", "They are shown only now.") }}
+  <div class="slab">
+    <p class="actions">{{ part.copy(from="codes", words="Copy all codes") }}</p>
+    <pre class="recovery" id="codes" tabindex="0">{% for c in codes %}{{ c }}{{ "\n" if not loop.last }}{% endfor %}</pre>
+    <form method="post" action="/money/codes/file">
+      {{ form.hidden(once=false) }}<input type="hidden" name="batch" value="{{ batch }}"><input type="hidden" name="name" value="{{ name }}"><input type="hidden" name="each" value="{{ each_idr }}"><input type="hidden" name="until" value="{{ until or "" }}">{% for c in codes %}<input type="hidden" name="codes" value="{{ c }}">{% endfor %}
+
+      <p class="actions"><button class="button">Download as a table</button><a href="/money/codes">I have kept them</a></p>
+    </form>
+  </div>
+  <p class="act-ways">Each is worth {{ each_idr|idr }}, together {{ (each_idr * codes|length)|idr }}. {% if until %}They work until {{ until|at }}.{% else %}They never end.{% endif %} Whoever types one gets the credit, so send them like money.</p>
+</div>
+{% endblock %}

@@ -21,8 +21,9 @@ async fn take(shop: &Shop, ayu: &Staff, id: OrderId, amount: i64, seen: i64) -> 
 async fn e24_parts_add_up_to_the_order_and_never_to_more() {
     let shop = Shop::new().await;
     let budi = shop.customer("budi").await;
-    let ayu = shop.operator("ayu", Role::Staff).await;
+    let (ayu, rina) = (shop.operator("ayu", Role::Owner).await, shop.operator("rina", Role::Staff).await);
     let id = shop.waiting(&budi).await;
+    assert_eq!(code(take(&shop, &rina, id, 1, 0).await), Code::OwnerRequired, "taking credit is for owners");
     assert_eq!(code(take(&shop, &ayu, id, 1, 0).await), Code::NotReversible, "nothing was credited yet");
     shop.paid(id).await;
     shop.told().await;
@@ -73,7 +74,7 @@ async fn e24_what_running_requests_hold_stays_and_less_is_taken() {
 async fn payments_5_a_double_click_and_two_operators_take_once() {
     let shop = Shop::new().await;
     let budi = shop.customer("budi").await;
-    let (ayu, rina) = (shop.operator("ayu", Role::Owner).await, shop.operator("rina", Role::Staff).await);
+    let (ayu, rina) = (shop.operator("ayu", Role::Owner).await, shop.operator("rina", Role::Owner).await);
     let id = shop.waiting(&budi).await;
     shop.paid(id).await;
     let (part, none) = (Micros::rupiah(30_000), Micros::ZERO);

@@ -315,9 +315,10 @@ async fn security_8_staff_stay_below_a_million_whatever_the_way() {
     assert!(give(whole, false).await.is_err(), "without a code");
     assert!(give(whole, true).await.is_ok());
     // Taking it back makes no new room, neither does asking the provider again, nor another code of somebody else.
-    let back =
-        shop.pay.reverse(whole, Micros::rupiah(1_000_000), Micros::ZERO, WHY, &rina.visit, rina.step_up(), new_form());
-    back.await.unwrap();
+    let all = Micros::rupiah(1_000_000);
+    let back = shop.pay.reverse(whole, all, Micros::ZERO, WHY, &rina.visit, rina.step_up(), new_form()).await;
+    assert_eq!(code(back), Code::OwnerRequired, "taking credit is for owners");
+    shop.pay.reverse(whole, all, Micros::ZERO, WHY, &ayu.visit, ayu.step_up(), new_form()).await.unwrap();
     let _ = shop.pay.recheck(whole, &rina.visit).await;
     let next = old(20_000).await;
     assert!(give(next, true).await.is_err());

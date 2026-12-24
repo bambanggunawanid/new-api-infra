@@ -47,6 +47,10 @@ pub struct CustomerPage {
     pub joined_at: Ms,
     pub last_sign_in_at: Option<Ms>,
     pub two_steps: bool,
+    /// A lost second factor goes at this moment, because an operator has started its removal.
+    pub two_steps_end_at: Option<Ms>,
+    /// Nobody has ever signed in and there is no password: an operator can make the link for the first one.
+    pub needs_first_password: bool,
     pub sessions: u32,
     pub balance: Balance,
     /// There is credit other than the welcome gift, so every model may be used.
@@ -110,7 +114,9 @@ fn base(c: &Conn, user: UserId) -> Result<CustomerPage, StoreError> {
                       u.restricted_owner, u.time_zone, u.language, u.terms_version, u.max_per_minute, u.max_running,
                       u.risk_flags, u.remark, u.created_at, u.last_sign_in_at, w.paid, w.strict_bound,
                       EXISTS (SELECT 1 FROM totp WHERE subject = 'user' AND subject_id = u.id AND confirmed_at IS NOT NULL),
-                      (SELECT count(*) FROM sessions WHERE user_id = u.id AND ended_at IS NULL AND expires_at > ?2)
+                      (SELECT count(*) FROM sessions WHERE user_id = u.id AND ended_at IS NULL AND expires_at > ?2),
+                      (SELECT reset_after FROM totp WHERE subject = 'user' AND subject_id = u.id),
+                      u.password_enc IS NULL AND u.last_sign_in_at IS NULL
                FROM users u JOIN wallets w ON w.user_id = u.id WHERE u.id = ?1";
     let found = c
         .prepare_cached(sql)?
@@ -144,6 +150,8 @@ fn base(c: &Conn, user: UserId) -> Result<CustomerPage, StoreError> {
                 strict: r.get(23)?,
                 two_steps: r.get(24)?,
                 sessions: r.get(25)?,
+                two_steps_end_at: r.get(26)?,
+                needs_first_password: r.get(27)?,
                 balance: Balance::default(),
                 month: Usage::default(),
                 models: Vec::new(),

@@ -1,0 +1,35 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ops/log/tabs.html" as lists %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block main %}
+<div class="page">
+  {{ lists.line(tabs, "audit") }}
+  {% call part.title("What operators did.", "Nobody can change a line.") %}<a class="button is-line" href="/log/audit?check=yes">Check the whole log</a>{% endcall %}
+{% if check %}
+  <div class="slab notice {{ "" if check.ok else "state is-stop" }} order-alert" role="status">{{ show.shape("done" if check.ok else "stopped") }}<p>{{ check.says }}{% if check.head %} <span class="quiet">Newest line: <code>{{ check.head }}</code></span>{% endif %}</p></div>
+{% endif %}
+{% if only %}
+  <div class="filters">{{ form.chips([{"words": "Only " ~ only, "href": "/log/audit"}]) }}</div>
+{% endif %}
+{% if rows %}
+  <ol class="slabs audit">
+{% for l in rows %}
+    <li><p class="audit-when"><time datetime="{{ l.at|iso }}">{{ l.at|when }}</time><span>{{ l.who }}</span>{% if l.from %}<span class="quiet">{{ l.from }}</span>{% endif %}</p>
+      <div><p>{{ l.before }}{% if l.name is not none %}{% if l.href %}<a href="{{ l.href }}">{{ l.name }}</a>{% else %}<b>{{ l.name }}</b>{% endif %}{{ l.after }}{% endif %}{% if l.amount_idr_micro %} <b>{{ l.amount_idr_micro|rupiah_signed }}</b>{% endif %}</p>
+{% if l.changes %}
+        <p class="audit-changes">{% for c in l.changes %}<span>{{ c.name }}: {% if c.before is not none %}<span class="was">{{ c.before }}</span> → {% endif %}{% if c.after is not none %}{{ c.after }}{% else %}nothing{% endif %}</span>{% endfor %}</p>
+{% endif %}
+{% if l.note %}
+        <p class="audit-note">“{{ l.note }}”</p>
+{% endif %}
+      </div><p class="audit-id">{{ l.id }}</p></li>
+{% endfor %}
+  </ol>
+  {{ lists.pages(newer, older) }}
+{% else %}
+  {{ part.empty("Nothing was done here yet.") }}
+{% endif %}
+</div>
+{% endblock %}

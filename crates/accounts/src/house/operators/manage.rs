@@ -74,10 +74,14 @@ impl Accounts {
             .await
     }
 
-    /// Changes the role. Owners only, with a fresh code. Counts with the operator's next click.
-    pub async fn set_operator_role(&self, by: By, name: String, role: Role) -> Result<(), OpsError> {
+    /// Changes the role from the one that the page showed. Owners only, with a fresh code. Counts with the operator's next
+    /// click.
+    pub async fn set_operator_role(&self, by: By, name: String, seen: Role, role: Role) -> Result<(), OpsError> {
         self.act(by, move |tx, acting| {
             let old = dangerous(tx, acting, &name)?;
+            if old.role != seen {
+                return Err(OpsError::Changed);
+            }
             if role != Role::Owner {
                 keep_an_owner(tx, old.row)?;
             }
@@ -88,13 +92,22 @@ impl Accounts {
         .await
     }
 
-    /// Fixes the login of the private network this operator must come with, or lets any come again (`None`).
+    /// Fixes the login of the private network this operator must come with, or lets any come again (`None`). For oneself
+    /// only the login of this visit: a typing error there would lock its author out.
     pub async fn set_operator_login(&self, by: By, name: String, login: Option<String>) -> Result<(), OpsError> {
         self.act(by, move |tx, acting| {
             let old = dangerous(tx, acting, &name)?;
             let login = login.map(|text| text.trim().to_lowercase()).filter(|text| !text.is_empty());
             if login.as_ref().is_some_and(|text| text.len() > 200 || text.contains(char::is_whitespace)) {
                 return Err(OpsError::wrong("login", "Write the login as the private network shows it."));
+            }
+            if let (Some(login), Acting::Operator { visit, .. }) = (&login, acting) {
+                let here = visit.tailnet_login.as_deref().map(str::to_lowercase);
+                if visit.operator.row == old.row && here.as_ref() != Some(login) {
+                    let here = here.map_or_else(|| "none".to_owned(), |here| format!("“{here}”"));
+                    let says = format!("You are here with {here}. With another login you would be locked out.");
+                    return Err(OpsError::wrong("login", says));
+                }
             }
             tx.execute("UPDATE operators SET tailnet_login = ?2 WHERE id = ?1", (old.row, &login))?;
             // A login is an address of a person, so the log says only that it changed.

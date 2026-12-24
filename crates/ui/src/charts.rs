@@ -350,8 +350,9 @@ fn squares(amount: i64, unit: i64) -> Value {
     ))
 }
 
-/// `qr(text)`: a QR code as one path, dark on light in both themes, with the quiet zone that cameras need.
-fn qr(content: &str) -> Result<Value, Error> {
+/// `qr(text, says)`: a QR code as one path, dark on light in both themes, with the quiet zone that cameras need.
+fn qr(content: &str, says: Option<&str>) -> Result<Value, Error> {
+    let says = crate::filters::escape_html(says.unwrap_or("QR code to pay"));
     const QUIET: usize = 4;
     let code = QrCode::with_error_correction_level(content, EcLevel::M).map_err(|error| wrong(error.to_string()))?;
     let width = code.width();
@@ -369,7 +370,7 @@ fn qr(content: &str) -> Result<Value, Error> {
     }
     let size = width + 2 * QUIET;
     Ok(safe(format!(
-        "<svg class=\"qr\" viewBox=\"0 0 {size} {size}\" role=\"img\" aria-label=\"QR code to pay\" shape-rendering=\"crispEdges\">\
+        "<svg class=\"qr\" viewBox=\"0 0 {size} {size}\" role=\"img\" aria-label=\"{says}\" shape-rendering=\"crispEdges\">\
          <path class=\"qr-ground\" d=\"M0 0h{size}v{size}H0z\"/><path class=\"qr-dark\" d=\"{d}\"/></svg>"
     )))
 }
@@ -402,9 +403,9 @@ mod tests {
 
     #[test]
     fn a_qr_code_has_its_quiet_zone_and_three_corners() {
-        let svg = qr("00020101021226610016ID.CO.EXAMPLE").unwrap().to_string();
+        let svg = qr("00020101021226610016ID.CO.EXAMPLE", None).unwrap().to_string();
         assert!(svg.contains("M4 4h7v1h-7z"), "{svg}");
         assert!(!svg.contains("M0 ") || svg.contains("qr-ground"));
-        assert!(qr(&"x".repeat(5_000)).is_err());
+        assert!(qr(&"x".repeat(5_000), None).is_err());
     }
 }

@@ -77,6 +77,10 @@ pub fn username(text: &str, brand: &str) -> Result<String, NameProblem> {
     if !fits {
         return Err(NameProblem::Form);
     }
+    // Ids begin like this. A name that looks like one would stand for somebody else where operators type either.
+    if name.starts_with("usr_") {
+        return Err(NameProblem::Taken);
+    }
     let bare: String = name.chars().filter(char::is_ascii_alphanumeric).collect();
     let is_ours = !brand.is_empty() && bare.starts_with(&letters(brand)) && !letters(brand).is_empty();
     if RESERVED.contains(&bare.as_str()) || is_ours { Err(NameProblem::Taken) } else { Ok(name) }

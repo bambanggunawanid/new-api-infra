@@ -1,10 +1,11 @@
-use blance_common::{ModelId, ProviderId};
+use blance_common::{ModelId, Ms, ProviderId};
 use blance_money::Price;
 use blance_store::names::ModelState;
 use blance_store::{Conn, StoreError, Tx};
 use rusqlite::OptionalExtension as _;
-use serde_json::json;
+use serde_json::{Value, json};
 
+use super::differences;
 use super::model::Row as Model;
 use super::price::{check_cost, cost_json};
 use super::provider::Row as Provider;
@@ -83,11 +84,27 @@ fn doubled(error: rusqlite::Error) -> OpsError {
     }
 }
 
-fn find(tx: &Tx, route: i64) -> Result<(Model, ProviderId, String), OpsError> {
-    let sql = "SELECT model_id, provider_id, upstream_model FROM routes WHERE id = ?1";
-    let found = tx.prepare_cached(sql)?.query_row([route], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?;
-    let (model, provider, name) = found.ok_or(OpsError::NotFound("The route"))?;
-    Ok((Model::find(tx, model)?, provider, name))
+/// A route as it is, with its facts for the log.
+struct Row {
+    model: Model,
+    provider: ProviderId,
+    facts: Value,
+}
+
+fn find(tx: &Tx, route: i64) -> Result<Row, OpsError> {
+    let sql = "SELECT model_id, provider_id, upstream_model, priority, weight, enabled, cost FROM routes WHERE id = ?1";
+    let read = |r: &rusqlite::Row<'_>| {
+        let cost: Value = serde_json::from_str(&r.get::<_, String>(6)?).unwrap_or_default();
+        let (name, priority, weight): (String, i64, i64) = (r.get(2)?, r.get(3)?, r.get(4)?);
+        Ok((r.get(0)?, r.get(1)?, facts(&name, priority, weight, r.get(5)?, &cost)))
+    };
+    let found = tx.prepare_cached(sql)?.query_row([route], read).optional()?;
+    let (model, provider, facts) = found.ok_or(OpsError::NotFound("The route"))?;
+    Ok(Row { model: Model::find(tx, model)?, provider, facts })
+}
+
+fn facts(name: &str, priority: i64, weight: i64, enabled: bool, cost: &Value) -> Value {
+    json!({"upstream_model": name, "priority": priority, "weight": weight, "enabled": enabled, "cost": cost})
 }
 
 impl Accounts {
@@ -113,18 +130,23 @@ impl Accounts {
                 ))
                 .map_err(doubled)?;
             model.touch(tx)?;
-            let after = json!({"provider": provider.name, "upstream_model": name, "priority": new.rules.priority});
+            let rules = &new.rules;
+            let cost = cost_json(rules.cost.as_ref());
+            let mut after = facts(&name, rules.priority, rules.weight.into(), rules.enabled, &cost);
+            after["provider"] = json!(provider.id.0);
             acting.log(tx, "route.added", ("model", &model.slug), Told::new(after))?;
             Ok(id)
         })
         .await
     }
 
-    /// Changes a route, or leaves it out for a while.
-    pub async fn change_route(&self, by: By, route: i64, change: RouteChange) -> Result<(), OpsError> {
+    /// Changes a route, or leaves it out for a while. `seen` is the version of the model: a change of a route counts as one
+    /// of its model.
+    pub async fn change_route(&self, by: By, route: i64, seen: Ms, change: RouteChange) -> Result<(), OpsError> {
         self.act(by, move |tx, acting| {
             acting.owner()?;
-            let (model, provider, old) = find(tx, route)?;
+            let Row { model, provider, facts: old } = find(tx, route)?;
+            model.seen(seen)?;
             let name = change.check(&model.slug)?;
             tx.prepare_cached(
                 "UPDATE routes SET upstream_model = ?2, priority = ?3, weight = ?4, enabled = ?5, cost = ?6 WHERE id = ?1",
@@ -140,10 +162,11 @@ impl Accounts {
             .map_err(doubled)?;
             keeps_a_route(tx, model.id)?;
             model.touch(tx)?;
-            let after = json!({
-                "upstream_model": name, "priority": change.priority, "weight": change.weight, "enabled": change.enabled,
-            });
-            let told = Told::change(json!({"provider": provider.0, "upstream_model": old}), after);
+            let cost = cost_json(change.cost.as_ref());
+            let new = facts(&name, change.priority, change.weight.into(), change.enabled, &cost);
+            let (mut before, after) = differences(old, new);
+            before["provider"] = json!(provider.0);
+            let told = Told::change(before, after);
             acting.log(tx, "route.changed", ("model", &model.slug), told)
         })
         .await
@@ -153,11 +176,11 @@ impl Accounts {
     pub async fn remove_route(&self, by: By, route: i64) -> Result<(), OpsError> {
         self.act(by, move |tx, acting| {
             acting.owner()?;
-            let (model, provider, name) = find(tx, route)?;
+            let Row { model, provider, facts: mut before } = find(tx, route)?;
             tx.prepare_cached("DELETE FROM routes WHERE id = ?1")?.execute([route])?;
             keeps_a_route(tx, model.id)?;
             model.touch(tx)?;
-            let before = json!({"provider": provider.0, "upstream_model": name});
+            before["provider"] = json!(provider.0);
             let told = Told { before: Some(before), ..Told::default() };
             acting.log(tx, "route.removed", ("model", &model.slug), told)
         })

@@ -221,6 +221,9 @@ const look = later(120, form => {
     mark(0);
   });
 });
+// On the page of the search one goes on typing where the words end.
+const typed = one(".find-page input");
+if (typed) typed.setSelectionRange(typed.value.length, typed.value.length);
 on("input", "dialog .find-form", form => {
   for (const row of all("#found .is-first", pane)) row.classList.remove("is-first");
   look(form);

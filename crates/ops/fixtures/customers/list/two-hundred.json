@@ -74,9 +74,9 @@
    "sort": "/customers?sort=requests"
   },
   {
-   "id": "last",
-   "name": "Last request",
-   "extra": false,
+   "id": "sign-in",
+   "name": "Last sign-in",
+   "extra": true,
    "num": true,
    "sort": "/customers?sort=last"
   },
@@ -101,7 +101,14 @@
    "spent_idr_micro": "Rp 2.517.967",
    "requests": 26504,
    "last_request_at": "2026-12-23T09:05:00+07:00",
-   "joined_at": "2026-02-05T09:00:00+07:00"
+   "joined_at": "2026-02-05T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T09:05:00+07:00"
   },
   {
    "id": "usr_g7hKaQRccPGyyoO9",
@@ -113,7 +120,14 @@
    "spent_idr_micro": "Rp 2.490.955",
    "requests": 26220,
    "last_request_at": "2026-12-23T16:23:00+07:00",
-   "joined_at": "2026-09-05T09:00:00+07:00"
+   "joined_at": "2026-09-05T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T16:23:00+07:00"
   },
   {
    "id": "usr_2m7meRTnXeFo05hn",
@@ -125,7 +139,14 @@
    "spent_idr_micro": "Rp 2.391.853",
    "requests": 25177,
    "last_request_at": "2026-12-23T07:34:00+07:00",
-   "joined_at": "2026-09-18T09:00:00+07:00"
+   "joined_at": "2026-09-18T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T07:34:00+07:00"
   },
   {
    "id": "usr_QHcZVkGyFGBmHov2",
@@ -137,7 +158,14 @@
    "spent_idr_micro": "Rp 2.330.862",
    "requests": 24535,
    "last_request_at": "2026-12-23T15:22:00+07:00",
-   "joined_at": "2026-01-24T09:00:00+07:00"
+   "joined_at": "2026-01-24T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T15:22:00+07:00"
   },
   {
    "id": "usr_yEqmqbsNZQyFEFOf",
@@ -149,7 +177,14 @@
    "spent_idr_micro": "Rp 2.172.389",
    "requests": 22867,
    "last_request_at": "2026-12-23T11:23:00+07:00",
-   "joined_at": "2026-04-03T09:00:00+07:00"
+   "joined_at": "2026-04-03T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T11:23:00+07:00"
   },
   {
    "id": "usr_MQwx9dv5Pk3hQUv2",
@@ -161,7 +196,14 @@
    "spent_idr_micro": "Rp 2.121.978",
    "requests": 22336,
    "last_request_at": "2026-12-23T15:41:00+07:00",
-   "joined_at": "2026-11-12T09:00:00+07:00"
+   "joined_at": "2026-11-12T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T15:41:00+07:00"
   },
   {
    "id": "usr_JZZAATsl8gmPoZdK",
@@ -173,7 +215,14 @@
    "spent_idr_micro": "Rp 2.111.132",
    "requests": 22222,
    "last_request_at": "2026-12-23T10:05:00+07:00",
-   "joined_at": "2026-07-26T09:00:00+07:00"
+   "joined_at": "2026-07-26T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T10:05:00+07:00"
   },
   {
    "id": "usr_6VLnkueOGTEsfs2I",
@@ -185,7 +234,14 @@
    "spent_idr_micro": "Rp 2.036.431",
    "requests": 21436,
    "last_request_at": "2026-12-23T14:51:00+07:00",
-   "joined_at": "2026-03-21T09:00:00+07:00"
+   "joined_at": "2026-03-21T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T14:51:00+07:00"
   },
   {
    "id": "usr_x9TgWz9rThVQ8LBw",
@@ -197,7 +253,14 @@
    "spent_idr_micro": "Rp 1.950.083",
    "requests": 20527,
    "last_request_at": "2026-12-23T16:47:00+07:00",
-   "joined_at": "2026-07-05T09:00:00+07:00"
+   "joined_at": "2026-07-05T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T16:47:00+07:00"
   },
   {
    "id": "usr_ZniiO1IIkQSwehXK",
@@ -209,7 +272,14 @@
    "spent_idr_micro": "Rp 1.858.656",
    "requests": 19564,
    "last_request_at": "2026-12-23T00:28:00+07:00",
-   "joined_at": "2026-03-25T09:00:00+07:00"
+   "joined_at": "2026-03-25T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T00:28:00+07:00"
   },
   {
    "id": "usr_xxDcFfEOjzUxRhZJ",
@@ -221,7 +291,14 @@
    "spent_idr_micro": "Rp 1.848.579",
    "requests": 19458,
    "last_request_at": "2026-12-23T13:53:00+07:00",
-   "joined_at": "2026-01-05T09:00:00+07:00"
+   "joined_at": "2026-01-05T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T13:53:00+07:00"
   },
   {
    "id": "usr_rhDvYV7XfLje3Jee",
@@ -233,7 +310,14 @@
    "spent_idr_micro": "Rp 1.760.602",
    "requests": 18532,
    "last_request_at": "2026-12-23T16:33:00+07:00",
-   "joined_at": "2026-08-18T09:00:00+07:00"
+   "joined_at": "2026-08-18T09:00:00+07:00",
+   "word": [
+    "stopped",
+    "On hold",
+    "is-stop"
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T16:33:00+07:00"
   },
   {
    "id": "usr_MmzimR9WfHLfjeuJ",
@@ -245,7 +329,14 @@
    "spent_idr_micro": "Rp 1.674.466",
    "requests": 17625,
    "last_request_at": "2026-12-23T00:48:00+07:00",
-   "joined_at": "2026-08-03T09:00:00+07:00"
+   "joined_at": "2026-08-03T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T00:48:00+07:00"
   },
   {
    "id": "usr_C1azDslHREILK2dd",
@@ -257,7 +348,14 @@
    "spent_idr_micro": "Rp 1.672.135",
    "requests": 17601,
    "last_request_at": "2026-12-23T07:44:00+07:00",
-   "joined_at": "2026-05-17T09:00:00+07:00"
+   "joined_at": "2026-05-17T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T07:44:00+07:00"
   },
   {
    "id": "usr_Ia84R65XCcpcvKs5",
@@ -269,7 +367,14 @@
    "spent_idr_micro": "Rp 1.591.310",
    "requests": 16750,
    "last_request_at": "2026-12-23T13:04:00+07:00",
-   "joined_at": "2026-11-07T09:00:00+07:00"
+   "joined_at": "2026-11-07T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T13:04:00+07:00"
   },
   {
    "id": "usr_aJAHSOn42O5dQmpX",
@@ -281,7 +386,14 @@
    "spent_idr_micro": "Rp 1.544.630",
    "requests": 16259,
    "last_request_at": "2026-12-23T02:46:00+07:00",
-   "joined_at": "2026-01-12T09:00:00+07:00"
+   "joined_at": "2026-01-12T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T02:46:00+07:00"
   },
   {
    "id": "usr_O3lH0dtsO0kBXY2z",
@@ -293,7 +405,14 @@
    "spent_idr_micro": "Rp 1.514.178",
    "requests": 15938,
    "last_request_at": "2026-12-23T03:25:00+07:00",
-   "joined_at": "2026-03-16T09:00:00+07:00"
+   "joined_at": "2026-03-16T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T03:25:00+07:00"
   },
   {
    "id": "usr_Mjc1TnCrYbQpjXIZ",
@@ -305,7 +424,14 @@
    "spent_idr_micro": "Rp 1.469.093",
    "requests": 15464,
    "last_request_at": "2026-12-23T02:07:00+07:00",
-   "joined_at": "2026-04-26T09:00:00+07:00"
+   "joined_at": "2026-04-26T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T02:07:00+07:00"
   },
   {
    "id": "usr_UeqjnXtZWOWIuGMB",
@@ -317,7 +443,14 @@
    "spent_idr_micro": "Rp 1.364.437",
    "requests": 14362,
    "last_request_at": "2026-12-23T08:25:00+07:00",
-   "joined_at": "2026-09-05T09:00:00+07:00"
+   "joined_at": "2026-09-05T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T08:25:00+07:00"
   },
   {
    "id": "usr_5qJDhiEKabGRAGuk",
@@ -329,7 +462,14 @@
    "spent_idr_micro": "Rp 1.324.969",
    "requests": 13947,
    "last_request_at": "2026-12-23T02:17:00+07:00",
-   "joined_at": "2026-11-01T09:00:00+07:00"
+   "joined_at": "2026-11-01T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T02:17:00+07:00"
   },
   {
    "id": "usr_130iFGPNly3sNDn2",
@@ -341,7 +481,14 @@
    "spent_idr_micro": "Rp 1.308.400",
    "requests": 13772,
    "last_request_at": "2026-12-23T09:40:00+07:00",
-   "joined_at": "2026-09-10T09:00:00+07:00"
+   "joined_at": "2026-09-10T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T09:40:00+07:00"
   },
   {
    "id": "usr_lHloepdTNuZjLCEm",
@@ -353,7 +500,14 @@
    "spent_idr_micro": "Rp 1.280.711",
    "requests": 13481,
    "last_request_at": "2026-12-23T13:17:00+07:00",
-   "joined_at": "2026-03-20T09:00:00+07:00"
+   "joined_at": "2026-03-20T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T13:17:00+07:00"
   },
   {
    "id": "usr_as1AKTidSfoaFzYq",
@@ -365,7 +519,14 @@
    "spent_idr_micro": "Rp 1.225.745",
    "requests": 12902,
    "last_request_at": "2026-12-23T15:34:00+07:00",
-   "joined_at": "2026-07-27T09:00:00+07:00"
+   "joined_at": "2026-07-27T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T15:34:00+07:00"
   },
   {
    "id": "usr_AIcpDEvCaQ4EEnRF",
@@ -377,7 +538,14 @@
    "spent_idr_micro": "Rp 1.215.609",
    "requests": 12795,
    "last_request_at": "2026-12-23T00:46:00+07:00",
-   "joined_at": "2026-09-17T09:00:00+07:00"
+   "joined_at": "2026-09-17T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T00:46:00+07:00"
   },
   {
    "id": "usr_rVYrvsjgnML12LOA",
@@ -389,7 +557,14 @@
    "spent_idr_micro": "Rp 1.189.937",
    "requests": 12525,
    "last_request_at": "2026-12-23T04:25:00+07:00",
-   "joined_at": "2026-01-12T09:00:00+07:00"
+   "joined_at": "2026-01-12T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T04:25:00+07:00"
   },
   {
    "id": "usr_njzfM9VCYS39l4E3",
@@ -401,7 +576,14 @@
    "spent_idr_micro": "Rp 1.113.690",
    "requests": 11723,
    "last_request_at": "2026-12-23T09:38:00+07:00",
-   "joined_at": "2026-05-08T09:00:00+07:00"
+   "joined_at": "2026-05-08T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T09:38:00+07:00"
   },
   {
    "id": "usr_i3jEfxo7WkbUzj6g",
@@ -413,7 +595,14 @@
    "spent_idr_micro": "Rp 1.067.222",
    "requests": 11233,
    "last_request_at": "2026-12-23T10:15:00+07:00",
-   "joined_at": "2026-05-02T09:00:00+07:00"
+   "joined_at": "2026-05-02T09:00:00+07:00",
+   "word": [
+    "paused",
+    "Closing",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T10:15:00+07:00"
   },
   {
    "id": "usr_XCphzS0YrOLuCQ4n",
@@ -425,7 +614,14 @@
    "spent_idr_micro": "Rp 1.037.369",
    "requests": 10919,
    "last_request_at": "2026-12-23T07:32:00+07:00",
-   "joined_at": "2026-01-25T09:00:00+07:00"
+   "joined_at": "2026-01-25T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T07:32:00+07:00"
   },
   {
    "id": "usr_cLeRYprAmXFQSkrM",
@@ -437,7 +633,14 @@
    "spent_idr_micro": "Rp 984.542",
    "requests": 10363,
    "last_request_at": "2026-12-23T16:48:00+07:00",
-   "joined_at": "2026-11-05T09:00:00+07:00"
+   "joined_at": "2026-11-05T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T16:48:00+07:00"
   },
   {
    "id": "usr_JKxAxyeOvGuRldkB",
@@ -449,7 +652,14 @@
    "spent_idr_micro": "Rp 969.810",
    "requests": 10208,
    "last_request_at": "2026-12-23T07:05:00+07:00",
-   "joined_at": "2026-01-01T09:00:00+07:00"
+   "joined_at": "2026-01-01T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T07:05:00+07:00"
   },
   {
    "id": "usr_yRWoSlKjN2cBOwjh",
@@ -461,7 +671,14 @@
    "spent_idr_micro": "Rp 960.749",
    "requests": 10113,
    "last_request_at": "2026-12-23T16:40:00+07:00",
-   "joined_at": "2026-09-14T09:00:00+07:00"
+   "joined_at": "2026-09-14T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T16:40:00+07:00"
   },
   {
    "id": "usr_MM0Xk6aD6lTsAGFz",
@@ -473,7 +690,14 @@
    "spent_idr_micro": "Rp 913.174",
    "requests": 9612,
    "last_request_at": "2026-12-23T07:31:00+07:00",
-   "joined_at": "2026-01-09T09:00:00+07:00"
+   "joined_at": "2026-01-09T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T07:31:00+07:00"
   },
   {
    "id": "usr_FuKfZZWMGgRWJf5r",
@@ -485,7 +709,14 @@
    "spent_idr_micro": "Rp 899.528",
    "requests": 9468,
    "last_request_at": "2026-12-23T02:16:00+07:00",
-   "joined_at": "2026-04-08T09:00:00+07:00"
+   "joined_at": "2026-04-08T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T02:16:00+07:00"
   },
   {
    "id": "usr_vh0O6mo72zkCXCOQ",
@@ -497,7 +728,14 @@
    "spent_idr_micro": "Rp 861.924",
    "requests": 9072,
    "last_request_at": "2026-12-23T01:39:00+07:00",
-   "joined_at": "2026-11-21T09:00:00+07:00"
+   "joined_at": "2026-11-21T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T01:39:00+07:00"
   },
   {
    "id": "usr_EPedSEy59FSBaTlb",
@@ -509,7 +747,14 @@
    "spent_idr_micro": "Rp 825.970",
    "requests": 8694,
    "last_request_at": "2026-12-23T04:00:00+07:00",
-   "joined_at": "2026-01-16T09:00:00+07:00"
+   "joined_at": "2026-01-16T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T04:00:00+07:00"
   },
   {
    "id": "usr_SthBwiIm5TEdqNuN",
@@ -521,7 +766,14 @@
    "spent_idr_micro": "Rp 817.551",
    "requests": 8605,
    "last_request_at": "2026-12-23T14:29:00+07:00",
-   "joined_at": "2026-02-15T09:00:00+07:00"
+   "joined_at": "2026-02-15T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T14:29:00+07:00"
   },
   {
    "id": "usr_YqWG2bCEvIV3Xw60",
@@ -533,7 +785,14 @@
    "spent_idr_micro": "Rp 778.266",
    "requests": 8192,
    "last_request_at": "2026-12-23T03:45:00+07:00",
-   "joined_at": "2026-04-12T09:00:00+07:00"
+   "joined_at": "2026-04-12T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T03:45:00+07:00"
   },
   {
    "id": "usr_PjQ4hiWwLkKm0x2A",
@@ -545,7 +804,14 @@
    "spent_idr_micro": "Rp 761.602",
    "requests": 8016,
    "last_request_at": "2026-12-23T12:13:00+07:00",
-   "joined_at": "2026-02-07T09:00:00+07:00"
+   "joined_at": "2026-02-07T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T12:13:00+07:00"
   },
   {
    "id": "usr_6zvNGnekmdjWTFNY",
@@ -557,7 +823,14 @@
    "spent_idr_micro": "Rp 717.384",
    "requests": 7551,
    "last_request_at": "2026-12-23T04:26:00+07:00",
-   "joined_at": "2026-07-12T09:00:00+07:00"
+   "joined_at": "2026-07-12T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T04:26:00+07:00"
   },
   {
    "id": "usr_pAGFLbFDMkGPLuEt",
@@ -569,7 +842,14 @@
    "spent_idr_micro": "Rp 701.689",
    "requests": 7386,
    "last_request_at": "2026-12-23T06:45:00+07:00",
-   "joined_at": "2026-05-01T09:00:00+07:00"
+   "joined_at": "2026-05-01T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T06:45:00+07:00"
   },
   {
    "id": "usr_c6ZxPrHO6nFXKC0X",
@@ -581,7 +861,14 @@
    "spent_idr_micro": "Rp 682.022",
    "requests": 7179,
    "last_request_at": "2026-12-23T08:03:00+07:00",
-   "joined_at": "2026-02-09T09:00:00+07:00"
+   "joined_at": "2026-02-09T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T08:03:00+07:00"
   },
   {
    "id": "usr_3zExvMyB1xQ25oqQ",
@@ -593,7 +880,14 @@
    "spent_idr_micro": "Rp 654.407",
    "requests": 6888,
    "last_request_at": "2026-12-23T11:50:00+07:00",
-   "joined_at": "2026-01-14T09:00:00+07:00"
+   "joined_at": "2026-01-14T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T11:50:00+07:00"
   },
   {
    "id": "usr_8UhAJcKjSb01PgjQ",
@@ -605,7 +899,14 @@
    "spent_idr_micro": "Rp 652.182",
    "requests": 6865,
    "last_request_at": "2026-12-23T04:41:00+07:00",
-   "joined_at": "2026-05-28T09:00:00+07:00"
+   "joined_at": "2026-05-28T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T04:41:00+07:00"
   },
   {
    "id": "usr_U3Ey2kcRfOfx4fkS",
@@ -617,7 +918,14 @@
    "spent_idr_micro": "Rp 610.168",
    "requests": 6422,
    "last_request_at": "2026-12-23T08:25:00+07:00",
-   "joined_at": "2026-04-21T09:00:00+07:00"
+   "joined_at": "2026-04-21T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T08:25:00+07:00"
   },
   {
    "id": "usr_LDolhQz36BlFL3YD",
@@ -629,7 +937,14 @@
    "spent_idr_micro": "Rp 588.740",
    "requests": 6197,
    "last_request_at": "2026-12-23T15:35:00+07:00",
-   "joined_at": "2026-08-08T09:00:00+07:00"
+   "joined_at": "2026-08-08T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T15:35:00+07:00"
   },
   {
    "id": "usr_tPyjJFJ6yR7jdOq9",
@@ -641,7 +956,14 @@
    "spent_idr_micro": "Rp 585.353",
    "requests": 6161,
    "last_request_at": "2026-12-23T10:15:00+07:00",
-   "joined_at": "2026-05-12T09:00:00+07:00"
+   "joined_at": "2026-05-12T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T10:15:00+07:00"
   },
   {
    "id": "usr_CpPHHLp4yWF4YfZy",
@@ -653,7 +975,14 @@
    "spent_idr_micro": "Rp 560.857",
    "requests": 5903,
    "last_request_at": "2026-12-23T01:31:00+07:00",
-   "joined_at": "2026-10-09T09:00:00+07:00"
+   "joined_at": "2026-10-09T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T01:31:00+07:00"
   },
   {
    "id": "usr_cDXfPef8cWqpGfKh",
@@ -665,7 +994,14 @@
    "spent_idr_micro": "Rp 544.707",
    "requests": 5733,
    "last_request_at": "2026-12-23T16:29:00+07:00",
-   "joined_at": "2026-04-15T09:00:00+07:00"
+   "joined_at": "2026-04-15T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T16:29:00+07:00"
   },
   {
    "id": "usr_an758XQHuUJqxnNT",
@@ -677,7 +1013,14 @@
    "spent_idr_micro": "Rp 533.092",
    "requests": 5611,
    "last_request_at": "2026-12-23T09:52:00+07:00",
-   "joined_at": "2026-01-28T09:00:00+07:00"
+   "joined_at": "2026-01-28T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T09:52:00+07:00"
   },
   {
    "id": "usr_mzAIx1nt0vRAD4Ln",
@@ -689,7 +1032,14 @@
    "spent_idr_micro": "Rp 502.128",
    "requests": 5285,
    "last_request_at": "2026-12-23T06:24:00+07:00",
-   "joined_at": "2026-04-09T09:00:00+07:00"
+   "joined_at": "2026-04-09T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T06:24:00+07:00"
   },
   {
    "id": "usr_cGVRmpKGGmjjZ2EZ",
@@ -701,7 +1051,14 @@
    "spent_idr_micro": "Rp 499.279",
    "requests": 5255,
    "last_request_at": "2026-12-23T01:41:00+07:00",
-   "joined_at": "2026-05-23T09:00:00+07:00"
+   "joined_at": "2026-05-23T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T01:41:00+07:00"
   },
   {
    "id": "usr_rmdY6mqXwKz8mSIn",
@@ -713,7 +1070,14 @@
    "spent_idr_micro": "Rp 494.905",
    "requests": 5209,
    "last_request_at": "2026-12-23T07:30:00+07:00",
-   "joined_at": "2026-04-17T09:00:00+07:00"
+   "joined_at": "2026-04-17T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T07:30:00+07:00"
   },
   {
    "id": "usr_EveMV1cmKEVVuzmw",
@@ -725,7 +1089,14 @@
    "spent_idr_micro": "Rp 470.681",
    "requests": 4954,
    "last_request_at": "2026-12-23T13:05:00+07:00",
-   "joined_at": "2026-04-09T09:00:00+07:00"
+   "joined_at": "2026-04-09T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T13:05:00+07:00"
   },
   {
    "id": "usr_1bsCxzIKvBFlpwhN",
@@ -737,7 +1108,14 @@
    "spent_idr_micro": "Rp 448.184",
    "requests": 4717,
    "last_request_at": "2026-12-23T07:16:00+07:00",
-   "joined_at": "2026-05-25T09:00:00+07:00"
+   "joined_at": "2026-05-25T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T07:16:00+07:00"
   },
   {
    "id": "usr_RonX4FXdXSPPWuSV",
@@ -749,7 +1127,14 @@
    "spent_idr_micro": "Rp 436.957",
    "requests": 4599,
    "last_request_at": "2026-12-23T06:00:00+07:00",
-   "joined_at": "2026-05-26T09:00:00+07:00"
+   "joined_at": "2026-05-26T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T06:00:00+07:00"
   },
   {
    "id": "usr_0rnv358UM5iwYTNA",
@@ -761,7 +1146,14 @@
    "spent_idr_micro": "Rp 431.928",
    "requests": 4546,
    "last_request_at": "2026-12-23T04:25:00+07:00",
-   "joined_at": "2026-04-02T09:00:00+07:00"
+   "joined_at": "2026-04-02T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T04:25:00+07:00"
   },
   {
    "id": "usr_EdYLlOxOHhyW2nBu",
@@ -773,7 +1165,14 @@
    "spent_idr_micro": "Rp 398.765",
    "requests": 4197,
    "last_request_at": "2026-12-23T12:53:00+07:00",
-   "joined_at": "2026-06-12T09:00:00+07:00"
+   "joined_at": "2026-06-12T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T12:53:00+07:00"
   },
   {
    "id": "usr_r0MXadbMARhFLVkD",
@@ -785,7 +1184,14 @@
    "spent_idr_micro": "Rp 396.785",
    "requests": 4176,
    "last_request_at": "2026-12-23T10:46:00+07:00",
-   "joined_at": "2026-02-04T09:00:00+07:00"
+   "joined_at": "2026-02-04T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T10:46:00+07:00"
   },
   {
    "id": "usr_4O0Jl0EcyEfUrDuO",
@@ -797,7 +1203,14 @@
    "spent_idr_micro": "Rp 372.422",
    "requests": 3920,
    "last_request_at": "2026-12-23T06:24:00+07:00",
-   "joined_at": "2026-05-12T09:00:00+07:00"
+   "joined_at": "2026-05-12T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T06:24:00+07:00"
   },
   {
    "id": "usr_6wOt9eSSKnTC4i4Q",
@@ -809,7 +1222,14 @@
    "spent_idr_micro": "Rp 363.194",
    "requests": 3823,
    "last_request_at": "2026-12-23T15:01:00+07:00",
-   "joined_at": "2026-07-21T09:00:00+07:00"
+   "joined_at": "2026-07-21T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T15:01:00+07:00"
   },
   {
    "id": "usr_cQbseJnsxLeQu6g3",
@@ -821,7 +1241,14 @@
    "spent_idr_micro": "Rp 355.951",
    "requests": 3746,
    "last_request_at": "2026-12-23T02:01:00+07:00",
-   "joined_at": "2026-04-27T09:00:00+07:00"
+   "joined_at": "2026-04-27T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T02:01:00+07:00"
   },
   {
    "id": "usr_UliElNPTpFBJCatR",
@@ -833,7 +1260,14 @@
    "spent_idr_micro": "Rp 355.558",
    "requests": 3742,
    "last_request_at": "2026-12-23T02:38:00+07:00",
-   "joined_at": "2026-06-11T09:00:00+07:00"
+   "joined_at": "2026-06-11T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T02:38:00+07:00"
   },
   {
    "id": "usr_JPgNeEFUTlbMjy90",
@@ -845,7 +1279,14 @@
    "spent_idr_micro": "Rp 345.177",
    "requests": 3633,
    "last_request_at": "2026-12-23T04:31:00+07:00",
-   "joined_at": "2026-01-06T09:00:00+07:00"
+   "joined_at": "2026-01-06T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T04:31:00+07:00"
   },
   {
    "id": "usr_chXw6RaNwONoQLpc",
@@ -857,7 +1298,14 @@
    "spent_idr_micro": "Rp 321.545",
    "requests": 3384,
    "last_request_at": "2026-12-23T06:25:00+07:00",
-   "joined_at": "2026-03-25T09:00:00+07:00"
+   "joined_at": "2026-03-25T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T06:25:00+07:00"
   },
   {
    "id": "usr_35mIcSUMeaoouDWT",
@@ -869,7 +1317,14 @@
    "spent_idr_micro": "Rp 314.250",
    "requests": 3307,
    "last_request_at": "2026-12-23T02:16:00+07:00",
-   "joined_at": "2026-02-20T09:00:00+07:00"
+   "joined_at": "2026-02-20T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T02:16:00+07:00"
   },
   {
    "id": "usr_k4NjUtIvl1xQMVWg",
@@ -881,7 +1336,14 @@
    "spent_idr_micro": "Rp 313.740",
    "requests": 3302,
    "last_request_at": "2026-12-23T07:47:00+07:00",
-   "joined_at": "2026-11-18T09:00:00+07:00"
+   "joined_at": "2026-11-18T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T07:47:00+07:00"
   },
   {
    "id": "usr_6r4OwYRKlrbfPoVe",
@@ -893,7 +1355,14 @@
    "spent_idr_micro": "Rp 296.013",
    "requests": 3115,
    "last_request_at": "2026-12-23T07:11:00+07:00",
-   "joined_at": "2026-04-08T09:00:00+07:00"
+   "joined_at": "2026-04-08T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T07:11:00+07:00"
   },
   {
    "id": "usr_CDaeltEALZWjVSN7",
@@ -905,7 +1374,14 @@
    "spent_idr_micro": "Rp 282.295",
    "requests": 2971,
    "last_request_at": "2026-12-23T07:41:00+07:00",
-   "joined_at": "2026-02-26T09:00:00+07:00"
+   "joined_at": "2026-02-26T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T07:41:00+07:00"
   },
   {
    "id": "usr_2C4dTb5qdCYmy0CY",
@@ -917,7 +1393,14 @@
    "spent_idr_micro": "Rp 275.797",
    "requests": 2903,
    "last_request_at": "2026-12-23T01:18:00+07:00",
-   "joined_at": "2026-02-08T09:00:00+07:00"
+   "joined_at": "2026-02-08T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T01:18:00+07:00"
   },
   {
    "id": "usr_We6xHDehV3CWFYl6",
@@ -929,7 +1412,14 @@
    "spent_idr_micro": "Rp 274.504",
    "requests": 2889,
    "last_request_at": "2026-12-23T08:49:00+07:00",
-   "joined_at": "2026-11-25T09:00:00+07:00"
+   "joined_at": "2026-11-25T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T08:49:00+07:00"
   },
   {
    "id": "usr_v14E2ObvdO9gPt4q",
@@ -941,7 +1431,14 @@
    "spent_idr_micro": "Rp 254.312",
    "requests": 2676,
    "last_request_at": "2026-12-23T08:02:00+07:00",
-   "joined_at": "2026-11-20T09:00:00+07:00"
+   "joined_at": "2026-11-20T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T08:02:00+07:00"
   },
   {
    "id": "usr_ukji7W4Tlx0vIQgE",
@@ -953,7 +1450,14 @@
    "spent_idr_micro": "Rp 253.314",
    "requests": 2666,
    "last_request_at": "2026-12-23T15:35:00+07:00",
-   "joined_at": "2026-02-16T09:00:00+07:00"
+   "joined_at": "2026-02-16T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T15:35:00+07:00"
   },
   {
    "id": "usr_ztZZCcGQ1IvIpiEd",
@@ -965,7 +1469,14 @@
    "spent_idr_micro": "Rp 244.620",
    "requests": 2574,
    "last_request_at": "2026-12-23T13:18:00+07:00",
-   "joined_at": "2026-05-22T09:00:00+07:00"
+   "joined_at": "2026-05-22T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T13:18:00+07:00"
   },
   {
    "id": "usr_JDBBCQdVHQq06aFr",
@@ -977,7 +1488,14 @@
    "spent_idr_micro": "Rp 233.524",
    "requests": 2458,
    "last_request_at": "2026-12-23T12:46:00+07:00",
-   "joined_at": "2026-04-13T09:00:00+07:00"
+   "joined_at": "2026-04-13T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T12:46:00+07:00"
   },
   {
    "id": "usr_FoM51CjeooeURxGX",
@@ -989,7 +1507,14 @@
    "spent_idr_micro": "Rp 221.826",
    "requests": 2335,
    "last_request_at": "2026-12-23T05:08:00+07:00",
-   "joined_at": "2026-01-01T09:00:00+07:00"
+   "joined_at": "2026-01-01T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T05:08:00+07:00"
   },
   {
    "id": "usr_rittJ3U1bi0xJ7mp",
@@ -1001,7 +1526,14 @@
    "spent_idr_micro": "Rp 214.394",
    "requests": 2256,
    "last_request_at": "2026-12-23T04:22:00+07:00",
-   "joined_at": "2026-03-10T09:00:00+07:00"
+   "joined_at": "2026-03-10T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T04:22:00+07:00"
   },
   {
    "id": "usr_v4EJSsXrFIsNH06w",
@@ -1013,7 +1545,14 @@
    "spent_idr_micro": "Rp 211.415",
    "requests": 2225,
    "last_request_at": "2026-12-23T01:30:00+07:00",
-   "joined_at": "2026-01-11T09:00:00+07:00"
+   "joined_at": "2026-01-11T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T01:30:00+07:00"
   },
   {
    "id": "usr_q0ZPeU4Ds7uVd3ru",
@@ -1025,7 +1564,14 @@
    "spent_idr_micro": "Rp 207.922",
    "requests": 2188,
    "last_request_at": "2026-12-23T06:53:00+07:00",
-   "joined_at": "2026-03-16T09:00:00+07:00"
+   "joined_at": "2026-03-16T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T06:53:00+07:00"
   },
   {
    "id": "usr_jNIyAZbVtxLX8eMT",
@@ -1037,7 +1583,14 @@
    "spent_idr_micro": "Rp 198.099",
    "requests": 2085,
    "last_request_at": "2026-12-23T06:02:00+07:00",
-   "joined_at": "2026-11-18T09:00:00+07:00"
+   "joined_at": "2026-11-18T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T06:02:00+07:00"
   },
   {
    "id": "usr_bE70VrJUKYGFK7dP",
@@ -1049,7 +1602,14 @@
    "spent_idr_micro": "Rp 194.932",
    "requests": 2051,
    "last_request_at": "2026-12-23T11:28:00+07:00",
-   "joined_at": "2026-08-17T09:00:00+07:00"
+   "joined_at": "2026-08-17T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T11:28:00+07:00"
   },
   {
    "id": "usr_uP4iJiQ1viqggrks",
@@ -1061,7 +1621,14 @@
    "spent_idr_micro": "Rp 186.569",
    "requests": 1963,
    "last_request_at": "2026-12-23T15:25:00+07:00",
-   "joined_at": "2026-02-04T09:00:00+07:00"
+   "joined_at": "2026-02-04T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T15:25:00+07:00"
   },
   {
    "id": "usr_gNyVAcBphwnlI1IL",
@@ -1073,7 +1640,14 @@
    "spent_idr_micro": "Rp 176.851",
    "requests": 1861,
    "last_request_at": "2026-12-23T03:12:00+07:00",
-   "joined_at": "2026-08-05T09:00:00+07:00"
+   "joined_at": "2026-08-05T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T03:12:00+07:00"
   },
   {
    "id": "usr_iBcW9Z1iUXEyzEjf",
@@ -1085,7 +1659,14 @@
    "spent_idr_micro": "Rp 176.416",
    "requests": 1857,
    "last_request_at": "2026-12-23T04:05:00+07:00",
-   "joined_at": "2026-06-24T09:00:00+07:00"
+   "joined_at": "2026-06-24T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T04:05:00+07:00"
   },
   {
    "id": "usr_IX30AnoQuNXnQuw8",
@@ -1097,7 +1678,14 @@
    "spent_idr_micro": "Rp 165.095",
    "requests": 1737,
    "last_request_at": "2026-12-23T06:11:00+07:00",
-   "joined_at": "2026-03-13T09:00:00+07:00"
+   "joined_at": "2026-03-13T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T06:11:00+07:00"
   },
   {
    "id": "usr_f1N6lChFovcxCRcC",
@@ -1109,7 +1697,14 @@
    "spent_idr_micro": "Rp 165.032",
    "requests": 1737,
    "last_request_at": "2026-12-23T08:52:00+07:00",
-   "joined_at": "2026-03-15T09:00:00+07:00"
+   "joined_at": "2026-03-15T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T08:52:00+07:00"
   },
   {
    "id": "usr_3rj3qGf3BhobYTea",
@@ -1121,7 +1716,14 @@
    "spent_idr_micro": "Rp 156.088",
    "requests": 1643,
    "last_request_at": "2026-12-23T11:21:00+07:00",
-   "joined_at": "2026-02-25T09:00:00+07:00"
+   "joined_at": "2026-02-25T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T11:21:00+07:00"
   },
   {
    "id": "usr_iK1ynFKXEUNnHzBK",
@@ -1133,7 +1735,14 @@
    "spent_idr_micro": "Rp 155.653",
    "requests": 1638,
    "last_request_at": "2026-12-23T11:28:00+07:00",
-   "joined_at": "2026-09-18T09:00:00+07:00"
+   "joined_at": "2026-09-18T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T11:28:00+07:00"
   },
   {
    "id": "usr_qseWEbxqdhWFKoc3",
@@ -1145,7 +1754,14 @@
    "spent_idr_micro": "Rp 147.026",
    "requests": 1547,
    "last_request_at": "2026-12-23T10:46:00+07:00",
-   "joined_at": "2026-01-01T09:00:00+07:00"
+   "joined_at": "2026-01-01T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T10:46:00+07:00"
   },
   {
    "id": "usr_Jqhp8N6GimVhwxCj",
@@ -1157,7 +1773,14 @@
    "spent_idr_micro": "Rp 143.403",
    "requests": 1509,
    "last_request_at": "2026-12-23T01:01:00+07:00",
-   "joined_at": "2026-01-02T09:00:00+07:00"
+   "joined_at": "2026-01-02T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T01:01:00+07:00"
   },
   {
    "id": "usr_yUMml9h0OCG5tCYl",
@@ -1169,7 +1792,14 @@
    "spent_idr_micro": "Rp 139.819",
    "requests": 1471,
    "last_request_at": "2026-12-23T11:39:00+07:00",
-   "joined_at": "2026-08-27T09:00:00+07:00"
+   "joined_at": "2026-08-27T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-23T11:39:00+07:00"
   },
   {
    "id": "usr_dChcCEe8MUY2C06x",
@@ -1181,7 +1811,14 @@
    "spent_idr_micro": "Rp 136.793",
    "requests": 1439,
    "last_request_at": "2026-12-12T11:20:00+07:00",
-   "joined_at": "2026-05-13T09:00:00+07:00"
+   "joined_at": "2026-05-13T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-12T11:20:00+07:00"
   },
   {
    "id": "usr_u8bhUtUreb0wMLm9",
@@ -1193,7 +1830,14 @@
    "spent_idr_micro": "Rp 128.704",
    "requests": 1354,
    "last_request_at": "2026-12-09T11:20:00+07:00",
-   "joined_at": "2026-03-08T09:00:00+07:00"
+   "joined_at": "2026-03-08T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-09T11:20:00+07:00"
   },
   {
    "id": "usr_4Bpg5FebRhe6PHlI",
@@ -1205,7 +1849,14 @@
    "spent_idr_micro": "Rp 123.754",
    "requests": 1302,
    "last_request_at": "2026-12-17T11:20:00+07:00",
-   "joined_at": "2026-10-27T09:00:00+07:00"
+   "joined_at": "2026-10-27T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-17T11:20:00+07:00"
   },
   {
    "id": "usr_i2bM5Ezqbihxm5Od",
@@ -1217,7 +1868,14 @@
    "spent_idr_micro": "Rp 120.991",
    "requests": 1273,
    "last_request_at": "2026-12-21T11:20:00+07:00",
-   "joined_at": "2026-07-01T09:00:00+07:00"
+   "joined_at": "2026-07-01T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-21T11:20:00+07:00"
   },
   {
    "id": "usr_Es5nOhG7tuSmfwAt",
@@ -1229,7 +1887,14 @@
    "spent_idr_micro": "Rp 120.358",
    "requests": 1266,
    "last_request_at": "2026-12-05T11:20:00+07:00",
-   "joined_at": "2026-06-04T09:00:00+07:00"
+   "joined_at": "2026-06-04T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-05T11:20:00+07:00"
   },
   {
    "id": "usr_Szb0zxJCNaJD5ycq",
@@ -1241,7 +1906,14 @@
    "spent_idr_micro": "Rp 113.729",
    "requests": 1197,
    "last_request_at": "2026-12-21T11:20:00+07:00",
-   "joined_at": "2026-08-16T09:00:00+07:00"
+   "joined_at": "2026-08-16T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-21T11:20:00+07:00"
   },
   {
    "id": "usr_FV6awu3ZFGURhcih",
@@ -1253,7 +1925,14 @@
    "spent_idr_micro": "Rp 113.338",
    "requests": 1193,
    "last_request_at": "2026-12-12T11:20:00+07:00",
-   "joined_at": "2026-04-08T09:00:00+07:00"
+   "joined_at": "2026-04-08T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-12T11:20:00+07:00"
   },
   {
    "id": "usr_xRA2llXunnp2wGH2",
@@ -1265,7 +1944,14 @@
    "spent_idr_micro": "Rp 107.143",
    "requests": 1127,
    "last_request_at": "2026-12-16T11:20:00+07:00",
-   "joined_at": "2026-10-20T09:00:00+07:00"
+   "joined_at": "2026-10-20T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-16T11:20:00+07:00"
   },
   {
    "id": "usr_DKKmiEbN8I9vfG8N",
@@ -1277,7 +1963,14 @@
    "spent_idr_micro": "Rp 103.009",
    "requests": 1084,
    "last_request_at": "2026-12-06T11:20:00+07:00",
-   "joined_at": "2026-07-28T09:00:00+07:00"
+   "joined_at": "2026-07-28T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-06T11:20:00+07:00"
   },
   {
    "id": "usr_BhgQiQQLutdxRRXR",
@@ -1289,7 +1982,14 @@
    "spent_idr_micro": "Rp 101.110",
    "requests": 1064,
    "last_request_at": "2026-12-08T11:20:00+07:00",
-   "joined_at": "2026-01-23T09:00:00+07:00"
+   "joined_at": "2026-01-23T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-08T11:20:00+07:00"
   },
   {
    "id": "usr_x8Q18OEN6pJLBQtO",
@@ -1301,7 +2001,14 @@
    "spent_idr_micro": "Rp 99.523",
    "requests": 1047,
    "last_request_at": "2026-12-07T11:20:00+07:00",
-   "joined_at": "2026-11-26T09:00:00+07:00"
+   "joined_at": "2026-11-26T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-07T11:20:00+07:00"
   },
   {
    "id": "usr_H5Y0egNhR6ZRRoYm",
@@ -1313,7 +2020,14 @@
    "spent_idr_micro": "Rp 93.018",
    "requests": 979,
    "last_request_at": "2026-12-20T11:20:00+07:00",
-   "joined_at": "2026-05-16T09:00:00+07:00"
+   "joined_at": "2026-05-16T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-20T11:20:00+07:00"
   },
   {
    "id": "usr_BFSRlDAPFJ2TSd9m",
@@ -1325,7 +2039,14 @@
    "spent_idr_micro": "Rp 91.523",
    "requests": 963,
    "last_request_at": "2026-12-22T11:20:00+07:00",
-   "joined_at": "2026-02-07T09:00:00+07:00"
+   "joined_at": "2026-02-07T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-22T11:20:00+07:00"
   },
   {
    "id": "usr_d1Cp6eA3HXN2Hhp7",
@@ -1337,7 +2058,14 @@
    "spent_idr_micro": "Rp 85.779",
    "requests": 902,
    "last_request_at": "2026-12-09T11:20:00+07:00",
-   "joined_at": "2026-10-16T09:00:00+07:00"
+   "joined_at": "2026-10-16T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-09T11:20:00+07:00"
   },
   {
    "id": "usr_E4rtBfbxqCoii0Wz",
@@ -1349,7 +2077,14 @@
    "spent_idr_micro": "Rp 84.514",
    "requests": 889,
    "last_request_at": "2026-12-07T11:20:00+07:00",
-   "joined_at": "2026-02-21T09:00:00+07:00"
+   "joined_at": "2026-02-21T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-07T11:20:00+07:00"
   },
   {
    "id": "usr_0sIIPSdD4bRq3zjC",
@@ -1361,7 +2096,14 @@
    "spent_idr_micro": "Rp 83.575",
    "requests": 879,
    "last_request_at": "2026-12-06T11:20:00+07:00",
-   "joined_at": "2026-11-14T09:00:00+07:00"
+   "joined_at": "2026-11-14T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-06T11:20:00+07:00"
   },
   {
    "id": "usr_mS0jGunCLaPAmikL",
@@ -1373,7 +2115,14 @@
    "spent_idr_micro": "Rp 79.090",
    "requests": 832,
    "last_request_at": "2026-12-11T11:20:00+07:00",
-   "joined_at": "2026-03-15T09:00:00+07:00"
+   "joined_at": "2026-03-15T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-11T11:20:00+07:00"
   },
   {
    "id": "usr_NLFcmVsyEVdPGWzC",
@@ -1385,7 +2134,14 @@
    "spent_idr_micro": "Rp 76.969",
    "requests": 810,
    "last_request_at": "2026-12-14T11:20:00+07:00",
-   "joined_at": "2026-08-06T09:00:00+07:00"
+   "joined_at": "2026-08-06T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-14T11:20:00+07:00"
   },
   {
    "id": "usr_PMU4R4XmZvLTc0Bh",
@@ -1397,7 +2153,14 @@
    "spent_idr_micro": "Rp 73.809",
    "requests": 776,
    "last_request_at": "2026-12-10T11:20:00+07:00",
-   "joined_at": "2026-02-09T09:00:00+07:00"
+   "joined_at": "2026-02-09T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-10T11:20:00+07:00"
   },
   {
    "id": "usr_2a1gf5jtgqZhGnpv",
@@ -1409,7 +2172,14 @@
    "spent_idr_micro": "Rp 73.471",
    "requests": 773,
    "last_request_at": "2026-12-10T11:20:00+07:00",
-   "joined_at": "2026-05-09T09:00:00+07:00"
+   "joined_at": "2026-05-09T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-10T11:20:00+07:00"
   },
   {
    "id": "usr_4XixfgE3XDEmoO1T",
@@ -1421,7 +2191,14 @@
    "spent_idr_micro": "Rp 69.970",
    "requests": 736,
    "last_request_at": "2026-12-12T11:20:00+07:00",
-   "joined_at": "2026-02-07T09:00:00+07:00"
+   "joined_at": "2026-02-07T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-12T11:20:00+07:00"
   },
   {
    "id": "usr_C55OSIrlzsMw25qQ",
@@ -1433,7 +2210,14 @@
    "spent_idr_micro": "Rp 68.067",
    "requests": 716,
    "last_request_at": "2026-12-20T11:20:00+07:00",
-   "joined_at": "2026-05-21T09:00:00+07:00"
+   "joined_at": "2026-05-21T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-20T11:20:00+07:00"
   },
   {
    "id": "usr_FlKJRSZphP5uJQil",
@@ -1445,7 +2229,14 @@
    "spent_idr_micro": "Rp 67.703",
    "requests": 712,
    "last_request_at": "2026-12-17T11:20:00+07:00",
-   "joined_at": "2026-04-28T09:00:00+07:00"
+   "joined_at": "2026-04-28T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-17T11:20:00+07:00"
   },
   {
    "id": "usr_fL3jp6uRbw6756Um",
@@ -1457,7 +2248,14 @@
    "spent_idr_micro": "Rp 64.766",
    "requests": 681,
    "last_request_at": "2026-12-04T11:20:00+07:00",
-   "joined_at": "2026-07-20T09:00:00+07:00"
+   "joined_at": "2026-07-20T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-04T11:20:00+07:00"
   },
   {
    "id": "usr_DFdm2I6O4DLJrTZw",
@@ -1469,7 +2267,14 @@
    "spent_idr_micro": "Rp 63.387",
    "requests": 667,
    "last_request_at": "2026-12-07T11:20:00+07:00",
-   "joined_at": "2026-05-02T09:00:00+07:00"
+   "joined_at": "2026-05-02T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-07T11:20:00+07:00"
   },
   {
    "id": "usr_bMyNpBNSpQzoDVT8",
@@ -1481,7 +2286,14 @@
    "spent_idr_micro": "Rp 60.049",
    "requests": 632,
    "last_request_at": "2026-12-15T11:20:00+07:00",
-   "joined_at": "2026-06-17T09:00:00+07:00"
+   "joined_at": "2026-06-17T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-15T11:20:00+07:00"
   },
   {
    "id": "usr_qiT8b28OcD3Lr7CF",
@@ -1493,7 +2305,14 @@
    "spent_idr_micro": "Rp 58.802",
    "requests": 618,
    "last_request_at": "2026-12-16T11:20:00+07:00",
-   "joined_at": "2026-01-13T09:00:00+07:00"
+   "joined_at": "2026-01-13T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-16T11:20:00+07:00"
   },
   {
    "id": "usr_C40hgJDydgyzV8Jc",
@@ -1505,7 +2324,14 @@
    "spent_idr_micro": "Rp 56.572",
    "requests": 595,
    "last_request_at": "2026-12-13T11:20:00+07:00",
-   "joined_at": "2026-07-24T09:00:00+07:00"
+   "joined_at": "2026-07-24T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-13T11:20:00+07:00"
   },
   {
    "id": "usr_1CdDOu5DdVZUV4WM",
@@ -1517,7 +2343,14 @@
    "spent_idr_micro": "Rp 53.361",
    "requests": 561,
    "last_request_at": "2026-12-10T11:20:00+07:00",
-   "joined_at": "2026-11-16T09:00:00+07:00"
+   "joined_at": "2026-11-16T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-10T11:20:00+07:00"
   },
   {
    "id": "usr_0rMgNefM4oydRL8F",
@@ -1529,7 +2362,14 @@
    "spent_idr_micro": "Rp 52.113",
    "requests": 548,
    "last_request_at": "2026-12-13T11:20:00+07:00",
-   "joined_at": "2026-09-25T09:00:00+07:00"
+   "joined_at": "2026-09-25T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-13T11:20:00+07:00"
   },
   {
    "id": "usr_QFxrHWQfrHY5zMRx",
@@ -1541,7 +2381,14 @@
    "spent_idr_micro": "Rp 50.175",
    "requests": 528,
    "last_request_at": "2026-12-19T11:20:00+07:00",
-   "joined_at": "2026-05-01T09:00:00+07:00"
+   "joined_at": "2026-05-01T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-19T11:20:00+07:00"
   },
   {
    "id": "usr_JfE9rffJkZj06FVF",
@@ -1553,7 +2400,14 @@
    "spent_idr_micro": "Rp 48.731",
    "requests": 512,
    "last_request_at": "2026-12-15T11:20:00+07:00",
-   "joined_at": "2026-05-05T09:00:00+07:00"
+   "joined_at": "2026-05-05T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-15T11:20:00+07:00"
   },
   {
    "id": "usr_8Dhyk2P2tm6fnlLu",
@@ -1565,7 +2419,14 @@
    "spent_idr_micro": "Rp 46.964",
    "requests": 494,
    "last_request_at": "2026-12-18T11:20:00+07:00",
-   "joined_at": "2026-03-12T09:00:00+07:00"
+   "joined_at": "2026-03-12T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-18T11:20:00+07:00"
   },
   {
    "id": "usr_on2yAWUgnQewngiD",
@@ -1577,7 +2438,14 @@
    "spent_idr_micro": "Rp 46.488",
    "requests": 489,
    "last_request_at": "2026-12-21T11:20:00+07:00",
-   "joined_at": "2026-11-26T09:00:00+07:00"
+   "joined_at": "2026-11-26T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-21T11:20:00+07:00"
   },
   {
    "id": "usr_hYB9iuEPnh4hvNWF",
@@ -1589,7 +2457,14 @@
    "spent_idr_micro": "Rp 44.783",
    "requests": 471,
    "last_request_at": "2026-12-21T11:20:00+07:00",
-   "joined_at": "2026-05-04T09:00:00+07:00"
+   "joined_at": "2026-05-04T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-21T11:20:00+07:00"
   },
   {
    "id": "usr_0sl6ihI3uY4P8IY9",
@@ -1601,7 +2476,14 @@
    "spent_idr_micro": "Rp 43.249",
    "requests": 455,
    "last_request_at": "2026-12-11T11:20:00+07:00",
-   "joined_at": "2026-03-16T09:00:00+07:00"
+   "joined_at": "2026-03-16T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-11T11:20:00+07:00"
   },
   {
    "id": "usr_5GHKAHtFv7b3mKs6",
@@ -1613,7 +2495,14 @@
    "spent_idr_micro": "Rp 42.311",
    "requests": 445,
    "last_request_at": "2026-12-06T11:20:00+07:00",
-   "joined_at": "2026-11-06T09:00:00+07:00"
+   "joined_at": "2026-11-06T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-06T11:20:00+07:00"
   },
   {
    "id": "usr_FxMJy5iWug6WXeEz",
@@ -1625,7 +2514,14 @@
    "spent_idr_micro": "Rp 39.775",
    "requests": 418,
    "last_request_at": "2026-12-15T11:20:00+07:00",
-   "joined_at": "2026-08-11T09:00:00+07:00"
+   "joined_at": "2026-08-11T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-15T11:20:00+07:00"
   },
   {
    "id": "usr_5E5qtojpztKa0XJ5",
@@ -1637,7 +2533,14 @@
    "spent_idr_micro": "Rp 39.340",
    "requests": 414,
    "last_request_at": "2026-12-07T11:20:00+07:00",
-   "joined_at": "2026-08-17T09:00:00+07:00"
+   "joined_at": "2026-08-17T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-07T11:20:00+07:00"
   },
   {
    "id": "usr_kXfTxbV3ZGAHiJeI",
@@ -1649,7 +2552,14 @@
    "spent_idr_micro": "Rp 37.837",
    "requests": 398,
    "last_request_at": "2026-12-13T11:20:00+07:00",
-   "joined_at": "2026-08-12T09:00:00+07:00"
+   "joined_at": "2026-08-12T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-13T11:20:00+07:00"
   },
   {
    "id": "usr_nEjhl4Rt6VLzZkCc",
@@ -1661,7 +2571,14 @@
    "spent_idr_micro": "Rp 37.622",
    "requests": 396,
    "last_request_at": "2026-12-07T11:20:00+07:00",
-   "joined_at": "2026-04-11T09:00:00+07:00"
+   "joined_at": "2026-04-11T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-07T11:20:00+07:00"
   },
   {
    "id": "usr_23gqnsOojQwaRw2E",
@@ -1673,7 +2590,14 @@
    "spent_idr_micro": "Rp 35.787",
    "requests": 376,
    "last_request_at": "2026-12-21T11:20:00+07:00",
-   "joined_at": "2026-09-13T09:00:00+07:00"
+   "joined_at": "2026-09-13T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-21T11:20:00+07:00"
   },
   {
    "id": "usr_b8JXZvXnbCLfAM4y",
@@ -1685,7 +2609,14 @@
    "spent_idr_micro": "Rp 33.613",
    "requests": 353,
    "last_request_at": "2026-12-17T11:20:00+07:00",
-   "joined_at": "2026-02-25T09:00:00+07:00"
+   "joined_at": "2026-02-25T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-17T11:20:00+07:00"
   },
   {
    "id": "usr_f0UHhoD1DlnUOiPd",
@@ -1697,7 +2628,14 @@
    "spent_idr_micro": "Rp 33.405",
    "requests": 351,
    "last_request_at": "2026-12-05T11:20:00+07:00",
-   "joined_at": "2026-09-26T09:00:00+07:00"
+   "joined_at": "2026-09-26T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-05T11:20:00+07:00"
   },
   {
    "id": "usr_UJhA7Da5I8j7Wqsb",
@@ -1709,7 +2647,14 @@
    "spent_idr_micro": "Rp 32.283",
    "requests": 339,
    "last_request_at": "2026-12-17T11:20:00+07:00",
-   "joined_at": "2026-07-19T09:00:00+07:00"
+   "joined_at": "2026-07-19T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-17T11:20:00+07:00"
   },
   {
    "id": "usr_1WOisaWvwHsuLvbK",
@@ -1721,7 +2666,14 @@
    "spent_idr_micro": "Rp 31.436",
    "requests": 330,
    "last_request_at": "2026-12-21T11:20:00+07:00",
-   "joined_at": "2026-02-04T09:00:00+07:00"
+   "joined_at": "2026-02-04T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-21T11:20:00+07:00"
   },
   {
    "id": "usr_A4ArtCowzR9i9Kpg",
@@ -1733,7 +2685,14 @@
    "spent_idr_micro": "Rp 30.118",
    "requests": 317,
    "last_request_at": "2026-12-06T11:20:00+07:00",
-   "joined_at": "2026-02-07T09:00:00+07:00"
+   "joined_at": "2026-02-07T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-06T11:20:00+07:00"
   },
   {
    "id": "usr_REvG9P5OheRXqEs8",
@@ -1745,7 +2704,14 @@
    "spent_idr_micro": "Rp 30.052",
    "requests": 316,
    "last_request_at": "2026-12-08T11:20:00+07:00",
-   "joined_at": "2026-02-24T09:00:00+07:00"
+   "joined_at": "2026-02-24T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-08T11:20:00+07:00"
   },
   {
    "id": "usr_CTxBqKReqSCmJqLg",
@@ -1757,7 +2723,14 @@
    "spent_idr_micro": "Rp 28.280",
    "requests": 297,
    "last_request_at": "2026-12-04T11:20:00+07:00",
-   "joined_at": "2026-01-02T09:00:00+07:00"
+   "joined_at": "2026-01-02T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-04T11:20:00+07:00"
   },
   {
    "id": "usr_GVCcWwH5gYxcsGGz",
@@ -1769,7 +2742,14 @@
    "spent_idr_micro": "Rp 27.831",
    "requests": 292,
    "last_request_at": "2026-12-14T11:20:00+07:00",
-   "joined_at": "2026-10-12T09:00:00+07:00"
+   "joined_at": "2026-10-12T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-14T11:20:00+07:00"
   },
   {
    "id": "usr_CA10uk7f3W3R2G7N",
@@ -1781,7 +2761,14 @@
    "spent_idr_micro": "Rp 25.980",
    "requests": 273,
    "last_request_at": "2026-12-17T11:20:00+07:00",
-   "joined_at": "2026-07-16T09:00:00+07:00"
+   "joined_at": "2026-07-16T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-17T11:20:00+07:00"
   },
   {
    "id": "usr_jTxD8XcYOwc328EI",
@@ -1793,7 +2780,14 @@
    "spent_idr_micro": "Rp 25.383",
    "requests": 267,
    "last_request_at": "2026-12-14T11:20:00+07:00",
-   "joined_at": "2026-10-28T09:00:00+07:00"
+   "joined_at": "2026-10-28T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-14T11:20:00+07:00"
   },
   {
    "id": "usr_HFj7kWjmTmaHzqlc",
@@ -1805,7 +2799,14 @@
    "spent_idr_micro": "Rp 25.175",
    "requests": 265,
    "last_request_at": "2026-12-13T11:20:00+07:00",
-   "joined_at": "2026-01-23T09:00:00+07:00"
+   "joined_at": "2026-01-23T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-13T11:20:00+07:00"
   },
   {
    "id": "usr_ufDA8idHcAzm84Km",
@@ -1817,7 +2818,14 @@
    "spent_idr_micro": "Rp 23.583",
    "requests": 248,
    "last_request_at": "2026-12-08T11:20:00+07:00",
-   "joined_at": "2026-10-26T09:00:00+07:00"
+   "joined_at": "2026-10-26T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-08T11:20:00+07:00"
   },
   {
    "id": "usr_wvzUsyiEV8gXN29s",
@@ -1829,7 +2837,14 @@
    "spent_idr_micro": "Rp 23.102",
    "requests": 243,
    "last_request_at": "2026-12-10T11:20:00+07:00",
-   "joined_at": "2026-04-26T09:00:00+07:00"
+   "joined_at": "2026-04-26T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-10T11:20:00+07:00"
   },
   {
    "id": "usr_0GClom1A5dUL8PTi",
@@ -1841,7 +2856,14 @@
    "spent_idr_micro": "Rp 22.528",
    "requests": 237,
    "last_request_at": "2026-12-16T11:20:00+07:00",
-   "joined_at": "2026-09-15T09:00:00+07:00"
+   "joined_at": "2026-09-15T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-16T11:20:00+07:00"
   },
   {
    "id": "usr_DxAzTalZHGJvqAvx",
@@ -1853,7 +2875,14 @@
    "spent_idr_micro": "Rp 21.493",
    "requests": 226,
    "last_request_at": "2026-12-20T11:20:00+07:00",
-   "joined_at": "2026-08-11T09:00:00+07:00"
+   "joined_at": "2026-08-11T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-20T11:20:00+07:00"
   },
   {
    "id": "usr_YqV4CF7Nk5zjuAeK",
@@ -1865,7 +2894,14 @@
    "spent_idr_micro": "Rp 21.027",
    "requests": 221,
    "last_request_at": "2026-12-19T11:20:00+07:00",
-   "joined_at": "2026-02-12T09:00:00+07:00"
+   "joined_at": "2026-02-12T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-19T11:20:00+07:00"
   },
   {
    "id": "usr_t9YFWt66rtW04ZWR",
@@ -1877,7 +2913,14 @@
    "spent_idr_micro": "Rp 20.588",
    "requests": 216,
    "last_request_at": "2026-12-18T11:20:00+07:00",
-   "joined_at": "2026-10-25T09:00:00+07:00"
+   "joined_at": "2026-10-25T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-18T11:20:00+07:00"
   },
   {
    "id": "usr_6nVOHXuQTJGsiTqO",
@@ -1889,7 +2932,14 @@
    "spent_idr_micro": "Rp 19.243",
    "requests": 202,
    "last_request_at": "2026-12-06T11:20:00+07:00",
-   "joined_at": "2026-10-28T09:00:00+07:00"
+   "joined_at": "2026-10-28T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-06T11:20:00+07:00"
   },
   {
    "id": "usr_2TDg1OqGbBbCfrzm",
@@ -1901,7 +2951,14 @@
    "spent_idr_micro": "Rp 18.812",
    "requests": 198,
    "last_request_at": "2026-12-11T11:20:00+07:00",
-   "joined_at": "2026-01-06T09:00:00+07:00"
+   "joined_at": "2026-01-06T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-11T11:20:00+07:00"
   },
   {
    "id": "usr_wd1ltM60bvr1oI2j",
@@ -1913,7 +2970,14 @@
    "spent_idr_micro": "Rp 18.064",
    "requests": 190,
    "last_request_at": "2026-12-13T11:20:00+07:00",
-   "joined_at": "2026-10-19T09:00:00+07:00"
+   "joined_at": "2026-10-19T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-13T11:20:00+07:00"
   },
   {
    "id": "usr_CDuc1hi2N8rXsYrp",
@@ -1925,7 +2989,14 @@
    "spent_idr_micro": "Rp 17.784",
    "requests": 187,
    "last_request_at": "2026-12-09T11:20:00+07:00",
-   "joined_at": "2026-04-15T09:00:00+07:00"
+   "joined_at": "2026-04-15T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-09T11:20:00+07:00"
   },
   {
    "id": "usr_QG4lsgMlZA3aswkZ",
@@ -1937,7 +3008,14 @@
    "spent_idr_micro": "Rp 17.638",
    "requests": 185,
    "last_request_at": "2026-12-11T11:20:00+07:00",
-   "joined_at": "2026-10-03T09:00:00+07:00"
+   "joined_at": "2026-10-03T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-11T11:20:00+07:00"
   },
   {
    "id": "usr_ZSx01uz46QwDNdXK",
@@ -1949,7 +3027,14 @@
    "spent_idr_micro": "Rp 17.325",
    "requests": 182,
    "last_request_at": "2026-12-14T11:20:00+07:00",
-   "joined_at": "2026-04-11T09:00:00+07:00"
+   "joined_at": "2026-04-11T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-14T11:20:00+07:00"
   },
   {
    "id": "usr_rrfH43MgbWQclMzi",
@@ -1961,7 +3046,14 @@
    "spent_idr_micro": "Rp 15.948",
    "requests": 167,
    "last_request_at": "2026-12-21T11:20:00+07:00",
-   "joined_at": "2026-08-05T09:00:00+07:00"
+   "joined_at": "2026-08-05T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-21T11:20:00+07:00"
   },
   {
    "id": "usr_rldjFNARKFOkIIKU",
@@ -1973,7 +3065,14 @@
    "spent_idr_micro": "Rp 15.539",
    "requests": 163,
    "last_request_at": "2026-12-09T11:20:00+07:00",
-   "joined_at": "2026-08-09T09:00:00+07:00"
+   "joined_at": "2026-08-09T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-09T11:20:00+07:00"
   },
   {
    "id": "usr_cdQM7GJ5krKsYXq8",
@@ -1985,7 +3084,14 @@
    "spent_idr_micro": "Rp 15.181",
    "requests": 159,
    "last_request_at": "2026-12-05T11:20:00+07:00",
-   "joined_at": "2026-05-27T09:00:00+07:00"
+   "joined_at": "2026-05-27T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-05T11:20:00+07:00"
   },
   {
    "id": "usr_z4rsf4bNpoRTg0eb",
@@ -1997,7 +3103,14 @@
    "spent_idr_micro": "Rp 14.917",
    "requests": 157,
    "last_request_at": "2026-12-21T11:20:00+07:00",
-   "joined_at": "2026-05-16T09:00:00+07:00"
+   "joined_at": "2026-05-16T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-21T11:20:00+07:00"
   },
   {
    "id": "usr_uld6X1nix1sXbSCe",
@@ -2009,7 +3122,14 @@
    "spent_idr_micro": "Rp 14.591",
    "requests": 153,
    "last_request_at": "2026-12-20T11:20:00+07:00",
-   "joined_at": "2026-03-10T09:00:00+07:00"
+   "joined_at": "2026-03-10T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-20T11:20:00+07:00"
   },
   {
    "id": "usr_VIdhS3ebUgScJCe4",
@@ -2021,7 +3141,14 @@
    "spent_idr_micro": "Rp 13.740",
    "requests": 144,
    "last_request_at": "2026-12-08T11:20:00+07:00",
-   "joined_at": "2026-11-20T09:00:00+07:00"
+   "joined_at": "2026-11-20T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-08T11:20:00+07:00"
   },
   {
    "id": "usr_UNMAM3QWoLrwAINy",
@@ -2033,7 +3160,14 @@
    "spent_idr_micro": "Rp 13.619",
    "requests": 143,
    "last_request_at": "2026-12-11T11:20:00+07:00",
-   "joined_at": "2026-03-23T09:00:00+07:00"
+   "joined_at": "2026-03-23T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-11T11:20:00+07:00"
   },
   {
    "id": "usr_6FO2biJ0AN9T2poS",
@@ -2045,7 +3179,14 @@
    "spent_idr_micro": "Rp 13.262",
    "requests": 139,
    "last_request_at": "2026-12-19T11:20:00+07:00",
-   "joined_at": "2026-01-03T09:00:00+07:00"
+   "joined_at": "2026-01-03T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-19T11:20:00+07:00"
   },
   {
    "id": "usr_Bneq31oT3KlGrtnz",
@@ -2057,7 +3198,14 @@
    "spent_idr_micro": "Rp 12.523",
    "requests": 131,
    "last_request_at": "2026-12-14T11:20:00+07:00",
-   "joined_at": "2026-07-25T09:00:00+07:00"
+   "joined_at": "2026-07-25T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-14T11:20:00+07:00"
   },
   {
    "id": "usr_quYA3jOwPF6ukaCS",
@@ -2069,7 +3217,14 @@
    "spent_idr_micro": "Rp 12.376",
    "requests": 130,
    "last_request_at": "2026-12-15T11:20:00+07:00",
-   "joined_at": "2026-10-19T09:00:00+07:00"
+   "joined_at": "2026-10-19T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-15T11:20:00+07:00"
   },
   {
    "id": "usr_S16jBt8w5IXiWHNd",
@@ -2081,7 +3236,14 @@
    "spent_idr_micro": "Rp 11.741",
    "requests": 123,
    "last_request_at": "2026-12-11T11:20:00+07:00",
-   "joined_at": "2026-04-03T09:00:00+07:00"
+   "joined_at": "2026-04-03T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-11T11:20:00+07:00"
   },
   {
    "id": "usr_IrzMFFrmeSkXVF5I",
@@ -2093,7 +3255,14 @@
    "spent_idr_micro": "Rp 11.235",
    "requests": 118,
    "last_request_at": "2026-12-11T11:20:00+07:00",
-   "joined_at": "2026-08-23T09:00:00+07:00"
+   "joined_at": "2026-08-23T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-11T11:20:00+07:00"
   },
   {
    "id": "usr_ILT3TyjF3Oo3X3rL",
@@ -2105,7 +3274,14 @@
    "spent_idr_micro": "Rp 10.924",
    "requests": 114,
    "last_request_at": "2026-12-09T11:20:00+07:00",
-   "joined_at": "2026-01-27T09:00:00+07:00"
+   "joined_at": "2026-01-27T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-09T11:20:00+07:00"
   },
   {
    "id": "usr_txtY2UXPI8jKISnj",
@@ -2117,7 +3293,14 @@
    "spent_idr_micro": "Rp 10.728",
    "requests": 112,
    "last_request_at": "2026-12-12T11:20:00+07:00",
-   "joined_at": "2026-02-04T09:00:00+07:00"
+   "joined_at": "2026-02-04T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-12T11:20:00+07:00"
   },
   {
    "id": "usr_BS5uPo93YtCEmbxT",
@@ -2129,7 +3312,14 @@
    "spent_idr_micro": "Rp 10.277",
    "requests": 108,
    "last_request_at": "2026-12-14T11:20:00+07:00",
-   "joined_at": "2026-07-23T09:00:00+07:00"
+   "joined_at": "2026-07-23T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-14T11:20:00+07:00"
   },
   {
    "id": "usr_BUddNKGmxMoolT4w",
@@ -2141,7 +3331,14 @@
    "spent_idr_micro": "Rp 9.904",
    "requests": 104,
    "last_request_at": "2026-12-17T11:20:00+07:00",
-   "joined_at": "2026-11-22T09:00:00+07:00"
+   "joined_at": "2026-11-22T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-17T11:20:00+07:00"
   },
   {
    "id": "usr_n6C5Xaa6alYdcXMa",
@@ -2153,7 +3350,14 @@
    "spent_idr_micro": "Rp 9.695",
    "requests": 102,
    "last_request_at": "2026-12-18T11:20:00+07:00",
-   "joined_at": "2026-01-21T09:00:00+07:00"
+   "joined_at": "2026-01-21T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-18T11:20:00+07:00"
   },
   {
    "id": "usr_1BkiWLv2054YVlp6",
@@ -2165,7 +3369,14 @@
    "spent_idr_micro": "Rp 9.624",
    "requests": 101,
    "last_request_at": "2026-12-05T11:20:00+07:00",
-   "joined_at": "2026-02-20T09:00:00+07:00"
+   "joined_at": "2026-02-20T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-05T11:20:00+07:00"
   },
   {
    "id": "usr_BdHuDHNdnsA0sFBA",
@@ -2177,7 +3388,14 @@
    "spent_idr_micro": "Rp 9.044",
    "requests": 95,
    "last_request_at": "2026-12-09T11:20:00+07:00",
-   "joined_at": "2026-01-04T09:00:00+07:00"
+   "joined_at": "2026-01-04T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-09T11:20:00+07:00"
   },
   {
    "id": "usr_qri6lU9PqlLPmmYc",
@@ -2189,7 +3407,14 @@
    "spent_idr_micro": "Rp 8.840",
    "requests": 93,
    "last_request_at": "2026-12-13T11:20:00+07:00",
-   "joined_at": "2026-10-14T09:00:00+07:00"
+   "joined_at": "2026-10-14T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-13T11:20:00+07:00"
   },
   {
    "id": "usr_8vBYA8lIeIn45iTS",
@@ -2201,7 +3426,14 @@
    "spent_idr_micro": "Rp 8.636",
    "requests": 90,
    "last_request_at": "2026-12-11T11:20:00+07:00",
-   "joined_at": "2026-07-21T09:00:00+07:00"
+   "joined_at": "2026-07-21T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-11T11:20:00+07:00"
   },
   {
    "id": "usr_Z49z2eaZRvYQq8AJ",
@@ -2213,7 +3445,14 @@
    "spent_idr_micro": "Rp 8.221",
    "requests": 86,
    "last_request_at": "2026-12-20T11:20:00+07:00",
-   "joined_at": "2026-07-18T09:00:00+07:00"
+   "joined_at": "2026-07-18T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-20T11:20:00+07:00"
   },
   {
    "id": "usr_0aJ8IXYcJbo8ZAcp",
@@ -2225,7 +3464,14 @@
    "spent_idr_micro": "Rp 7.969",
    "requests": 83,
    "last_request_at": "2026-12-04T11:20:00+07:00",
-   "joined_at": "2026-09-06T09:00:00+07:00"
+   "joined_at": "2026-09-06T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-04T11:20:00+07:00"
   },
   {
    "id": "usr_SobQ9l0LS5TjUB4W",
@@ -2237,7 +3483,14 @@
    "spent_idr_micro": "Rp 7.794",
    "requests": 82,
    "last_request_at": "2026-12-07T11:20:00+07:00",
-   "joined_at": "2026-04-17T09:00:00+07:00"
+   "joined_at": "2026-04-17T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-07T11:20:00+07:00"
   },
   {
    "id": "usr_A4ar0oSLEqci6h74",
@@ -2249,7 +3502,14 @@
    "spent_idr_micro": "Rp 7.305",
    "requests": 76,
    "last_request_at": "2026-12-20T11:20:00+07:00",
-   "joined_at": "2026-08-04T09:00:00+07:00"
+   "joined_at": "2026-08-04T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-20T11:20:00+07:00"
   },
   {
    "id": "usr_e12WR78ptdXxlkKg",
@@ -2261,7 +3521,14 @@
    "spent_idr_micro": "Rp 7.193",
    "requests": 75,
    "last_request_at": "2026-12-19T11:20:00+07:00",
-   "joined_at": "2026-10-13T09:00:00+07:00"
+   "joined_at": "2026-10-13T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-19T11:20:00+07:00"
   },
   {
    "id": "usr_fUpyJ1RLv8CXIqB2",
@@ -2273,7 +3540,14 @@
    "spent_idr_micro": "Rp 6.909",
    "requests": 72,
    "last_request_at": "2026-12-16T11:20:00+07:00",
-   "joined_at": "2026-06-21T09:00:00+07:00"
+   "joined_at": "2026-06-21T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-16T11:20:00+07:00"
   },
   {
    "id": "usr_plHCr9OHtN65bAqP",
@@ -2285,7 +3559,14 @@
    "spent_idr_micro": "Rp 6.753",
    "requests": 71,
    "last_request_at": "2026-12-16T11:20:00+07:00",
-   "joined_at": "2026-04-19T09:00:00+07:00"
+   "joined_at": "2026-04-19T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-16T11:20:00+07:00"
   },
   {
    "id": "usr_hHY1RN661IMAjKd1",
@@ -2297,7 +3578,14 @@
    "spent_idr_micro": "Rp 6.367",
    "requests": 67,
    "last_request_at": "2026-12-21T11:20:00+07:00",
-   "joined_at": "2026-05-25T09:00:00+07:00"
+   "joined_at": "2026-05-25T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-21T11:20:00+07:00"
   },
   {
    "id": "usr_Iq471PtaI3sJyaGe",
@@ -2309,7 +3597,14 @@
    "spent_idr_micro": "Rp 6.307",
    "requests": 66,
    "last_request_at": "2026-12-04T11:20:00+07:00",
-   "joined_at": "2026-02-22T09:00:00+07:00"
+   "joined_at": "2026-02-22T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-04T11:20:00+07:00"
   },
   {
    "id": "usr_qVLdh5yaaGLx4soH",
@@ -2321,7 +3616,14 @@
    "spent_idr_micro": "Rp 6.099",
    "requests": 64,
    "last_request_at": "2026-12-10T11:20:00+07:00",
-   "joined_at": "2026-08-14T09:00:00+07:00"
+   "joined_at": "2026-08-14T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-10T11:20:00+07:00"
   },
   {
    "id": "usr_5poWt8P5TxV17qXc",
@@ -2333,7 +3635,14 @@
    "spent_idr_micro": "Rp 6.021",
    "requests": 63,
    "last_request_at": "2026-12-15T11:20:00+07:00",
-   "joined_at": "2026-05-03T09:00:00+07:00"
+   "joined_at": "2026-05-03T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-15T11:20:00+07:00"
   },
   {
    "id": "usr_45sbNw78oTCnasJA",
@@ -2345,7 +3654,14 @@
    "spent_idr_micro": "Rp 5.768",
    "requests": 60,
    "last_request_at": "2026-12-17T11:20:00+07:00",
-   "joined_at": "2026-01-06T09:00:00+07:00"
+   "joined_at": "2026-01-06T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-17T11:20:00+07:00"
   },
   {
    "id": "usr_yK30pClamEyAinCQ",
@@ -2357,7 +3673,14 @@
    "spent_idr_micro": "Rp 5.693",
    "requests": 59,
    "last_request_at": "2026-12-19T11:20:00+07:00",
-   "joined_at": "2026-09-25T09:00:00+07:00"
+   "joined_at": "2026-09-25T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-19T11:20:00+07:00"
   },
   {
    "id": "usr_sL8zJLtLVICJWVwm",
@@ -2369,7 +3692,14 @@
    "spent_idr_micro": "Rp 5.266",
    "requests": 55,
    "last_request_at": "2026-12-10T11:20:00+07:00",
-   "joined_at": "2026-10-15T09:00:00+07:00"
+   "joined_at": "2026-10-15T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-10T11:20:00+07:00"
   },
   {
    "id": "usr_DHBG9rt5Te7hNJyr",
@@ -2381,7 +3711,14 @@
    "spent_idr_micro": "Rp 5.240",
    "requests": 55,
    "last_request_at": "2026-12-18T11:20:00+07:00",
-   "joined_at": "2026-07-20T09:00:00+07:00"
+   "joined_at": "2026-07-20T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-18T11:20:00+07:00"
   },
   {
    "id": "usr_wqfdjCLz7LrphibQ",
@@ -2393,7 +3730,14 @@
    "spent_idr_micro": "Rp 5.192",
    "requests": 54,
    "last_request_at": "2026-12-18T11:20:00+07:00",
-   "joined_at": "2026-07-10T09:00:00+07:00"
+   "joined_at": "2026-07-10T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-18T11:20:00+07:00"
   },
   {
    "id": "usr_s67ECZs41h4tKOz9",
@@ -2405,7 +3749,14 @@
    "spent_idr_micro": "Rp 4.949",
    "requests": 52,
    "last_request_at": "2026-12-16T11:20:00+07:00",
-   "joined_at": "2026-08-23T09:00:00+07:00"
+   "joined_at": "2026-08-23T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-16T11:20:00+07:00"
   },
   {
    "id": "usr_Px3AlBznGjxMK8Gr",
@@ -2417,7 +3768,14 @@
    "spent_idr_micro": "Rp 4.690",
    "requests": 49,
    "last_request_at": "2026-12-15T11:20:00+07:00",
-   "joined_at": "2026-04-18T09:00:00+07:00"
+   "joined_at": "2026-04-18T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-15T11:20:00+07:00"
   },
   {
    "id": "usr_wi2piU9RgTBjTYuP",
@@ -2429,7 +3787,14 @@
    "spent_idr_micro": "Rp 4.543",
    "requests": 47,
    "last_request_at": "2026-12-08T11:20:00+07:00",
-   "joined_at": "2026-03-08T09:00:00+07:00"
+   "joined_at": "2026-03-08T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-08T11:20:00+07:00"
   },
   {
    "id": "usr_XIsW0um8gdzJ36Bh",
@@ -2441,7 +3806,14 @@
    "spent_idr_micro": "Rp 4.455",
    "requests": 46,
    "last_request_at": "2026-12-15T11:20:00+07:00",
-   "joined_at": "2026-07-07T09:00:00+07:00"
+   "joined_at": "2026-07-07T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-15T11:20:00+07:00"
   },
   {
    "id": "usr_PMzSCjhpuUe6DYm0",
@@ -2453,7 +3825,14 @@
    "spent_idr_micro": "Rp 4.244",
    "requests": 44,
    "last_request_at": "2026-12-08T11:20:00+07:00",
-   "joined_at": "2026-05-23T09:00:00+07:00"
+   "joined_at": "2026-05-23T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-08T11:20:00+07:00"
   },
   {
    "id": "usr_DA20F3opYKBw66Hb",
@@ -2465,7 +3844,14 @@
    "spent_idr_micro": "Rp 4.136",
    "requests": 43,
    "last_request_at": "2026-12-06T11:20:00+07:00",
-   "joined_at": "2026-05-18T09:00:00+07:00"
+   "joined_at": "2026-05-18T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-06T11:20:00+07:00"
   },
   {
    "id": "usr_j81Ux0pqAZm8aWZZ",
@@ -2477,7 +3863,14 @@
    "spent_idr_micro": "Rp 4.076",
    "requests": 42,
    "last_request_at": "2026-12-07T11:20:00+07:00",
-   "joined_at": "2026-09-03T09:00:00+07:00"
+   "joined_at": "2026-09-03T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-07T11:20:00+07:00"
   },
   {
    "id": "usr_Q1kV4n1S4PP6z2YC",
@@ -2489,7 +3882,14 @@
    "spent_idr_micro": "Rp 3.981",
    "requests": 41,
    "last_request_at": "2026-12-08T11:20:00+07:00",
-   "joined_at": "2026-03-09T09:00:00+07:00"
+   "joined_at": "2026-03-09T09:00:00+07:00",
+   "word": [
+    "working",
+    "Active",
+    ""
+   ],
+   "internal": false,
+   "last_sign_in_at": "2026-12-08T11:20:00+07:00"
   }
  ],
  "unit_idr_micro": "Rp 250.000",
@@ -2512,5 +3912,7 @@
    "money": 2,
    "service": 1
   }
- }
+ },
+ "sort": "",
+ "is_new": false
 }

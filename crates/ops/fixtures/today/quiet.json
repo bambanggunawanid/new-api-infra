@@ -35,7 +35,11 @@
    0,
    0,
    0
-  ]
+  ],
+  "last": {
+   "at": "2026-12-17T10:12:00+07:00",
+   "sum_idr_micro": "Rp 250.000"
+  }
  },
  "tasks": [],
  "checked_at": "2026-12-23T16:54:00+07:00",
@@ -45,11 +49,12 @@
   "cost_idr_micro": "Rp 9.800.000",
   "fees_idr_micro": "Rp 341.000",
   "refunds_idr_micro": 0,
-  "cost_guessed": false
+  "cost_guessed": false,
+  "cost_is_missing": false
  },
  "providers": [
   {
-   "id": "prv_a1",
+   "id": 1,
    "name": "Anthropic",
    "answered": "99,9%",
    "first_token_ms": 420,
@@ -85,7 +90,7 @@
    "words": ""
   },
   {
-   "id": "prv_b2",
+   "id": 2,
    "name": "OpenAI",
    "answered": "99,9%",
    "first_token_ms": 420,
@@ -121,7 +126,7 @@
    "words": ""
   },
   {
-   "id": "prv_c3",
+   "id": 3,
    "name": "Google",
    "answered": "99,9%",
    "first_token_ms": 420,
@@ -172,5 +177,82 @@
    "money": 0,
    "service": 0
   }
- }
+ },
+ "customers": 1284,
+ "internal": [],
+ "numbers": [
+  {
+   "name": "Came in",
+   "is": "rupiah",
+   "values": [
+    "Rp 1.420.000",
+    "Rp 7.910.000",
+    "Rp 11.250.000"
+   ]
+  },
+  {
+   "name": "New customers",
+   "is": "count",
+   "values": [
+    4,
+    31,
+    62
+   ]
+  },
+  {
+   "name": "Requests",
+   "is": "count",
+   "values": [
+    4402,
+    38110,
+    120400
+   ]
+  },
+  {
+   "name": "Refused before they began",
+   "is": "count",
+   "values": [
+    12,
+    340,
+    1200
+   ]
+  },
+  {
+   "name": "Tokens",
+   "is": "count",
+   "values": [
+    6214300,
+    41200100,
+    130040000
+   ]
+  },
+  {
+   "name": "Customers spent",
+   "is": "rupiah",
+   "values": [
+    "Rp 512.300",
+    "Rp 3.104.000",
+    "Rp 9.480.000"
+   ]
+  },
+  {
+   "name": "Provider cost",
+   "is": "rupiah",
+   "values": [
+    "Rp 330.100",
+    "Rp 2.010.000",
+    "Rp 6.120.000"
+   ]
+  },
+  {
+   "name": "Kept, before fees",
+   "is": "rupiah",
+   "values": [
+    "Rp 182.200",
+    "Rp 1.094.000",
+    "Rp 3.360.000"
+   ]
+  }
+ ],
+ "urgent": 0
 }

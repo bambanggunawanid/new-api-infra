@@ -1,0 +1,37 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ops/money/tabs.html" as part_tabs %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block main %}
+<div class="page">
+  {{ part_tabs.line(tabs, "codes") }}
+  {% call part.title("There are no top-up codes yet." if is_new else sums.open|plural("code", "codes") ~ " can still be redeemed.", "They are worth " ~ sums.open_idr_micro|rupiah ~ "." if sums.open else "") %}{% if may %}<a class="button" href="/money/codes/new">Make codes</a>{% endif %}{% endcall %}
+{% if not is_new %}
+  <div class="filters">{{ form.segments(views, "Which codes") }}{% if is_batch %}{{ form.chips([{"words": "Only one batch", "href": "/money/codes"}]) }}{% endif %}</div>
+{% if rows %}
+  <div class="slabs-table"><table class="data-table is-list">
+    <thead><tr><th scope="col">For</th><th scope="col">Ends in</th><th scope="col">State</th><th scope="col" class="num">Credit</th><th scope="col">Redeemed by</th><th scope="col" class="num is-extra">Last day</th><th scope="col" class="num is-extra">Made</th><th scope="col"><span class="for-readers">Change</span></th></tr></thead>
+    <tbody>
+{% for c in rows %}
+      <tr><th scope="row"><a href="{{ c.batch }}">{{ c.name }}</a></th>
+        <td class="num-on-phone"><code>…{{ c.last4 }}</code></td>
+        <td>{{ show.word(c.status) }}</td>
+        <td class="num"><b>{{ c.amount_idr_micro|rupiah }}</b></td>
+        <td data-label="Redeemed by">{% if c.used_by %}<a href="/customers/{{ c.used_by.id }}">{{ c.used_by.name }}</a>, {{ c.used_at|when }}{% else %}<span class="quiet">nobody</span>{% endif %}</td>
+        <td class="num is-extra">{{ c.expires_at|date if c.expires_at else "none" }}</td>
+        <td class="num is-extra">{{ c.created_at|when }} by {{ c.created_by }}</td>
+        <td class="num"><span class="row-ways">{% if may %}{% if c.is_open %}<a href="/money/codes/{{ c.id }}/off">Switch off</a>{% elif c.is_off %}<a href="/money/codes/{{ c.id }}/on">Switch on</a>{% endif %}{% if not c.is_used %}<a href="/money/codes/{{ c.id }}/delete">Delete</a>{% endif %}{% endif %}</span></td></tr>
+{% endfor %}
+    </tbody>
+  </table></div>
+{% if newer or older %}
+  <nav class="pages" aria-label="Pages"><p>Newest first, 50 on a page</p><div class="actions">{% if newer %}<a class="button is-line" href="{{ newer }}">Back to the newest</a>{% endif %}{% if older %}<a class="button is-line" href="{{ older }}" rel="next">Older</a>{% endif %}</div></nav>
+{% endif %}
+{% else %}
+  {{ part.empty("No code fits this.", "/money/codes", "Show all codes") }}
+{% endif %}
+  <p class="unit">{{ sums.used|plural("code was", "codes were") }} redeemed so far, {{ sums.redeemed_idr_micro|rupiah }} in all. Nobody can read a code again; its last 4 characters are all that is kept.</p>
+{% endif %}
+</div>
+{% endblock %}

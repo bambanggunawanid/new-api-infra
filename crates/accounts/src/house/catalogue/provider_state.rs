@@ -1,8 +1,9 @@
 //! On, off, approved, deleted: what decides whether a provider serves anybody.
 
 use blance_common::{Ms, ProviderId};
+use blance_store::Conn;
 use blance_store::names::{ProviderKeyState, ProviderState};
-use blance_store::{Conn, StoreError};
+use rusqlite::OptionalExtension as _;
 use serde_json::json;
 
 use super::provider::Row;
@@ -63,9 +64,11 @@ impl Accounts {
         self.act(by, move |tx, acting| {
             acting.owner()?;
             let row = Row::find(tx, id)?;
-            // Keys that were refused get a new chance: this is also the button "Reset" after a repair (PAR-153).
+            // Without another key those that were refused get a new chance: this is also the button "Reset" after a repair
+            // (PAR-153). Beside a new key that works an old one stays refused.
             let sql =
-                "UPDATE provider_keys SET state = 'on', last_error = NULL WHERE provider_id = ?1 AND state = 'failed'";
+                "UPDATE provider_keys SET state = 'on', last_error = NULL WHERE provider_id = ?1 AND state = 'failed'
+                       AND NOT EXISTS (SELECT 1 FROM provider_keys WHERE provider_id = ?1 AND state = 'on')";
             tx.prepare_cached(sql)?.execute([id])?;
             may_serve(tx, id)?;
             row.set_state(tx, ProviderState::On, None)?;
@@ -110,18 +113,32 @@ impl Accounts {
     }
 
     /// What a test of a provider's key has found: the relay asks the provider, this writes the answer down (PAR-147).
-    pub async fn provider_key_answered(&self, key: i64, problem: Option<String>) -> Result<(), StoreError> {
-        self.store()
-            .write(move |tx| {
-                let state = if problem.is_none() { ProviderKeyState::On } else { ProviderKeyState::Failed };
-                let problem: Option<String> = problem.map(|text| text.chars().take(300).collect());
-                tx.prepare_cached(
-                    "UPDATE provider_keys SET state = CASE WHEN state = 'off' THEN 'off' ELSE ?2 END,
-                            last_ok_at = CASE WHEN ?3 IS NULL THEN ?4 ELSE last_ok_at END, last_error = ?3 WHERE id = ?1",
-                )?
-                .execute((key, state, problem, tx.now()))?;
-                Ok(())
-            })
-            .await
+    /// Owners only: a refused key serves nobody any more. The log gets a line when the key works from now on, or does not.
+    pub async fn provider_key_answered(&self, by: By, key: i64, problem: Option<String>) -> Result<(), OpsError> {
+        self.act(by, move |tx, acting| {
+            acting.owner()?;
+            let sql = "SELECT provider_id, shown_last4, state FROM provider_keys WHERE id = ?1";
+            let read = |r: &rusqlite::Row<'_>| Ok((r.get(0)?, r.get(1)?, r.get(2)?));
+            let found: Option<(ProviderId, String, ProviderKeyState)> =
+                tx.prepare_cached(sql)?.query_row([key], read).optional()?;
+            let (provider, last4, old) = found.ok_or(OpsError::NotFound("The key"))?;
+            let new = match (old, &problem) {
+                (ProviderKeyState::Off, _) => ProviderKeyState::Off,
+                (_, None) => ProviderKeyState::On,
+                (_, Some(_)) => ProviderKeyState::Failed,
+            };
+            let problem: Option<String> = problem.map(|text| text.chars().take(300).collect());
+            tx.prepare_cached(
+                "UPDATE provider_keys SET state = ?2, last_ok_at = CASE WHEN ?3 IS NULL THEN ?4 ELSE last_ok_at END,
+                        last_error = ?3 WHERE id = ?1",
+            )?
+            .execute((key, new, &problem, tx.now()))?;
+            if new == old {
+                return Ok(());
+            }
+            let told = Told::change(json!({"ends_in": last4, "state": old}), json!({"state": new, "error": problem}));
+            acting.log(tx, "provider_key.tested", ("provider", &provider.0.to_string()), told)
+        })
+        .await
     }
 }

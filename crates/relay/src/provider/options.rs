@@ -77,6 +77,10 @@ pub const PROVIDER_OPTIONS: &[(&str, &str)] = &[
     ("profiles", "Whether customers have profiles of their own there: off, on or required."),
     ("profile_key", "Number of the key that may make profiles. That key is used for nothing else."),
     ("profile_access", "What the provider has agreed our customers are: application or passthrough."),
+    (
+        "month_idr",
+        "What we allow ourselves there in a month, whole rupiah. The operators are told at half of it; nothing is stopped.",
+    ),
     ("free_refusals", "Categories of refusals that the provider does not bill when they come before any output."),
 ];
 
@@ -90,6 +94,9 @@ pub fn check_options(options: &Value) -> Result<(), String> {
     let written = Written::deserialize(options).map_err(|error| format!("The options cannot be read: {error}."))?;
     if let Some(wrong) = written.endpoints.iter().flatten().find(|name| Endpoint::parse(name).is_none()) {
         return Err(format!("There is no endpoint '{wrong}'. Use {}.", Endpoint::ALL.map(Endpoint::as_str).join(", ")));
+    }
+    if options.get("month_idr").is_some_and(|limit| limit.as_u64().is_none()) {
+        return Err("The option 'month_idr' is a whole number of rupiah.".to_owned());
     }
     if written.profile_access.is_some_and(|access| !["application", "passthrough"].contains(&access.as_str())) {
         return Err("The option 'profile_access' is application or passthrough.".to_owned());
@@ -176,7 +183,7 @@ mod tests {
         let all = json!({
             "endpoints": ["chat"], "input_per_min": 1, "output_per_min": 1, "count_per_min": 1, "counter": true,
             "thinking_count": false, "profiles": "required", "profile_key": 2, "profile_access": "application",
-            "free_refusals": ["cyber"],
+            "free_refusals": ["cyber"], "month_idr": 5_000_000,
         });
         assert_eq!(check_options(&all), Ok(()));
         assert_eq!(all.as_object().unwrap().len(), PROVIDER_OPTIONS.len(), "every option has its meaning");
@@ -187,6 +194,7 @@ mod tests {
             (json!({"input_per_min": "many"}), "cannot be read"),
             (json!({"endpoints": ["images"]}), "There is no endpoint 'images'."),
             (json!({"profiles": "perhaps"}), "cannot be read"),
+            (json!({"month_idr": "much"}), "whole number of rupiah"),
             (json!({"profile_access": "x"}), "application or passthrough"),
         ] {
             let told = check_options(&wrong).unwrap_err();

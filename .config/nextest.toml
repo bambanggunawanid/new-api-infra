@@ -28,3 +28,8 @@ slow-timeout = { period = "60s", terminate-after = 4 }
 [[profile.default.overrides]]
 filter = 'package(blance-relay) & test(/others::security_3_customers_who_stop_reading_.*/)'
 slow-timeout = { period = "30s", terminate-after = 4 }
+
+# Opens every page of the operators' console in a browser. One of them also takes pictures when LOOK names a folder.
+[[profile.default.overrides]]
+filter = 'package(blance-ops) & test(/^(eyes|look)::/)'
+slow-timeout = { period = "30s", terminate-after = 6 }

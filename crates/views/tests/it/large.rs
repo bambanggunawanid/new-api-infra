@@ -278,7 +278,7 @@ async fn operators(db: &TestDb, large: &Large) {
     ] {
         assert_eq!(sum, db.one::<Micros>(sql.clone()).await, "{sql}");
     }
-    assert_eq!(margin.kept_idr_micro, margin.total.kept() - margin.fees_idr_micro);
+    assert_eq!(margin.kept_idr_micro, margin.total.kept() - margin.fees_idr_micro - margin.refunds_idr_micro);
     assert_eq!(
         (today.month_sums.spent_idr_micro, today.fees_idr_micro),
         (margin.total.spent_idr_micro, margin.fees_idr_micro)

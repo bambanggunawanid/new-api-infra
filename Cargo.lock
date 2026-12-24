@@ -806,6 +806,7 @@ dependencies = [
 name = "blance-ops"
 version = "0.1.0"
 dependencies = [
+ "axum",
  "blance-accounts",
  "blance-common",
  "blance-money",
@@ -813,10 +814,25 @@ dependencies = [
  "blance-relay",
  "blance-shapes",
  "blance-store",
+ "blance-testkit",
  "blance-tiles",
  "blance-ui",
+ "blance-vault",
  "blance-views",
+ "bytes",
+ "data-encoding",
+ "http",
  "insta",
+ "reqwest",
+ "rusqlite",
+ "scraper",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "url",
 ]
 
 [[package]]

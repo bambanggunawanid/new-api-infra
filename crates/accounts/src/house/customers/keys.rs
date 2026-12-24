@@ -75,7 +75,7 @@ impl Accounts {
         .await
     }
 
-    /// Lets a stopped key work again, with a fresh code. When an operator stopped the whole account, that stays. A key that
+    /// Lets a stopped key work again, with a fresh code; staff only one that they stopped themselves. When an operator stopped the whole account, that stays. A key that
     /// was found in public never works again: whoever copied it still has it, and the customer makes a new one.
     pub async fn allow_key(&self, by: By, id: Id<Usr>, key: Id<Key>, note: String) -> Result<(), OpsError> {
         self.act(by, move |tx, acting| {
@@ -89,6 +89,7 @@ impl Accounts {
                     "This key was found in public, so it stays stopped. The customer makes a new one.",
                 ));
             }
+            acting.may_lift(tx, "key.blocked", ("key", &key.to_string()))?;
             let note = needed_note(tx, Some(subject.user), &note)?;
             acting.stepped()?;
             tx.prepare_cached(

@@ -3,16 +3,16 @@
 use blance_accounts::OpsError;
 use blance_accounts::Role;
 use blance_accounts::catalogue::{
-    DollarPrice, ModelChange, NewModel, NewPrice, NewProvider, NewProviderKey, NewRoute, ProviderChange, RouteChange,
-    from_dollars,
+    DollarPrice, ModelChange, NewModel, NewPrice, NewProvider, NewProviderKey, NewRoute, PriceDoubt, ProviderChange,
+    RouteChange, from_dollars, price_doubts,
 };
 use blance_accounts::operators::By;
 use blance_common::{ModelId, Ms, PriceId, ProviderId};
-use blance_money::{Price, Rates};
+use blance_money::{Micros, Price, Rates};
 use blance_store::names::{ModelKind, ModelState, ProviderKeyState, ProviderState, Wire};
 use serde_json::json;
 
-use super::common::{Boss, Shop, hours, says, secret};
+use super::common::{Boss, Shop, hours, minutes, says, secret};
 
 fn provider(name: &str) -> NewProvider {
     NewProvider {
@@ -39,6 +39,7 @@ fn price(input: i64) -> NewPrice {
         source: json!({}),
         starts_at: None,
         note: String::new(),
+        list: None,
         seen: None,
     }
 }
@@ -117,8 +118,9 @@ async fn e29_a_model_is_served_only_when_provider_price_and_route_are_there() {
     assert_eq!((served.state, served.routes[0].upstream_model.as_str()), (ModelState::On, "sample-1"));
     // What is served cannot lose its last way or its provider's last key.
     assert!(says(accounts.remove_route(by(), route_id).await).starts_with("This is the last way"));
+    let seen = accounts.model_version(model).await.unwrap();
     let off = RouteChange { enabled: false, ..RouteChange::default() };
-    assert!(says(accounts.change_route(by(), route_id, off).await).starts_with("This is the last way"));
+    assert!(says(accounts.change_route(by(), route_id, seen, off).await).starts_with("This is the last way"));
     accounts.switch_model(by(), model, ModelState::Off).await.unwrap();
     accounts.remove_route(by(), route_id).await.unwrap();
 }
@@ -209,10 +211,13 @@ async fn a_provider_is_approved_with_a_reference_and_deleted_by_its_name() {
 
     // A refused key is tried again when the provider is switched on.
     let row: i64 = shop.db.one("SELECT id FROM provider_keys").await;
-    accounts.provider_key_answered(row, Some("401: no".to_owned())).await.unwrap();
+    accounts.provider_key_answered(By::operator(&boss.visit), row, Some("401: no".to_owned())).await.unwrap();
     assert_eq!(accounts.provider_detail(maker).await.unwrap().keys[0].2.as_deref(), Some("401: no"));
     accounts.switch_provider_on(By::operator(&boss.visit), maker).await.unwrap();
-    accounts.provider_key_answered(row, None).await.unwrap();
+    let lines = "SELECT count(*) FROM audit_log WHERE action = 'provider_key.tested'";
+    assert_eq!(shop.db.one::<i64>(lines).await, 1);
+    accounts.provider_key_answered(By::operator(&boss.visit), row, None).await.unwrap();
+    assert_eq!(shop.db.one::<i64>(lines).await, 1, "nothing has changed this time");
     assert_eq!(accounts.provider_detail(maker).await.unwrap().keys[0].1, Some(shop.db.store.now()));
 
     let wrong = accounts.delete_provider(shop.with_code(&boss), maker, "Maker".to_owned()).await;
@@ -268,7 +273,7 @@ async fn par_158_a_price_is_checked_compared_and_never_overwritten() {
     let third = accounts.set_price(shop.with_code(&boss), model, seen(price(11_000), second)).await.unwrap();
     let past = NewPrice { starts_at: Some(Ms::new(1)), ..seen(price(11_000), third) };
     assert_eq!(says(accounts.set_price(by(), model, past).await), "A price cannot begin in the past.");
-    let same_time = NewPrice { starts_at: Some(shop.db.store.now()), ..seen(price(12_000), third) };
+    let same_time = NewPrice { starts_at: Some(shop.db.store.now()), ..seen(price(10_000), third) };
     assert!(says(accounts.set_price(by(), model, same_time).await).starts_with("Another price begins"));
     let catalogue = shop.db.store.catalogue();
     assert_eq!(catalogue.model_by_id(model).unwrap().prices.len(), 3);
@@ -287,6 +292,64 @@ async fn par_158_a_price_is_checked_compared_and_never_overwritten() {
     let row = catalogue.model_by_id(model).unwrap().prices.last().unwrap();
     assert_eq!((row.price, row.cost), (helped.price, Some(helped.cost)));
     assert_eq!(shop.db.one::<i64>("SELECT source ->> 'rate' FROM prices ORDER BY id DESC LIMIT 1").await, 16_000);
+}
+
+/// A typing error in a price of tomorrow never comes into force.
+#[tokio::test]
+async fn a_price_that_has_not_begun_can_be_corrected_and_withdrawn() {
+    let shop = Shop::new();
+    let boss = shop.boss("ayu", Role::Owner).await;
+    let by = || By::operator(&boss.visit);
+    let accounts = &shop.accounts;
+    let (_, model, first) = market(&shop, &boss).await;
+    let begins = shop.db.store.now().plus(hours(24));
+    let at = |input, seen| NewPrice { starts_at: Some(begins), seen: Some(seen), ..price(input) };
+    let wrong = accounts.set_price(by(), model, at(150, first)).await.unwrap();
+    let right = accounts.set_price(by(), model, at(1_500, wrong)).await.unwrap();
+    let planned = || {
+        let catalogue = shop.db.store.catalogue();
+        catalogue.model_by_id(model).unwrap().prices.iter().map(|p| p.id).collect::<Vec<_>>()
+    };
+    assert_eq!(planned(), [first, right], "the wrong one is gone before it began");
+    let note = || "typed too early".to_owned();
+    assert!(matches!(accounts.withdraw_price(by(), model, wrong, note()).await, Err(OpsError::Changed)));
+    accounts.withdraw_price(by(), model, right, note()).await.unwrap();
+    let catalogue = shop.db.store.catalogue();
+    let prices = &catalogue.model_by_id(model).unwrap().prices;
+    assert_eq!((prices.len(), prices[1].price), (2, price(1_000).price), "the old price goes on");
+    let begun = accounts.withdraw_price(by(), model, first, note()).await;
+    assert!(says(begun).starts_with("This price is in force already."));
+}
+
+/// PAR-156: ten times off is noticed on every way to it.
+#[tokio::test]
+async fn a_price_that_looks_like_a_typing_error_needs_a_code() {
+    let shop = Shop::new();
+    let boss = shop.boss("ayu", Role::Owner).await;
+    let by = || By::operator(&boss.visit);
+    let accounts = &shop.accounts;
+    let (_, model, first) = market(&shop, &boss).await;
+    shop.db.later(minutes(1));
+    let each = |seen| NewPrice { price: Price::Request { each: Micros::rupiah(1) }, seen: Some(seen), ..price(1) };
+    let refused = accounts.set_price(by(), model, each(first)).await;
+    assert!(matches!(refused, Err(OpsError::CodeNeeded)), "another unit cannot be compared");
+    shop.db.later(hours(1));
+    let second = accounts.set_price(shop.with_code(&boss), model, each(first)).await.unwrap();
+    shop.db.later(minutes(1));
+    let back = NewPrice { seen: Some(second), ..price(100) };
+    assert!(matches!(accounts.set_price(by(), model, back).await, Err(OpsError::CodeNeeded)));
+    let catalogue = shop.db.store.catalogue();
+    let row = catalogue.model_by_id(model).unwrap();
+    let doubts = |new: i64, cost: i64, list: i64| {
+        price_doubts(row, shop.db.store.now(), &price(new).price, Some(&price(cost).price), Some(&price(list).price))
+    };
+    assert_eq!(doubts(900, 800, 700), [PriceDoubt::OtherUnit]);
+    let earlier = doubts(100, 800, 1_000);
+    assert!(earlier.contains(&PriceDoubt::TenTimesEarlier("input")), "{earlier:?}");
+    assert!(
+        earlier.contains(&PriceDoubt::FarBelowList("input")) && !earlier.contains(&PriceDoubt::FarBelowCost("input"))
+    );
+    assert!(doubts(100, 1_000, 10).contains(&PriceDoubt::FarBelowCost("input")));
 }
 
 #[tokio::test]
@@ -320,7 +383,12 @@ async fn a_model_and_a_route_change_only_from_the_newest_page() {
         enabled: true,
         cost: Some(cost),
     };
-    accounts.change_route(by(), route, change).await.unwrap();
+    let old = accounts.change_route(by(), route, seen, change.clone()).await;
+    assert!(matches!(old, Err(OpsError::Changed)));
+    let seen = accounts.model_version(model).await.unwrap();
+    accounts.change_route(by(), route, seen, change).await.unwrap();
+    let logged: String = shop.db.one("SELECT before_json || after_json FROM audit_log ORDER BY id DESC LIMIT 1").await;
+    assert!(logged.contains(r#""priority":1"#) && logged.contains(r#""priority":2"#) && !logged.contains("enabled"));
     let catalogue = shop.db.store.catalogue();
     let route_now = &catalogue.model("sample-1").unwrap().routes[0];
     assert_eq!(
@@ -328,7 +396,8 @@ async fn a_model_and_a_route_change_only_from_the_newest_page() {
         ("sample-1-eu", 3, true)
     );
     let wrong = RouteChange { upstream_model: "a b".to_owned(), priority: -1, weight: 0, ..RouteChange::default() };
-    let Err(OpsError::Wrong(fields)) = accounts.change_route(by(), route, wrong).await else { panic!() };
+    let seen = accounts.model_version(model).await.unwrap();
+    let Err(OpsError::Wrong(fields)) = accounts.change_route(by(), route, seen, wrong).await else { panic!() };
     assert_eq!(fields.len(), 3);
     assert_eq!(says(accounts.remove_route(by(), 99).await), "The route was not found.");
     assert_eq!(says(accounts.switch_model(by(), ModelId(99), ModelState::Off).await), "The model was not found.");

@@ -11,7 +11,6 @@ use blance_site::Site;
 use blance_store::Store;
 use blance_ui::{Assets, Source, StaticFile};
 use blance_web::Web;
-use http::StatusCode;
 
 use crate::settings::{Binds, Settings};
 
@@ -78,9 +77,26 @@ impl House {
         blance_site::api_routes().merge(blance_relay::routes(self.relay.clone()))
     }
 
-    /// The operators' console.
-    pub fn console(&self, _settings: &Settings, _binds: &Binds) -> anyhow::Result<Router> {
-        Ok(Router::new().fallback(|| async { StatusCode::NOT_FOUND }))
+    /// The operators' console. An error means that one of its templates is broken.
+    pub fn console(&self, settings: &Settings, binds: &Binds) -> anyhow::Result<Router> {
+        let config = blance_ops::Config {
+            ops: settings.ops.clone(),
+            site: settings.site.clone(),
+            api: settings.api.clone(),
+            proxy: binds.ops_proxy,
+            bot_check: settings.accounts.turnstile.is_some(),
+            // Those of the payments are added there.
+            warnings: settings.remarks.clone(),
+        };
+        blance_ops::routes(blance_ops::Deps {
+            accounts: self.accounts.clone(),
+            relay: self.relay.clone(),
+            pay: self.pay.clone(),
+            assets: self.assets.clone(),
+            config,
+            source: Source::Embedded,
+        })
+        .context("The operators' console cannot start")
     }
 
     /// What the bot asks. It has to show its password for everything.

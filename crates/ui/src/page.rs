@@ -123,6 +123,7 @@ impl Page {
     }
 }
 
+/// Things to do in each part of the operators' console.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct OpsCounts {

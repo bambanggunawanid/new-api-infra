@@ -1,0 +1,34 @@
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/state.html" as show %}
+{% macro line(tabs, on) %}
+<div class="part-tabs">{{ form.tabs(tabs, on, "Service") }}</div>
+{% endmacro %}
+
+{# What is still missing before something works, in the order in which it is done. #}
+{% macro to_do(list) %}
+{% if list %}
+<section class="to-do" aria-labelledby="to-do">
+  <h2 id="to-do">Before customers can use it</h2>
+  <ol class="slabs ways">
+{% for t in list %}
+    <li><a class="{{ classes("button", "" if loop.first else "is-line") }}" href="{{ t.href }}">{{ t.words }}</a></li>
+{% endfor %}
+  </ol>
+</section>
+{% endif %}
+{% endmacro %}
+
+{# An emergency stop on the page of what it stops. s: {reason, at, until, lift} #}
+{% macro stopped(s) %}
+<div class="slab notice state is-stop order-alert">{{ show.shape("stopped") }}<p>“{{ s.reason }}”, {{ s.at|at }}.{% if s.until %} It ends {{ s.until|at }}.{% endif %}{% if s.lift %} <a class="button is-line" href="{{ s.lift }}">Lift the stop</a>{% else %} Only an owner, or whoever has set it, can lift it.{% endif %}</p></div>
+{% endmacro %}
+
+{# In the place of the buttons that staff do not have. #}
+{% macro owners(names) %}
+{% if names %}<p class="unit only-owners">Only an owner can change this: {{ names }}.</p>{% endif %}
+{% endmacro %}
+
+{# A price in one line. #}
+{% macro price(p) %}
+{% if p is none %}<span class="quiet">none</span>{% elif p.is == "request" %}{{ p.each_idr_micro|rupiah }} <span class="quiet">a request</span>{% else %}{{ p.input|rate }} in, {{ p.output|rate }} out{% endif %}
+{%- endmacro %}

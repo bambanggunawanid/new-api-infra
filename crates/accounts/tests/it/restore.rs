@@ -133,8 +133,8 @@ async fn every_line_of_the_journal_closes_its_thing_again_and_a_second_time_chan
     accounts.pause_key(&visit, paused.id, false).await.unwrap();
     accounts.block_key(By::operator(&ayu.visit), budi.id, blocked.id, reason(), note()).await.unwrap();
     accounts.freeze_customer(by(&ayu), frozen.id, reason(), note()).await.unwrap();
-    accounts.close_customer(by(&ayu), closing.id, true, note()).await.unwrap();
-    accounts.close_customer(by(&ayu), erased.id, true, note()).await.unwrap();
+    accounts.close_customer(by(&ayu), closing.id, Some(blance_money::MAX_AMOUNT), note()).await.unwrap();
+    accounts.close_customer(by(&ayu), erased.id, Some(blance_money::MAX_AMOUNT), note()).await.unwrap();
     accounts.switch_operator_off(by(&ayu), "dewi".to_owned()).await.unwrap();
     let switch = |target| NewSwitch {
         target,

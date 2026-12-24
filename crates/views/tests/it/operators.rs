@@ -122,7 +122,6 @@ async fn par_121_today_lists_what_needs_somebody_and_nothing_else() {
             "order_alert",
             "unknown_payments",
             "provider_tripped",
-            "no_route",
             "price_below_cost",
             "model_retires",
             "provider_spend",
@@ -133,9 +132,10 @@ async fn par_121_today_lists_what_needs_somebody_and_nothing_else() {
     );
     for task in house.today().await.tasks {
         match task {
-            Task::SwitchSet { switch } => assert_eq!((switch.name.as_str(), switch.in_force), ("rina", true)),
+            Task::SwitchSet { switch, .. } => assert_eq!((switch.name.as_str(), switch.in_force), ("rina", true)),
             Task::OrderReview { order } => assert_eq!((order.payment.id, order.received_idr), (review, Some(45_000))),
-            Task::NoRoute { model } => assert_eq!(model, "gpt-5-mini"),
+            // One fault is one task: what the provider has caused stands in its own row.
+            Task::ProviderTripped { models, .. } => assert_eq!(models, ["gpt-5-mini"]),
             Task::PriceBelowCost { model, what, .. } => {
                 assert_eq!((model.as_str(), what), ("gemini-2.5-flash", "input"));
             }
@@ -175,6 +175,41 @@ async fn par_122_to_125_the_numbers_of_today() {
     let ayu = house.ayu.operator.clone();
     let before = db.read(move |c| ops::margin(c, &ayu, Month::parse("2026-11").unwrap())).await;
     assert!(before.models.is_empty() && before.kept_idr_micro.is_zero());
+}
+
+/// The one judgement behind Today and the pages of providers and models.
+#[tokio::test]
+async fn a_model_nobody_can_use_names_what_would_have_to_be_repaired_first() {
+    let db = TestDb::new();
+    let one = db.provider("one", "https://api.example.com", "sk-1").await;
+    let two = db.provider("two", "https://api.example.org", "sk-2").await;
+    db.model("m", one).await;
+    db.sql(format!(
+        "INSERT INTO routes (model_id, provider_id, upstream_model) SELECT id, {}, 'm' FROM models",
+        two.id.0
+    ))
+    .await;
+    let why = async || {
+        let serving = db.read(|c| Ok(ops::serving(&c.catalogue(), c.now()))).await;
+        assert_eq!(serving.on_sale, 1);
+        serving.silent.into_iter().next().map(|silent| silent.why)
+    };
+    let because = |provider: &str, why| {
+        let id = if provider == "one" { one.id.0 } else { two.id.0 };
+        Some(ops::Silence::Provider { id, name: provider.to_owned(), why })
+    };
+    assert_eq!(why().await, None);
+    for (sql, expected) in [
+        ("UPDATE providers SET state = 'off' WHERE name = 'one'", None),
+        ("UPDATE providers SET approval_ref = NULL WHERE name = 'two'", because("one", ops::Obstacle::Off)),
+        ("UPDATE providers SET state = 'tripped' WHERE name = 'two'", because("two", ops::Obstacle::Tripped)),
+        ("UPDATE routes SET enabled = 0 WHERE provider_id = 2", because("one", ops::Obstacle::Off)),
+        ("DELETE FROM provider_keys", because("one", ops::Obstacle::NoKey)),
+        ("DELETE FROM routes", Some(ops::Silence::NoWay)),
+    ] {
+        db.sql(sql).await;
+        assert_eq!(why().await, expected, "{sql}");
+    }
 }
 
 #[tokio::test]

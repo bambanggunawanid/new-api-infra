@@ -1,0 +1,38 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/state.html" as show %}
+{% block main %}
+<div class="page act enter">
+{% if step == "name" %}
+  <h1>Sign in</h1>
+  <form class="form" method="post" action="/login">
+    {{ form.hidden(once=false) }}<input type="hidden" name="next" value="{{ next }}">
+{% if error %}
+    <p class="notice state is-stop" role="alert">{{ show.shape("stopped") }}<span>{{ error }}</span></p>
+{% endif %}
+    {{ form.field("name", "Your name", name, autocomplete="username", focus=not name.value) }}
+    {{ form.password("password", "Password", password, focus=name.value|length > 0) }}
+    <p class="actions"><button class="button">Continue</button></p>
+  </form>
+  <p class="quiet small">A code from your authenticator app is asked next. Customers sign in on the website, not here.</p>
+{% elif step == "code" %}
+  <h1>Your code</h1>
+  <form class="form" method="post" action="/login/code">
+    {{ form.hidden(once=false) }}<input type="hidden" name="next" value="{{ next }}">
+    {{ form.field("code", "Code from your authenticator app", code, autocomplete="one-time-code", hint="Six digits, or one of your recovery codes.", focus=true) }}
+    <p class="actions"><button class="button">Sign in</button><a href="/login">Begin again</a></p>
+  </form>
+{% else %}
+  <h1>Welcome, {{ invited.name }}.</h1>
+  <p class="lead">You were invited as {{ invited.role }}. Choose a password; the second factor comes next.</p>
+  <form class="form" method="post" action="/invite">
+    {{ form.hidden(once=false) }}
+    {{ form.password("password", "Password", password, autocomplete="new-password", hint="15 to 128 characters. Several words are easier to remember.", focus=true) }}
+{% if invited.login %}
+    {{ form.check("keep_login", "Only let me sign in from devices of " ~ invited.login, {"value": true, "error": none}) }}
+{% endif %}
+    <p class="actions"><button class="button">Save the password</button></p>
+  </form>
+{% endif %}
+</div>
+{% endblock %}

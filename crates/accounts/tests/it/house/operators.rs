@@ -239,16 +239,18 @@ async fn e30_there_is_always_an_owner_and_whoever_is_off_can_do_nothing() {
     let last = "This is the last owner. Invite another one first.";
     let me = || "ayu".to_owned();
     assert_eq!(says(shop.accounts.switch_operator_off(shop.with_code(&ayu), me()).await), last);
-    assert_eq!(says(shop.accounts.set_operator_role(shop.with_code(&ayu), me(), Role::Staff).await), last);
+    assert_eq!(says(shop.accounts.set_operator_role(shop.with_code(&ayu), me(), Role::Owner, Role::Staff).await), last);
     let rina = shop.boss("rina", Role::Staff).await;
     for refused in [
         shop.accounts.switch_operator_off(shop.with_code(&rina), me()).await,
         shop.accounts.reset_operator_second_factor(shop.with_code(&rina), me()).await,
-        shop.accounts.set_operator_role(shop.with_code(&rina), "rina".to_owned(), Role::Owner).await,
+        shop.accounts.set_operator_role(shop.with_code(&rina), "rina".to_owned(), Role::Staff, Role::Owner).await,
     ] {
         assert!(matches!(refused, Err(OpsError::OwnerOnly)));
     }
-    shop.accounts.set_operator_role(shop.with_code(&ayu), "rina".to_owned(), Role::Owner).await.unwrap();
+    let promote = || shop.accounts.set_operator_role(shop.with_code(&ayu), "rina".to_owned(), Role::Staff, Role::Owner);
+    promote().await.unwrap();
+    assert!(matches!(promote().await, Err(OpsError::Changed)), "the page still said staff");
     // The visit still says staff; what counts is the table.
     assert_eq!(rina.visit.operator.role, Role::Staff);
     shop.accounts.switch_operator_off(shop.with_code(&rina), me()).await.unwrap();

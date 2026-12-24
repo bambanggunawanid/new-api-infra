@@ -1,0 +1,14 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ui/parts/page.html" as part %}
+{% block main %}
+<div class="page act">
+  <a class="back" href="{{ back[0] }}">{{ back[1] }}</a>
+  {{ part.title(head, rest) }}
+  <ul class="slabs presets">
+{% for r in rows %}
+    <li><a href="{{ r.href }}"><b>{{ r.name }}</b><span>{{ r.note }}</span></a></li>
+{% endfor %}
+    <li><a href="{{ own_href }}"><b>{{ own }}</b><span>{{ own_note }}</span></a></li>
+  </ul>
+</div>
+{% endblock %}

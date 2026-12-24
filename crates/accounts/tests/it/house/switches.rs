@@ -14,7 +14,7 @@ fn stop(target: Target) -> NewSwitch {
 }
 
 #[tokio::test]
-async fn setting_a_stop_is_fast_and_lifting_it_needs_an_owner_and_a_code() {
+async fn setting_a_stop_is_fast_and_lifting_it_needs_a_code() {
     let shop = Shop::new();
     let (ayu, rina) = (shop.boss("ayu", Role::Owner).await, shop.boss("rina", Role::Staff).await);
     let accounts = &shop.accounts;
@@ -23,7 +23,8 @@ async fn setting_a_stop_is_fast_and_lifting_it_needs_an_owner_and_a_code() {
     assert_eq!(shop.signals().await, [("all".to_owned(), String::new())]);
     assert!(shop.db.store.catalogue().switch(&Target::All, shop.db.store.now()).is_some(), "in force at once");
     let note = || "traffic is normal again".to_owned();
-    assert!(matches!(accounts.lift_switch(shop.with_code(&rina), Target::All, note()).await, Err(OpsError::OwnerOnly)));
+    let budi = shop.boss("budi", Role::Staff).await;
+    assert!(matches!(accounts.lift_switch(shop.with_code(&budi), Target::All, note()).await, Err(OpsError::OwnerOnly)));
     assert!(matches!(
         accounts.lift_switch(By::operator(&ayu.visit), Target::All, note()).await,
         Err(OpsError::CodeNeeded)
@@ -40,7 +41,17 @@ async fn setting_a_stop_is_fast_and_lifting_it_needs_an_owner_and_a_code() {
     accounts.set_switch(By::host("root"), NewSwitch { until, ..stop(country) }).await.unwrap();
     assert_eq!(shop.db.one::<String>("SELECT set_by FROM switches").await, "host:root");
     assert!(accounts.lift_switch(By::host("root"), country, note()).await.unwrap());
-    assert_eq!(shop.log().await[4..], ["switch.set", "switch.lifted", "switch.set", "switch.lifted"]);
+    assert_eq!(
+        shop.log().await[4..],
+        [
+            "switch.set",
+            "operator.invited",
+            "operator.second_factor_set",
+            "switch.lifted",
+            "switch.set",
+            "switch.lifted"
+        ]
+    );
     assert_eq!(shop.notices().await.iter().filter(|kind| *kind == "switch_set").count(), 2);
 }
 

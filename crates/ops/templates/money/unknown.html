@@ -1,0 +1,24 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ops/money/tabs.html" as part_tabs %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block main %}
+<div class="page">
+  {{ part_tabs.line(tabs, "unknown") }}
+  {% call part.title((rows|length|plural("payment", "payments") ~ " without an order.") if rows else "Every payment has its order.", "Somebody paid, and we do not know who." if rows else "") %}<a class="button is-line" href="/money/compare">Compare with the providers</a>{% endcall %}
+{% if is_waiting %}
+  <div class="slab notice state is-stop order-alert">{{ show.shape("stopped") }}<p>New payments wait until the comparison after the restore is done. <a href="/money/compare/skip">Let them begin without it</a></p></div>
+{% endif %}
+{% if rows %}
+  <ul class="slabs lines">
+{% for u in rows %}
+    <li><div><h2 class="lines-name">{{ u.amount_idr|idr if u.amount_idr is not none else "Amount not said" }} <span class="quiet">at {{ u.provider }}</span></h2>
+      <p><code>{{ u.order or "no order number" }}</code>, their number <code>{{ u.reference or "none" }}</code>. They say “{{ u.word }}”, {{ u.at|at }}.{% if u.contact %} Paid by {{ u.contact }}.{% endif %}{% if not u.is_ours %} The number is not one of ours: it may belong to another shop.{% endif %}</p></div>
+      <p class="lines-ways">{% if u.is_ours %}<a class="button" href="{{ u.assign }}">Find the customer</a>{% endif %}<a href="{{ u.settle }}">Not ours</a></p></li>
+{% endfor %}
+  </ul>
+{% else %}
+  <p class="lead">A payment lands here when a provider reports money for a number that this database does not have, for example after a restore.</p>
+{% endif %}
+</div>
+{% endblock %}

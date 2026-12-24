@@ -81,7 +81,7 @@ async fn an_export_holds_everything_of_one_customer_and_nothing_of_another() {
     assert!(whole.contains(&budi.id.to_string()));
 
     // The same file for an operator who answers a request.
-    let ops = shop.db.operator("rina", Role::Staff).await;
+    let ops = shop.db.operator("rina", Role::Owner).await;
     let note = || "answers his letter".to_owned();
     let theirs = unpack(shop.accounts.export_for(By::host("root"), budi.id, note()).await.unwrap()).await;
     assert_eq!(theirs["requests.csv"], files["requests.csv"]);

@@ -8,25 +8,40 @@ BlanceAI
 [Today](/) [Money 2 to do](/money) [Customers](/customers) [Service 1 to do](/service/providers) [Log](/log)
 [Find or do](/find)
 Signed in as [ayu](/me)
+[Operators](/operators)
 <Sign out>
 Private network, times are WIB
-Working, with one slow provider. 38 requests a minute 6 running Rp 41.200 held
-# Rp 1.420.000 came in today from 11 payments. 4 new customers.
-In thousands of rupiah, by hour. One tile is Rp 5.000. [All payments](/money)
-In thousands of rupiah, by hour. One tile is Rp 10.000. [All payments](/money)
+# Today
+Working, with one slow provider. [3 things need you, 1 is urgent](#needs) 38 requests a minute 6 running Rp 41.200 held
 ## 3 things need you
+1 is urgent
 ### Rp 57.000 arrived for a Rp 60.000 order
 TU-20261220-BK3649 of canvas-buyer, paid with crypto. Decide what to credit.
-Rp 57.000 since 20 Dec
+Rp 57.000 since 20 Dec 10:12
 [Decide](/money/TU-20261220-BK3649)
 ### A payment came in for an order we do not know
 TU-20261219-7QX2WD by QRIS, from a phone number that ends in 88.
-Rp 100.000 since 19 Dec
+Rp 100.000 since 19 Dec 10:12
 [Find the customer](/money/unknown)
 ### The credit at Anthropic is running low
 At this pace it runs out on Sunday 27 December.
-Rp 1.840.000 left there
+Rp 1.840.000 since 18 Dec 10:12
 [Open the provider](/service/providers/prv_a1)
+## Rp 1.420.000 came in today from 11 payments. 4 new customers.
+In thousands of rupiah, by hour. One tile is Rp 5.000. [All payments](/money)
+In thousands of rupiah, by hour. One tile is Rp 10.000. [All payments](/money)
+## In numbers
+1.284 customers in all, 1 internal account
+What Today 7 days December
+Came in Rp 1.420.000 Rp 7.910.000 Rp 11.250.000
+New customers 4 31 62
+Requests 4.402 38.110 120.400
+Refused before they began 12 340 1.200
+Tokens 6.214.300 41.200.100 130.040.000
+Customers spent Rp 512.300 Rp 3.104.000 Rp 9.480.000
+Provider cost Rp 330.100 Rp 2.010.000 Rp 6.120.000
+Kept, before fees Rp 182.200 Rp 1.094.000 Rp 3.360.000
+Internal accounts use providers before their approval: [ayu-test](/customers?q=ayu-test).
 ## December: Rp 9.480.000 spent by customers
 [By model](/money/margin)
 [picture: Rp 9.480.000 spent by customers, Rp 2.959.000 kept]
@@ -36,15 +51,18 @@ Provider cost
 Rp 6.120.000 65%
 Payment fees
 Rp 341.000 4%
-Refunds
+Taken back
 Rp 60.000 < 1%
 Kept
 Rp 2.959.000 31%
 One tile is Rp 20.000 Rp 50.000. Provider cost is counted from our own price table.
 ## Providers
-Money in December, answers in the last 24 hours
+Money in December, answers of today
 [Service](/service/providers)
 Provider Answered First token Cost, then what is kept Costs you Customers paid Kept
-[Anthropic](/service/providers/prv_a1) 99,8% 0,4 s Rp 3.910.000 Rp 5.880.000 34%
-[OpenAI](/service/providers/prv_b2) 99,9% 0,4 s Rp 1.640.000 Rp 2.510.000 35%
-[Google](/service/providers/prv_c3) Slow since 16:20 94,1% 2,9 s Rp 570.000 Rp 1.090.000 48%
+[Anthropic](/service/providers/1) 99,8% 0,4 s Rp 3.910.000 Rp 5.880.000 34%
+[OpenAI](/service/providers/2) 99,9% 0,4 s Rp 1.640.000 Rp 2.510.000 35%
+[Google](/service/providers/3) Slow since 16:20 94,1% 2,9 s Rp 570.000 Rp 1.090.000 48%
+Signed in as [ayu](/me)
+[Operators](/operators)
+<Sign out>

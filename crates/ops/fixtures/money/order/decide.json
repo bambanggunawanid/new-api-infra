@@ -1,13 +1,11 @@
 {
  "o": {
   "id": "TU-20261220-BK3649",
-  "version": 4,
   "state": "needs_review",
   "partly": false,
   "reason": "less arrived than was asked",
   "amount_idr": 60000,
   "arrived_idr": 57000,
-  "arrived_at": "2026-12-20T10:31:00+07:00",
   "method": "crypto (USDT)",
   "started_at": "2026-12-20T10:12:00+07:00",
   "provider": "OxaPay",
@@ -18,7 +16,19 @@
    "id": "usr_hiXdr4IHSgcxZJV1",
    "name": "canvas-buyer",
    "balance_idr_micro": "Rp 12.400"
-  }
+  },
+  "fee_idr_micro": null,
+  "credited_idr_micro": 0,
+  "taken_back_idr_micro": 0,
+  "expires_at": "2026-12-20T10:12:00+07:00",
+  "credited_at": null,
+  "is_sandbox": false,
+  "last_error": null,
+  "country": "ID",
+  "contact": "c…@example.com",
+  "has_alert": false,
+  "alert_more": null,
+  "by_hand": null
  },
  "finding": "Rp 57.000 arrived for a Rp 60.000 order.",
  "rest": "Decide what to credit.",
@@ -27,22 +37,26 @@
   {
    "at": "2026-12-20T10:12:00+07:00",
    "what": "Order made",
-   "note": "by canvas-buyer"
+   "note": "by canvas-buyer",
+   "by": "OxaPay"
   },
   {
    "at": "2026-12-20T10:31:00+07:00",
    "what": "A payment of Rp 57.000 arrived",
-   "note": "2,85 USDT of 3,00"
+   "note": "2,85 USDT of 3,00",
+   "by": "OxaPay"
   },
   {
    "at": "2026-12-20T10:31:00+07:00",
    "what": "Put aside for a decision",
-   "note": "less arrived than was asked"
+   "note": "less arrived than was asked",
+   "by": "OxaPay"
   },
   {
    "at": "2026-12-20T10:32:00+07:00",
    "what": "The customer was told that we look at it",
-   "note": ""
+   "note": "",
+   "by": "OxaPay"
   }
  ],
  "review": null,
@@ -51,7 +65,8 @@
   "note": {
    "value": "",
    "error": null
-  }
+  },
+  "linked": ""
  },
  "by_hand": [
   {
@@ -77,5 +92,16 @@
    "money": 2,
    "service": 1
   }
- }
+ },
+ "messages": [],
+ "ledger": [],
+ "may_decide": true,
+ "is_closed": false,
+ "may_take_back": false,
+ "left_idr_micro": 0,
+ "error": null,
+ "code_error": null,
+ "once": null,
+ "recorded_idr": 57000,
+ "is_folded": false
 }

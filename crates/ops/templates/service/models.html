@@ -1,0 +1,45 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ops/service/tabs.html" as service %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block main %}
+<div class="page">
+  {{ service.line(tabs, "models") }}
+  {% call part.title("No models yet." if not all else served|plural("model is served.", "models are served.") if usable == served else usable|count ~ " of " ~ served|plural("model is served.", "models are served."), "Prices are rupiah for 1M tokens." if all else "Customers can use what has a price and a provider.") %}{% if may %}<a class="button" href="/service/models/new">Add a model</a>{% endif %}{% endcall %}
+{% if all %}
+  <div class="filters">
+    {{ form.segments(views, "Which models") }}
+    <form method="get" action="/service/models" role="search">{% if view %}<input type="hidden" name="view" value="{{ view }}">{% endif %}<div class="input-group"><input class="input" type="search" name="q" value="{{ q }}" placeholder="ID or name" aria-label="ID or name of a model"><button class="link">Find</button></div></form>
+  </div>
+{% endif %}
+{% if rows %}
+  <div class="slabs-table"><table class="data-table is-list models-table">
+    <thead><tr><th scope="col">Model</th><th scope="col">State</th><th scope="col" class="num">Tokens in</th><th scope="col" class="num">Tokens out</th><th scope="col" class="num is-extra">From cache</th><th scope="col" class="num is-extra">Costs you, in and out</th><th scope="col">Answered by</th></tr></thead>
+    <tbody>
+{% for m in rows %}
+      <tr><th scope="row"><a href="{{ m.href }}" data-row>{{ m.slug }}</a><small class="quiet">{{ m.maker }}</small></th>
+        <td class="num-on-phone">{{ show.word(m.state) }}{% if m.is_below %}<br><span class="state is-near">{{ show.shape("near") }}below cost</span>{% endif %}{% if m.retires_at %}<br><span class="quiet">ends {{ m.retires_at|date }}</span>{% endif %}{% if m.next_at %}<br><span class="quiet">new price {{ m.next_at|when }}</span>{% endif %}</td>
+{% if m.price is none %}
+        <td class="num is-left" data-label="Price">none</td><td class="num"></td><td class="num is-extra"></td>
+{% elif m.price.is == "request" %}
+        <td class="num is-left"><b>{{ m.price.each_idr_micro|rupiah }}</b></td><td class="num">a request</td><td class="num is-extra"></td>
+{% else %}
+        <td class="num is-left" data-label="In"><b>{{ m.price.input|rate }}</b></td><td class="num" data-label="Out"><b>{{ m.price.output|rate }}</b></td><td class="num is-extra">{{ m.price.read|rate }}</td>
+{% endif %}
+        <td class="num is-extra">{{ service.price(m.cost) }}</td>
+        <td data-label="By">{{ m.providers|join(", ") or "nobody" }}</td></tr>
+{% endfor %}
+    </tbody>
+  </table></div>
+  {{ part.pages(from, to, found, newer, older, back="Previous", on="Next") }}
+{% else %}
+{% if not all %}
+{% elif q or view %}
+  {{ part.empty("No model fits this.", "/service/models?view=all", "Show all models") }}
+{% else %}
+  {{ part.empty("No model is on sale, so every request is refused.", "/service/models?view=all", "Show all models") }}
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

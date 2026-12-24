@@ -34,7 +34,7 @@ fn new(name: &str, email: Option<&str>) -> NewAccount {
 #[tokio::test]
 async fn accounts_9_a_customer_made_by_hand_gets_a_link_that_works_only_until_the_account_is_used() {
     let shop = Shop::new();
-    let rina = shop.boss("rina", Role::Staff).await;
+    let rina = shop.boss("rina", Role::Owner).await;
     let by = || By::operator(&rina.visit);
     let accounts = &shop.accounts;
     let (id, link) = accounts.create_customer(by(), new("Budi", Some("Budi@Example.com")), note()).await.unwrap();
@@ -163,10 +163,12 @@ async fn security_2_internal_accounts_are_for_owners_and_at_most_five() {
 #[tokio::test]
 async fn facts_and_limits_change_with_a_note_and_the_log_names_no_person() {
     let shop = Shop::new();
-    let rina = shop.boss("rina", Role::Staff).await;
+    let (rina, eko) = (shop.boss("rina", Role::Owner).await, shop.boss("eko", Role::Staff).await);
     let by = || By::operator(&rina.visit);
     let (budi, _) = shop.buyer("budi").await;
     shop.buyer("dewi").await;
+    let seen = async || shop.accounts.customer_version(budi.id).await.unwrap();
+    let old = seen().await;
     let change = Change {
         username: Some("budi2".to_owned()),
         display_name: Some("Budi Santoso".to_owned()),
@@ -175,7 +177,12 @@ async fn facts_and_limits_change_with_a_note_and_the_log_names_no_person() {
         remark: Some("met at a fair".to_owned()),
         ..Change::default()
     };
-    shop.accounts.change_customer(by(), budi.id, change, note()).await.unwrap();
+    shop.accounts.change_customer(by(), budi.id, old.clone(), change, note()).await.unwrap();
+    let late = Change { remark: Some("mine".to_owned()), ..Change::default() };
+    let refused = shop.accounts.change_customer(by(), budi.id, old.clone(), late.clone(), note()).await;
+    assert!(matches!(refused, Err(OpsError::Changed)), "somebody else was faster");
+    let refused = shop.accounts.limit_customer(by(), budi.id, old, Limits::default(), note()).await;
+    assert!(matches!(refused, Err(OpsError::Changed)));
     let now = shop.db.customer_now(budi.user).await;
     assert_eq!(
         (now.username.as_str(), now.zone.name(), now.country),
@@ -183,28 +190,39 @@ async fn facts_and_limits_change_with_a_note_and_the_log_names_no_person() {
     );
     let logged: String = shop.db.one("SELECT before_json || after_json FROM audit_log ORDER BY id DESC LIMIT 1").await;
     assert!(logged.contains("Asia/Jakarta") && !logged.contains("Santoso") && !logged.contains("fair"), "{logged}");
+    // The remark is everybody's.
+    shop.accounts.change_customer(By::operator(&eko.visit), budi.id, seen().await, late, note()).await.unwrap();
     let taken = Change { username: Some("dewi".to_owned()), ..Change::default() };
-    assert_eq!(says(shop.accounts.change_customer(by(), budi.id, taken, note()).await), "That username is taken.");
+    assert_eq!(
+        says(shop.accounts.change_customer(by(), budi.id, seen().await, taken, note()).await),
+        "That username is taken."
+    );
     let wrong = Change { time_zone: Some("Asia/Kolkata".to_owned()), ..Change::default() };
-    assert!(matches!(shop.accounts.change_customer(by(), budi.id, wrong, note()).await, Err(OpsError::Wrong(_))));
+    assert!(matches!(
+        shop.accounts.change_customer(by(), budi.id, seen().await, wrong, note()).await,
+        Err(OpsError::Wrong(_))
+    ));
 
     // The strict bound comes from a cost we had to carry. An operator can lift it, and nobody can set it by hand (10-money 3.3).
     let user = budi.user;
     let is_strict = async || shop.db.read(move |c| ledger::wallet(c, user)).await.strict_bound;
     let limits = |strict_bound| Limits { per_minute: Some(600), running: None, strict_bound };
-    shop.accounts.limit_customer(by(), budi.id, limits(true), note()).await.unwrap();
+    shop.accounts.limit_customer(by(), budi.id, seen().await, limits(true), note()).await.unwrap();
     assert!(!is_strict().await);
     shop.db.sql("UPDATE wallets SET strict_bound = 1 WHERE user_id = 1").await;
-    shop.accounts.limit_customer(by(), budi.id, limits(true), note()).await.unwrap();
+    shop.accounts.limit_customer(by(), budi.id, seen().await, limits(true), note()).await.unwrap();
     assert!(is_strict().await);
-    shop.accounts.limit_customer(by(), budi.id, limits(false), note()).await.unwrap();
+    shop.accounts.limit_customer(by(), budi.id, seen().await, limits(false), note()).await.unwrap();
     assert!(!is_strict().await);
     assert_eq!(shop.db.one::<i64>("SELECT max_per_minute FROM users WHERE id = 1").await, 600);
     let zero = Limits { running: Some(0), ..Limits::default() };
-    assert!(matches!(shop.accounts.limit_customer(by(), budi.id, zero, note()).await, Err(OpsError::Wrong(_))));
+    assert!(matches!(
+        shop.accounts.limit_customer(by(), budi.id, seen().await, zero, note()).await,
+        Err(OpsError::Wrong(_))
+    ));
     shop.accounts.customer_was_viewed(by(), budi.id).await.unwrap();
     shop.db.sql("UPDATE users SET state = 'erased' WHERE id = 1").await;
-    let gone = shop.accounts.limit_customer(by(), budi.id, Limits::default(), note()).await;
+    let gone = shop.accounts.limit_customer(by(), budi.id, seen().await, Limits::default(), note()).await;
     assert_eq!(says(gone), "This account was erased.");
 }
 
@@ -258,7 +276,7 @@ async fn par_138_an_operator_stops_a_key_and_only_an_operator_lets_it_go_on() {
 #[tokio::test]
 async fn security_6_a_lost_second_factor_goes_after_three_days_and_the_owner_is_warned() {
     let shop = Shop::new();
-    let rina = shop.boss("rina", Role::Staff).await;
+    let rina = shop.boss("rina", Role::Owner).await;
     let (budi, _) = shop.buyer("budi").await;
     let start = || shop.accounts.start_totp_removal(shop.with_code(&rina), budi.id, note());
     assert_eq!(says(start().await), "This account has no second factor.");
@@ -280,6 +298,31 @@ async fn security_6_a_lost_second_factor_goes_after_three_days_and_the_owner_is_
     assert!(says(start().await).starts_with("This account has no confirmed address"));
 }
 
+/// Taking credit is for owners, and closing with the credit given up takes all of it.
+#[tokio::test]
+async fn credit_is_given_up_only_as_far_as_the_page_had_shown_it() {
+    let shop = Shop::new();
+    let ayu = shop.boss("ayu", Role::Owner).await;
+    let budi = shop.db.customer_with("budi", |new| new.credit = Micros::rupiah(5_000)).await;
+    let close =
+        |known: i64| shop.accounts.close_customer(shop.with_code(&ayu), budi.id, Some(Micros::rupiah(known)), note());
+    assert!(matches!(close(4_999).await, Err(OpsError::Changed)), "more has come in since");
+    close(5_000).await.unwrap();
+    let amount = "SELECT amount / 1000000 FROM audit_log WHERE action = 'customer.closed'";
+    assert_eq!(shop.db.one::<i64>(amount).await, -5_000, "the log says how much is given up");
+}
+
+#[tokio::test]
+async fn an_internal_account_is_switched_only_from_what_the_page_said() {
+    let shop = Shop::new();
+    let ayu = shop.boss("ayu", Role::Owner).await;
+    let (budi, _) = shop.buyer("budi").await;
+    let set = |on| shop.accounts.set_internal(shop.with_code(&ayu), budi.id, on, note());
+    assert!(matches!(set(false).await, Err(OpsError::Changed)));
+    set(true).await.unwrap();
+    assert!(matches!(set(true).await, Err(OpsError::Changed)));
+}
+
 #[tokio::test]
 async fn devices_are_refused_during_a_hold() {
     let shop = Shop::new();
@@ -298,7 +341,7 @@ async fn devices_are_refused_during_a_hold() {
 #[tokio::test]
 async fn an_account_on_hold_that_was_closed_goes_back_to_its_hold_when_an_operator_opens_it() {
     let shop = Shop::new();
-    let rina = shop.boss("rina", Role::Staff).await;
+    let rina = shop.boss("rina", Role::Owner).await;
     let accounts = &shop.accounts;
     let (budi, _) = shop.buyer("budi").await;
     let (dewi, _) = shop.buyer("dewi").await;
@@ -306,11 +349,11 @@ async fn an_account_on_hold_that_was_closed_goes_back_to_its_hold_when_an_operat
     accounts.freeze_customer(shop.with_code(&rina), budi.id, reason.to_owned(), note()).await.unwrap();
     let state = async |buyer: &blance_testkit::Buyer| shop.db.customer_now(buyer.user).await.state;
     for buyer in [&budi, &dewi] {
-        let without = accounts.close_customer(By::operator(&rina.visit), buyer.id, false, note()).await;
+        let without = accounts.close_customer(By::operator(&rina.visit), buyer.id, None, note()).await;
         assert!(matches!(without, Err(OpsError::CodeNeeded)));
-        let on = accounts.close_customer(shop.with_code(&rina), buyer.id, false, note()).await.unwrap();
+        let on = accounts.close_customer(shop.with_code(&rina), buyer.id, None, note()).await.unwrap();
         // Only the answer about the credit changes, not the day.
-        let again = accounts.close_customer(shop.with_code(&rina), buyer.id, true, note()).await.unwrap();
+        let again = accounts.close_customer(shop.with_code(&rina), buyer.id, Some(Micros::ZERO), note()).await.unwrap();
         assert_eq!((again, state(buyer).await), (on, AccountState::Closing));
         let sql = format!("SELECT state_reason FROM users WHERE id = {}", buyer.user.0);
         assert_eq!(shop.db.one::<String>(sql).await, "balance given up");

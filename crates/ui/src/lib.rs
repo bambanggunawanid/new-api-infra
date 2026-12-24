@@ -44,7 +44,7 @@ pub use assets::{Asset, Assets, StaticFile, minify_css, minify_js};
 pub use engine::{Engine, Mail, Source, TemplateSet};
 pub use error::RenderError;
 pub use letter::{Amount, Letter, letter};
-pub use page::{Banner, Buy, Flash, Money, Page, Person, Section, Site, SpentBy, ThemeChoice};
+pub use page::{Banner, Buy, Flash, Money, OpsCounts, Page, Person, Section, Site, SpentBy, ThemeChoice};
 
 /// The layouts, components and message pages of this crate. Every [`Engine`] has them.
 pub static TEMPLATES: TemplateSet = templates!("ui":
@@ -63,6 +63,7 @@ pub static TEMPLATES: TemplateSet = templates!("ui":
     "ui/mail/notice.txt",
     "ui/message/not_found.html",
     "ui/message/maintenance.html",
+    "ui/parts/act.html",
     "ui/parts/code.html",
     "ui/parts/form.html",
     "ui/parts/key.html",

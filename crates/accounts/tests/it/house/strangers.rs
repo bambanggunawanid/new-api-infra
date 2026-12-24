@@ -4,14 +4,15 @@ use std::sync::Arc;
 
 use blance_accounts::Role;
 use blance_accounts::catalogue::NewProviderKey;
+use blance_accounts::customers::{Change, Limits};
 use blance_accounts::operators::By;
 use blance_accounts::programs::{Allow, Authorize, TokenForm};
 use blance_accounts::{KeyError, OpsError};
-use blance_common::{Id, Tgl, random_base62};
+use blance_common::{Country, Id, Tgl, random_base62};
 use blance_money::Micros;
 use blance_shapes::{CapPeriod, KeyChange, LinkClaim};
-use blance_store::names::ModelState;
-use blance_store::switches::Target;
+use blance_store::names::{Language, ModelState, PrivacyState};
+use blance_store::switches::{NewSwitch, Target};
 use data_encoding::BASE64URL_NOPAD;
 use sha2::{Digest as _, Sha256};
 
@@ -124,6 +125,10 @@ async fn many_calls_at_once_get_no_more_than_one_after_the_other() {
     assert!(devices.iter().all(|device| device.ended.is_some()), "and the second post ended that one");
 }
 
+fn stop_of(target: Target, reason: &str) -> NewSwitch {
+    NewSwitch { target, reason: reason.to_owned(), public_text: None, stop_running: false, until: None }
+}
+
 async fn count(calls: Vec<tokio::task::JoinHandle<bool>>) -> usize {
     let mut done = 0;
     for call in calls {
@@ -140,17 +145,39 @@ async fn accounts_7_1_the_staff_can_do_nothing_that_is_for_owners_even_with_a_co
     let seen = a.provider_detail(model.provider).await.unwrap().updated_at;
     let (by, text) = (|| shop.with_code(&rina), |text: &str| text.to_owned());
     let key = || NewProviderKey { label: String::new(), secret: secret("stolen-key-0001") };
+    let version = a.customer_version(budi.id).await.unwrap();
+    let abroad = Change { country: Country::parse("SG"), ..Change::default() };
+    // What somebody else has stopped.
+    let boss = shop.boss("ayu", Role::Owner).await;
+    let (own, why) = (|| shop.with_code(&boss), || "a stolen card".to_owned());
+    let signup = |reason: &str| stop_of(Target::Signup, reason);
+    a.set_switch(own(), signup("too many robots")).await.unwrap();
+    let (frozen, _) = shop.buyer("dewi").await;
+    a.freeze_customer(own(), frozen.id, why(), why()).await.unwrap();
+    let stopped = shop.db.key(&budi).await;
+    a.block_key(own(), budi.id, stopped.id, why(), why()).await.unwrap();
     let (amount, form) = (Micros::rupiah(5), random_base62(22));
     let (address, letter) = (text("https://eve.example.net"), Some(text("letter")));
     for (what, result) in [
         ("invite", a.invite_operator(by(), text("eve"), Role::Owner).await.map(drop)),
-        ("role", a.set_operator_role(by(), text("rina"), Role::Owner).await),
+        ("role", a.set_operator_role(by(), text("rina"), Role::Staff, Role::Owner).await),
         ("off", a.switch_operator_off(by(), text("rina")).await),
         ("login", a.set_operator_login(by(), text("rina"), None).await),
+        ("facts", a.change_customer(by(), budi.id, version.clone(), abroad, text("mine")).await),
+        ("limits", a.limit_customer(by(), budi.id, version, Limits::default(), text("mine")).await),
+        ("close", a.close_customer(by(), budi.id, None, text("mine")).await.map(drop)),
+        ("open", a.reopen_customer(by(), budi.id, text("mine")).await.map(drop)),
+        ("bar", a.bar_customer(by(), budi.id, text("mine")).await),
+        ("export", a.export_for(by(), budi.id, text("mine")).await.map(drop)),
+        ("answer", a.answer_privacy(by(), 1, PrivacyState::Done, text("mine")).await),
         ("second factor", a.reset_operator_second_factor(by(), text("rina")).await),
         ("internal", a.set_internal(by(), budi.id, true, text("mine")).await),
         ("take", a.take_credit(by(), budi.id, amount, text("mine"), text("mine"), form).await.map(drop)),
-        ("lift", a.lift_switch(by(), Target::All, text("mine")).await.map(drop)),
+        ("lift", a.lift_switch(by(), Target::Signup, text("mine")).await.map(drop)),
+        ("replace", a.set_switch(by(), signup("mine")).await),
+        ("end a hold", a.unfreeze_customer(by(), frozen.id, text("mine")).await),
+        ("allow a key", a.allow_key(by(), budi.id, stopped.id, text("mine")).await),
+        ("test a key", a.provider_key_answered(by(), 1, Some(text("no"))).await),
         ("setting", a.change_setting(by(), text("keys.max"), None, None).await),
         ("move", a.move_provider(by(), model.provider, seen, address, key()).await.map(drop)),
         ("approve", a.approve_provider(by(), model.provider, seen, letter, text("mine")).await),
@@ -161,4 +188,25 @@ async fn accounts_7_1_the_staff_can_do_nothing_that_is_for_owners_even_with_a_co
     ] {
         assert!(matches!(result, Err(OpsError::OwnerOnly)), "{what}: {result:?}");
     }
+}
+
+#[tokio::test]
+async fn accounts_12_staff_end_the_stops_that_they_have_set_themselves() {
+    let (shop, budi, _, _) = market().await;
+    let (rina, a) = (shop.boss("rina", Role::Staff).await, &shop.accounts);
+    let (by, why) = (|| shop.with_code(&rina), || "a stolen card".to_owned());
+    let stop = || stop_of(Target::Customer(budi.id), "a stolen card");
+    a.set_switch(by(), stop()).await.unwrap();
+    a.set_switch(by(), stop()).await.unwrap();
+    assert!(a.lift_switch(by(), Target::Customer(budi.id), why()).await.unwrap());
+    let key = shop.db.key(&budi).await;
+    a.block_key(by(), budi.id, key.id, why(), why()).await.unwrap();
+    a.allow_key(by(), budi.id, key.id, why()).await.unwrap();
+    a.freeze_customer(by(), budi.id, why(), why()).await.unwrap();
+    a.unfreeze_customer(by(), budi.id, why()).await.unwrap();
+    // Name, zone, language and remark are theirs too; where somebody lives is not.
+    let seen = a.customer_version(budi.id).await.unwrap();
+    let change = Change { remark: Some(why()), language: Some(Language::Indonesian), ..Change::default() };
+    a.change_customer(by(), budi.id, seen, change, why()).await.unwrap();
+    assert_eq!(shop.db.one::<String>("SELECT language || remark FROM users").await, "ida stolen card");
 }

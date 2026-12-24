@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use blance_common::{Country, Id, Key, KeyId, ModelId, PriceId, ProviderId, UserId, Usr};
+use blance_common::{Country, Id, Key, KeyId, ModelId, Ms, PriceId, ProviderId, UserId, Usr};
 use blance_money::{Micros, Price};
 use blance_shapes::Code;
 use blance_store::catalogue::Countries;
@@ -98,6 +98,33 @@ async fn settings_refuse_what_they_cannot_be_and_survive_what_is_there() {
     assert_eq!(db.read(|c| settings::recall(c, "master.copy_confirmed")).await, Some(json!(5)));
     assert_eq!(db.read(|c| settings::recall(c, "never.told")).await, None);
     assert!(db.store.write(|tx| settings::remember(tx, "signup.open", &json!(5))).await.is_err());
+}
+
+/// Rows of `prices` never change, so a typing error in a price of tomorrow is corrected by a row right behind it.
+#[tokio::test]
+async fn a_planned_price_that_was_replaced_before_it_began_never_counts() {
+    let db = Db::shop().await;
+    let start = db.store.now();
+    let add = async |id: i64, starts_at: Ms, created_at: Ms| {
+        db.write(move |tx| {
+            let sql = "INSERT INTO prices (id, model_id, starts_at, input, output, write_5m, write_1h, read, created_at, created_by)
+                       VALUES (?1, 1, ?2, 5, 5, 5, 5, 0, ?3, 'x')";
+            Ok(tx.execute(sql, (id, starts_at, created_at))?)
+        })
+        .await;
+    };
+    let ids = || {
+        let catalogue = db.store.catalogue();
+        catalogue.model("plain").unwrap().prices.iter().map(|p| p.id.0).filter(|id| *id >= 20).collect::<Vec<_>>()
+    };
+    let begins = start.plus(DAY);
+    add(20, begins, start).await;
+    add(21, Ms::new(begins.get() + 1), start).await;
+    assert_eq!(ids(), [21]);
+    // One that was in force stays in the history, however fast the next one came.
+    add(22, begins.plus(MINUTE), begins.plus(MINUTE)).await;
+    add(23, Ms::new(begins.plus(MINUTE).get() + 500), Ms::new(begins.plus(MINUTE).get() + 500)).await;
+    assert_eq!(ids(), [21, 22, 23]);
 }
 
 #[tokio::test]

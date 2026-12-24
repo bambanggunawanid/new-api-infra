@@ -1,8 +1,9 @@
 use blance_accounts::Operator;
-use blance_common::Ms;
+use blance_common::{Ms, ProviderId};
 use blance_money::Micros;
 use blance_store::names::ProviderState;
 use blance_store::{Conn, StoreError};
+use rusqlite::OptionalExtension as _;
 use serde::Serialize;
 
 use super::health::{newest_minute, quarters};
@@ -32,6 +33,9 @@ pub struct Today {
     pub customers: u64,
     pub new_today: u64,
     pub new_this_week: u64,
+    pub new_this_month: u64,
+    /// Requests that were refused before they began: today, in seven days and this month. They are not part of `requests`.
+    pub refused: [u64; 3],
     /// The owner's own accounts, which may use providers without approval. At most five.
     pub internal: Vec<String>,
     pub providers: Vec<ProviderToday>,
@@ -46,6 +50,8 @@ pub struct CameIn {
     pub payments: u64,
     /// Each hour of the day until now.
     pub hours: Vec<Micros>,
+    /// The newest payment of an earlier day, when none came today.
+    pub last: Option<(Ms, Micros)>,
 }
 
 /// What happens at this moment.
@@ -96,6 +102,8 @@ pub fn today(c: &Conn, _: &Operator) -> Result<Today, StoreError> {
         .query_map((), |r| r.get(0))?
         .collect::<Result<_, _>>()?;
     let providers = providers(c, day, &by_provider)?;
+    let cost_of =
+        |id: ProviderId| Ok(providers.iter().find(|p| p.id == id.0).map_or(Micros::ZERO, |p| p.cost_idr_micro));
     Ok(Today {
         now,
         came_in: came_in(c, day)?,
@@ -109,8 +117,10 @@ pub fn today(c: &Conn, _: &Operator) -> Result<Today, StoreError> {
         customers: c.prepare_cached("SELECT count(*) FROM users")?.query_row((), |r| count(r, 0))?,
         new_today: joined(day.from)?,
         new_this_week: joined(last_days(now, 7).from)?,
+        new_this_month: joined(month.from)?,
+        refused: [refused(c, day.from)?, refused(c, last_days(now, 7).from)?, refused(c, month.from)?],
         internal,
-        tasks: tasks(c, &providers, &today)?,
+        tasks: tasks(c, cost_of, today.absorbed_idr_micro)?,
         providers,
         today,
     })
@@ -122,7 +132,8 @@ fn came_in(c: &Conn, day: Span) -> Result<CameIn, StoreError> {
          WHERE at >= ?1 AND at < ?2 AND kind = 'topup' GROUP BY 1",
     )?;
     let hour = usize::try_from((c.now().get() - day.from.get()) / HOUR).unwrap_or(0).min(23);
-    let mut came_in = CameIn { sum_idr_micro: Micros::ZERO, payments: 0, hours: vec![Micros::ZERO; hour + 1] };
+    let mut came_in =
+        CameIn { sum_idr_micro: Micros::ZERO, payments: 0, hours: vec![Micros::ZERO; hour + 1], last: None };
     let mut rows = statement.query((day.from, day.to))?;
     while let Some(row) = rows.next()? {
         let amount: Micros = row.get(1)?;
@@ -132,7 +143,16 @@ fn came_in(c: &Conn, day: Span) -> Result<CameIn, StoreError> {
             *of += amount;
         }
     }
+    if came_in.payments == 0 {
+        let sql = "SELECT at, amount FROM ledger WHERE kind = 'topup' AND at < ?1 ORDER BY at DESC LIMIT 1";
+        came_in.last = c.prepare_cached(sql)?.query_row([day.from], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+    }
     Ok(came_in)
+}
+
+fn refused(c: &Conn, since: Ms) -> Result<u64, StoreError> {
+    let sql = "SELECT sum(count) FROM refusals INDEXED BY refusals_hour WHERE hour >= ?1";
+    Ok(c.prepare_cached(sql)?.query_row([since], |r| count(r, 0))?)
 }
 
 fn work(c: &Conn) -> Result<Work, StoreError> {

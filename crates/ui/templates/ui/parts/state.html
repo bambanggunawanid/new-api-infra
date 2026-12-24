@@ -124,3 +124,8 @@
 <span class="state">{{ shape("expired") }}Lost by us, not charged</span>
 {%- endif %}
 {%- endmacro %}
+
+{# A state that the server has put into words already: [shape, word, class]. #}
+{% macro word(s) %}
+<span class="{{ classes("state", s[2]) }}">{{ shape(s[0]) }}{{ s[1] }}</span>
+{%- endmacro %}

@@ -1,0 +1,20 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block main %}
+<div class="page">
+  {% call part.title(rows|length|plural("operator.", "operators."), owners|plural("owner.", "owners.")) %}{% if may %}<a class="button" href="/operators/invite">Invite an operator</a>{% endif %}{% endcall %}
+  <ul class="slabs lines">
+{% for o in rows %}
+    <li{% if o.is_off %} class="is-off"{% endif %}><div><h2 class="lines-name">{{ o.name }}{% if o.is_me %} <span class="quiet">you</span>{% endif %} {{ show.word(o.state) }}</h2>
+      <p>{{ o.role }}{% if o.is_active and not o.has_second_factor %}, <span class="state is-near">{{ show.shape("near") }}no second factor yet</span>{% endif %}. {{ "Only from devices of " ~ o.login if o.login else "Any device in the private network may sign in" }}. {% if o.last_sign_in_at %}Signed in {{ o.last_sign_in_at|at }}{% else %}Never signed in{% endif %}.</p></div>
+{% if may and not o.is_off %}
+      <p class="lines-ways"><a href="{{ o.href }}/role">{{ "Make staff" if o.role == "Owner" else "Make an owner" }}</a><a href="{{ o.href }}/login">Network login</a>{% if not o.is_me %}{% if o.has_second_factor %}<a href="{{ o.href }}/reset-2fa">Reset second factor</a>{% endif %}<a href="{{ o.href }}/off">Switch off</a>{% endif %}</p>
+{% endif %}</li>
+{% endfor %}
+  </ul>
+{% if not may %}
+  <p class="unit">Only an owner can change operators.</p>
+{% endif %}
+</div>
+{% endblock %}

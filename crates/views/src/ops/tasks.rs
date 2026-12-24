@@ -1,17 +1,20 @@
 //! What needs an operator now, with everything for its one action (50-web.md 4, `/`).
 
+use blance_accounts::Operator;
 use blance_common::{Id, Ms, ProviderId, Usr};
 use blance_money::{Micros, Price};
-use blance_store::catalogue::{Catalogue, Provider};
+use blance_store::catalogue::{Catalogue, PriceRow, Provider};
 use blance_store::jobs::{self, JobRun};
-use blance_store::names::{ModelState, ProviderState};
+use blance_store::names::{ModelState, ProviderKeyState, ProviderState, Scope};
 use blance_store::{Conn, StoreError, settings};
+use rusqlite::OptionalExtension as _;
 use serde::Serialize;
 
 use super::health::{SwitchRow, all_switches, outbox};
-use super::margin::MarginRow;
+use super::last_days;
+use super::margin::{Month, short};
 use super::orders::{OrderRow, to_decide, unknown_ones};
-use super::today::ProviderToday;
+use super::serving::{Obstacle, Serving, Silence, serving};
 use crate::days::{DAY, HOUR, MINUTE};
 use crate::sql::count;
 
@@ -22,6 +25,16 @@ pub enum Task {
     /// Requests are stopped by an emergency stop.
     SwitchSet {
         switch: SwitchRow,
+        /// Models on sale that nobody can use because of it.
+        models: Vec<String>,
+    },
+    /// Nothing can be answered, because there is no provider that is on. `known`: one that only has to be switched on.
+    NoProvider {
+        known: Option<(i64, String)>,
+    },
+    /// Every model is off, or there is none.
+    NothingOnSale {
+        models: usize,
     },
     /// The nightly check found something, or did not run.
     LedgerFailed {
@@ -51,6 +64,17 @@ pub enum Task {
         name: String,
         reason: String,
         since: Option<Ms>,
+        /// None of its keys works, so it needs a new one first.
+        needs_key: bool,
+        /// Models on sale that nobody else answers for.
+        models: Vec<String>,
+    },
+    /// Models on sale that nobody answers for, because this provider is off, has no key or may not be sold on yet.
+    ProviderSilent {
+        provider: i64,
+        name: String,
+        why: Obstacle,
+        models: Vec<String>,
     },
     /// Half or more of its requests of the last fifteen minutes failed.
     ProviderFailing {
@@ -58,8 +82,10 @@ pub enum Task {
         name: String,
         failed: u64,
         requests: u64,
+        /// The most frequent error.
+        code: Option<String>,
     },
-    /// A model that is on sale, and nobody can answer.
+    /// A model that is on sale, and no provider is there for it.
     NoRoute {
         model: String,
     },
@@ -69,6 +95,10 @@ pub enum Task {
         what: &'static str,
         price: i64,
         cost: i64,
+    },
+    /// Models on sale of which nobody has written down what they cost us.
+    CostUnknown {
+        models: Vec<String>,
     },
     ModelRetires {
         model: String,
@@ -88,6 +118,7 @@ pub enum Task {
         error: Option<String>,
         since: Option<Ms>,
     },
+    /// The last one is too old, or the newest try has failed.
     BackupOld {
         last_at: Option<Ms>,
         error: Option<String>,
@@ -116,11 +147,30 @@ pub enum Task {
     },
 }
 
-/// Everything that needs somebody, the most urgent first. `today` are the sums of the day.
-pub(super) fn tasks(c: &Conn, providers: &[ProviderToday], today: &MarginRow) -> Result<Vec<Task>, StoreError> {
+/// What needs somebody, without the sums that [`today`](super::today) shows beside it: for every page that only names the
+/// number, and for the page of the thing itself.
+pub fn waiting(c: &Conn, _: &Operator) -> Result<Vec<Task>, StoreError> {
+    let day = last_days(c.now(), 1);
+    let month = Month::of(c.now());
+    let cost =
+        |provider| Ok(short(c, crate::days::Span { from: month.from, to: day.to }, Some(provider))?.cost_idr_micro);
+    tasks(c, cost, short(c, day, None)?.absorbed_idr_micro)
+}
+
+/// Everything that needs somebody. `cost_of` says what a provider has charged us this month, `absorbed` what could not be
+/// charged to anybody today.
+pub(super) fn tasks(
+    c: &Conn,
+    cost_of: impl Fn(ProviderId) -> Result<Micros, StoreError>,
+    absorbed: Micros,
+) -> Result<Vec<Task>, StoreError> {
     let (now, catalogue, settings) = (c.now(), c.catalogue(), c.settings());
-    let mut tasks: Vec<Task> =
-        all_switches(c)?.into_iter().filter(|s| s.in_force).map(|switch| Task::SwitchSet { switch }).collect();
+    let serving = serving(&catalogue, now);
+    let mut tasks: Vec<Task> = all_switches(c)?
+        .into_iter()
+        .filter(|s| s.in_force)
+        .map(|switch| Task::SwitchSet { models: stopped_by(&serving, &switch), switch })
+        .collect();
     if let Some(run) = jobs::last(c, "ledger_check")?
         && let Some(error) = run.error
     {
@@ -135,21 +185,27 @@ pub(super) fn tasks(c: &Conn, providers: &[ProviderToday], today: &MarginRow) ->
         tasks.push(Task::UnknownPayments { times: unknown.len(), amount_idr, since });
     }
     payments_silent(c, &mut tasks)?;
-    for provider in providers.iter().filter(|p| p.state == ProviderState::Tripped) {
-        let since = catalogue_state_at(c, provider.id)?;
-        let reason = provider.state_reason.clone().unwrap_or_default();
-        tasks.push(Task::ProviderTripped { provider: provider.id, name: provider.name.clone(), reason, since });
+    for provider in catalogue.providers.iter().filter(|p| p.state == ProviderState::Tripped) {
+        tasks.push(Task::ProviderTripped {
+            provider: provider.id.0,
+            name: provider.name.clone(),
+            reason: provider.state_reason.clone().unwrap_or_default(),
+            since: catalogue_state_at(c, provider.id.0)?,
+            needs_key: !provider.keys.iter().any(|k| k.state == ProviderKeyState::On && k.secret.is_some()),
+            models: silent_with(&serving, provider.id.0, Obstacle::Tripped),
+        });
     }
-    failing(c, providers, &mut tasks)?;
+    failing(c, &catalogue, &mut tasks)?;
+    offered(&catalogue, &serving, &mut tasks);
     models(&catalogue, now, &mut tasks);
-    for provider in providers {
-        spend(&catalogue, provider, &mut tasks);
+    for provider in &catalogue.providers {
+        spend(provider, &cost_of, &mut tasks)?;
     }
     mail(c, &mut tasks)?;
     machine(c, now, &mut tasks)?;
     let level = settings.alert.absorbed_idr_day;
-    if today.absorbed_idr_micro > Micros::rupiah(level) {
-        tasks.push(Task::LossHigh { amount_idr_micro: today.absorbed_idr_micro, level_idr: level });
+    if absorbed > Micros::rupiah(level) {
+        tasks.push(Task::LossHigh { amount_idr_micro: absorbed, level_idr: level });
     }
     if settings::recall(c, "vault.copy_confirmed")?.is_none() {
         tasks.push(Task::CopyNotConfirmed);
@@ -188,36 +244,83 @@ fn catalogue_state_at(c: &Conn, provider: i64) -> Result<Option<Ms>, StoreError>
     Ok(c.prepare_cached("SELECT state_at FROM providers WHERE id = ?1")?.query_row([provider], |r| r.get(0))?)
 }
 
-fn failing(c: &Conn, providers: &[ProviderToday], tasks: &mut Vec<Task>) -> Result<(), StoreError> {
+/// The models that are silent because of this stop.
+fn stopped_by(serving: &Serving, switch: &SwitchRow) -> Vec<String> {
+    let is_cause = |why: &Silence, model: &str| match (switch.scope, why) {
+        (Scope::Model, Silence::Stopped) => switch.name == model,
+        (Scope::Provider, Silence::Provider { id, why: Obstacle::Stopped, .. }) => switch.target == id.to_string(),
+        _ => false,
+    };
+    serving.silent.iter().filter(|s| is_cause(&s.why, &s.model)).map(|s| s.model.clone()).collect()
+}
+
+fn silent_with(serving: &Serving, provider: i64, because: Obstacle) -> Vec<String> {
+    let is_it = |why: &Silence| matches!(why, Silence::Provider { id, why, .. } if *id == provider && *why == because);
+    serving.silent.iter().filter(|s| is_it(&s.why)).map(|s| s.model.clone()).collect()
+}
+
+/// What keeps customers from using anything at all, and models that wait for one provider. What a provider or a stop has
+/// caused stands in the row of that provider or stop, so one fault is one task.
+fn offered(catalogue: &Catalogue, serving: &Serving, tasks: &mut Vec<Task>) {
+    let there = || catalogue.providers.iter().filter(|p| p.state != ProviderState::Deleted);
+    let is_up = there().any(|p| matches!(p.state, ProviderState::On | ProviderState::Tripped));
+    if serving.on_sale == 0 {
+        // One step at a time: a model needs a provider first.
+        tasks.push(if is_up {
+            Task::NothingOnSale { models: catalogue.models.len() }
+        } else {
+            Task::NoProvider { known: there().next().map(|p| (p.id.0, p.name.clone())) }
+        });
+    }
+    for provider in there() {
+        for why in [Obstacle::NoKey, Obstacle::Off, Obstacle::NotApproved] {
+            let models = silent_with(serving, provider.id.0, why);
+            if !models.is_empty() {
+                tasks.push(Task::ProviderSilent { provider: provider.id.0, name: provider.name.clone(), why, models });
+            }
+        }
+    }
+    let without = serving.silent.iter().filter(|s| s.why == Silence::NoWay);
+    tasks.extend(without.map(|s| Task::NoRoute { model: s.model.clone() }));
+}
+
+fn failing(c: &Conn, catalogue: &Catalogue, tasks: &mut Vec<Task>) -> Result<(), StoreError> {
     let mut statement = c.prepare_cached(
         "SELECT provider_id, count(*), sum(state IN ('failed', 'cut')) FROM requests INDEXED BY requests_time
          WHERE started_at >= ?1 AND state <> 'running' GROUP BY provider_id",
     )?;
-    let mut rows = statement.query([c.now().get() - 15 * MINUTE])?;
+    let since = c.now().get() - 15 * MINUTE;
+    let most = "SELECT error_code FROM requests INDEXED BY requests_time
+                WHERE started_at >= ?1 AND provider_id = ?2 AND state IN ('failed', 'cut') AND error_code IS NOT NULL
+                GROUP BY error_code ORDER BY count(*) DESC, 1 LIMIT 1";
+    let mut rows = statement.query([since])?;
     while let Some(row) = rows.next()? {
         let (id, requests, failed): (i64, u64, u64) = (row.get(0)?, count(row, 1)?, count(row, 2)?);
-        let Some(provider) = providers.iter().find(|p| p.id == id) else { continue };
+        let Some(provider) = catalogue.provider(ProviderId(id)) else { continue };
         if provider.state == ProviderState::On && requests >= 5 && failed * 2 >= requests {
-            tasks.push(Task::ProviderFailing { provider: id, name: provider.name.clone(), failed, requests });
+            let code = c.prepare_cached(most)?.query_row((since, id), |r| r.get(0)).optional()?;
+            tasks.push(Task::ProviderFailing { provider: id, name: provider.name.clone(), failed, requests, code });
         }
     }
     Ok(())
 }
 
-/// Models on sale that nobody serves, that cost more than they bring, or that end soon.
+/// Models on sale that cost more than they bring, or that end soon.
 fn models(catalogue: &Catalogue, now: Ms, tasks: &mut Vec<Task>) {
-    let (mut without, mut below_cost, mut ending) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut below_cost, mut ending, mut unknown) = (Vec::new(), Vec::new(), Vec::new());
     for model in catalogue.models.iter().filter(|model| model.state != ModelState::Off) {
         let serves = |provider: &&Provider| provider.state == ProviderState::On && provider.approval_ref.is_some();
-        let mut routes = model
+        let has_cost = |price: &PriceRow| {
+            price.cost.is_some() || model.routes.iter().any(|route| route.enabled && route.cost.is_some())
+        };
+        if model.price_at(now).is_some_and(|price| !has_cost(price)) {
+            unknown.push(model.slug.clone());
+        }
+        let routes = model
             .routes
             .iter()
             .filter(|route| route.enabled)
-            .filter(|route| catalogue.provider(route.provider).as_ref().is_some_and(serves))
-            .peekable();
-        if routes.peek().is_none() {
-            without.push(Task::NoRoute { model: model.slug.clone() });
-        }
+            .filter(|route| catalogue.provider(route.provider).as_ref().is_some_and(serves));
         if let Some(price) = model.price_at(now)
             && let Some((what, of, cost)) = routes
                 .filter_map(|route| route.cost.as_ref().or(price.cost.as_ref()))
@@ -229,7 +332,8 @@ fn models(catalogue: &Catalogue, now: Ms, tasks: &mut Vec<Task>) {
             ending.push(Task::ModelRetires { model: model.slug.clone(), at });
         }
     }
-    tasks.extend(without.into_iter().chain(below_cost).chain(ending));
+    let unknown = (!unknown.is_empty()).then_some(Task::CostUnknown { models: unknown });
+    tasks.extend(below_cost.into_iter().chain(unknown).chain(ending));
 }
 
 /// The first part of a price that is below what it costs us: which, the price and the cost.
@@ -261,19 +365,25 @@ fn below(price: &Price, cost: &Price) -> Option<(&'static str, i64, i64)> {
 }
 
 /// `options.month_idr` of a provider is what we allow ourselves there in a month, whole rupiah.
-fn spend(catalogue: &Catalogue, provider: &ProviderToday, tasks: &mut Vec<Task>) {
-    let limit = catalogue.provider(ProviderId(provider.id)).and_then(|p| p.options["month_idr"].as_i64());
-    let Some(limit) = limit.filter(|limit| *limit > 0) else { return };
-    let percent = i128::from(provider.cost_idr_micro.get()) / 10_000 / i128::from(limit);
+fn spend(
+    provider: &Provider,
+    cost_of: impl Fn(ProviderId) -> Result<Micros, StoreError>,
+    tasks: &mut Vec<Task>,
+) -> Result<(), StoreError> {
+    let limit = provider.options["month_idr"].as_i64().filter(|limit| *limit > 0);
+    let Some(limit) = limit.filter(|_| provider.state != ProviderState::Deleted) else { return Ok(()) };
+    let cost = cost_of(provider.id)?;
+    let percent = i128::from(cost.get()) / 10_000 / i128::from(limit);
     if percent >= 50 {
         tasks.push(Task::ProviderSpend {
-            provider: provider.id,
+            provider: provider.id.0,
             name: provider.name.clone(),
             percent: u8::try_from(percent).unwrap_or(u8::MAX),
-            cost_idr_micro: provider.cost_idr_micro,
+            cost_idr_micro: cost,
             limit_idr: limit,
         });
     }
+    Ok(())
 }
 
 fn mail(c: &Conn, tasks: &mut Vec<Task>) -> Result<(), StoreError> {
@@ -292,8 +402,8 @@ fn mail(c: &Conn, tasks: &mut Vec<Task>) -> Result<(), StoreError> {
 fn machine(c: &Conn, now: Ms, tasks: &mut Vec<Task>) -> Result<(), StoreError> {
     let old = |run: &Option<JobRun>, hours: i64| -> Option<(Option<Ms>, Option<String>)> {
         let last = run.as_ref().and_then(|run| run.ok_at);
-        last.is_none_or(|at| at.get() < now.get() - hours * HOUR)
-            .then(|| (last, run.as_ref().and_then(|run| run.error.clone())))
+        let error = run.as_ref().and_then(|run| run.error.clone());
+        (error.is_some() || last.is_none_or(|at| at.get() < now.get() - hours * HOUR)).then_some((last, error))
     };
     if let Some((last_at, error)) = old(&jobs::last(c, "backup")?, 26) {
         tasks.push(Task::BackupOld { last_at, error });

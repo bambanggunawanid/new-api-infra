@@ -84,7 +84,6 @@ async fn the_image_starts_from_an_empty_folder_and_says_what_is_missing() {
 }
 
 #[tokio::test]
-#[ignore = "needs the operators' console"]
 async fn an_empty_server_tells_its_first_owner_on_today_what_is_missing() {
     let plan = Plan { bank: "none", crypto: false, mail: false, is_ready_for_customers: false, ..Plan::default() };
     let stack = plan.start().await;

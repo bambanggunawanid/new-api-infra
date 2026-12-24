@@ -59,7 +59,7 @@ impl Accounts {
         .await
     }
 
-    /// An operator takes the removal back.
+    /// An operator takes the removal back. That only protects the account, so everybody may.
     pub async fn cancel_totp_removal(&self, by: By, id: Id<Usr>, note: String) -> Result<(), OpsError> {
         self.act(by, move |tx, acting| {
             let subject = Subject::find(tx, id)?;

@@ -74,9 +74,9 @@
    "sort": "/customers?sort=requests"
   },
   {
-   "id": "last",
-   "name": "Last request",
-   "extra": false,
+   "id": "sign-in",
+   "name": "Last sign-in",
+   "extra": true,
    "num": true,
    "sort": "/customers?sort=last"
   },
@@ -111,5 +111,7 @@
    "money": 2,
    "service": 1
   }
- }
+ },
+ "sort": "",
+ "is_new": false
 }

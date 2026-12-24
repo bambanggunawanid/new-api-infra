@@ -35,7 +35,11 @@
    0,
    0,
    0
-  ]
+  ],
+  "last": {
+   "at": "2026-12-17T10:12:00+07:00",
+   "sum_idr_micro": "Rp 250.000"
+  }
  },
  "tasks": [
   {
@@ -43,27 +47,36 @@
    "head": "Rp 57.000 arrived for a Rp 60.000 order",
    "detail": "TU-20261220-BK3649 of canvas-buyer, paid with crypto. Decide what to credit.",
    "amount_idr_micro": "Rp 57.000",
-   "note": "since 20 Dec",
    "href": "/money/TU-20261220-BK3649",
-   "action": "Decide"
+   "action": "Decide",
+   "at": "2026-12-20T10:12:00+07:00",
+   "before": "since",
+   "is_post": false,
+   "code": null
   },
   {
-   "level": "near",
+   "level": "stopped",
    "head": "A payment came in for an order we do not know",
    "detail": "TU-20261219-7QX2WD by QRIS, from a phone number that ends in 88.",
    "amount_idr_micro": "Rp 100.000",
-   "note": "since 19 Dec",
    "href": "/money/unknown",
-   "action": "Find the customer"
+   "action": "Find the customer",
+   "at": "2026-12-19T10:12:00+07:00",
+   "before": "since",
+   "is_post": false,
+   "code": null
   },
   {
    "level": "near",
    "head": "The credit at Anthropic is running low",
    "detail": "At this pace it runs out on Sunday 27 December.",
    "amount_idr_micro": "Rp 1.840.000",
-   "note": "left there",
    "href": "/service/providers/prv_a1",
-   "action": "Open the provider"
+   "action": "Open the provider",
+   "at": "2026-12-18T10:12:00+07:00",
+   "before": "since",
+   "is_post": false,
+   "code": null
   }
  ],
  "checked_at": "2026-12-23T16:54:00+07:00",
@@ -73,11 +86,12 @@
   "cost_idr_micro": "Rp 6.120.000",
   "fees_idr_micro": "Rp 341.000",
   "refunds_idr_micro": "Rp 60.000",
-  "cost_guessed": true
+  "cost_guessed": true,
+  "cost_is_missing": false
  },
  "providers": [
   {
-   "id": "prv_a1",
+   "id": 1,
    "name": "Anthropic",
    "answered": "99,8%",
    "first_token_ms": 410,
@@ -113,7 +127,7 @@
    "words": ""
   },
   {
-   "id": "prv_b2",
+   "id": 2,
    "name": "OpenAI",
    "answered": "99,9%",
    "first_token_ms": 380,
@@ -149,7 +163,7 @@
    "words": ""
   },
   {
-   "id": "prv_c3",
+   "id": 3,
    "name": "Google",
    "answered": "94,1%",
    "first_token_ms": 2900,
@@ -200,5 +214,84 @@
    "money": 2,
    "service": 1
   }
- }
+ },
+ "customers": 1284,
+ "internal": [
+  "ayu-test"
+ ],
+ "numbers": [
+  {
+   "name": "Came in",
+   "is": "rupiah",
+   "values": [
+    "Rp 1.420.000",
+    "Rp 7.910.000",
+    "Rp 11.250.000"
+   ]
+  },
+  {
+   "name": "New customers",
+   "is": "count",
+   "values": [
+    4,
+    31,
+    62
+   ]
+  },
+  {
+   "name": "Requests",
+   "is": "count",
+   "values": [
+    4402,
+    38110,
+    120400
+   ]
+  },
+  {
+   "name": "Refused before they began",
+   "is": "count",
+   "values": [
+    12,
+    340,
+    1200
+   ]
+  },
+  {
+   "name": "Tokens",
+   "is": "count",
+   "values": [
+    6214300,
+    41200100,
+    130040000
+   ]
+  },
+  {
+   "name": "Customers spent",
+   "is": "rupiah",
+   "values": [
+    "Rp 512.300",
+    "Rp 3.104.000",
+    "Rp 9.480.000"
+   ]
+  },
+  {
+   "name": "Provider cost",
+   "is": "rupiah",
+   "values": [
+    "Rp 330.100",
+    "Rp 2.010.000",
+    "Rp 6.120.000"
+   ]
+  },
+  {
+   "name": "Kept, before fees",
+   "is": "rupiah",
+   "values": [
+    "Rp 182.200",
+    "Rp 1.094.000",
+    "Rp 3.360.000"
+   ]
+  }
+ ],
+ "urgent": 1
 }

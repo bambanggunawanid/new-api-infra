@@ -225,8 +225,20 @@ fn models(c: &Connection) -> Result<Vec<Model>, StoreError> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+/// Prices of one model that begin this close to each other: the later one was written to replace the earlier one before it
+/// began. Pages offer whole minutes, so nobody plans two such prices.
+pub const REPLACED_WITHIN_MS: i64 = 1_000;
+
+/// Rows of `prices` never change, so a planned price is corrected by a later row. The row that was replaced is left out here
+/// and never counts.
 fn prices(c: &Connection) -> Result<HashMap<ModelId, Vec<PriceRow>>, StoreError> {
-    let sql = format!("SELECT p.id, p.model_id, p.starts_at, p.cost, {PRICE} FROM prices p ORDER BY p.starts_at");
+    let sql = format!(
+        "SELECT p.id, p.model_id, p.starts_at, p.cost, {PRICE} FROM prices p
+         WHERE NOT EXISTS (SELECT 1 FROM prices n WHERE n.model_id = p.model_id AND n.id > p.id
+                           AND n.starts_at > p.starts_at AND n.starts_at < p.starts_at + {REPLACED_WITHIN_MS}
+                           AND n.created_at < p.starts_at)
+         ORDER BY p.starts_at"
+    );
     let mut statement = c.prepare_cached(&sql)?;
     let mut rows = statement.query(())?;
     let mut prices: HashMap<ModelId, Vec<PriceRow>> = HashMap::new();

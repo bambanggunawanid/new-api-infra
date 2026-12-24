@@ -69,9 +69,10 @@ impl Accounts {
         .await
     }
 
-    /// Closes a request as done or refused. The customer gets `answer` by mail, as it was typed.
+    /// Closes a request as done or refused. Owners only: doing it is theirs too. The customer gets `answer` by mail, as it was typed.
     pub async fn answer_privacy(&self, by: By, row: i64, state: PrivacyState, answer: String) -> Result<(), OpsError> {
         self.act(by, move |tx, acting| {
+            acting.owner()?;
             let answer = answer.trim();
             if !(3..=4_000).contains(&answer.chars().count()) {
                 return Err(OpsError::wrong("answer", "Write 3 to 4.000 characters. The customer reads this."));
@@ -94,9 +95,10 @@ impl Accounts {
     }
 
     /// Keeps the address of an account that was closed for abuse, or banned by a model maker, from coming back for three
-    /// years. Only a hash is kept. Needs a fresh code.
+    /// years. Only a hash is kept. Owners only, with a fresh code.
     pub async fn bar_customer(&self, by: By, id: Id<Usr>, note: String) -> Result<(), OpsError> {
         self.act(by, move |tx, acting| {
+            acting.owner()?;
             let subject = Subject::find(tx, id)?.alive()?;
             let note = needed_note(tx, Some(subject.user), &note)?;
             acting.stepped()?;

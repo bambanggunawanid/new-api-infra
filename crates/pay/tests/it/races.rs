@@ -151,7 +151,7 @@ async fn two_operators_at_once_give_and_take_once() {
     let shop = Shop::new().await;
     let other = shop.second().await;
     let budi = shop.customer("budi").await;
-    let (rina, ayu) = (shop.operator("rina", Role::Staff).await, shop.operator("ayu", Role::Owner).await);
+    let (rina, ayu) = (shop.operator("rina", Role::Owner).await, shop.operator("ayu", Role::Owner).await);
     for round in 0..10 {
         shop.sql("UPDATE wallets SET balance = 0").await;
         shop.sql("UPDATE operators SET created_at = created_at").await;

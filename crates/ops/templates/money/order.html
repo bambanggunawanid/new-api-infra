@@ -1,69 +1,130 @@
 {% extends "ui/layouts/ops.html" %}
+{% import "ui/parts/act.html" as act %}
 {% import "ui/parts/form.html" as form %}
 {% import "ui/parts/page.html" as part %}
 {% import "ui/parts/state.html" as show %}
 {% set short = o.amount_idr - (o.arrived_idr or 0) %}
-{% block main %}
-<div class="page">
-  <a class="back" href="/money">All payments</a>
-  {{ part.title(finding, rest) }}
-  <div class="split is-list-first">
+{% macro payment() %}
     <section aria-label="The payment">
       <div class="order-floor">{{ arrived([o.arrived_idr or 0, o.amount_idr], tile_idr, 4) }}</div>
-      <p class="unit">One tile is {{ tile_idr|idr }}. {% if not o.arrived_idr %}Nothing arrived.{% elif short > 0 %}Gold arrived, {{ short|idr }} did not.{% else %}All of it arrived.{% endif %}</p>
+      <p class="unit">One tile is {{ tile_idr|idr }}. {% if o.by_hand %}No payment is recorded. {{ o.by_hand }} added the credit.{% elif not o.arrived_idr %}{{ "No payment is recorded." if may_decide else "Nothing arrived yet." if o.state in ["created", "pending"] else "Nothing arrived." }}{% elif short > 0 %}Gold arrived, {{ short|idr }} did not.{% elif short < 0 %}{{ (0 - short)|idr }} more arrived than was asked.{% else %}All of it arrived.{% endif %}</p>
+{% if o.alert_more %}
+      <div class="slab notice state is-stop order-alert">{{ show.shape("stopped") }}<p>{{ o.alert_more }}</p></div>
+{% endif %}
       <dl class="slabs facts order-facts">
-        <div><dt>State</dt><dd>{{ show.order_state(o.state, o.partly) }}{% if o.reason %}, {{ o.reason }}{% endif %}</dd></div>
-        <div><dt>Customer</dt><dd><a href="/customers/{{ o.customer.id }}">{{ o.customer.name }}</a>, balance {{ o.customer.balance_idr_micro|rupiah }}</dd></div>
-        <div><dt>Asked</dt><dd>{{ o.amount_idr|idr }} by {{ o.method }}, {{ o.started_at|at }}</dd></div>
-        <div><dt>Arrived</dt><dd>{% if o.arrived_idr is not none %}{{ o.arrived_idr|idr }}, {{ o.arrived_at|at }}{% else %}No payment is recorded{% endif %}</dd></div>
+        <div><dt>State</dt><dd>{{ show.order_state(o.state, o.partly) }}{% if o.reason %}<br>{{ o.reason }}{% endif %}</dd></div>
+        <div><dt>Customer</dt><dd><a href="/customers/{{ o.customer.id }}">{{ o.customer.name }}</a>, balance {{ o.customer.balance_idr_micro|rupiah }}{% if o.contact %}<br><span class="quiet">{{ o.contact }}</span>{% endif %}</dd></div>
+        <div><dt>Asked</dt><dd>{{ o.amount_idr|idr }} by {{ o.method }}, {{ o.started_at|at }}{% if o.country %} from {{ o.country }}{% endif %}</dd></div>
+        <div><dt>Arrived</dt><dd>{% if o.arrived_idr is not none %}{{ o.arrived_idr|idr }}{% if o.fee_idr_micro %}, the provider keeps {{ o.fee_idr_micro|rupiah }}{% endif %}{% else %}No payment is recorded{% endif %}</dd></div>
+{% if o.credited_at %}
+        <div><dt>Credit</dt><dd>{{ o.credited_idr_micro|rupiah }}, {{ o.credited_at|at }}{% if o.taken_back_idr_micro %}, {{ o.taken_back_idr_micro|rupiah }} of it taken back{% endif %}</dd>{% if may_take_back %}<dd><a href="/money/{{ o.id }}/take-back">Take back</a></dd>{% endif %}</div>
+{% endif %}
         <div><dt>Order</dt><dd><code>{{ o.id }}</code></dd><dd>{{ part.copy(text=o.id, words="Copy") }}</dd></div>
-        <div><dt>{{ o.provider }}</dt><dd>says “{{ o.provider_state }}” for <code>{{ o.provider_ref or "no number" }}</code>, <span class="no-wrap">asked {{ o.checked_at|at }}</span></dd><dd><form method="post" action="/money/{{ o.id }}/ask">{{ form.hidden() }}<button class="link">Ask again</button></form></dd></div>
+        <div><dt>{{ o.provider }}</dt><dd>{% if o.provider_state %}says “{{ o.provider_state }}” for {% endif %}<code>{{ o.provider_ref or "no number" }}</code>{% if o.is_sandbox %}, in sandbox mode{% endif %}, <span class="no-wrap">{% if o.checked_at %}asked {{ o.checked_at|at }}{% else %}never asked{% endif %}</span>{% if o.last_error %}<br><span class="quiet">Last problem: {{ o.last_error }}</span>{% endif %}</dd><dd><form method="post" action="/money/{{ o.id }}/ask">{{ form.hidden(once=false) }}<button class="link">Ask again</button></form></dd></div>
       </dl>
+{% if trail %}
       <div class="order-trail">{{ part.head("What happened", note="Oldest first") }}</div>
       <ol class="slabs trail">
 {% for e in trail %}
-        <li><time datetime="{{ e.at|iso }}">{{ e.at|when }}</time><div><b>{{ e.what }}</b>{% if e.note %}<p>{{ e.note }}</p>{% endif %}</div></li>
+        <li><time datetime="{{ e.at|iso }}">{{ e.at|when }}</time><div><b>{{ e.what }}</b> <span class="quiet">by {{ e.by }}</span>{% if e.note %}<p>{{ e.note }}</p>{% endif %}</div></li>
 {% endfor %}
       </ol>
+{% endif %}
+{% if ledger %}
+      <div class="order-trail">{{ part.head("In the ledger") }}</div>
+      <ul class="slabs lines">
+{% for l in ledger %}
+        <li><div><b>{{ l.what }}</b><p>{{ l.at|at }} by {{ l.by }}{% if l.note %}: {{ l.note }}{% endif %}</p></div><p class="lines-end"><b>{{ l.amount_idr_micro|rupiah_signed }}</b><br>{{ l.balance_idr_micro|rupiah }} after it</p></li>
+{% endfor %}
+      </ul>
+{% endif %}
+{% if messages %}
+      <details class="order-messages"><summary>{{ messages|length|plural("message of the provider", "messages of the provider") }}, personal data masked</summary>
+{% for m in messages %}
+        <h3>{{ m.kind }}, {{ m.at|when }}</h3>
+        <pre class="slab" tabindex="0">{{ m.body }}</pre>
+{% endfor %}
+      </details>
+{% endif %}
     </section>
-    <section class="decision" id="decide" aria-labelledby="decide-head">
+{% endmacro %}
+{% macro decision() %}
+    <section class="decision" id="decision" aria-labelledby="decide-head">
+{% if error %}
+      <p class="notice state is-stop" role="alert">{{ show.shape("stopped") }}<span>{{ error }}</span></p>
+{% endif %}
 {% if review %}
-      <h2 id="decide-head">{{ review.head }}</h2>
-      <form class="form" method="post" action="/money/{{ o.id }}/decide">
-        {{ form.hidden() }}<input type="hidden" name="decision" value="{{ review.decision }}"><input type="hidden" name="note" value="{{ review.note }}"><input type="hidden" name="linked" value="{{ review.linked }}"><input type="hidden" name="version" value="{{ o.version }}">
+      <h2 id="decide-head" tabindex="-1" autofocus>Check it once more</h2>
+      <form class="form" method="post" action="/money/{{ o.id }}/decide#decision">
+        {{ form.hidden(once=not once) }}{% if once %}<input type="hidden" name="_once" value="{{ once }}">{% endif %}<input type="hidden" name="decision" value="{{ form_data.decision }}"><input type="hidden" name="note" value="{{ form_data.note.value }}"><input type="hidden" name="linked" value="{{ form_data.linked }}"><input type="hidden" name="arrived" value="{{ review.arrived_idr if review.arrived_idr is not none else "" }}">
         <dl class="facts">
+{% if not review.is_close %}
           <div class="is-sum"><dt>Credit</dt><dd>{{ review.credit_idr|idr }}</dd></div>
+{% endif %}
           <div><dt>Customer</dt><dd>{{ o.customer.name }}</dd></div>
           <div><dt>Payment</dt><dd><code>{{ o.id }}</code></dd></div>
-          <div><dt>Balance</dt><dd>{{ o.customer.balance_idr_micro|rupiah }}, then <b>{{ (o.customer.balance_idr_micro + review.credit_idr * 1000000)|rupiah }}</b></dd></div>
-          <div><dt>Note</dt><dd>{{ review.note }}</dd></div>
-        </dl>
-{% if review.proof %}
-        {{ form.field("proof", "Your password or a code from your authenticator", review.proof, type="password", autocomplete="one-time-code", hint="Asked because no payment is recorded for this order.", focus=true) }}
+          <div><dt>Balance</dt><dd>{{ o.customer.balance_idr_micro|rupiah }}{% if review.is_close %}, stays{% else %}, then <b>{{ (o.customer.balance_idr_micro + review.credit_idr * 1000000)|rupiah }}</b>{% endif %}</dd></div>
+{% if review.is_close %}
+          <div><dt>Added by hand</dt><dd>{{ review.linked_words or "no" }}</dd></div>
 {% endif %}
-        <p class="actions"><button class="button">{{ review.button }}</button><button class="link" formaction="/money/{{ o.id }}/review" name="back" value="yes" formnovalidate>Back</button></p>
+          <div><dt>Note</dt><dd>{{ form_data.note.value }}</dd></div>
+        </dl>
+{% if review.why %}
+        {{ act.code({"why": review.why, "error": code_error}) }}
+{% endif %}
+        <p class="actions"><button class="button" name="go" value="do">{{ review.button }}</button><button class="link" name="go" value="back" formnovalidate>Back</button></p>
       </form>
-      <p class="quiet small">The customer gets a message. This decision stays in the audit log with your name.</p>
-{% elif form_data %}
-      <h2 id="decide-head">What do you credit?</h2>
-      <form class="form" method="post" action="/money/{{ o.id }}/review">
-        {{ form.hidden(once=false) }}<input type="hidden" name="version" value="{{ o.version }}">
+      <p class="quiet small">{% if not review.is_close %}The customer gets a message. {% endif %}This decision stays in the audit log with your name.</p>
+{% elif may_decide %}
+{% if is_folded %}
+      <details class="fold"><summary id="decide-head">Add credit after all</summary>
+{% else %}
+      <h2 id="decide-head">{{ "Add the credit after all?" if is_closed else "What do you credit?" }}</h2>
+{% endif %}
+      <form class="form" method="post" action="/money/{{ o.id }}/decide#decision">
+        {{ form.hidden(once=false) }}<input type="hidden" name="arrived" value="{{ recorded_idr if recorded_idr is not none else "" }}">
         <fieldset class="choices" aria-label="Decision">
 {% if o.arrived_idr %}
           <label class="choice"><b>What arrived, {{ o.arrived_idr|idr }}</b><input type="radio" name="decision" value="arrived"{% if form_data.decision == "arrived" %} checked{% endif %}><small>Exactly what came in.</small></label>
 {% endif %}
-          <label class="choice"><b>The whole order, {{ o.amount_idr|idr }}</b><input type="radio" name="decision" value="whole"{% if form_data.decision == "whole" %} checked{% endif %}><small>{{ short|idr }} {{ "of it is a gift from you." if o.arrived_idr else "would be added without a recorded payment. You confirm with your password." }}</small></label>
-          <label class="choice"><b>Nothing, close the order</b><input type="radio" name="decision" value="close"{% if form_data.decision == "close" %} checked{% endif %}><small>You can open it again later.</small></label>
+{% if o.arrived_idr != o.amount_idr %}
+          <label class="choice"><b>The whole order, {{ o.amount_idr|idr }}</b><input type="radio" name="decision" value="whole"{% if form_data.decision == "whole" %} checked{% endif %}><small>{% if short < 0 %}{{ (0 - short)|idr }} more arrived and is not added.{% else %}{{ short|idr }} {{ "of it is a gift from you." if o.arrived_idr else "would be added without a recorded payment. A fresh code is asked." }}{% endif %}</small></label>
+{% endif %}
+{% if not is_closed %}
+          <label class="choice"><b>Nothing, close the order</b><input type="radio" name="decision" value="close"{% if form_data.decision == "close" %} checked{% endif %}><small>You can add the credit later.</small></label>
+{% endif %}
         </fieldset>
-        <div class="only-close field"><label for="linked">Was it already added by hand?</label><select class="select" id="linked" name="linked"><option value="">No</option>{% for l in by_hand %}<option value="{{ l.id }}">{{ l.amount_idr_micro|rupiah }}, {{ l.at|when }}, by {{ l.by }}</option>{% endfor %}</select></div>
+{% if not is_closed %}
+        <div class="only-close field"><label for="linked">Was it already added by hand?</label><select class="select" id="linked" name="linked"><option value="">No</option>{% for l in by_hand %}<option value="{{ l.id }}"{% if l.id == form_data.linked %} selected{% endif %}>{{ l.amount_idr_micro|rupiah }}, {{ l.at|when }}, by {{ l.by }}</option>{% endfor %}</select></div>
+{% endif %}
         <div class="field"><label for="note">Why</label><textarea class="input" id="note" name="note" required minlength="3"{% if form_data.note.error %} aria-invalid="true" aria-describedby="note-error" autofocus{% endif %}>{{ form_data.note.value }}</textarea>{{ form.error_line("note", form_data.note.error) }}<p class="hint">Only operators see it.</p></div>
-        <p><button class="button">Review the decision</button></p>
+        <p><button class="{{ classes("button", "is-line" if is_folded else "") }}" name="go" value="review">Review the decision</button></p>
       </form>
+{% if is_folded %}
+      </details>
+{% endif %}
 {% else %}
       <h2 id="decide-head">There is nothing to decide.</h2>
       <p>{{ closed_words }}</p>
 {% endif %}
     </section>
+{% endmacro %}
+{% block main %}
+<div class="page">
+  <a class="back" href="/money">All payments</a>
+  {{ part.title(finding, rest) }}
+{% if o.has_alert and not review %}
+  <p class="actions act-main">{% if may_take_back %}<a class="button" href="/money/{{ o.id }}/take-back">Take back {{ left_idr_micro|rupiah }}</a>{% endif %}<a class="{{ classes("button", "is-line" if may_take_back else "") }}" href="/money/{{ o.id }}/clear-alert">Clear the alert</a></p>
+{% endif %}
+{# What waits for a decision comes first in the code: on phones and tablets it stands right below the headline. #}
+  <div class="{{ classes("split is-list-first order-split", "is-deciding" if may_decide and not is_folded else "") }}">
+{% if may_decide and not is_folded %}
+{{ decision() }}
+{{ payment() }}
+{% else %}
+{{ payment() }}
+{{ decision() }}
+{% endif %}
   </div>
 </div>
 {% endblock %}

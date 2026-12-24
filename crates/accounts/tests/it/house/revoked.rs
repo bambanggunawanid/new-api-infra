@@ -188,7 +188,10 @@ async fn a_new_password_after_a_theft_also_stops_the_keys_of_tokens_that_ended_b
     let visit = shop.visit(&budi);
     let boss = shop.boss("ayu", blance_accounts::Role::Owner).await;
     assert_eq!(state(&shop, key.row).await, KeyState::Unused);
-    shop.accounts.close_customer(shop.with_code(&boss), budi.id, true, "asked by mail".to_owned()).await.unwrap();
+    shop.accounts
+        .close_customer(shop.with_code(&boss), budi.id, Some(blance_money::MAX_AMOUNT), "asked by mail".to_owned())
+        .await
+        .unwrap();
     assert_eq!((state(&shop, key.row).await, state(&shop, own.row).await), (KeyState::Paused, KeyState::Unused));
     assert!(shop.accounts.tokens(&visit.customer).await.unwrap()[0].ended.unwrap().by_time);
 }

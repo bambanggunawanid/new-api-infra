@@ -1,0 +1,26 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ops/log/tabs.html" as lists %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block main %}
+<div class="page">
+  {{ lists.line(tabs, "privacy") }}
+  {{ part.title(open|plural("privacy request is open.", "privacy requests are open.") if open else "No privacy request is open.", "The law gives 72 hours from the moment it came.") }}
+{% if rows %}
+  <ul class="slabs lines">
+{% for r in rows %}
+    <li{% if not r.is_open %} class="is-off"{% endif %}><div><h2 class="lines-name"><a href="/customers/{{ r.customer.id }}">{{ r.customer.name }}</a> asks for {{ r.asks }}</h2>
+      <p>{% if r.is_open %}<span class="{{ "state is-stop" if r.is_late else "state is-near" }}">{{ show.shape("stopped" if r.is_late else "near") }}{% if r.is_late %}due {{ r.due_at|at }}, too late now{% else %}{{ r.due_at|left_until }} left{% endif %}</span>, came {{ r.received_at|at }}{% else %}{{ show.word(r.state) }} {{ r.closed_at|at }}{% if r.answer %}: “{{ r.answer }}”{% endif %}{% endif %}</p></div>
+{% if r.is_open and may %}
+      <p class="lines-ways"><a class="{{ classes("button", "" if loop.first else "is-line") }}" href="/log/privacy/{{ r.row }}">Answer {{ r.customer.name }}</a></p>
+{% endif %}</li>
+{% endfor %}
+  </ul>
+{% if owners %}
+  <p class="unit only-owners">Only an owner can answer: {{ owners }}.</p>
+{% endif %}
+{% else %}
+  <p class="lead">Customers ask on their page Account. A request that comes by mail is written down on the page of the customer.</p>
+{% endif %}
+</div>
+{% endblock %}

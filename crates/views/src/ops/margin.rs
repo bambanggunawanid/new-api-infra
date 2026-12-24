@@ -102,7 +102,7 @@ pub struct Margin {
     pub refunds_idr_micro: Micros,
     /// Payments of the month. It is not the same as what was spent: credit lasts longer than a month.
     pub paid_in_idr_micro: Micros,
-    /// Spent, less provider cost and fees.
+    /// Spent, less provider cost, fees and payments taken back. Every page takes it from here.
     pub kept_idr_micro: Micros,
     /// For some models no cost is known, so less was kept than it says.
     pub cost_is_missing: bool,
@@ -115,7 +115,7 @@ pub fn margin(c: &Conn, _: &Operator, month: Month) -> Result<Margin, StoreError
     let paid = paid(c, month.span())?;
     Ok(Margin {
         month,
-        kept_idr_micro: total.kept() - paid.fees,
+        kept_idr_micro: total.kept() - paid.fees - paid.taken_back,
         cost_is_missing: models.iter().any(MarginRow::cost_is_missing),
         models,
         total,

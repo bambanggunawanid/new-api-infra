@@ -1,5 +1,5 @@
 //! Emergency stops as the operators set and lift them (accounts.md 15). Setting one is fast: a reason, and nothing else.
-//! Lifting one needs an owner and a fresh code.
+//! Lifting one needs a fresh code; staff lift only what they have set (30-accounts.md 12).
 
 use blance_shapes::Notice;
 use blance_store::outbox::{self, To};
@@ -53,6 +53,10 @@ impl Accounts {
                 return Err(OpsError::NotFound("The thing to stop"));
             }
             let before = switches::get(tx, &switch.target)?;
+            // Otherwise staff could replace the stop of somebody else and lift it as their own.
+            if before.as_ref().is_some_and(|old| old.set_by != acting.name() && old.is_in_force(tx.now())) {
+                acting.owner()?;
+            }
             switches::set(tx, &switch, &acting.name())?;
             let (scope, target) = (switch.target.scope().to_string(), switch.target.text());
             let note = needed_note(tx, None, &switch.reason)?;
@@ -70,8 +74,10 @@ impl Accounts {
     /// Lifts a stop. `false`: it was not set.
     pub async fn lift_switch(&self, by: By, target: Target, note: String) -> Result<bool, OpsError> {
         self.act(by, move |tx, acting| {
-            acting.owner()?;
             let Some(before) = switches::get(tx, &target)? else { return Ok(false) };
+            if before.set_by != acting.name() {
+                acting.owner()?;
+            }
             let note = needed_note(tx, None, &note)?;
             acting.stepped()?;
             switches::lift(tx, &target)?;

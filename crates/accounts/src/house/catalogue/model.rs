@@ -4,7 +4,7 @@ use blance_store::{Conn, StoreError, Tx};
 use rusqlite::OptionalExtension as _;
 use serde_json::{Value, json};
 
-use super::next_version;
+use super::{differences, next_version};
 use crate::Accounts;
 use crate::house::operators::{By, Told};
 use crate::house::{Field, OpsError};
@@ -130,16 +130,47 @@ impl ModelChange {
         Ok(())
     }
 
+    /// The facts in the table now.
+    fn read(c: &Conn, id: ModelId) -> Result<Self, StoreError> {
+        let sql = "SELECT name, maker, description, context_tokens, max_output, default_output, tool_overhead,
+                          image_tokens, min_tokens_per_s, features, retires_at, sort FROM models WHERE id = ?1";
+        let count =
+            |r: &rusqlite::Row<'_>, at: usize| Ok::<_, rusqlite::Error>(r.get::<_, i64>(at)?.max(0).unsigned_abs());
+        Ok(c.prepare_cached(sql)?.query_row([id], |r| {
+            Ok(Self {
+                name: r.get(0)?,
+                maker: r.get(1)?,
+                description: r.get(2)?,
+                context_tokens: count(r, 3)?,
+                max_output: count(r, 4)?,
+                default_output: count(r, 5)?,
+                tool_overhead: count(r, 6)?,
+                image_tokens: count(r, 7)?,
+                min_tokens_per_s: count(r, 8)?,
+                features: serde_json::from_str(&r.get::<_, String>(9)?).unwrap_or_default(),
+                retires_at: r.get(10)?,
+                sort: r.get(11)?,
+            })
+        })?)
+    }
+
+    /// Every field, so that the log misses none.
     fn show(&self) -> Value {
+        let mut features = self.features.clone();
+        features.sort_unstable();
         json!({
             "name": self.name.trim(),
+            "maker": self.maker.trim(),
+            "description": self.description.trim(),
             "context_tokens": self.context_tokens,
             "max_output": self.max_output,
             "default_output": self.default_output,
             "tool_overhead": self.tool_overhead,
             "image_tokens": self.image_tokens,
-            "features": self.features,
+            "min_tokens_per_s": self.min_tokens_per_s,
+            "features": features,
             "retires_at": self.retires_at,
+            "sort": self.sort,
         })
     }
 }
@@ -162,6 +193,11 @@ impl Row {
             })
             .optional()?
             .ok_or(OpsError::NotFound("The model"))
+    }
+
+    /// Nothing happens when somebody has changed it since the page was made.
+    pub(super) fn seen(&self, seen: Ms) -> Result<(), OpsError> {
+        if self.updated_at == seen { Ok(()) } else { Err(OpsError::Changed) }
     }
 
     pub(super) fn touch(&self, tx: &Tx) -> Result<(), StoreError> {
@@ -228,12 +264,12 @@ impl Accounts {
         self.act(by, move |tx, acting| {
             acting.owner()?;
             let row = Row::find(tx, id)?;
-            if row.updated_at != seen {
-                return Err(OpsError::Changed);
-            }
+            row.seen(seen)?;
             change.check(row.kind)?;
+            let before = ModelChange::read(tx, id)?;
             change.write(tx, id, next_version(tx.now(), row.updated_at))?;
-            acting.log(tx, "model.changed", ("model", &row.slug), Told::new(change.show()))
+            let (before, after) = differences(before.show(), change.show());
+            acting.log(tx, "model.changed", ("model", &row.slug), Told::change(before, after))
         })
         .await
     }

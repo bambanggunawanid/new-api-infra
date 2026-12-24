@@ -9,9 +9,11 @@ mod journal;
 mod log;
 mod margin;
 mod orders;
+mod serving;
 mod tasks;
 mod today;
 
+use blance_accounts::Operator;
 use blance_common::{Ms, UserId, Zone, wib};
 use blance_store::{Conn, StoreError};
 use rusqlite::OptionalExtension as _;
@@ -27,7 +29,8 @@ pub use orders::{
     Money, OrderFacts, OrderFilter, OrderPage, OrderRow, StoredMessage, Trail, UnknownPayment, money, order, orders,
     unknown,
 };
-pub use tasks::Task;
+pub use serving::{Obstacle, Serving, Silence, Silent, obstacle, serving, silence};
+pub use tasks::{Task, waiting};
 pub use today::{CameIn, ProviderToday, Today, Work, today};
 
 use crate::days::{DAY, Span};
@@ -40,6 +43,21 @@ fn last_days(now: Ms, days: i64) -> Span {
 
 fn jakarta() -> Zone {
     Zone::jakarta()
+}
+
+/// The customer somebody means with a whole id, a whole user name or a complete address. Money goes to nobody by half a
+/// name.
+pub fn find(c: &Conn, _: &Operator, text: &str) -> Result<Option<crate::Who>, StoreError> {
+    let Some(user) = find_customer(c, text)? else { return Ok(None) };
+    let who = |r: &rusqlite::Row<'_>| Ok(crate::Who { id: r.get(0)?, name: r.get(1)? });
+    Ok(Some(c.prepare_cached("SELECT public_id, username FROM users WHERE id = ?1")?.query_row([user], who)?))
+}
+
+/// Who has set the stop that a thing has now, by the log: `action` is `key.blocked` or `customer.frozen`.
+pub fn stopped_by(c: &Conn, _: &Operator, action: &str, target: (&str, &str)) -> Result<Option<String>, StoreError> {
+    let sql = "SELECT actor_name FROM audit_log WHERE target_kind = ?1 AND target_id = ?2 AND action = ?3
+               ORDER BY id DESC LIMIT 1";
+    Ok(c.prepare_cached(sql)?.query_row((target.0, target.1, action), |r| r.get(0)).optional()?)
 }
 
 /// The customer somebody means: an id, a user name, or a complete address.

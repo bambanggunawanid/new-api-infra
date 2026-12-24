@@ -113,6 +113,10 @@ pub struct AuditRow {
     pub action: String,
     pub target_kind: String,
     pub target_id: String,
+    /// What it is called now. Empty for things without a name, and for a customer who was erased.
+    pub target_name: Option<String>,
+    /// The customer it belongs to, for a link: the owner of a key.
+    pub target_customer: Option<Id<Usr>>,
     pub before: Option<Value>,
     pub after: Option<Value>,
     pub amount_idr_micro: Option<Micros>,
@@ -138,7 +142,19 @@ pub fn audit(
     let order = if filter.target.is_some() { "a.at DESC, a.id DESC" } else { "a.id DESC" };
     let sql = format!(
         "SELECT a.id, a.at, a.actor_kind, a.actor_name, a.tailnet_ip, a.tailnet_login, a.action, a.target_kind,
-                a.target_id, a.before_json, a.after_json, a.amount, (SELECT text FROM notes WHERE id = a.note_id)
+                a.target_id, a.before_json, a.after_json, a.amount, (SELECT text FROM notes WHERE id = a.note_id),
+                CASE a.target_kind
+                    WHEN 'customer' THEN (SELECT username FROM users WHERE public_id = a.target_id AND state <> 'erased')
+                    WHEN 'key' THEN (SELECT name FROM api_keys WHERE public_id = a.target_id)
+                    WHEN 'provider' THEN (SELECT name FROM providers WHERE id = CAST(a.target_id AS INTEGER))
+                    WHEN 'privacy_request' THEN (SELECT u.username FROM privacy_requests p JOIN users u ON u.id = p.user_id
+                                                 WHERE p.id = CAST(a.target_id AS INTEGER) AND u.state <> 'erased')
+                    WHEN 'switch' THEN (SELECT username FROM users
+                                        WHERE public_id = substr(a.target_id, instr(a.target_id, '|') + 1, 20))
+                END,
+                CASE a.target_kind WHEN 'key' THEN
+                    (SELECT u.public_id FROM api_keys k JOIN users u ON u.id = k.user_id WHERE k.public_id = a.target_id)
+                END
          FROM audit_log a {} ORDER BY {order} LIMIT ?",
         conditions.text()
     );
@@ -156,6 +172,8 @@ pub fn audit(
                 action: r.get(6)?,
                 target_kind: r.get(7)?,
                 target_id: r.get(8)?,
+                target_name: r.get(13)?,
+                target_customer: r.get(14)?,
                 before: json(r.get(9)?),
                 after: json(r.get(10)?),
                 amount_idr_micro: r.get(11)?,

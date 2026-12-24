@@ -1,6 +1,6 @@
 ---
 source: crates/ops/tests/pages.rs
-expression: "check::reading(&sample.render(&engine).unwrap())"
+expression: "check::reading(&check::html(&TEMPLATES, slug).unwrap())"
 ---
 [Skip to content](#main)
 [Operator](/)
@@ -8,34 +8,12 @@ BlanceAI
 [Today](/) [Money 2 to do](/money) [Customers](/customers) [Service 1 to do](/service/providers) [Log](/log)
 [Find or do](/find)
 Signed in as [ayu](/me)
+[Operators](/operators)
 <Sign out>
 Private network, times are WIB
 [All payments](/money)
-# Nothing arrived for this Rp 100.000 order. It has expired.
-[picture: Rp 0 of Rp 100.000 arrived]
-One tile is Rp 2.000. Nothing arrived.
-State
-Expired
-Customer
-[toko-sari](/customers/usr_hiXdr4IHSgcxZJV1), balance Rp 12.400
-Asked
-Rp 100.000 by BCA virtual account, on 18 Dec at 20:02
-Arrived
-No payment is recorded
-Order
-TU-20261218-3WZK8T <Copy>
-Tripay
-says “EXPIRED” for T0184402, asked today at 16:40
-<Ask again>
-## What happened
-Oldest first
-18 Dec 20:02
-Order made
-by toko-sari
-18 Dec 21:02
-Expired
-nothing arrived in time
-## Add Rp 100.000 to toko-sari?
+# Add Rp 100.000 to toko-sari?
+## Check it once more
 Credit
 Rp 100.000
 Customer
@@ -46,8 +24,34 @@ Balance
 Rp 12.400, then Rp 112.400
 Note
 The bank shows the transfer, the provider lost it. Screenshot in ticket 118.
-Your password or a code from your authenticator
-[password:]
-Asked because no payment is recorded for this order.
+Code from your authenticator app
+[text:]
+Asked because no payment is recorded for this order. A code works once.
 <Add Rp 100.000> <Back>
 The customer gets a message. This decision stays in the audit log with your name.
+[picture: Rp 0 of Rp 100.000 arrived]
+One tile is Rp 2.000. No payment is recorded.
+State
+Expired
+Customer
+[toko-sari](/customers/usr_hiXdr4IHSgcxZJV1), balance Rp 12.400 c…@example.com
+Asked
+Rp 100.000 by BCA virtual account, on 18 Dec at 20:02 from ID
+Arrived
+No payment is recorded
+Order
+TU-20261218-3WZK8T <Copy>
+Tripay
+says “EXPIRED” for T0184402, asked today at 16:40
+<Ask again>
+## What happened
+Oldest first
+18 Dec 20:02
+Order made by OxaPay
+by toko-sari
+18 Dec 21:02
+Expired by OxaPay
+nothing arrived in time
+Signed in as [ayu](/me)
+[Operators](/operators)
+<Sign out>

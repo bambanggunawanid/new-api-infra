@@ -1,11 +1,14 @@
 use blance_common::{Country, Id, Ms, UserId, Usr, Zone};
+use blance_money::Micros;
 use blance_store::journal::ClosedKind;
-use blance_store::names::{AccountKind, AccountState};
+use blance_store::names::{AccountKind, AccountState, Language};
 use blance_store::outbox::{self, To};
 use blance_store::signals::{self, Stop};
-use blance_store::{StoreError, Tx, ledger, places};
+use blance_store::{Conn, StoreError, Tx, ledger, places};
 use blance_vault::{Domain, Purpose};
+use data_encoding::BASE64URL_NOPAD;
 use serde_json::{Map, Value, json};
+use sha2::{Digest as _, Sha256};
 
 use super::Subject;
 use crate::Accounts;
@@ -41,6 +44,8 @@ pub struct Change {
     pub kind: Option<AccountKind>,
     pub restricted_owner: Option<bool>,
     pub time_zone: Option<String>,
+    /// Of mails and messages.
+    pub language: Option<Language>,
     /// For the operators only.
     pub remark: Option<String>,
 }
@@ -129,10 +134,30 @@ impl Accounts {
         .await
     }
 
-    /// Changes facts about a customer, with a note (PAR-136).
-    pub async fn change_customer(&self, by: By, id: Id<Usr>, change: Change, note: String) -> Result<(), OpsError> {
+    /// The version of what operators can change about a customer. Read it before the page is made, and send it back with
+    /// the change.
+    pub async fn customer_version(&self, id: Id<Usr>) -> Result<String, OpsError> {
+        self.store().read(move |c| version(c, Subject::find(c, id)?.user)).await
+    }
+
+    /// Changes facts about a customer, with a note (PAR-136). Who they are and where decides what an account may use, so
+    /// those facts are for owners. `seen` is [`Accounts::customer_version`] of the page.
+    pub async fn change_customer(
+        &self,
+        by: By,
+        id: Id<Usr>,
+        seen: String,
+        change: Change,
+        note: String,
+    ) -> Result<(), OpsError> {
         self.act(by, move |tx, acting| {
+            if change.country.is_some() || change.kind.is_some() || change.restricted_owner.is_some() {
+                acting.owner()?;
+            }
             let subject = Subject::find(tx, id)?.alive()?;
+            if version(tx, subject.user)? != seen {
+                return Err(OpsError::Changed);
+            }
             let (before, after) = apply(tx, subject.user, &change)?;
             let note = needed_note(tx, Some(subject.user), &note)?;
             subject.log(tx, acting, "customer.changed", Told::change(before, after).noted(note))
@@ -175,13 +200,14 @@ impl Accounts {
         .await
     }
 
-    /// Ends a hold. The keys work again as they were. Needs a fresh code.
+    /// Ends a hold. The keys work again as they were. Needs a fresh code; staff can only end their own.
     pub async fn unfreeze_customer(&self, by: By, id: Id<Usr>, note: String) -> Result<(), OpsError> {
         self.act(by, move |tx, acting| {
             let subject = Subject::find(tx, id)?;
             if subject.state != AccountState::Frozen {
                 return Err(OpsError::refused("This account is not on hold."));
             }
+            acting.may_lift(tx, "customer.frozen", ("customer", &subject.id))?;
             let note = needed_note(tx, Some(subject.user), &note)?;
             acting.stepped()?;
             set_state(tx, subject.user, AccountState::Active, None)?;
@@ -192,28 +218,41 @@ impl Accounts {
     }
 
     /// Closes an account whose customer has asked for it outside the website: everything of it stops now, and it is erased
-    /// after seven days. `gives_up` is their answer about the credit that is left. For an account that is closing already
-    /// only this answer changes: without it nobody erases an account with credit. Needs a fresh code.
-    pub async fn close_customer(&self, by: By, id: Id<Usr>, gives_up: bool, note: String) -> Result<Ms, OpsError> {
+    /// after seven days. `gives_up` is their answer about the credit that is left: the amount they know of, so credit that
+    /// came in since is never lost. For an account that is closing already only this answer changes: without it nobody
+    /// erases an account with credit. Owners only, because taking credit is theirs; needs a fresh code.
+    pub async fn close_customer(
+        &self,
+        by: By,
+        id: Id<Usr>,
+        gives_up: Option<Micros>,
+        note: String,
+    ) -> Result<Ms, OpsError> {
         self.act(by, move |tx, acting| {
+            acting.owner()?;
             let subject = Subject::find(tx, id)?.alive()?;
+            let balance = ledger::wallet(tx, subject.user)?.balance;
+            if gives_up.is_some_and(|known| balance > known) {
+                return Err(OpsError::Changed);
+            }
             let note = needed_note(tx, Some(subject.user), &note)?;
             acting.stepped()?;
-            let on = begin_closing(tx, subject.user, gives_up, None)?;
-            let told = Told::change(
-                json!({"state": subject.state}),
-                json!({"state": "closing", "on": on, "gives_up": gives_up}),
-            );
-            subject.log(tx, acting, "customer.closed", told.noted(note))?;
+            let on = begin_closing(tx, subject.user, gives_up.is_some(), None)?;
+            let after = json!({"state": "closing", "on": on, "gives_up": gives_up.is_some()});
+            let told = Told::change(json!({"state": subject.state}), after).noted(note);
+            // What is given up is named here: the job that takes it runs days later, and nobody stands behind it.
+            let amount = gives_up.is_some().then_some(-balance).filter(|amount| !amount.is_zero());
+            subject.log(tx, acting, "customer.closed", Told { amount, ..told })?;
             Ok(on)
         })
         .await
     }
 
     /// Opens an account again that waits for its erasure. One that was on hold before goes back to that: the hold is ended
-    /// apart, with [`Accounts::unfreeze_customer`]. Needs a fresh code. Returns the state it has now.
+    /// apart, with [`Accounts::unfreeze_customer`]. Owners only, with a fresh code. Returns the state it has now.
     pub async fn reopen_customer(&self, by: By, id: Id<Usr>, note: String) -> Result<AccountState, OpsError> {
         self.act(by, move |tx, acting| {
+            acting.owner()?;
             let subject = Subject::find(tx, id)?;
             let note = needed_note(tx, Some(subject.user), &note)?;
             acting.stepped()?;
@@ -226,10 +265,22 @@ impl Accounts {
         .await
     }
 
-    /// Gives an account limits of its own, or the general ones back.
-    pub async fn limit_customer(&self, by: By, id: Id<Usr>, limits: Limits, note: String) -> Result<(), OpsError> {
+    /// Gives an account limits of its own, or the general ones back. Owners only. `seen` as in
+    /// [`Accounts::change_customer`].
+    pub async fn limit_customer(
+        &self,
+        by: By,
+        id: Id<Usr>,
+        seen: String,
+        limits: Limits,
+        note: String,
+    ) -> Result<(), OpsError> {
         self.act(by, move |tx, acting| {
+            acting.owner()?;
             let subject = Subject::find(tx, id)?.alive()?;
+            if version(tx, subject.user)? != seen {
+                return Err(OpsError::Changed);
+            }
             for (name, value) in [("per_minute", limits.per_minute), ("running", limits.running)] {
                 if value.is_some_and(|value| !(1..=100_000).contains(&value)) {
                     return Err(OpsError::wrong(name, "Write a whole number from 1 to 100.000, or nothing."));
@@ -259,6 +310,12 @@ impl Accounts {
         self.act(by, move |tx, acting| {
             acting.owner()?;
             let subject = Subject::find(tx, id)?.alive()?;
+            let sql = "SELECT internal FROM users WHERE id = ?1";
+            let old: bool = tx.prepare_cached(sql)?.query_row([subject.user], |r| r.get(0))?;
+            if old == internal {
+                // The page said the opposite, so somebody was faster.
+                return Err(OpsError::Changed);
+            }
             let sql = "SELECT count(*) FROM users WHERE internal = 1 AND state <> 'erased' AND id <> ?1";
             let others: u32 = tx.prepare_cached(sql)?.query_row([subject.user], |r| r.get(0))?;
             if internal && others >= MOST_INTERNAL {
@@ -266,14 +323,24 @@ impl Accounts {
             }
             let note = needed_note(tx, Some(subject.user), &note)?;
             acting.stepped()?;
-            let sql = "SELECT internal FROM users WHERE id = ?1";
-            let old: bool = tx.prepare_cached(sql)?.query_row([subject.user], |r| r.get(0))?;
             tx.prepare_cached("UPDATE users SET internal = ?2 WHERE id = ?1")?.execute((subject.user, internal))?;
             let told = Told::change(json!({"internal": old}), json!({"internal": internal})).noted(note);
             subject.log(tx, acting, "customer.internal", told)
         })
         .await
     }
+}
+
+/// A short word that changes with every fact an operator can edit. The database has no version for a customer, because the
+/// customer edits the same row.
+fn version(c: &Conn, user: UserId) -> Result<String, OpsError> {
+    let sql =
+        "SELECT json_array(u.username, u.display_name, u.country, u.account_kind, u.restricted_owner, u.time_zone,
+                                 u.language, u.remark, u.max_per_minute, u.max_running, w.strict_bound)
+               FROM users u JOIN wallets w ON w.user_id = u.id WHERE u.id = ?1";
+    let facts: String = c.prepare_cached(sql)?.query_row([user], |r| r.get(0))?;
+    // Only a hash travels with the page: a remark is not for its source text.
+    Ok(BASE64URL_NOPAD.encode(&Sha256::digest(facts.as_bytes())[..12]))
 }
 
 fn set_state(tx: &Tx, user: UserId, state: AccountState, reason: Option<&str>) -> Result<(), StoreError> {
@@ -316,7 +383,8 @@ fn apply(tx: &Tx, user: UserId, change: &Change) -> Result<(Value, Value), OpsEr
         return Err(OpsError::Wrong(wrong));
     }
     let facts = |tx: &Tx| -> Result<Map<String, Value>, OpsError> {
-        let sql = "SELECT username, country, account_kind, restricted_owner, time_zone FROM users WHERE id = ?1";
+        let sql =
+            "SELECT username, country, account_kind, restricted_owner, time_zone, language FROM users WHERE id = ?1";
         let row = tx.prepare_cached(sql)?.query_row([user], |r| {
             Ok(json!({
                 "username": r.get::<_, String>(0)?,
@@ -324,6 +392,7 @@ fn apply(tx: &Tx, user: UserId, change: &Change) -> Result<(Value, Value), OpsEr
                 "account_kind": r.get::<_, Option<String>>(2)?,
                 "restricted_owner": r.get::<_, Option<bool>>(3)?,
                 "time_zone": r.get::<_, String>(4)?,
+                "language": r.get::<_, String>(5)?,
             }))
         })?;
         Ok(row.as_object().cloned().unwrap_or_default())
@@ -333,9 +402,19 @@ fn apply(tx: &Tx, user: UserId, change: &Change) -> Result<(Value, Value), OpsEr
         "UPDATE users SET username = coalesce(?2, username), display_name = coalesce(?3, display_name),
                 country = coalesce(?4, country), account_kind = coalesce(?5, account_kind),
                 restricted_owner = coalesce(?6, restricted_owner), time_zone = coalesce(?7, time_zone),
-                remark = coalesce(?8, remark) WHERE id = ?1",
+                remark = coalesce(?8, remark), language = coalesce(?9, language) WHERE id = ?1",
     )?
-    .execute((user, name, shown, change.country, change.kind, change.restricted_owner, zone, &change.remark))
+    .execute(rusqlite::params![
+        user,
+        name,
+        shown,
+        change.country,
+        change.kind,
+        change.restricted_owner,
+        zone,
+        &change.remark,
+        change.language.map(Language::as_str)
+    ])
     .map_err(|error| taken(error.into()))?;
     let mut after = facts(tx)?;
     before.retain(|key, value| after.get(key) != Some(value));

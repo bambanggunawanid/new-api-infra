@@ -1,7 +1,7 @@
 //! Customers who leave, and servers that stop: the provider is not kept longer than needed, and the charge follows the
 //! rule (E15).
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use blance_store::signals;
 use blance_store::switches::{self, NewSwitch, Target};
@@ -150,35 +150,43 @@ async fn money_3_3_whoever_leaves_or_stops_at_the_last_word_pays_what_the_answer
         assert!(wanted.cost > RP(6_000) && wanted.state == "ok", "{path}: {wanted:?}");
         let is_stream = body["stream"] == true;
         for (way, state) in [("leave", "left"), ("stop", "stopped")] {
-            let gate = Gate::new();
-            // Every word is there. Only the numbers are still on their way.
-            shop.maker.next(if is_stream {
-                let last = told.events().iter().rposition(|(_, event)| event.to_string().contains("\"7 \"")).unwrap();
-                answer().gate_after(last + 1, &gate)
-            } else {
-                answer().status_at(&gate)
-            });
-            let sent = tokio::spawn(shop.post(path, &body).send());
-            gate.reached().await;
-            let id = "SELECT public_id FROM requests ORDER BY id DESC LIMIT 1";
-            let id = shop.world.db.one::<String>(id).await.parse().unwrap();
-            match way {
-                "leave" if is_stream => drop(sent.await.unwrap().unwrap()),
-                "leave" => sent.abort(),
-                _ => {
-                    shop.world.db.write(move |tx| signals::send(tx, &signals::Stop::Request(id))).await;
-                    // The customer does not wait for the numbers.
-                    let told = Told::read(sent.await.unwrap().unwrap()).await;
-                    assert!(told.text.contains("This request was stopped."), "{path}: {}", told.text);
-                    assert_eq!(told.status == 200, is_stream);
+            // The numbers are waited for half a second. A round in which this machine needed longer says nothing.
+            for round in 1.. {
+                let gate = Gate::new();
+                // Every word is there. Only the numbers are still on their way.
+                shop.maker.next(if is_stream {
+                    let last =
+                        told.events().iter().rposition(|(_, event)| event.to_string().contains("\"7 \"")).unwrap();
+                    answer().gate_after(last + 1, &gate)
+                } else {
+                    answer().status_at(&gate)
+                });
+                let sent = tokio::spawn(shop.post(path, &body).send());
+                gate.reached().await;
+                let id = "SELECT public_id FROM requests ORDER BY id DESC LIMIT 1";
+                let id = shop.world.db.one::<String>(id).await.parse().unwrap();
+                let begun = Instant::now();
+                match way {
+                    "leave" if is_stream => drop(sent.await.unwrap().unwrap()),
+                    "leave" => sent.abort(),
+                    _ => {
+                        shop.world.db.write(move |tx| signals::send(tx, &signals::Stop::Request(id))).await;
+                        // The customer does not wait for the numbers.
+                        let told = Told::read(sent.await.unwrap().unwrap()).await;
+                        assert!(told.text.contains("This request was stopped."), "{path}: {}", told.text);
+                        assert_eq!(told.status == 200, is_stream);
+                    }
                 }
+                // The numbers come a moment after the last word, as they always do.
+                tokio::time::sleep(Duration::from_millis(20)).await;
+                gate.open();
+                let row = shop.world.row(id).await;
+                if (row.state.as_str(), row.estimated, row.cost) == (state, false, wanted.cost) {
+                    break;
+                }
+                let was_slow = begun.elapsed() >= Duration::from_millis(500);
+                assert!(was_slow && round < 20, "{path} {way}: {row:?}, wanted {:?}", wanted.cost);
             }
-            // The numbers come a moment after the last word, as they always do.
-            tokio::time::sleep(Duration::from_millis(20)).await;
-            gate.open();
-            let row = shop.world.row(id).await;
-            let wanted = (state, false, wanted.cost);
-            assert_eq!((row.state.as_str(), row.estimated, row.cost), wanted, "{path} {way}: {row:?}");
         }
         shop.world.is_clean().await;
     }

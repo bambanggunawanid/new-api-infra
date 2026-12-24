@@ -209,9 +209,9 @@ impl Pay {
             .await
     }
 
-    /// Switches a code off, or on again, which only an owner can.
+    /// Switches a code off, or on again. Owners only, as everything about codes (30-accounts.md 12).
     pub async fn switch_code(&self, id: i64, on: bool, by: &OpsVisit) -> Result<(), PayError> {
-        if on && !by.operator.is_owner() {
+        if !by.operator.is_owner() {
             return Err(Code::OwnerRequired.into());
         }
         let (from, to) = if on { (CodeState::Off, CodeState::Unused) } else { (CodeState::Unused, CodeState::Off) };
@@ -226,8 +226,11 @@ impl Pay {
             .await
     }
 
-    /// Deletes a code that nobody has used.
+    /// Deletes a code that nobody has used. Owners only.
     pub async fn delete_code(&self, id: i64, by: &OpsVisit) -> Result<(), PayError> {
+        if !by.operator.is_owner() {
+            return Err(Code::OwnerRequired.into());
+        }
         let by = by.clone();
         self.store
             .write(move |tx| {

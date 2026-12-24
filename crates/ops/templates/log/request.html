@@ -1,0 +1,49 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block main %}
+<div class="page">
+  <a class="back" href="/log">Requests</a>
+  {{ part.title(cost_idr_micro|rupiah ~ " for one request.", "It costs you " ~ provider_cost_idr_micro|rupiah ~ "." if provider_cost_idr_micro else "") }}
+  <div class="split is-even">
+    <section aria-labelledby="what">
+      {{ part.head("What happened", id="what") }}
+      <dl class="slabs facts who-facts">
+        <div><dt>End</dt><dd>{{ show.word(word) }}{% if status %}, status {{ status }}{% endif %}{% if code %}<br><code>{{ code }}</code> {{ says or "" }}{% endif %}{% if stop_reason %}<br><span class="quiet">The model stopped because of “{{ stop_reason }}”</span>{% endif %}</dd></div>
+        <div><dt>Customer</dt><dd><a href="/customers/{{ customer.id }}">{{ customer.name }}</a></dd></div>
+        <div><dt>Key</dt><dd><span class="key-inline">{{ tile(tile_slot, 20) }}<a href="/log?days=7&amp;key={{ key_id }}">{{ key_name }}</a></span></dd></div>
+        <div><dt>Model</dt><dd><a href="{{ model_href }}"><code>{{ model }}</code></a> at {{ provider or "no provider" }}</dd></div>
+        <div><dt>Asked with</dt><dd><code>{{ path }}</code>{% if streamed %}, streamed{% endif %}</dd></div>
+        <div><dt>From</dt><dd>{% if address %}<code>{{ address }}</code>{% if country %}, {{ country }}{% endif %}{% if client %}, {{ client }}{% endif %}{% else %}not kept any more{% endif %}</dd></div>
+        <div><dt>Request ID</dt><dd><code id="request-id">{{ id }}</code></dd><dd>{{ part.copy(from="request-id") }}</dd></div>
+        <div><dt>Their ID</dt><dd>{% if upstream_id %}<code id="their-id">{{ upstream_id }}</code></dd><dd>{{ part.copy(from="their-id") }}{% else %}none{% endif %}</dd></div>
+      </dl>
+    </section>
+    <div class="stack">
+      <section aria-labelledby="cost">
+        {{ part.head("What it cost", id="cost") }}
+        <div class="slabs-table"><table class="data-table">
+          <tbody>
+{% for l in lines %}
+            <tr><th scope="row">{% if l.has_tokens %}{{ l.tokens|count }} {% endif %}{{ l.name }}</th><td class="num">{% if l.has_tokens %}× {{ l.rate|rate }} per 1M{% endif %}</td><td class="num">{{ l.cost_idr_micro|rupiah_exact }}</td></tr>
+{% endfor %}
+          </tbody>
+          <tfoot><tr><th scope="row" colspan="2">The customer pays</th><td class="num">{{ cost_idr_micro|rupiah_exact }}</td></tr>
+            <tr><th scope="row" colspan="2">The provider charges you</th><td class="num">{{ provider_cost_idr_micro|rupiah_exact }}</td></tr></tfoot>
+        </table></div>
+        <p class="unit">{{ held_idr_micro|rupiah }} was held first, {{ returned_idr_micro|rupiah }} went back.{% if absorbed_idr_micro %} {{ absorbed_idr_micro|rupiah }} could not be charged.{% endif %}{% if estimated %} The tokens were counted by us, because the provider did not report them.{% endif %}{% if long_price %} The price for long prompts counts.{% endif %}{% if thinking_tokens %} {{ thinking_tokens|count }} of the tokens out were thinking.{% endif %}</p>
+      </section>
+      <section aria-labelledby="time">
+        {{ part.head("How long it took", id="time") }}
+        <dl class="slabs facts who-facts">
+          <div><dt>Began</dt><dd>{{ at|at }}</dd></div>
+          <div><dt>Our own part</dt><dd>{% if core_ms is not none %}{{ core_ms }}{% else %}not measured{% endif %}</dd></div>
+          <div><dt>First token</dt><dd>{{ first_token_ms|seconds if first_token_ms is not none else "none came" }}</dd></div>
+          <div><dt>In all</dt><dd>{{ total_ms|duration if total_ms is not none else "still running" }}{% if per_second %}, {{ per_second|count }} tokens a second{% endif %}</dd></div>
+          <div><dt>Limit</dt><dd>{% if limit_sent %}{{ limit_sent|count }} tokens out{% if limit_asked and limit_asked != limit_sent %}, lowered from {{ limit_asked|count }}{% endif %}{% else %}none{% endif %}</dd></div>
+        </dl>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use super::provider_key::{NewProviderKey, insert};
 use super::provider_state::may_serve;
-use super::{address, next_version};
+use super::{address, differences, next_version};
 use crate::Accounts;
 use crate::house::operators::{By, Told};
 use crate::house::{Field, OpsError};
@@ -33,6 +33,7 @@ pub struct NewProvider {
 pub struct ProviderChange {
     pub name: Option<String>,
     pub countries: Option<Vec<String>>,
+    /// An empty text takes the date away.
     pub policy_date: Option<String>,
     pub options: Option<Value>,
     pub remark: Option<String>,
@@ -235,12 +236,13 @@ impl Accounts {
                 acting.stepped()?;
             }
             let serves = matches!(row.state, ProviderState::On);
+            let old = facts(tx, id)?;
             tx.prepare_cached(
                 "UPDATE providers SET name = coalesce(?2, name), countries = coalesce(?3, countries),
-                        policy_date = coalesce(?4, policy_date), options = coalesce(?5, options),
+                        policy_date = CASE WHEN ?7 THEN ?4 ELSE policy_date END, options = coalesce(?5, options),
                         remark = coalesce(?6, remark) WHERE id = ?1",
             )?
-            .execute((id, &name, &list, &date, &options, &change.remark))
+            .execute((id, &name, &list, &date, &options, &change.remark, change.policy_date.is_some()))
             .map_err(|error| match StoreError::from(error) {
                 // The table itself refuses a provider that is on and has no rule.
                 error if error.constraint().is_some_and(|text| text.contains("CHECK")) => {
@@ -252,14 +254,7 @@ impl Accounts {
                 may_serve(tx, id)?;
             }
             row.touch(tx)?;
-            let before = json!({"name": row.name, "countries": short(&row.countries), "policy_date": row.policy_date});
-            let new = Row::find(tx, id)?;
-            let after = json!({
-                "name": new.name,
-                "countries": short(&new.countries),
-                "policy_date": new.policy_date,
-                "options": change.options.is_some().then_some("changed"),
-            });
+            let (before, after) = differences(old, facts(tx, id)?);
             acting.log(tx, "provider.changed", ("provider", &row.target()), Told::change(before, after))
         })
         .await
@@ -359,6 +354,21 @@ pub(crate) fn take_over(
         Ok(id)
     };
     inside(tx).map_err(|error| error.to_string())
+}
+
+/// What can be edited, for the log.
+fn facts(c: &Conn, id: ProviderId) -> Result<Value, StoreError> {
+    let sql = "SELECT name, countries, policy_date, options, remark FROM providers WHERE id = ?1";
+    Ok(c.prepare_cached(sql)?.query_row([id], |r| {
+        let options: Value = serde_json::from_str(&r.get::<_, String>(3)?).unwrap_or_default();
+        Ok(json!({
+            "name": r.get::<_, String>(0)?,
+            "countries": short(&r.get::<_, String>(1)?),
+            "policy_date": r.get::<_, Option<String>>(2)?,
+            "options": options,
+            "remark": r.get::<_, String>(4)?,
+        }))
+    })?)
 }
 
 /// A list of countries for the log: the whole one would be 200 codes.
