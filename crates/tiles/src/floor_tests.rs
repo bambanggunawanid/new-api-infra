@@ -55,7 +55,7 @@ fn check(account: &Account, place: &Place) -> Floor {
     }
     let sum = floor.legend.iter().fold(Micros::ZERO, |sum, s| sum.saturating_add(s.amount));
     assert_eq!(sum, total, "the legend adds up to the money");
-    assert!(floor.legend.iter().filter(|s| s.key.is_some()).count() <= OWN_PATTERNS);
+    assert!(floor.legend.iter().filter(|s| s.key.is_some()).count() <= OWN_PATTERNS + 1);
 
     // Time order, and the day strip has no gaps in the past and no overlap anywhere.
     assert!(floor.runs.windows(2).all(|r| r[0].day <= r[1].day));

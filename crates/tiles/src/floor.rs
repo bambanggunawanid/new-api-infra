@@ -342,7 +342,9 @@ impl Floor {
         let free = balance - held;
 
         let keys = rank(&account.spends);
-        let own_patterns = keys.iter().take(OWN_PATTERNS).filter(|k| k.key != UNNAMED).count();
+        // One key more keeps its pattern too: "1 other key" would hide a name and save no room.
+        let most = if keys.len() == OWN_PATTERNS + 1 { keys.len() } else { OWN_PATTERNS };
+        let own_patterns = keys.iter().take(most).filter(|k| k.key != UNNAMED).count();
         let own = |key: KeyId| keys.iter().take(own_patterns).position(|k| k.key == key);
         let mut legend: Vec<Share> = Vec::with_capacity(OWN_PATTERNS + 3);
         for (i, k) in keys.iter().enumerate() {
