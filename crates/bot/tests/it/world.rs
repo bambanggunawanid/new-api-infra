@@ -50,7 +50,8 @@ pub fn quick() -> Times {
         merge: ms(400),
         hello: Duration::from_secs(600),
         pause: ms(20),
-        cost: ms(20),
+        // The server waits half a second for the last numbers of an answer that nobody takes any more.
+        cost: ms(300),
         next_piece: ms(100),
         last_answers: ms(150),
     }
