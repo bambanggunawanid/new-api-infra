@@ -3,25 +3,21 @@
 .env.*
 !.env.example
 
-# Runtime directories that exist only on the server (/opt/newapi).
+# Folders that exist only on the server (/opt/blance).
 /data/
-/billing-data/
 /backup/
+/journal/
 /logs/
-/rclone/
-/.rollback/
-/LAST_GOOD_TAG
-/PIN_HISTORY
-/.newapi-deploy-root
+/secrets/
 
-# rclone configs and database files, wherever they turn up.
+# Settings of rclone and database files, wherever they turn up.
 rclone.conf
 *.db
 *.db-wal
 *.db-shm
 *.db.gz
 
-# Bytecode caches from running the billing tests or CLI without PYTHONDONTWRITEBYTECODE.
+# What Python makes, for the client programs in crates/e2e/clients.
 __pycache__/
 
 # Rust

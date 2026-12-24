@@ -2,8 +2,6 @@ use std::path::Path;
 
 use anyhow::{Context as _, Result};
 
-/// Folders of the stack that this one replaces. They keep their own words until they are deleted.
-const OLD_STACK: [&str; 7] = ["compose", "host", "ops", "scripts", "services", "systemd", "web"];
 /// What is made by programs, and what belongs to a tool.
 const NOT_OURS: [&str; 3] = ["target", "node_modules", ".git"];
 /// Larger files are data, not something that a person wrote.
@@ -22,7 +20,7 @@ impl File {
     }
 }
 
-/// Every text file below `root` that belongs to the new product, in the order of their names.
+/// Every text file below `root` that a person wrote, in the order of their names.
 pub fn all(root: &Path) -> Result<Vec<File>> {
     let mut files = Vec::new();
     walk(root, "", &mut files).with_context(|| format!("Could not read {}", root.display()))?;
@@ -35,8 +33,7 @@ fn walk(folder: &Path, prefix: &str, files: &mut Vec<File>) -> Result<()> {
     for entry in entries {
         let name = entry.file_name().to_string_lossy().into_owned();
         let (path, kind) = (format!("{prefix}{name}"), entry.file_type()?);
-        let is_old = prefix.is_empty() && OLD_STACK.contains(&name.as_str());
-        if kind.is_dir() && !is_old && !NOT_OURS.contains(&name.as_str()) {
+        if kind.is_dir() && !NOT_OURS.contains(&name.as_str()) {
             walk(&entry.path(), &format!("{path}/"), files)?;
         } else if kind.is_file()
             && entry.metadata()?.len() <= LARGEST
@@ -64,11 +61,9 @@ pub mod tests {
     }
 
     #[test]
-    fn the_old_stack_and_what_programs_make_are_left_out() {
+    fn what_programs_make_is_left_out() {
         let folder = folder(&[
             ("README.md", "a"),
-            ("web/index.html", "old"),
-            ("services/payments/app.py", "old"),
             ("crates/web/src/lib.rs", "new"),
             ("target/debug/x.d", "made"),
             ("crates/desktop/target/x.rs", "made"),
