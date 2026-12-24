@@ -127,7 +127,8 @@ pub(crate) struct Exchange {
     likely_input: u64,
     may_think: bool,
     turn: Turn,
-    _in_flight: InFlight,
+    /// Given back with the last byte of the answer.
+    permit: Option<InFlight>,
 
     /// The customer wants events.
     wants_stream: bool,
@@ -228,7 +229,7 @@ impl Exchange {
             booked: Some(start.held.booked),
             bound: start.held.bound,
             turn: start.turn,
-            _in_flight: start.permit,
+            permit: Some(start.permit),
             outlet,
             wants_receipt: start.wants_receipt,
             bytes_out: 0,
@@ -289,6 +290,10 @@ impl Exchange {
             self.tell(refusal);
         }
         self.end_answer().await;
+        // The answer is over. When the database cannot store anything the settlement waits, and a server that stops must
+        // not take that for an answer that still runs: the store tries it again until it closes, and writes it down.
+        self.permit = None;
+        self.place.leave();
         self.write_down().await;
     }
 }

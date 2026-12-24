@@ -1,6 +1,6 @@
 //! E01 and E02: the way of a customer from the first visit to the first receipt, once in a real browser with scripts and
 //! once without any.
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test ends with the reason")]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, reason = "a test ends with the reason")]
 
 use std::time::Duration;
 
@@ -64,8 +64,6 @@ async fn e01_somebody_makes_an_account_with_the_code_from_the_mail() {
         })
         .await;
     assert_eq!((count, verified), (1, true));
-    // Home is not there yet (tests/missing.rs), and the browser says so.
-    page.take_problems().await;
     // The browser is signed in, and nobody else is.
     open(&page, &stack, "/device").await;
     assert_eq!(stack.visitor().get("/device").await.status, 303);
@@ -92,8 +90,26 @@ async fn e01_from_the_first_visit_to_the_first_receipt_in_a_browser() {
     page.wait_for("#payment[data-state=credited]").await;
     assert_eq!(stack.db.one::<i64>("SELECT balance FROM wallets").await, 100_000_000_000);
 
+    let left = first_requests(&page, &stack).await;
+    open(&page, &stack, "/app/money").await;
+    says(&page, &rupiah(left)).await;
+    page.assert_clean().await;
+}
+
+#[tokio::test]
+async fn e01_a_customer_with_credit_makes_a_key_and_sees_what_each_request_costs() {
+    let stack = Stack::start().await;
+    let browser = browser().await;
+    let rina = stack.customer("rina").await;
+    let page = stack.window(&browser, Look::desktop(), &rina).await;
+    first_requests(&page, &stack).await;
+    page.assert_clean().await;
+}
+
+/// From a balance of Rp 100.000 to a key and the receipt of a request. Returns what is left.
+async fn first_requests(page: &Page, stack: &Stack) -> Micros {
     // A key with a cap of Rp 50.000. It is shown whole, once.
-    open(&page, &stack, "/app/keys/new").await;
+    open(page, stack, "/app/keys/new").await;
     page.fill("#name", "my-app").await;
     page.click("label:has([name=cap][value='50000'])").await;
     page.click(".new-key button.button").await;
@@ -114,7 +130,7 @@ async fn e01_from_the_first_visit_to_the_first_receipt_in_a_browser() {
     let ask = async || models.ask(&question).await.unwrap_or_else(|lost| panic!("{lost:?}"));
     stack.outside.model.next(Answer::text("Halo"));
     assert_eq!(ask().await.whole().await.unwrap_or_else(|(_, lost)| panic!("{lost:?}")).0, "Halo");
-    open(&page, &stack, "/app").await;
+    open(page, stack, "/app").await;
     page.wait_for("#finished li").await;
     let gate = Gate::new();
     stack.outside.model.next(Answer::text("Halo dunia").gate_after(3, &gate));
@@ -135,16 +151,14 @@ async fn e01_from_the_first_visit_to_the_first_receipt_in_a_browser() {
     let all = stack.db.one::<Micros>("SELECT sum(cost) FROM requests").await;
     let left = stack.db.one::<Micros>("SELECT balance FROM wallets").await;
     assert_eq!(all + left, Micros::rupiah(100_000));
-    open(&page, &stack, &format!("/app/requests/{id}")).await;
-    says(&page, &rupiah_exact(cost)).await;
-    open(&page, &stack, "/app/money").await;
-    says(&page, &rupiah(left)).await;
+    open(page, stack, &format!("/app/requests/{id}")).await;
+    says(page, &rupiah_exact(cost)).await;
     stack.db.is_sound().await;
-    page.assert_clean().await;
+    left
 }
 
 #[tokio::test]
-async fn e02_everything_works_without_a_script() {
+async fn e02_paying_works_without_a_script() {
     let stack = Stack::start().await;
     let rina = stack.customer_with_credit("rina", 0).await;
     let mut visitor = stack.visitor();
@@ -165,6 +179,15 @@ async fn e02_everything_works_without_a_script() {
     let sent = visitor.send("/app/money/redeem", &[("code", &code)]).await;
     assert_eq!(visitor.follow(sent).await.status, 200);
     assert_eq!(stack.db.one::<Micros>("SELECT balance FROM wallets").await, Micros::rupiah(125_000));
+    stack.db.is_sound().await;
+}
+
+#[tokio::test]
+async fn e02_keys_and_requests_work_without_a_script() {
+    let stack = Stack::start().await;
+    let rina = stack.customer("rina").await;
+    let mut visitor = stack.visitor();
+    visitor.sign_in(&rina).await;
 
     // A key, and a request that is on its page.
     visitor.get("/app/keys/new").await;

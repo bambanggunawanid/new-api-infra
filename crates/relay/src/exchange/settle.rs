@@ -1,5 +1,7 @@
 //! The end of a request: what it used, what it costs, and the one line that stays in the log.
 
+use std::time::Duration;
+
 use blance_money::Usage;
 use blance_shapes::{Code, Notice, StreamReceipt};
 use blance_store::ledger::{Bill, Ending as Closing, Settle, Settled};
@@ -13,6 +15,9 @@ use super::{Broken, Exchange};
 use crate::headers;
 use crate::numbers::micros;
 use crate::words::usual;
+
+/// A settlement takes milliseconds. A customer does not wait longer than this for a receipt when the database is in trouble.
+const RECEIPT: Duration = Duration::from_secs(10);
 
 /// What a customer is told instead of an answer.
 pub(super) struct Refusal {
@@ -186,9 +191,17 @@ impl Exchange {
         self.settling.take()?.await
     }
 
+    /// The same for a customer who waits for the end of the answer. `None`: it takes too long, the answer goes out without a
+    /// receipt.
+    async fn settled_soon(&mut self) -> Option<Settled> {
+        let settled = self.relay.timer.within(RECEIPT, self.settling.as_mut()?).await?;
+        self.settling = None;
+        settled
+    }
+
     /// The last event for our own programs: what the request cost, and what is left.
     pub(super) async fn receipt(&mut self) -> Bytes {
-        let Some(settled) = self.settled().await else { return Bytes::new() };
+        let Some(settled) = self.settled_soon().await else { return Bytes::new() };
         let usage = self.outcome.as_ref().map(|outcome| outcome.usage).unwrap_or_default();
         let receipt = StreamReceipt {
             kind: StreamReceipt::EVENT.to_owned(),
@@ -207,7 +220,7 @@ impl Exchange {
 
     /// The same facts as headers, for an answer in one piece.
     pub(super) async fn receipt_headers(&mut self, out: &mut HeaderMap) {
-        let Some(settled) = self.settled().await else { return };
+        let Some(settled) = self.settled_soon().await else { return };
         let usage = self.outcome.as_ref().map(|outcome| outcome.usage).unwrap_or_default();
         headers::set(out, "x-blance-cost-idr-micro", &settled.cost.get().to_string());
         headers::set(out, "x-blance-key-left-idr-micro", &settled.key_left.get().to_string());
@@ -260,7 +273,7 @@ impl Exchange {
         // In micro-rupiah, as everywhere.
         let absorbed = self.cost.map_or(0, |settled| settled.absorbed.get());
         metrics::counter!("absorbed_total").increment(u64::try_from(absorbed).unwrap_or(0));
-        let total = std::time::Duration::from_micros(since(now));
+        let total = Duration::from_micros(since(now));
         metrics::histogram!("stage_seconds", "stage" => "total").record(total.as_secs_f64());
     }
 }

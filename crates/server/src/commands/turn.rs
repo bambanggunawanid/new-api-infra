@@ -15,12 +15,9 @@ use crate::settings::{self, Folders};
 /// this one has noticed.
 pub(super) async fn take(folders: &Folders) -> anyhow::Result<()> {
     let asker = Asker::new(&settings::load(folders)?)?;
-    let us = ask(&asker).await?;
-    if us.active {
-        return Ok(());
-    }
+    // Whether it has the work already does not matter: that can be over in the next moment, and giving it twice is once.
+    let instance = ask(&asker).await?.instance;
     let host = Host::open(folders).await?;
-    let instance = us.instance.clone();
     host.store.write(move |tx| leases::make_active(tx, &instance)).await.map_err(|error: StoreError| error)?;
     host.close().await?;
     let end = Instant::now() + Duration::from_secs(15);

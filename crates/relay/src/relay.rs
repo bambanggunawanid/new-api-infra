@@ -18,6 +18,9 @@ use crate::time::Timer;
 /// Requests that this server works on at the same time.
 pub(crate) const MOST_IN_FLIGHT: usize = 4_096;
 
+/// To tell the customers of answers that are ended. One who does not read is given five seconds.
+const LAST_WORDS: Duration = Duration::from_secs(8);
+
 /// The model API of one server.
 pub struct Relay {
     pub(crate) store: Store,
@@ -99,20 +102,21 @@ impl Relay {
         MOST_IN_FLIGHT - self.places.available_permits()
     }
 
-    /// Waits until no request runs any more. After `most` the rest is ended: customers get an error event and pay for what
-    /// they have received. The doors finish at the same time, with a little more time than this, so that everybody still
-    /// hears how it ended; the store is closed afterwards. Whoever is in more of a hurry calls this again with a shorter
-    /// time: that counts for both. `false`: not everything ended by itself.
+    /// Waits until no answer runs any more. After `most` the rest is ended: customers get an error event and pay for what
+    /// they have received. All of it takes at most 10 seconds longer than `most`. A settlement that cannot be stored is not
+    /// waited for: the store does that when it closes. The doors finish at the same time, with a little more time than this,
+    /// so that everybody still hears how it ended; the store is closed afterwards. Whoever is in more of a hurry calls this
+    /// again with a shorter time: that counts for both. `false`: not everything ended by itself.
     pub async fn drain(&self, most: Duration) -> bool {
         let is_clean = self.timer.within(most, self.is_quiet()).await.is_some();
         if !is_clean {
             tracing::warn!(left = self.running.len(), "requests are ended because the server stops");
             self.running.end_all();
-            self.timer.within(Duration::from_secs(20), self.is_quiet()).await;
+            self.timer.within(LAST_WORDS, self.is_quiet()).await;
         }
         self.providers.close();
         self.tasks.now();
-        self.tasks.wait(Duration::from_secs(5)).await;
+        self.tasks.wait(Duration::from_secs(2)).await;
         is_clean
     }
 

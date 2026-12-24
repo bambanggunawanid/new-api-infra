@@ -121,10 +121,12 @@ impl Place {
     }
 }
 
+/// Only what this crate adds. In a run over several crates cargo gives this program the features that the tests of the others
+/// need, so what they add is looked for in the finished program by `cargo xtask sealed`.
 #[test]
 fn rule_80_5_the_program_for_customers_knows_no_switch_for_tests() {
     let program = std::fs::read(PROGRAM).unwrap();
-    for text in ["TEST_CLOCK_FILE", "TEST_LOOPBACK_PROVIDERS", "ready-file"] {
+    for text in ["TEST_CLOCK_FILE", "ready-file"] {
         assert!(!program.windows(text.len()).any(|part| part == text.as_bytes()), "{text}");
     }
 }

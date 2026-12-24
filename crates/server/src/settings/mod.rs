@@ -61,17 +61,30 @@ impl Found {
     }
 }
 
-/// The variables of this process that belong to us. Everything else in the environment is ignored.
+/// The variables of this process that belong to us. Everything else in the environment is ignored, also when it is no text.
+/// One of ours that is no text gets its signs replaced, and whoever reads it says that it is wrong.
 pub fn environment() -> Vec<(String, String)> {
     let ours = |name: &str| name.starts_with("BLANCE_") || (cfg!(feature = "testing") && name.starts_with("TEST_"));
-    std::env::vars().filter(|(name, _)| ours(name)).collect()
+    let text = |text: std::ffi::OsString| text.to_string_lossy().into_owned();
+    std::env::vars_os().map(|(name, value)| (text(name), text(value))).filter(|(name, _)| ours(name)).collect()
 }
 
-/// Reads the settings file and puts the variables of this process beside it.
+/// Reads the settings file and puts the variables of this process beside it. Lines that cannot be read are said by
+/// [`Settings::read`], together with everything else.
 pub fn load(folders: &Folders) -> Result<Env, SettingsError> {
     let text = std::fs::read_to_string(&folders.settings)
         .map_err(|why| SettingsError::Unreadable { path: folders.settings.clone(), why })?;
-    Ok(Env::parse(&text).map_err(SettingsError::Wrong)?.and(environment()))
+    Ok(Env::parse(&text).and(environment()))
+}
+
+impl SettingsError {
+    /// Both, without saying anything twice.
+    pub(crate) fn and(self, more: Vec<Problem>) -> Self {
+        let Self::Wrong(problems) = self else { return self };
+        let mut found = Found(problems);
+        more.into_iter().for_each(|problem| found.add(problem));
+        Self::Wrong(found.0)
+    }
 }
 
 impl Settings {
@@ -211,6 +224,16 @@ mod tests {
         let error = Settings::read(&env).err().unwrap().to_string();
         for name in ["CORE_MASTER_KEYS", "SITE_URL", "API_URL", "OPS_URL", "MAIL_MODE", "PAY_PROVIDER"] {
             assert_eq!(error.matches(&format!("\n  {name}: ")).count(), 1, "{name} in {error}");
+        }
+    }
+
+    #[test]
+    fn a_line_that_cannot_be_read_is_said_once_with_the_rest() {
+        let error = Settings::read(&Env::parse("SITE_URL=nonsense\nNO SIGN")).err().unwrap();
+        let binds = Binds::read(&Env::parse("SITE_URL=nonsense\nNO SIGN")).unwrap_err();
+        let text = error.and(binds).to_string();
+        for name in ["line 2", "SITE_URL", "CORE_MASTER_KEYS", "BLANCE_SLOT"] {
+            assert_eq!(text.matches(&format!("\n  {name}: ")).count(), 1, "{name} in {text}");
         }
     }
 

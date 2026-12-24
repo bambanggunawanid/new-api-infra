@@ -18,14 +18,18 @@ use crate::numbers::{self, Numbers};
 use crate::settings::{Binds, Folders, Settings, SettingsError};
 use crate::{House, journal};
 
-/// How long running answers may still take after the first signal.
-const DRAIN: Duration = Duration::from_secs(900);
-/// And after the second one.
+/// Docker ends the process 930 seconds after the first signal. Every step of a stop has its place before that, counted from
+/// the signal: until here answers may run by themselves.
+const ANSWERS: Duration = Duration::from_secs(880);
+/// Here the database begins to close, whatever still goes on. It tries for 20 seconds to store what it has.
+const CLOSING: Duration = Duration::from_secs(903);
+/// Here the process ends, and has written down what could not be stored.
+const GONE: Duration = Duration::from_secs(927);
+/// How long answers may still run after a second signal.
 const HURRY: Duration = Duration::from_secs(10);
-/// After the last answer was ended: time to tell the customer and to settle.
+/// After the last answer was ended: time to tell the customer.
 const LAST_WORDS: Duration = Duration::from_secs(8);
-/// For everything that goes on behind the answers. Docker ends the process 930 seconds after the first signal: all of this
-/// has to fit in between.
+/// For everything that goes on behind the answers.
 const BEHIND: Duration = Duration::from_secs(10);
 
 /// Runs until somebody asks it to stop. `ready_file` exists only in test builds.
@@ -85,11 +89,7 @@ impl Running {
             (Ok(binds), Ok(_)) => binds,
             (Err(problems), Ok(_)) => return Err(SettingsError::Wrong(problems).into()),
             (Ok(_), Err(error)) => return Err(error.into()),
-            (Err(more), Err(SettingsError::Wrong(mut problems))) => {
-                problems.extend(more);
-                return Err(SettingsError::Wrong(problems).into());
-            }
-            (Err(_), Err(error)) => return Err(error.into()),
+            (Err(problems), Err(error)) => return Err(error.and(problems).into()),
         };
         let bind = |at: std::net::SocketAddr| async move {
             TcpListener::bind(at).await.with_context(|| format!("The address {at} is not free"))
@@ -156,6 +156,8 @@ impl Running {
     pub async fn stop(self, again: impl Future<Output = ()>) -> anyhow::Result<()> {
         let Self { house, ready, public, ops, internal, jobs, turns, .. } = self;
         let store = house.store.clone();
+        let begin = Instant::now();
+        let until = |end: Duration| end.saturating_sub(begin.elapsed());
         ready.stop();
         turns.now();
         turns.wait(Duration::from_secs(5)).await;
@@ -167,15 +169,15 @@ impl Running {
         // Answers end by themselves; the ones that are left at the end are ended by the relay, which tells the customer and
         // settles. The doors stay open a little longer, or the last words would be cut.
         let answers = async {
-            let doors = DRAIN + LAST_WORDS;
-            tokio::join!(house.relay.drain(DRAIN), public.finish(doors), internal.finish(doors))
+            let doors = until(ANSWERS + LAST_WORDS);
+            tokio::join!(house.relay.drain(until(ANSWERS)), public.finish(doors), internal.finish(doors))
         };
         let mut answers = std::pin::pin!(answers);
         let hurry = async {
             again.await;
             tracing::info!("asked again: what still runs is ended in 10 seconds");
             // A shorter time replaces the longer one.
-            house.relay.drain(HURRY).await;
+            house.relay.drain(HURRY.min(until(ANSWERS))).await;
             sleep(LAST_WORDS).await;
         };
         let is_clean = tokio::select! {
@@ -186,14 +188,19 @@ impl Running {
             tracing::warn!("some answers had to be ended");
         }
         house.stop.now();
-        let (is_asked, (), _) =
-            tokio::join!(house.stop.wait(BEHIND), jobs.finish(BEHIND), house.accounts.finish(BEHIND));
-        if !is_asked {
-            tracing::warn!("a payment was still being asked about; the next server asks again");
+        let behind = async {
+            let (is_asked, (), _) =
+                tokio::join!(house.stop.wait(BEHIND), jobs.finish(BEHIND), house.accounts.finish(BEHIND));
+            if !is_asked {
+                tracing::warn!("a payment was still being asked about; the next server asks again");
+            }
+            // Until here `/readyz` could still say that this server is stopping.
+            ops.finish(Duration::from_secs(1)).await;
+        };
+        if timeout(until(CLOSING), behind).await.is_err() {
+            tracing::warn!("work behind the answers was dropped; every job can be repeated");
         }
-        // Until here `/readyz` could still say that this server is stopping.
-        ops.finish(Duration::from_secs(1)).await;
-        timeout(Duration::from_secs(40), store.close()).await.context("the database did not close in time")??;
+        timeout(until(GONE), store.close()).await.context("The database did not close in time")??;
         tracing::info!("stopped");
         Ok(())
     }

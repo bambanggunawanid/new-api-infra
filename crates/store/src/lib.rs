@@ -52,6 +52,7 @@ pub mod switches;
 pub mod throttles;
 #[cfg(feature = "trace")]
 pub mod trace;
+mod trouble;
 mod watch;
 mod writer;
 

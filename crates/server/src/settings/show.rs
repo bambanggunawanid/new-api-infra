@@ -71,6 +71,9 @@ pub fn show(env: &Env) -> String {
     for name in env.unused() {
         let _ = writeln!(out, "{name}=(set, but not a setting of this server)");
     }
+    for problem in env.problems() {
+        let _ = writeln!(out, "Wrong: {problem}");
+    }
     out
 }
 

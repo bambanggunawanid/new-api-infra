@@ -305,6 +305,12 @@ impl Store {
         self.inner.shared.active.load(Ordering::Relaxed)
     }
 
+    /// Whether commits fail: the disk is full, for example, or somebody holds the write lock. It stays true until nothing
+    /// has failed for three seconds.
+    pub fn is_failing(&self) -> bool {
+        self.inner.shared.is_failing.load(Ordering::Relaxed)
+    }
+
     /// Takes over the jobs when nobody has them or their holder is dead. Every server tries this once a second; it writes
     /// only when there is something to take. Returns whether this server has them now.
     pub async fn take_active(&self) -> Result<bool, StoreError> {

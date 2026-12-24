@@ -354,3 +354,35 @@ async fn server_2_a_second_word_to_stop_shortens_the_wait() {
     assert!(is_door_clean, "nobody was cut off: everybody has heard how it ended");
     shop.world.is_clean().await;
 }
+
+/// A full disk, for example: every answer has ended, and only the ledger cannot write.
+#[tokio::test]
+async fn server_2_a_settlement_that_cannot_be_stored_is_no_running_answer() {
+    let shop = Shop::open().await;
+    let db = &shop.world.db;
+    let run = async |sql: &'static str| {
+        let ran = db.store.write(move |tx| Ok::<_, blance_store::StoreError>(tx.execute_batch(sql)?));
+        ran.await.unwrap();
+    };
+    run("CREATE TRIGGER broken BEFORE DELETE ON holds BEGIN SELECT RAISE(ABORT, 'the disk is full'); END").await;
+    // Somebody who waits for a receipt gets the answer without it.
+    let ask = shop.post("/v1/messages", &streamed(message("m-1", "halo"))).header("x-blance-receipt", "1");
+    let asked = tokio::spawn(async move { Told::read(ask.send().await.unwrap()).await });
+    eventually(Duration::from_secs(20), async || {
+        if db.store.unsettled() == 1 {
+            db.later(Duration::from_secs(5));
+        }
+        asked.is_finished()
+    })
+    .await;
+    let told = asked.await.unwrap();
+    assert!(told.text.contains("message_stop") && !told.text.contains("blance_receipt"), "{}", told.text);
+
+    let draining = shop.world.relay.drain(Duration::from_secs(900));
+    let is_clean = tokio::time::timeout(Duration::from_secs(20), draining).await.expect("it waits for the ledger");
+    assert!(is_clean && db.store.unsettled() == 1);
+    run("DROP TRIGGER broken").await;
+    eventually(Duration::from_secs(20), async || db.store.unsettled() == 0).await;
+    assert_eq!(shop.world.row(told.id).await.state, "ok");
+    shop.world.is_clean().await;
+}

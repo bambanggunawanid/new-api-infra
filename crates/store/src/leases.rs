@@ -60,6 +60,13 @@ pub(crate) fn beat(tx: &Tx, about: &About) -> Result<(), StoreError> {
     Ok(())
 }
 
+/// Renews the row of this server now. SQLite skips a page that has not changed, so this always changes something: when it
+/// commits, the disk has taken a page. `false`: this server has no row.
+pub fn renew(tx: &Tx) -> Result<bool, StoreError> {
+    let mut renew = tx.prepare_cached("UPDATE leases SET until = max(until + 1, ?1) WHERE name = ?2")?;
+    Ok(renew.execute((tx.now().plus(VALID), format!("{INSTANCE}{}", tx.instance())))? == 1)
+}
+
 /// Removes the row of this server, so nobody has to wait for it to be dead. The last thing a stopping server does.
 pub(crate) fn leave(tx: &Tx) -> Result<(), StoreError> {
     give_active(tx)?;

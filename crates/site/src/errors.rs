@@ -25,6 +25,8 @@ pub enum Trouble {
     /// 404: the text exists, but the owner has not published it.
     NotYet,
     Method,
+    /// 408: only a part of a form arrived.
+    TooSlow,
     TooLarge,
     TooMany,
     Broken,
@@ -32,11 +34,12 @@ pub enum Trouble {
 }
 
 impl Trouble {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::OldForm,
         Self::NotFound,
         Self::NotYet,
         Self::Method,
+        Self::TooSlow,
         Self::TooLarge,
         Self::TooMany,
         Self::Broken,
@@ -49,6 +52,7 @@ impl Trouble {
             403 => Self::OldForm,
             404 => Self::NotFound,
             405 => Self::Method,
+            408 => Self::TooSlow,
             413 => Self::TooLarge,
             429 => Self::TooMany,
             500 => Self::Broken,
@@ -62,6 +66,7 @@ impl Trouble {
             Self::OldForm => StatusCode::FORBIDDEN,
             Self::NotFound | Self::NotYet => StatusCode::NOT_FOUND,
             Self::Method => StatusCode::METHOD_NOT_ALLOWED,
+            Self::TooSlow => StatusCode::REQUEST_TIMEOUT,
             Self::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::TooMany => StatusCode::TOO_MANY_REQUESTS,
             Self::Broken => StatusCode::INTERNAL_SERVER_ERROR,
@@ -75,6 +80,7 @@ impl Trouble {
             Self::NotFound => ("404", include_str!("../content/errors/404.md")),
             Self::NotYet => ("not-yet", include_str!("../content/errors/not-yet.md")),
             Self::Method => ("405", include_str!("../content/errors/405.md")),
+            Self::TooSlow => ("408", include_str!("../content/errors/408.md")),
             Self::TooLarge => ("413", include_str!("../content/errors/413.md")),
             Self::TooMany => ("429", include_str!("../content/errors/429.md")),
             Self::Broken => ("500", include_str!("../content/errors/500.md")),

@@ -69,6 +69,8 @@ async fn server_6_one_line_for_every_request_and_no_secret_in_the_log() {
     let foreign = shop.world.http.post(shop.world.url("/v1/messages")).bearer_auth("sk-ant-api03-foreign-key");
     foreign.json(&message("m-1", prompt)).send().await.unwrap();
     shop.world.is_clean().await;
+    // The line is the last thing of a request, a moment after its answer has ended.
+    blance_testkit::eventually(Duration::from_secs(5), async || page.requests().len() == 1 + told.len() + 1).await;
 
     let text = page.text();
     for secret in [

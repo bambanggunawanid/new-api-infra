@@ -11,12 +11,14 @@ mod keys;
 mod lists;
 mod operator;
 mod restore;
+mod sentence;
 mod switch;
 mod turn;
 
 use std::io::{self, Write as _};
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::time::Duration;
 
 use anyhow::Context as _;
 use clap::{Parser, Subcommand, ValueEnum};
@@ -161,13 +163,14 @@ pub fn main() -> ExitCode {
     let runtime = runtime.enable_all().max_blocking_threads(64).build();
     let result = runtime.context("The program cannot start").and_then(|runtime| {
         let result = runtime.block_on(run(line.command));
-        runtime.shutdown_timeout(std::time::Duration::from_secs(1));
+        runtime.shutdown_timeout(Duration::from_secs(1));
         result
     });
+    log::finish(Duration::from_secs(1));
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            let _ = writeln!(io::stderr(), "{error:#}");
+            let _ = writeln!(io::stderr(), "{}", sentence::of(&error));
             ExitCode::FAILURE
         }
     }

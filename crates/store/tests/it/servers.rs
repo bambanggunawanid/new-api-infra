@@ -51,6 +51,20 @@ async fn money_3_3_the_writer_renews_the_lease_by_itself() {
     assert!(start.elapsed() < Duration::from_millis(5_500), "{:?}", start.elapsed());
 }
 
+/// SQLite writes nothing when a row gets the value it has: then a full disk would look like a good one.
+#[tokio::test]
+async fn a_lease_that_is_renewed_twice_in_one_moment_changes_twice() {
+    let db = Db::empty();
+    assert!(!db.write(leases::renew).await, "a command on the host has no lease");
+    db.store.go_live("blue").await.unwrap();
+    let mut seen = vec![db.one::<i64>("SELECT until FROM leases").await];
+    for _ in 0..2 {
+        assert!(db.write(leases::renew).await);
+        seen.push(db.one::<i64>("SELECT until FROM leases").await);
+    }
+    assert!(seen.windows(2).all(|two| two[1] > two[0]), "{seen:?}");
+}
+
 #[tokio::test]
 async fn server_2_one_server_runs_the_jobs_and_another_takes_over_when_it_gives_them_away() {
     let one = Db::empty();

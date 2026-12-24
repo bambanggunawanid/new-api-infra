@@ -116,6 +116,28 @@ async fn rule_80_1_wrong_settings_are_named_all_at_once_and_nothing_is_made() {
     assert!(!empty.exists());
 }
 
+/// As on a full disk: the answer has gone out, and what it used cannot be stored. Docker would end the process after 930
+/// seconds, so it has to end before that and write the numbers down.
+#[tokio::test]
+async fn money_3_3_a_server_that_cannot_store_a_settlement_stops_soon_and_writes_its_numbers_down() {
+    let stack = Stack::start().await;
+    let rina = stack.customer("rina").await;
+    let key = stack.db.key(&rina.buyer).await;
+    let broken = "CREATE TRIGGER broken BEFORE DELETE ON holds BEGIN SELECT RAISE(ABORT, 'full'); END";
+    stack.db.sql(broken).await;
+    let request = client().post(format!("{}/v1/messages", stack.api)).bearer_auth(key.secret.expose()).json(&ask(true));
+    let answer = request.send().await.unwrap().text().await.unwrap();
+    assert!(answer.contains("message_stop"), "{answer}");
+    let begin = std::time::Instant::now();
+    assert_eq!(stack.stop(Slot::Blue).await.code(), Some(1));
+    assert!(begin.elapsed() < Duration::from_secs(45), "{:?}", begin.elapsed());
+    let log = stack.log_text();
+    assert!(
+        log.contains("settlement of request row 1, Ok") && log.contains("1 settlements could not be stored"),
+        "{log}"
+    );
+}
+
 #[tokio::test]
 async fn money_3_3_a_server_that_is_asked_to_stop_finishes_its_answers_and_leaves_no_hold() {
     let stack = Stack::start().await;

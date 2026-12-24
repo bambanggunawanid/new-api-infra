@@ -222,6 +222,29 @@ async fn money_3_3_a_lease_that_could_not_be_renewed_is_due_again_soon() {
 }
 
 #[tokio::test]
+async fn money_3_3_a_lease_that_keeps_failing_is_tried_again_with_growing_pauses_and_the_server_knows_it() {
+    let mut bench = Bench::new().await;
+    bench.writer.first_beat(about()).unwrap();
+    bench.writer.lock_wait = Duration::ZERO;
+    let is_failing = |bench: &Bench| bench.writer.tx.shared().is_failing.load(Ordering::Relaxed);
+    assert!(!is_failing(&bench));
+    bench.outside.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let mut pauses = Vec::new();
+    for _ in 0..10 {
+        bench.writer.beat.as_mut().unwrap().at = Instant::now();
+        bench.writer.batch(None);
+        pauses.push(bench.writer.beat.as_ref().unwrap().at.saturating_duration_since(Instant::now()));
+    }
+    assert!(pauses[0] <= FIRST_PAUSE && pauses[9] > Duration::from_millis(900) && pauses[9] <= LONGEST_PAUSE);
+    assert!(is_failing(&bench));
+    bench.outside.execute_batch("ROLLBACK").unwrap();
+    bench.writer.beat.as_mut().unwrap().at = Instant::now();
+    bench.writer.batch(None);
+    assert!(is_failing(&bench), "one success is not the end of it");
+    assert_eq!(bench.writer.beat.as_ref().unwrap().tries, 0);
+}
+
+#[tokio::test]
 async fn rule_1_when_the_lock_stays_taken_callers_are_told_and_settlements_stay() {
     let mut bench = Bench::new().await;
     bench.writer.first_beat(about()).unwrap();

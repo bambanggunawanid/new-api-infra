@@ -11,9 +11,17 @@ use crate::{Origin, Secret};
 /// The settings from a file such as `core.env`, read once at start.
 ///
 /// Every wrong or missing setting is collected and reported together, so nobody has to fix them one restart at a time.
+///
+/// A line that cannot be read hides nothing else: every [`Reader`] begins with the problems of the file, so no
+/// configuration is built from such a file, and whatever else is wrong is found too.
+#[derive(Default)]
 pub struct Env {
     values: BTreeMap<String, Secret<String>>,
     used: RefCell<Vec<&'static str>>,
+    /// Lines that could not be read.
+    problems: Vec<Problem>,
+    /// The names that were probably meant in these lines. They are wrong, but not missing.
+    meant: Vec<String>,
 }
 
 /// One thing that is wrong with the settings.
@@ -38,43 +46,50 @@ pub trait FromEnv: Sized {
 impl Env {
     pub fn from_pairs<K: Into<String>, V: Into<String>>(pairs: impl IntoIterator<Item = (K, V)>) -> Self {
         let values = pairs.into_iter().map(|(name, value)| (name.into(), Secret::new(value.into()))).collect();
-        Self { values, used: RefCell::default() }
+        Self { values, ..Self::default() }
     }
 
     /// Reads the text of a settings file: `NAME=value` lines, `#` comments, values in single or double quotes.
     ///
     /// The same file is read by Docker Compose, which replaces `$NAME` inside unquoted values. So a `$` is accepted
     /// only in single quotes, where both programs read the same.
-    pub fn parse(text: &str) -> Result<Self, Vec<Problem>> {
-        let mut values = BTreeMap::new();
-        let mut problems = Vec::new();
-        for (index, line) in text.lines().enumerate() {
+    pub fn parse(text: &str) -> Self {
+        let mut env = Self::default();
+        // Some editors begin a file with a mark that nobody sees.
+        for (index, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
             let line = line.trim();
-            if line.is_empty() || line.starts_with('#') {
-                continue;
-            }
-            let Some((name, rest)) = line.split_once('=') else {
-                problems.push(Problem { name: format!("line {}", index + 1), text: "write NAME=value".to_owned() });
-                continue;
-            };
-            let name = name.trim().strip_prefix("export ").unwrap_or(name.trim()).trim();
-            if name.is_empty() || !name.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_') {
-                problems.push(Problem {
-                    name: format!("line {}", index + 1),
-                    text: "a name has only A-Z, 0-9 and _".to_owned(),
-                });
-                continue;
-            }
-            match unquote(rest.trim()) {
-                Ok(value) => {
-                    if values.insert(name.to_owned(), Secret::new(value)).is_some() {
-                        problems.push(Problem { name: name.to_owned(), text: "is set twice".to_owned() });
-                    }
-                }
-                Err(text) => problems.push(Problem { name: name.to_owned(), text: text.to_owned() }),
+            if !line.is_empty() && !line.starts_with('#') {
+                env.read_line(index + 1, line);
             }
         }
-        if problems.is_empty() { Ok(Self { values, used: RefCell::default() }) } else { Err(problems) }
+        env
+    }
+
+    fn read_line(&mut self, number: usize, line: &str) {
+        let (name, rest) = line.split_once('=').map_or((line, None), |(name, rest)| (name, Some(rest)));
+        let name = name.trim().strip_prefix("export ").unwrap_or(name.trim()).trim();
+        let is_name = |name: &str| {
+            !name.is_empty() && name.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+        };
+        let (place, text) = match rest.map(|rest| unquote(rest.trim())) {
+            None => (format!("line {number}"), "write NAME=value"),
+            Some(_) if !is_name(name) => (format!("line {number}"), "a name has only A-Z, 0-9 and _"),
+            Some(Err(text)) => (name.to_owned(), text),
+            Some(Ok(value)) => {
+                if self.values.insert(name.to_owned(), Secret::new(value)).is_none() {
+                    return;
+                }
+                (name.to_owned(), "is set twice")
+            }
+        };
+        self.problems.push(Problem { name: place, text: text.to_owned() });
+        let meant = name.split([' ', ':']).next().unwrap_or_default();
+        self.meant.push(meant.to_ascii_uppercase().replace('-', "_"));
+    }
+
+    /// What is wrong with the lines of the file.
+    pub fn problems(&self) -> &[Problem] {
+        &self.problems
     }
 
     /// Adds settings from somewhere else, such as the variables that Compose sets. They win over those of the file.
@@ -85,7 +100,7 @@ impl Env {
     }
 
     pub fn reader(&self) -> Reader<'_> {
-        Reader { env: self, problems: Vec::new() }
+        Reader { env: self, problems: self.problems.clone() }
     }
 
     /// Whether a setting has a value that is not empty.
@@ -130,7 +145,7 @@ impl Reader<'_> {
     /// A setting that must be there.
     pub fn need<T: FromEnv>(&mut self, name: &'static str) -> Option<T> {
         let value = self.maybe(name);
-        if value.is_none() && !self.env.has(name) {
+        if value.is_none() && !self.env.has(name) && !self.env.meant.iter().any(|meant| meant == name) {
             self.problem(name, "is missing");
         }
         value
@@ -246,7 +261,7 @@ impl FromEnv for IpAddr {
 
 impl FromEnv for SocketAddr {
     fn from_env(text: &str) -> Result<Self, String> {
-        text.parse().map_err(|_| "write an address with a port, such as 0.0.0.0:8080".to_owned())
+        text.parse().map_err(|_| "write an address with a port, such as 172.30.2.11:8080".to_owned())
     }
 }
 
@@ -269,7 +284,7 @@ mod tests {
 
     #[test]
     fn what_compose_sets_wins_over_the_file() {
-        let env = Env::parse("TZ=UTC\nSITE_URL=https://example.com").unwrap().and([("TZ", "Asia/Jakarta")]);
+        let env = Env::parse("TZ=UTC\nSITE_URL=https://example.com").and([("TZ", "Asia/Jakarta")]);
         let mut read = env.reader();
         assert_eq!(read.need::<String>("TZ").as_deref(), Some("Asia/Jakarta"));
         assert!(env.has("SITE_URL"));
@@ -278,11 +293,10 @@ mod tests {
     #[test]
     fn a_settings_file_is_read_like_compose_reads_it() {
         let env = Env::parse("# comment\n\nSITE_URL=https://example.com   # the site\nA = 'it''s # not a comment'\n");
-        assert!(env.is_err(), "text after a closing quote is refused");
+        assert_eq!(env.problems().len(), 1, "text after a closing quote is refused");
         let env = Env::parse(
             "SITE_URL=https://example.com   # the site\nEMPTY=\nPLAIN=a#b\nSINGLE='p$ss # word' # note\nDOUBLE=\"line\\nnext \\\"x\\\"\"\nexport OLD=1\n",
-        )
-        .unwrap();
+        );
         let mut read = env.reader();
         assert_eq!(read.need::<String>("SITE_URL").unwrap(), "https://example.com");
         assert_eq!(read.need::<String>("PLAIN").unwrap(), "a#b");
@@ -313,8 +327,8 @@ mod tests {
 
     #[test]
     fn mistakes_in_the_file_name_their_line() {
-        let problems = Env::parse("GOOD=1\nnonsense\nlower=1\nTWICE=1\nTWICE=2\nPRICE=5$x\nOPEN='abc\n").unwrap_err();
-        let shown: Vec<String> = problems.iter().map(ToString::to_string).collect();
+        let env = Env::parse("GOOD=1\nnonsense\nlower=1\nTWICE=1\nTWICE=2\nPRICE=5$x\nOPEN='abc\n");
+        let shown: Vec<String> = env.problems().iter().map(ToString::to_string).collect();
         assert_eq!(
             shown,
             [
@@ -325,6 +339,20 @@ mod tests {
                 "OPEN: the closing ' is missing",
             ]
         );
+    }
+
+    #[test]
+    fn a_line_written_wrong_hides_nothing_else_and_its_name_is_not_called_missing() {
+        let env = Env::parse("\u{feff}SITE_URL=nonsense\nMASTER_KEY hunter2\nport=1\nOPEN='abc");
+        let mut read = env.reader();
+        read.need::<Origin>("SITE_URL");
+        for name in ["MASTER_KEY", "PORT", "OPEN", "OTHER"] {
+            assert_eq!(read.need::<String>(name), None);
+        }
+        let problems = read.build(|| Some(())).unwrap_err();
+        let names: Vec<&str> = problems.iter().map(|problem| problem.name.as_str()).collect();
+        assert_eq!(names, ["line 2", "line 3", "OPEN", "SITE_URL", "OTHER"]);
+        assert!(!format!("{problems:?}").contains("hunter2"), "a value may be a secret");
     }
 
     #[test]

@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use axum::response::Response;
-use blance_store::{Store, StoreError};
+use blance_store::{Store, StoreError, leases};
 use blance_vault::Purpose;
 use http::StatusCode;
 use serde::{Deserialize, Serialize};
@@ -24,7 +24,7 @@ pub struct Ready {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Readiness {
     pub ready: bool,
-    /// Whether this server runs the jobs.
+    /// Whether this server runs the jobs, and knows it.
     pub active: bool,
     pub instance: String,
     /// What is in the way.
@@ -57,24 +57,33 @@ impl Ready {
         };
         Readiness {
             ready: problem.is_none(),
-            active: self.store.is_active(),
+            active: self.has_the_jobs().await,
             instance: self.store.instance().to_owned(),
             problem,
         }
     }
 
+    /// The server looks once a second. Another one may have been given the jobs since then, so the database is asked too.
+    async fn has_the_jobs(&self) -> bool {
+        self.store.is_active()
+            && matches!(tokio::time::timeout(MOST, self.store.read(leases::is_active)).await, Ok(Ok(true)))
+    }
+
     /// A write that reaches the disk, a value that is sealed and opened again, settings and catalogue.
     async fn try_everything(&self) -> Result<(), StoreError> {
-        let instance = format!("instance:{}", self.store.instance());
         let renewed = self.store.write(move |tx| {
             let sealed = tx.seal(Purpose::Customer, "ready", b"ready")?;
             if tx.open_sealed(Purpose::Customer, "ready", &sealed)?.expose().as_slice() != b"ready" {
                 return Err(StoreError::Unreadable("a value that was just sealed".to_owned()));
             }
-            Ok(tx.prepare_cached("UPDATE leases SET until = until WHERE name = ?1")?.execute([instance])?)
+            leases::renew(tx)
         });
-        if renewed.await? == 0 {
+        if !renewed.await? {
             return Err(StoreError::NotFound("the lease of this server"));
+        }
+        // On a disk that is nearly full this small write can work while the larger ones of a request do not.
+        if self.store.is_failing() {
+            return Err(StoreError::Io("the database could not store something in the last seconds".to_owned()));
         }
         self.store.read(|c| Ok::<_, StoreError>((c.settings(), c.catalogue()))).await.map(drop)
     }

@@ -141,6 +141,11 @@ impl Place {
         self.entry.provider.store(provider.0, Ordering::Relaxed);
     }
 
+    /// The customer has heard everything and the settlement was handed over: from now on only the ledger works on it.
+    pub fn leave(&self) {
+        self.list.lock().unwrap_or_else(PoisonError::into_inner).remove(&self.id);
+    }
+
     /// For waiting on it.
     pub fn listen(&self) -> watch::Receiver<Option<Why>> {
         self.entry.stop.subscribe()
@@ -149,7 +154,7 @@ impl Place {
 
 impl Drop for Place {
     fn drop(&mut self) {
-        self.list.lock().unwrap_or_else(PoisonError::into_inner).remove(&self.id);
+        self.leave();
     }
 }
 

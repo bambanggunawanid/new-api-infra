@@ -78,7 +78,7 @@ fn read_settings() -> Result<Env, Vec<Problem>> {
     let path = std::env::var("BLANCE_SETTINGS").unwrap_or_else(|_| SETTINGS.to_owned());
     let text = std::fs::read_to_string(&path)
         .map_err(|error| vec![Problem { name: path, text: format!("cannot be read: {}", error.kind()) }])?;
-    Env::parse(&text)
+    Ok(Env::parse(&text))
 }
 
 #[cfg(not(feature = "testing"))]

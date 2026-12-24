@@ -38,6 +38,8 @@ pub(crate) struct Shared {
     pub others: AtomicBool,
     /// This server runs the jobs, as far as was known a moment ago.
     pub active: AtomicBool,
+    /// Commits failed until a moment ago.
+    pub is_failing: AtomicBool,
     /// The number of the newest signal, to wake its readers.
     pub signals: watch::Sender<i64>,
     pub hook: OnceLock<ClosedHook>,
@@ -91,6 +93,7 @@ impl Shared {
             liveness: Mutex::default(),
             others: AtomicBool::new(false),
             active: AtomicBool::new(false),
+            is_failing: AtomicBool::new(false),
             signals: watch::Sender::new(0),
             hook: OnceLock::new(),
             gate: Gate::default(),

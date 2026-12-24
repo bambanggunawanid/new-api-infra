@@ -8,7 +8,7 @@ use blance_store::{Options, Store, StoreError, inspect, new_instance};
 use blance_vault::Masters;
 use serde_json::json;
 
-use super::say;
+use super::{say, sentence};
 use crate::settings::{self, Folders, Settings};
 
 /// `check-config`: silent when everything is right.
@@ -115,7 +115,7 @@ async fn look(folders: &Folders) -> Findings {
             found.problems.extend(inspection.violations.iter().map(|what| format!("The ledger is wrong: {what}")));
         }
         Err(error) => {
-            found.problems.push(format!("The database cannot be read: {error:#}"));
+            found.problems.push(format!("The database cannot be read: {}", sentence::of(&error)));
             return found;
         }
     }
@@ -128,7 +128,7 @@ async fn look(folders: &Folders) -> Findings {
             return found;
         }
         Err(error) => {
-            found.problems.push(error.to_string());
+            found.problems.push(sentence::of(&error.into()));
             return found;
         }
     }
@@ -138,7 +138,7 @@ async fn look(folders: &Folders) -> Findings {
             found.audit_head = head;
             found.problems.extend(problem);
         }
-        Err(error) => found.problems.push(format!("The audit log cannot be read: {error:#}")),
+        Err(error) => found.problems.push(format!("The audit log cannot be read: {}", sentence::of(&error))),
     }
     found
 }

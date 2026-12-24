@@ -21,7 +21,7 @@ async fn look(store: &Store) -> Result<(), String> {
         let day = wib::day_start(tx.now()).get();
         outbox::push(tx, To::Operators, &Notice::LedgerFailed { violations, first }, &format!("ledger:{day}"))
     });
-    told.await.map_err(|error: StoreError| format!("{error}; the operators were not told: {error}"))?;
+    told.await.map_err(|why: StoreError| format!("{error} The operators were not told: {why}"))?;
     Err(error)
 }
 

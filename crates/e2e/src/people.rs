@@ -107,7 +107,7 @@ impl Stack {
         page.goto(&format!("{}/login", self.site)).await;
         page.fill("input[name=login]", &person.name).await;
         page.fill("input[name=password]", PASSWORD).await;
-        page.click("form[action='/login'] button[type=submit]").await;
+        page.click("form[action='/login'] button:not([type=button])").await;
         page.wait_for_url("/app").await;
         page
     }

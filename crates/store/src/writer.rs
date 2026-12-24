@@ -10,6 +10,7 @@ use crate::connect::BUSY;
 use crate::journal::{self, Closed};
 use crate::leases::{self, About};
 use crate::queue::{Alert, Answer, Job, Sure, guarded};
+use crate::trouble::{Trouble, tell};
 use crate::{StoreError, Tx, signals};
 
 /// Closures in one commit, at most.
@@ -36,7 +37,7 @@ const MOST_TURNED_AWAY: usize = 2_048;
 const TIDY: Duration = Duration::from_millis(100);
 /// How long settlements are still tried when every handle was dropped without [`Store::close`](crate::Store::close).
 const ORPHANED: Duration = Duration::from_secs(20);
-/// Pauses before a settlement is tried again.
+/// Pauses before a settlement, or the lease, is tried again.
 const FIRST_PAUSE: Duration = Duration::from_millis(10);
 const LONGEST_PAUSE: Duration = Duration::from_secs(1);
 /// A closure that holds everybody up for longer than this is named in the log.
@@ -54,6 +55,10 @@ pub(crate) struct Writer {
     /// Settlements that have to be tried again, oldest first.
     again: Vec<Again>,
     beat: Option<Beat>,
+    /// Commits that fail one after the other.
+    trouble: Trouble,
+    /// The same for the journal of closed things.
+    journal_trouble: Trouble,
     /// Lines that the journal has and whose rows are still there.
     handed: Vec<i64>,
     /// When these rows go.
@@ -81,6 +86,8 @@ struct Again {
 struct Beat {
     about: About,
     at: Instant,
+    /// How often in a row it could not be stored.
+    tries: u32,
 }
 
 /// What a batch has collected.
@@ -106,6 +113,8 @@ impl Writer {
             length,
             again: Vec::new(),
             beat: None,
+            trouble: Trouble::default(),
+            journal_trouble: Trouble::default(),
             handed: Vec::new(),
             tidy_at: now,
             lock_wait: BUSY,
@@ -317,11 +326,12 @@ impl Writer {
     fn finish(&mut self, result: &Result<(), StoreError>, batch: Batch) {
         match result {
             Ok(()) => {
+                self.has_worked(batch.has_beat);
                 self.handed.drain(..batch.tidied);
                 self.publish();
             }
             Err(error) => {
-                tracing::error!(%error, closures = batch.count, "a commit failed, everything in it was taken back");
+                self.has_failed("a commit failed, everything in it was taken back", error, batch.count);
                 if !self.tx.is_autocommit()
                     && let Err(error) = self.tx.run("ROLLBACK")
                 {
@@ -335,7 +345,8 @@ impl Writer {
                 if batch.has_beat
                     && let Some(beat) = &mut self.beat
                 {
-                    beat.at = Instant::now() + FIRST_PAUSE;
+                    beat.at = Instant::now() + pause_after(beat.tries);
+                    beat.tries = beat.tries.saturating_add(1);
                 }
             }
         }
@@ -355,6 +366,21 @@ impl Writer {
             std::thread::sleep(GAP);
             self.rested = Instant::now();
         }
+    }
+
+    fn has_failed(&mut self, what: &str, error: &StoreError, closures: usize) {
+        tell(self.trouble.failed(Instant::now()), what, error, closures);
+        self.tx.shared().is_failing.store(true, Ordering::Relaxed);
+    }
+
+    fn has_worked(&mut self, has_beat: bool) {
+        if has_beat && let Some(beat) = &mut self.beat {
+            beat.tries = 0;
+        }
+        if let Some(times) = self.trouble.worked(Instant::now()) {
+            tracing::info!(times, "the database can store again");
+        }
+        self.tx.shared().is_failing.store(self.trouble.lasts(), Ordering::Relaxed);
     }
 
     /// What follows a commit, in this order: snapshots, so that whoever is answered already sees them; the journal, so
@@ -391,13 +417,17 @@ impl Writer {
         let Some(hook) = self.tx.shared().hook.get() else { return };
         match guarded(|| hook(&lines)).unwrap_or_else(|| Err("it panicked".to_owned())) {
             Ok(()) => {
+                if let Some(times) = self.journal_trouble.worked(Instant::now()) {
+                    tracing::info!(times, "the journal of closed things can be written again");
+                }
                 if self.handed.is_empty() {
                     self.tidy_at = Instant::now() + TIDY;
                 }
                 self.handed.extend(rows);
             }
             Err(error) => {
-                tracing::error!(error, lines = lines.len(), "the journal of closed things was not written");
+                let say = self.journal_trouble.failed(Instant::now());
+                tell(say, "the journal of closed things was not written", &StoreError::Io(error.clone()), lines.len());
                 let day = self.tx.shared().clock.now().get() / 86_400_000;
                 let what = format!(
                     "The journal of closed keys and accounts cannot be written: {error}. After a restore, what was \
@@ -498,8 +528,7 @@ impl Writer {
     }
 
     fn put_back(&mut self, job: Box<dyn Sure>, tries: u32) {
-        let pause = FIRST_PAUSE.saturating_mul(1 << tries.min(7)).min(LONGEST_PAUSE);
-        self.again.push(Again { job, at: Instant::now() + pause, tries: tries.saturating_add(1) });
+        self.again.push(Again { job, at: Instant::now() + pause_after(tries), tries: tries.saturating_add(1) });
     }
 
     fn run_again(&mut self, batch: &mut Batch, now: Instant) {
@@ -530,27 +559,29 @@ impl Writer {
         }
     }
 
-    /// Renews the lease inside this batch. When the commit fails it is simply due again a moment later.
+    /// Renews the lease inside this batch. When the commit fails it is due again after a pause that grows.
     fn run_beat(&mut self, batch: &mut Batch, now: Instant) {
         let Some(beat) = self.beat.as_mut().filter(|beat| beat.at <= now) else { return };
         beat.at = now + leases::RENEW;
-        batch.has_beat = true;
         let about = beat.about.clone();
         self.tx.start();
-        if let Err(error) = leases::beat(&self.tx, &about) {
-            tracing::error!(%error, "the lease could not be renewed, it will be tried again");
+        let renewed = leases::beat(&self.tx, &about);
+        batch.has_beat = renewed.is_ok();
+        if let Err(error) = renewed {
             if let Some(beat) = &mut self.beat {
                 beat.at = now + LONGEST_PAUSE;
             }
             if self.tx.is_autocommit() {
                 batch.broken = Some(error);
+            } else {
+                self.has_failed("the lease could not be renewed, it will be tried again", &error, 0);
             }
         }
     }
 
     fn first_beat(&mut self, about: About) -> Result<(), StoreError> {
         self.alone(|tx| leases::beat(tx, &about))?;
-        self.beat = Some(Beat { about, at: Instant::now() + leases::RENEW });
+        self.beat = Some(Beat { about, at: Instant::now() + leases::RENEW, tries: 0 });
         Ok(())
     }
 
@@ -585,7 +616,7 @@ impl Writer {
     /// The write lock was not free for five seconds, or the file cannot be used. Everybody who waits is told; what must
     /// be stored stays.
     fn could_not_begin(&mut self, first: Option<Job>, error: &StoreError) {
-        tracing::error!(%error, "a write transaction could not begin");
+        self.has_failed("a write transaction could not begin", error, 0);
         let mut other = None;
         let mut next = first;
         for _ in 0..MOST_TURNED_AWAY {
@@ -600,13 +631,19 @@ impl Writer {
             again.at = again.at.max(soon);
         }
         if let Some(beat) = &mut self.beat {
-            beat.at = beat.at.max(soon);
+            beat.at = beat.at.max(Instant::now() + pause_after(beat.tries));
+            beat.tries = beat.tries.saturating_add(1);
         }
         self.tidy_at = self.tidy_at.max(soon);
         if other.is_some() {
             self.batch(other);
         }
     }
+}
+
+/// How long something waits that has failed so many times before.
+fn pause_after(tries: u32) -> Duration {
+    FIRST_PAUSE.saturating_mul(1 << tries.min(7)).min(LONGEST_PAUSE)
 }
 
 #[cfg(test)]

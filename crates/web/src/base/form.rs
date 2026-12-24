@@ -1,5 +1,7 @@
 //! Forms: a handler gets one only after it was checked where it comes from and whether its token is right.
 
+use std::time::Duration;
+
 use axum::extract::{FromRequest, Request};
 use axum::http::{HeaderMap, StatusCode, header};
 use blance_common::Secret;
@@ -20,6 +22,8 @@ pub(super) const MOST: usize = 64 * 1024;
 const MOST_BY_SCRIPT: usize = 256 * 1024;
 /// Fields of one form. The longest list is that of the models a key may use.
 const MOST_FIELDS: usize = 2_000;
+/// Our own proxy has the whole form before it asks us. Without an end, half a form would hold up a server that stops.
+const PATIENCE: Duration = Duration::from_secs(30);
 
 /// A form that was sent by one of our own pages.
 ///
@@ -116,7 +120,8 @@ async fn open(request: Request, most: usize) -> Result<(Front, HeaderMap, Bytes)
     if says.is_some_and(|length| length > most) {
         return Err(Answer::bare(StatusCode::PAYLOAD_TOO_LARGE));
     }
-    let body = axum::body::to_bytes(body, most).await;
+    let body = tokio::time::timeout(PATIENCE, axum::body::to_bytes(body, most)).await;
+    let body = body.map_err(|_| Answer::bare(StatusCode::REQUEST_TIMEOUT))?;
     Ok((front, parts.headers, body.map_err(|_| Answer::bare(StatusCode::PAYLOAD_TOO_LARGE))?))
 }
 
