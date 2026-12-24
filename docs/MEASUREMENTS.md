@@ -93,6 +93,26 @@ After the load the old gateway kept 133 MB, the new one 70 MB.
 - One answer costs less when many run, because one waking of the program then serves several of them.
 - Percentiles with one stream rest on about 60 answers in each run: its last number is rough.
 
+### On a quiet machine
+
+The numbers above come from a machine that others kept busy. Repeated later that day with nothing else running (load average 1),
+three runs of five seconds, model over TLS and HTTP/2:
+
+| Streams | Old, first word | New, first word | Processor time, old / new | Most memory, old / new |
+|---|---|---|---|---|
+| 1 | 2.75 / 4.83 / 5.22 | 1.96 / 3.23 / 4.73 | 7.2 / 3.2 ms | 100 / 49 MB |
+| 32 | 2.51 / 3.40 / 4.79 | 1.54 / 2.16 / 2.60 | 8.5 / 3.3 ms | 103 / 49 MB |
+| 200 | 2.10 / 3.39 / 6.98 | 1.38 / 2.15 / 3.77 | 7.0 / 3.3 ms | 145 / 53 MB |
+| 500 | 3.54 / 57.1 / 182 | 1.39 / 2.18 / 3.98 | 6.1 / 2.5 ms | 214 / 65 MB |
+
+64 customers who never pause: 339 requests a second with the old gateway, 4,535 with the new server.
+
+Here a single request takes longer than on the busy machine, with both gateways, and the new server missed the goal for one stream
+(1.96 instead of 1.60 ms). The cause is the processor, not the program: with nothing to do it falls asleep, and each waking costs time.
+With loops that keep it awake and take only what nobody wants, the same program added 1.17 ms with one stream and 0.86 ms with 200,
+the old gateway 2.09 and 1.73 ms. The goal was set with processors that were awake, so `compare.sh` keeps them awake by itself;
+`BENCH_AWAKE=0` shows what a quiet server does.
+
 ## Leak test
 
 Two servers on one database, 1,050,000 requests in 63 minutes, spread evenly (`crates/bench/soak.sh 1000000 60`). Beside them 40 streams
