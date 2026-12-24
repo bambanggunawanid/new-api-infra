@@ -154,3 +154,22 @@ async fn a_code_for_an_address_is_tried_five_times_and_sent_five_times() {
     shop.db.clock.advance(minutes(1));
     assert!(matches!(ask("new@example.org").await, Err(EmailError::TooMany)));
 }
+
+/// An operator has written an address down for them. The console asks them to prove it, or to give another one.
+#[tokio::test]
+async fn an_address_that_an_operator_wrote_down_is_proven_or_replaced() {
+    let shop = Shop::open().await;
+    for (name, proves) in [("budi", "budi@example.com"), ("sari", "sari@example.org")] {
+        let buyer = shop.db.customer_with(name, |new| new.verified = false).await;
+        shop.give_password(buyer.user, PASSWORD).await;
+        let mut browser = shop.browser_of(name).await;
+        assert!(!shop.visit(&mut browser).await.customer.has_email, "{name} is asked for it first");
+        change(&shop, &mut browser, proves).await;
+        assert!(shop.visit(&mut browser).await.customer.has_email, "{name}");
+        assert_eq!(email_of(&shop, &buyer).await, proves);
+        shop.settle().await;
+    }
+    // Nobody at an address that was never proven gets a way into the account.
+    assert!(shop.smtp.mails_to("sari@example.com").is_empty(), "{:?}", shop.smtp.mails_to("sari@example.com"));
+    assert_eq!(shop.db.one::<i64>("SELECT count(*) FROM email_proofs WHERE purpose = 'undo'").await, 0);
+}

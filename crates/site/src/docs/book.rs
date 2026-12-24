@@ -270,3 +270,29 @@ pub(crate) fn changes(
 ) -> Vec<Change> {
     tables::changes(catalogue, &facts.listed, now)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::facts::{Doors, From, Released};
+
+    #[test]
+    fn a_page_waits_only_while_the_owner_has_to_decide_something_that_it_says() {
+        let settings = blance_store::settings::Settings::default();
+        let mut facts = Facts::new(From {
+            settings: &settings,
+            site: "https://example.com".to_owned(),
+            api: "https://api.example.com".to_owned(),
+            listed: Vec::new(),
+            open: Doors { sign_up: true, pay: true },
+            released: Released { cli: true, desktop: true, telegram: true },
+            bot_chat: false,
+            now: blance_common::Ms::new(1_798_009_200_000),
+        });
+        assert_eq!(withheld(&facts), BTreeSet::new());
+        // The part for customers of an earlier system still has a question for the owner.
+        facts.moved_on = "3 Jan 2027".to_owned();
+        assert_eq!(withheld(&facts), BTreeSet::from(["/docs/changelog"]));
+        assert_eq!(drafts(&facts), ["Changelog"]);
+    }
+}

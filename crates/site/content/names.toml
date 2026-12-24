@@ -35,6 +35,7 @@ support = { means = "settings brand.support_email", sample = "support@example.co
 "released.cli" = { means = "whether the command line can be installed", sample = true }
 "released.desktop" = { means = "whether the desktop app can be downloaded", sample = true }
 "released.telegram" = { means = "whether our bot is connected", sample = true }
+bot_chat = { means = "whether the Telegram bot answers questions with a model (BOT_CHAT in .env)", sample = false }
 withheld = { means = "the addresses of pages that are not published yet; links to them become plain words by themselves, so a text only has to leave out a sentence that needs the page", sample = [] }
 
 # Model IDs for the code samples, chosen from the models that are listed today.

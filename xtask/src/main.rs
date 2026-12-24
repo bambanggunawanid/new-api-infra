@@ -24,6 +24,7 @@ Usage: cargo xtask <command>
   parity           lists what the old product could do and no test names yet
   young [days]     lists dependencies published less than 7 days ago
   e2e [filter]     builds the programs and runs the end-to-end tests
+  try              builds the programs and starts the whole service here, with stand-ins for everything outside
   sealed <program> finds programs that were built for tests and must not be released";
 
 /// How a command ended.
@@ -46,6 +47,7 @@ fn main() -> ExitCode {
             Ok(days) => young::run(&root(), days),
             Err(_) => Err(anyhow::anyhow!("The number of days is not a number: {days}")),
         },
+        ["try"] => e2e::keep_open(&root()),
         ["e2e", ref filter @ ..] => e2e::run(&root(), filter),
         ["sealed", ref programs @ ..] if !programs.is_empty() => sealed::run(programs),
         _ => {

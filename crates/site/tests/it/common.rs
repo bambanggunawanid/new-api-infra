@@ -53,6 +53,8 @@ pub struct Plan {
     pub signed_in: bool,
     pub closed: bool,
     pub operator: bool,
+    /// The Telegram bot answers questions with a model.
+    pub bot_chat: bool,
     pub site: &'static str,
     /// The account of the designs with all its days, and its models. It takes two seconds.
     pub sample: bool,
@@ -72,6 +74,7 @@ impl Default for Plan {
             signed_in: false,
             closed: false,
             operator: true,
+            bot_chat: false,
             site: "http://localhost:4000",
             sample: false,
             accounts: false,
@@ -144,6 +147,7 @@ impl Plan {
             Origin::parse(self.site).unwrap(),
             Origin::parse(&self.site.replace("://", "://api.")).unwrap(),
         );
+        config.bot_chat = self.bot_chat;
         config.release_key = None;
         if let Some((folder, key)) = self.downloads {
             config.downloads = Some(folder.parse().unwrap());

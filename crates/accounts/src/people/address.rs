@@ -84,9 +84,9 @@ impl Accounts {
         if !visit.confirmed(now, CONFIRMED_MINUTES) {
             return Err(EmailError::ConfirmFirst);
         }
-        let (own, waiting) =
-            self.store.read(move |c| Ok::<_, StoreError>((email_of(c, user)?, Proof::waiting(c, user)?))).await?;
-        if own.as_ref().is_some_and(|own| *own.expose() == email) {
+        let (proven, waiting) =
+            self.store.read(move |c| Ok::<_, StoreError>((proven_email(c, user)?, Proof::waiting(c, user)?))).await?;
+        if proven.as_ref().is_some_and(|own| *own.expose() == email) {
             return Err(EmailError::Same);
         }
         if let Some(seconds) = waiting.and_then(|proof| mail_code::too_soon(proof.created_at, now)) {
@@ -98,7 +98,7 @@ impl Accounts {
         if mine.fails.max(there.fails) > throttle::CODE_MAILS.most {
             return Err(EmailError::TooMany);
         }
-        let purpose = if own.is_some() { ProofPurpose::Change } else { ProofPurpose::Confirm };
+        let purpose = if proven.is_some() { ProofPurpose::Change } else { ProofPurpose::Confirm };
         self.store
             .write(move |tx| {
                 session::must_run(tx, &session)?;
@@ -138,7 +138,7 @@ impl Accounts {
                 let proof = Proof::waiting(tx, user)?.filter(|proof| proof.tries < mail_code::TRIES);
                 let proof = proof.ok_or(EmailError::CodeOver)?;
                 let email = proof.email.expose();
-                if !proof.is_right(tx, &typed) || proof.is_taken || is_email_taken(tx, email)? {
+                if !proof.is_right(tx, &typed) || proof.is_taken || is_of_somebody_else(tx, user, email)? {
                     tx.prepare_cached("UPDATE email_proofs SET tries = tries + 1 WHERE id = ?1")?
                         .execute([&proof.id])?;
                     // A value, not an error: the count must be written.
@@ -146,7 +146,8 @@ impl Accounts {
                 }
                 tx.prepare_cached("UPDATE email_proofs SET used_at = ?2 WHERE id = ?1")?
                     .execute((&proof.id, tx.now()))?;
-                let old = email_of(tx, user)?;
+                // Whoever has an address that was never proven gets no way into this account.
+                let old = proven_email(tx, user)?;
                 store_email(tx, user, email)?;
                 events::event(tx, user, kind::EMAIL_CHANGED, Some(&visit.network), &json!({}))?;
                 if let Some(old) = old {
@@ -275,6 +276,22 @@ fn code_text(id: &str, code: &Secret<String>) -> Secret<String> {
     Secret::new(format!("email|{id}|{}", code.expose()))
 }
 
+/// The address of an account, once a code has proven it. An operator who makes an account writes one down that nobody has
+/// proven yet.
+fn proven_email(c: &Conn, user: UserId) -> Result<Option<Secret<String>>, StoreError> {
+    let sql = "SELECT email_verified_at IS NOT NULL FROM users WHERE id = ?1";
+    let is_proven: bool = c.prepare_cached(sql)?.query_row([user], |r| r.get(0))?;
+    if is_proven { email_of(c, user) } else { Ok(None) }
+}
+
+/// Whether this address cannot be given to this account. Its own one, that still waits for its first code, can.
+fn is_of_somebody_else(c: &Conn, user: UserId, email: &str) -> Result<bool, StoreError> {
+    if email_of(c, user)?.is_some_and(|own| *own.expose() == email) {
+        return is_barred(c, email);
+    }
+    is_email_taken(c, email)
+}
+
 /// Writes the proof and queues the mail. An address that belongs to somebody else is treated the same, only that its mail
 /// speaks of the account there and that no code is right.
 fn ask_for_code(tx: &Tx, user: UserId, purpose: ProofPurpose, email: &str) -> Result<(), StoreError> {
@@ -282,7 +299,7 @@ fn ask_for_code(tx: &Tx, user: UserId, purpose: ProofPurpose, email: &str) -> Re
         "DELETE FROM email_proofs WHERE user_id = ?1 AND purpose IN ('change', 'confirm') AND used_at IS NULL",
     )?
     .execute([user])?;
-    let is_taken = is_email_taken(tx, email)?;
+    let is_taken = is_of_somebody_else(tx, user, email)?;
     let (id, code) = (random_base62(22), mail_code::new());
     let hash = tx.vault().mac(Domain::OneTimeCode, code_text(&id, &code).expose().as_bytes());
     add_proof_as(tx, &id, user, purpose, email, is_taken, &hash, mail_code::VALID)?;

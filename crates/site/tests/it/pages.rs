@@ -152,21 +152,33 @@ async fn a_bare_status_becomes_a_page_and_programs_keep_their_answers() {
 }
 
 #[tokio::test]
-async fn terms_are_closed_until_the_owner_is_named_and_nothing_is_a_draft() {
+async fn terms_are_closed_until_the_owner_is_named_and_then_no_text_waits_for_anybody() {
     let open = |operator| Plan { operator, site: "https://blance.example", ..Plan::default() }.open();
     for operator in [false, true] {
         let service: Service = open(operator).await;
-        let terms = service.get("/terms").await;
-        assert_eq!(terms.status, if operator { 200 } else { 404 });
-        assert_eq!(terms.text().contains("not published yet"), !operator);
-        // The text still names points for the owner.
-        assert_eq!(service.get("/privacy").await.status, 404);
+        for path in ["/terms", "/privacy"] {
+            let page = service.get(path).await;
+            assert_eq!(page.status, if operator { 200 } else { 404 }, "{path}");
+            assert_eq!(page.text().contains("not published yet"), !operator);
+            assert!(!page.text().contains("[OWNER"), "{path}");
+        }
         let map = service.get("/sitemap.xml").await.text();
-        assert!(!map.contains("/terms") && !map.contains("/docs/changelog"), "{map}");
-        assert_eq!(service.get("/docs/changelog").await.status, 404);
+        assert_eq!(map.contains("/terms"), operator, "{map}");
+        assert_eq!(service.get("/docs/changelog").await.status, 200);
         let left = service.site.unfinished();
-        assert!(left.iter().any(|l| l.contains("Changelog")) && left.iter().any(|l| l.contains("Privacy")), "{left:?}");
         assert_eq!(left.iter().any(|l| l.contains("company")), !operator);
+        assert!(!operator || left.iter().all(|l| !l.contains("a text waits")), "{left:?}");
+    }
+}
+
+#[tokio::test]
+async fn the_docs_name_the_questions_to_a_model_only_when_the_bot_answers_them() {
+    for bot_chat in [false, true] {
+        let service = Plan { bot_chat, ..Plan::default() }.open().await;
+        let page = service.get("/docs/telegram").await.text();
+        assert_eq!(page.contains("id=\"ask-a-model\""), bot_chat);
+        assert_eq!(page.contains("<code>/model</code>"), bot_chat);
+        assert_eq!(page.contains("does not answer questions with a model"), !bot_chat);
     }
 }
 

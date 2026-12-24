@@ -12,11 +12,11 @@ updated = 2026-12-23
 
 ## Add credit
 
-{% if open.pay %}Open [Money](/app/money) and select **Add credit**. The smallest amount is {{ pay.min }}. You pay exactly the amount you choose, and the same amount is added to your balance. If you have a top-up code, redeem it on the same page.{% else %}Online payment is not available at the moment. Write to [{{ support }}](mailto:{{ support }}) and we tell you how to buy credit. If you have a top-up code, redeem it on the page [Money](/app/money).{% endif %}
+{% if open.pay %}Open [Money](/app/money), choose an amount and a way to pay. The smallest amount is {{ pay.min }}. You pay exactly the amount you choose, and the same amount is added to your balance. If you have a top-up code, redeem it on the same page.{% else %}Online payment is not available at the moment. Write to [{{ support }}](mailto:{{ support }}) and we tell you how to buy credit. If you have a top-up code, redeem it on the page [Money](/app/money).{% endif %}
 
 ## Create a key
 
-Open [Keys](/app/keys) and select **Create key**. Give the key a name and a cap. The cap is the most this key can ever spend, for example {{ keys.default_cap }}. You can change it later.
+Open [Keys](/app/keys) and select **New key**. Give the key a name and a cap, then select **Create key**. The cap is the most this key can ever spend, for example {{ keys.default_cap }}. You can change it later.
 
 Copy the key and put it in an environment variable, not in your code:
 

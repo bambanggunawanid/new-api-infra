@@ -42,9 +42,9 @@ If you send personal data of other people in your requests, for example data of 
 | Telegram: your Telegram user id, language, chosen model and country | to connect the bot to your account | 90 days after you disconnect it |
 | Telegram: the name of the Telegram account | to show you who wants to connect | until you select Allow or Refuse |
 | Settings for notices, and the e-mails and notices we send you | to tell you about your account | the text is removed when the message is sent, the record of sending after 30 days |
-| Your ID at a maker that asks for a profile of each customer, and whether the maker has blocked it | so that a ban by a maker concerns only one customer | [OWNER: period] |
+| Your ID at a maker that asks for a profile of each customer, and whether the maker has blocked it | so that a ban by a maker concerns only one customer | until the account is erased; if the maker has blocked it, it stays, without your name |
 | Notes of our support team about your case | to help you | the text until the account is erased |
-| Your requests about personal data, and our answers | to answer in time, and to show that we did | [OWNER: period] |
+| Your requests about personal data, and our answers | to answer in time, and to show that we did | our answer until the account is erased, the record of the request 10 years |
 | Log of what our staff do in your account: time, member of staff, action, your account number | to check the work of our staff | 10 years |
 | Access logs of our web server: IP address, address of the page, status, time | to find faults and misuse | 14 days |
 | Backups of the database | to repair the service after a fault | 30 days |

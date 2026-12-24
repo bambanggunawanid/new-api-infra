@@ -1,1269 +1,777 @@
-# new-api gateway RUNBOOK
+# Runbook
 
-Self-hosted [new-api](https://github.com/QuantumNous/new-api) (image
-`calciumion/new-api`) on one Oracle Cloud Always-Free Ampere A1 VM, Ubuntu arm64.
-
-All commands run on the VM as the operator user from `/opt/newapi` unless a line says
-otherwise. `make help` lists every target.
+For the owner. You do not need to be a programmer; you need to copy commands carefully and read what comes back.
 
 > [!CAUTION]
-> **NEVER run `tailscale funnel` on this VM.** Funnel publishes the new-api dashboard to
-> the public internet. The only allowed commands are
-> `sudo tailscale serve --bg http://127.0.0.1:3000` (dashboard) and
-> `sudo tailscale serve --bg --https=8443 http://127.0.0.1:8082` (operator console), both
-> tailnet only.
-> If funnel was ever switched on: `sudo tailscale funnel reset`, then rotate the admin
-> password and `make rotate-session-secret`. `make verify` fails while funnel is on.
+> ## 🟥 NEVER run `tailscale funnel` on the server
+> It puts the operators' console, with all money and all customers, on the open internet.
+> If somebody did it: `sudo tailscale funnel reset`, then change your operator password (console, your name, **Change the password**),
+> then read **What operators did** in the console. `sudo blancectl verify` shows a fault for as long as funnel is on.
 
-## 0. Map
+How to read this book:
+
+- `This` is typed on the server, unless a line says "on your own computer".
+- **This** is a word that you see in the operators' console. "This" in quotation marks is a word on somebody else's website; those
+  sites move their menus now and then, so look for the word when the path has changed.
+- Every page of the console has its name in **Find or do**, at the foot of the menu: type it, or a customer, and press Enter.
+- `<this>` is replaced by your own value, without the pointed brackets.
+- When a command fails it says what is wrong and, after "Next:", what to do. Do that first, then look here. When it names a part of this book:
+
+  | It says | Look in |
+  |---|---|
+  | "runbook, client releases" | [15](#15-programs-for-customers) |
+  | "runbook, data got out" | [13.2](#132-data-got-out-72-hours), and [12.5](#125-a-key-was-stolen) for the machine |
+  | "runbook, disk full" | [12.1](#121-the-disk-is-full) |
+  | "runbook, resale approval" | [3.1](#31-the-approval-comes-first) |
+  | "runbook, rotations" | [11](#11-changing-secrets) |
+  | "runbook, test key" | [2.10](#210-the-first-model-and-your-own-first-request), step 4 |
+
+*In a hurry?* Something is broken: [section 12](#12-something-is-wrong). A key was stolen: [12.5](#125-a-key-was-stolen).
+The machine is gone: [section 10.3](#103-a-new-machine). Stop everything now: console, **Find or do**, **Stop all model requests**.
+
+| | | | |
+|---|---|---|---|
+| [1 What runs here](#1-what-runs-here) | [2 Day 0](#2-day-0) | [3 Model makers and prices](#3-model-makers-and-prices) | [4 Every day](#4-every-day) |
+| [5 Customers](#5-customers) | [6 Payments](#6-payments) | [7 Crypto](#7-crypto) | [8 Mail and Telegram](#8-mail-and-telegram) |
+| [9 New versions](#9-new-versions-and-changed-settings) | [10 Backup and restore](#10-backup-and-restore) | [11 Changing secrets](#11-changing-secrets) | [12 Something is wrong](#12-something-is-wrong) |
+| [13 Personal data](#13-personal-data) | [14 Incident form](#14-incident-form) | [15 Programs for customers](#15-programs-for-customers) | [16 The checks](#16-the-checks-of-verify) |
+
+## 1. What runs here
 
 ```
-ADMIN PLANE (tailnet only)
-  owner device -> Tailscale -> tailscale serve :443 (host)  -> 127.0.0.1:3000 -> new-api dashboard
-  owner device -> Tailscale -> tailscale serve :8443 (host) -> 127.0.0.1:8082 -> ops-proxy (nginx)
-                   -> operator console (ops/), /api/ -> new-api, /api/billing/ -> billing :8091
-
-PUBLIC API (no inbound port anywhere)
-  client -> https://api.blanceai.com -> Cloudflare edge (Layer-1 WAF)
-         -> Cloudflare Tunnel (cloudflared dials out)
-         -> edge-proxy :80 (nginx, Layer-2 WAF, /v1/ only)
-         -> new-api (172.30.0.10:3000) -> SQLite /opt/newapi/data/one-api.db
-
-PUBLIC WEBSITE (same tunnel)
-  browser  -> https://blanceai.com -> Cloudflare edge -> Cloudflare Tunnel
-           -> edge-proxy :8080 -> static files from web/ (landing page, customer console,
-                                  developer docs /docs/, payment return page /pay/return/)
-                               -> allowlisted customer endpoints of new-api
-                               -> /api/pay/... and the key guard on /api/token/
-                                  -> billing (172.30.0.50:8090) -> SQLite billing-data/billing.db
-  provider -> https://blanceai.com/api/pay/webhook/<tripay|duitku|oxapay> -> same path
-
-BILLING -> OUT (from the VM's reserved address)
-  billing -> Tripay / Duitku / OxaPay APIs (create, status read-back)
-  billing -> new-api 172.30.0.10:3000 (customer check, credit with the service token)
+customer ─► Cloudflare ─► tunnel ─► nginx ─► the server ─► maker of the model
+you ─► your tailnet (private network) ─► nginx ─► the server, operators' console
 ```
 
-Four doors, nothing else:
+One machine at Oracle. No door of it is open to the internet: the tunnel and Tailscale call out by themselves. The server, two
+copies of nginx, the tunnel and, if you want, the Telegram bot run in Docker. `blancectl` is the one command for all of it.
 
-| Door | Reaches | Protected by |
-| --- | --- | --- |
-| 1. Public API `https://api.blanceai.com/v1/*` | relay API only | new-api virtual tokens with quota; Cloudflare; edge-proxy rate limits |
-| 2. Tailnet `https://newapi-admin.<tailnet>.ts.net` | full admin dashboard | Tailscale identity + ACL; new-api admin login |
-| 3. Public website `https://blanceai.com` | landing page, customer console, docs, and only the customer self-service endpoints listed in `compose/edge-proxy/default.conf` (`$web_api_allowed`), including the payment endpoints of the billing service | customer login; endpoint allowlist; key guard; stricter sign-in and order rate limits; CSP |
-| 4. Tailnet `https://newapi-admin.<tailnet>.ts.net:8443` | operator console: full admin API plus the billing service's operator endpoints | Tailscale identity + ACL (port 8443); `127.0.0.1` publish plus nginx peer guard; new-api admin login with 2FA |
+| Folder on the server | What is in it |
+|---|---|
+| `/opt/blance/.env` | settings and secrets. Only root may read it. It is *not* in the backup: keep a copy in your password manager |
+| `/opt/blance/data/` | the database: customers, money, keys. Never open or copy it by hand |
+| `/opt/blance/journal/` | what was closed or deleted since the last backups. A restore needs it |
+| `/opt/blance/backup/` | the nightly copies of 14 days, sealed |
+| `/opt/blance/logs/` | visits: the website 14 days, the console 90 days |
 
-Door 3 serves the customer console. Settings, channels, user administration,
-redemption-code administration, the setup endpoint and every operator endpoint of the
-billing service are not on its allowlist: they answer 404 there and stay on doors 2 and 4.
+Changes to money, prices, models, customers and texts are made in the console and hold within a second. Changes in `.env` need
+`sudo blancectl deploy --same` afterwards.
 
-| Path on the VM | What |
-| --- | --- |
-| `/opt/newapi/.env` | all configuration and secrets (root:newapi 0660), never in git |
-| `/opt/newapi/data/` | SQLite database (`one-api.db`, `-wal`, `-shm`) |
-| `/opt/newapi/billing-data/` | billing service database (`billing.db`, `-wal`, `-shm`), owned by uid 10001 |
-| `/opt/newapi/backup/YYYY-MM-DD/` | daily snapshots (`one-api-*.db.gz`, `billing-*.db.gz`, `.sha256`, `config-*.tar.gz`) |
-| `/opt/newapi/logs/edge-proxy/access.json.log` | JSON access log of the public door, 14 days |
-| `/opt/newapi/logs/ops-proxy/access.json.log` | JSON access log of the operator console, 90 days |
-| `/opt/newapi/logs/new-api/` | new-api's own log files, 14 days |
-| `/opt/newapi/logs/backup.log` | output of every backup run |
-| `/opt/newapi/LAST_GOOD_TAG`, `PIN_HISTORY` | image rollback target and pin history |
-| `/opt/newapi/.rollback/` | kit files from before the last deploy sync |
-| `/opt/newapi/rclone/rclone.conf` | credentials of the off-site backup remote |
+`make help` in `/opt/blance` lists the same commands in a shorter form: `make status` is `sudo blancectl status`.
 
-## 1. Day-0 go-live checklist
+## 2. Day 0
 
-Total hands-on time is about one hour. Do the steps in order.
+From an empty machine to the first paid request. Plan half a day for the steps, and one to two weeks for the answers of others (2.1).
 
-### 1.1 Oracle Cloud console (before touching the VM)
+### 2.1 Accounts to open
 
-1. **Upgrade the tenancy to Pay As You Go** (section 7 explains why). Billing & Cost
-   Management → Upgrade and Manage Payment → Pay As You Go. Always-Free resources stay
-   free. Create a budget alert of 1 USD so any accidental paid resource is noticed.
-2. **Claim a Reserved Public IP** (free) and attach it, so the egress IP never changes
-   across stop/start. Compute → Instances → the instance → Networking → Attached VNICs →
-   primary VNIC → IPv4 Addresses → menu of the primary private IP → Edit:
-   1. choose **No public IP**, Update (this releases the ephemeral address);
-   2. Edit again → **Reserved public IP** → **Create new reserved IP address**, Update.
+Prices of December 2026, without tax. Look again before you decide.
 
-   A public SSH session drops at this moment; reconnect to the new address. Write the
-   address down: it becomes `RESERVED_PUBLIC_IP` in `.env`, and it is the address to
-   allow-list at upstream providers that offer IP restrictions.
-3. Leave the VCN **Security List** and the instance **iptables** alone. This design opens
-   zero inbound public ports: cloudflared and tailscaled only dial out, and egress is
-   unrestricted by default in both layers. The stock Oracle iptables rule set (INPUT ends
-   in `REJECT`, OUTPUT is `ACCEPT`) is compatible as it is; bootstrap adds no rule.
+| Account | What for | Cost | How long it takes |
+|---|---|---|---|
+| Oracle Cloud | the machine | nothing within the free allowance (2 processors, 12 GB, 200 GB disk); a card is needed | a day |
+| A domain | your address | about USD 10 to 15 a year | minutes |
+| Cloudflare | domain, tunnel, protection | the free plan is enough | an hour until the domain has moved |
+| Tailscale | your private way to the console | the free plan is for private use only; for a business about USD 8 a person and month | minutes |
+| GitHub, plan Pro | builds and signs each version | about USD 4 a month. The free plan has no protected secrets for a private repository. Building time is included up to a monthly allowance | minutes |
+| A mail provider with SMTP | codes, receipts, alerts | often free up to 100 to 300 mails a day | a day, because it checks your domain |
+| Storage, for example Cloudflare R2 | the second place for backups | free up to 10 GB | minutes |
+| *A model maker* | what you sell | you pay for what customers use | *weeks: it must allow resale in writing (3.1). Ask today* |
+| Tripay or Duitku | payments in rupiah | nothing to open; a fee on each payment | days, with identity card and tax number |
+| A monitor, for example UptimeRobot | tells you when the site is down | a free plan is enough | minutes |
 
-### 1.2 Put the kit on the VM and bootstrap
+Also ask a lawyer to read the terms and the privacy policy before you sell. They are the files `terms.md` and `privacy.md` in `crates/site/content`; the remarks for the lawyer stand in them between `{#` and `#}` and never appear on the page.
 
-The self-hosted runner already has a checkout after the first push to `main` (the deploy
-job fails at "Preflight" and prints the exact path). Otherwise clone the repository
-anywhere, for example `git clone <repo-url> ~/new-api-infra`.
+### 2.2 Three papers
+
+Three keys must exist on paper, away from the machine and away from each other's only copy. Without them a lost machine means a lost business.
+
+| Paper | Opens | Where it comes from |
+|---|---|---|
+| Master key | everything sealed in the database: customers' keys, addresses, makers' keys | shown in step 2.7 |
+| Backup key, begins with `AGE-SECRET-KEY-1` | the nightly copies | shown once in step 2.7 |
+| Release key, the file `release.key` | puts a new version on the server | you make it in step 2.6 |
+
+### 2.3 Oracle: the machine
+
+1. Upgrade the account: "Billing & Cost Management", "Upgrade and Manage Payment", "Pay As You Go". The free allowance stays free. A
+   machine of a free account can be taken back when it has little to do (12.8). Your bank may show a reservation on the card for some days.
+2. "Billing & Cost Management", "Budgets": a budget of USD 1 with an alert. Then you hear of every cost at once.
+3. "Compute", "Instances", "Create instance": image *Ubuntu 24.04*, shape `VM.Standard.A1.Flex` with *2 OCPU and 12 GB*, boot volume
+   100 GB, your public SSH key. If it says "Out of capacity", try again at another hour or in another availability domain.
+4. A fixed address: the instance, "Networking", its VNIC, "IPv4 Addresses", "Edit": first "No public IP", save, then "Reserved public IP", new. Write the
+   address down. Tripay will only accept this one.
+5. The instance, "Instance metadata service", "Edit": "Version 2 only".
+6. Leave the firewall rules of Oracle alone. We open no port.
+
+You should see: `ssh ubuntu@<address>` gives you a line that ends with `$`.
+
+### 2.4 Cloudflare: domain and tunnel
+
+1. Add your domain and choose the free plan. At the shop where you bought the domain, enter the two name servers that Cloudflare shows.
+   Go on when Cloudflare says "Active".
+2. "Zero Trust", "Networks", "Tunnels", "Create a tunnel", type "Cloudflared", any name. The next page shows commands: *do not run them*. Copy only the
+   long text that begins with `eyJ`. That is the tunnel token.
+3. In the same tunnel add two addresses ("Public hostname", in newer menus "Published application routes"), both of type HTTP:
+
+   | Subdomain | Domain | Path | URL |
+   |---|---|---|---|
+   | `api` | your domain | empty | `edge-proxy:80` |
+   | empty | your domain | empty | `edge-proxy:8080` |
+
+   Mind the two different ports. Never add a third address to anything else of the machine.
+4. Set these for the domain:
+
+   | Where | Set | Why |
+   |---|---|---|
+   | "SSL/TLS", "Edge Certificates", "Always Use HTTPS" | on | a key must never travel openly |
+   | "Network", "IP Geolocation" | *on* | without the country no model is served |
+   | "Security", "Bots", "Bot Fight Mode" | *off* | it stops programs, and your customers are programs |
+   | "Security", "Settings", "Browser Integrity Check" | off | the same |
+   | "Security", "Settings", "Security Level" | never "I'm Under Attack" | the same |
+   | "Speed", "Rocket Loader"; "Scrape Shield", "Email Address Obfuscation" | off | they change our pages, and our pages forbid that |
+   | "Rules", a redirect from `www.<domain>` to `https://<domain>` | on | one address, one sign-in |
+
+5. "Security", "WAF", "Custom rules": when "URI Path" starts with `/api/pay/webhook/` and the method is POST, "Skip" everything. Payment providers call there
+   and cannot solve a puzzle. The server itself checks each call.
+
+*Never* put Cloudflare Access in front of `api.<domain>`: no customer's program could sign in there.
+
+### 2.5 Tailscale: your private way in
+
+1. Make a tailnet. On "DNS" switch on "MagicDNS" and "HTTPS Certificates".
+2. Install Tailscale on your own computer and phone, and sign in there.
+3. The machine joins in step 2.7. Do the rest of this list after that. "Machines", the server, "Disable key expiry". Otherwise you are locked out after some months.
+4. "Access controls": take away the rule that allows everything, and put the rules from `/opt/blance/host/tailscale-acl.hujson` there. Write the name that you sign in to Tailscale with in all three
+   places, and the address of the server (`tailscale ip -4` on the server). They let only you reach the console (port 8443) and the command line (port 22).
+
+### 2.6 GitHub: the first version
+
+1. On your own computer, make the release key: `minisign -G -W -s release.key -p release.pub`. (minisign: `brew install minisign`, `sudo apt install
+   minisign`, or `winget install jedisct1.minisign`.) Print `release.key` and keep the file offline.
+2. Put the code into a *private* repository. "Settings", "Environments", "New environment", name `release`; "Deployment branches": only `main`; add the secret
+   `RELEASE_KEY` with the whole content of `release.key`.
+3. Push to `main`. "Actions", workflow `image`: it checks, builds and signs. At the end it prints a line that begins with `sha256:`. Copy it. This is a version.
+
+You should see: a green tick, and a package `blance` under "Packages".
+
+### 2.7 Prepare the machine
+
+On the server:
 
 ```bash
-sudo bash <checkout>/scripts/bootstrap.sh
+git clone https://github.com/<owner>/<repository>.git ~/kit
+sudo RELEASE=sha256:<the digest> bash ~/kit/deploy/host/bootstrap.sh
 ```
 
-Bootstrap asks for the Cloudflare tunnel token (section 1.4 creates it; you can also
-press Enter and fill it in later) and prints a Tailscale login URL. It is safe to re-run
-at any time, and it must be re-run after changes to `systemd/` or `host/`.
+GitHub asks for your name and a password: the password is a token ("Settings", "Developer settings", "Personal access tokens") that may only read this repository.
 
-Then **log out and back in** so your shell has the `docker` and `newapi` groups.
+The script says what it does, step by step. It can be started again at any time and changes only what is missing. First it shows the master key (below). Then it asks for:
 
-✅ Expected: "Bootstrap finished", `docker compose version` works without sudo,
-`ls -l /opt/newapi/.env` shows `-rw-rw---- root newapi`.
+- your domain and the tunnel token (2.4),
+- the address of the image, `ghcr.io/<owner>/blance`, and the release public key: the last line of `release.pub`,
+- the public backup key. Press Enter if you have none; it comes below,
+- whether it may add firewall rules. Read them, then type `yes`.
 
-### 1.3 Tailscale
+*It shows the master key until you have typed the fingerprint from the paper, and never again.* Write both down first: the key and its fingerprint.
+At "Tailscale" it shows an address: open it in a browser and let the machine join.
 
-1. Approve the login URL printed by bootstrap. The machine appears as `newapi-admin`.
-2. Admin console → DNS: enable **MagicDNS** and **HTTPS Certificates** (needed by
-   `tailscale serve`). If bootstrap warned about serve, run now:
-   `sudo tailscale serve --bg http://127.0.0.1:3000`, then re-run bootstrap so the
-   dashboard URL lands in `.env`.
-3. Admin console → Machines → `newapi-admin` → **Disable key expiry** (or tag the node,
-   see `host/tailscale-acl.hujson`). An expired node key would cut the admin plane.
-4. Admin console → Access controls: merge `host/tailscale-acl.hujson` and remove the
-   default allow-all rule.
-5. From your own device: `tailscale ssh ubuntu@newapi-admin` must give a shell.
+If it says that the image could not be loaded, the package is private: `sudo docker login ghcr.io`, your GitHub name, and a token that may only read packages. Then
+start the script again.
 
-6. Bootstrap also publishes the operator console on port 8443. If it warned, run
-   `sudo tailscale serve --bg --https=8443 http://127.0.0.1:8082`.
-
-✅ Expected: `tailscale serve status` shows
-`https://newapi-admin.<tailnet>.ts.net (tailnet only)` → `http://127.0.0.1:3000` and
-`https://newapi-admin.<tailnet>.ts.net:8443 (tailnet only)` → `http://127.0.0.1:8082`.
-
-### 1.4 Cloudflare Tunnel
-
-Follow `compose/cloudflared/README-cloudflare-setup.md`: create the tunnel, store the
-token as `TUNNEL_TOKEN` in `/opt/newapi/.env`, route `api.[your-domain.tld]` →
-`http://edge-proxy:80`, apply the zone settings. Also set `PUBLIC_HOSTNAME` in `.env`.
-
-✅ Expected: `grep -c '^TUNNEL_TOKEN=eyJ' /opt/newapi/.env` prints `1`.
-
-### 1.5 First deploy and admin account
+Now the backup key, and the rest of the settings:
 
 ```bash
-cd /opt/newapi
-make init            # checks .env, pulls images
-make deploy          # starts the stack, waits for healthy
-make verify-local    # checks 1, 2, 7, 9, 11, 12, 14-18
+sudo blancectl env new-backup-key     # write the private key on paper; copy the public one
+sudoedit /opt/blance/.env             # BACKUP_AGE_RECIPIENT=..., RESERVED_PUBLIC_IP=..., OPS_EMAIL=..., mail (section 8)
+sudo blancectl env check
 ```
 
-Open `https://newapi-admin.<tailnet>.ts.net` from a tailnet device and complete the
-setup wizard: create the administrator account with a long unique password. Do this
-immediately; until then the instance has no owner.
+You should see: "The settings are complete". Warnings may stay for now; they name what is still open.
+Copy the whole of `/opt/blance/.env` into your password manager.
 
-Record the database file name. new-api's default is `one-api.db`; the backup script does
-not hard-code it and snapshots every `*.db` it finds in the data directory:
+### 2.8 Start
 
 ```bash
-docker exec newapi find /data -maxdepth 1 -name '*.db'      # /data/one-api.db
+sudo blancectl init
+sudo blancectl deploy sha256:<the digest>      # about 6 minutes: 5 of them it only watches
+sudo blancectl status
+sudo blancectl server operator invite <your name>
+sudo blancectl ops-url
 ```
 
-✅ Expected: `make verify-local` ends with `VERIFY OK`; the Cloudflare tunnel page shows
-the connector as Connected; the dashboard loads over the tailnet.
+`operator invite` prints an address that works for 30 minutes and only inside your tailnet. Open it, choose a password of at least 15 characters, scan the picture with an
+authenticator app, and print the recovery codes.
 
-### 1.6 Channel, test token, pin, backup, verify
+You should see: the page **Today** with a list of what is missing. From now on this list leads you. `https://<domain>` shows the website.
 
-1. Add the first upstream channel and a throwaway test token (section 2). Put the token
-   into `.env` as `TEST_VIRTUAL_KEY`, a cheap model of that channel as `TEST_MODEL`, and
-   the reserved address as `RESERVED_PUBLIC_IP` (`nano /opt/newapi/.env`).
-2. Configure the off-site backup remote: `rclone config --config /opt/newapi/rclone/rclone.conf`
-   (create the storage remote, then a `crypt` remote on top of it), and set
-   `BACKUP_RCLONE_REMOTE` in `.env` to the crypt remote, for example `offsite-crypt:newapi`.
-   Use a path that holds nothing but these backups. A plain directory such as
-   `/mnt/backup/newapi` also works as a fallback.
-3. Pin, converge, back up, verify:
+Prove the papers now, while they are in your hand:
 
 ```bash
-make pin-tag     # writes "<version>@sha256:<digest>" for all four images into .env
-make deploy      # recreates the containers once under the pinned references
-make backup
-make verify      # all checks
+sudo blancectl env confirm-master-key
+sudo blancectl env confirm-backup-key
 ```
 
-✅ Expected: `make verify` prints `VERIFY OK` with zero FAIL lines.
+### 2.9 Say who you are
 
-4. Merge to `main` (or re-run the deploy workflow). From now on a push to `main` deploys.
+**Service**, **Settings**, **Who runs this**: company, address, registration, privacy contact. Below it, **Name and contacts**: the support address. They
+appear in the terms, the privacy policy and in mails. Until all are filled in, nobody can sign up.
 
-Before commercial traffic: confirm that your agreement with each upstream provider
-permits serving their API to your customers in this way. This kit assumes first-party,
-paid accounts used within the provider's terms.
+Then **Settings**, **Mail**, **Send a test mail** (section 8 if mail is still off).
 
-### 1.6b Public website and customer console
+### 2.10 The first model and your own first request
 
-1. Cloudflare: route the website hostname to `http://edge-proxy:8080`
-   (`compose/cloudflared/README-cloudflare-setup.md` section 3b).
-2. `WEB_HOSTNAME` in `.env` is the website hostname (default `blanceai.com`). Re-run
-   bootstrap once so `SESSION_COOKIE_TRUSTED_URL` contains `https://<WEB_HOSTNAME>`, then
-   `make restart SERVICE=new-api`.
-3. Edit `web/config.js` in the repository (brand, API base URL, support address) and push
-   to `main`. Work through the launch list in section 11.1 first: the rupiah rate in that
-   file is a placeholder.
-4. In the admin dashboard decide how customers get accounts and credit (section 11.2).
-   Online payments stay off until section 12 is done; until then the Billing page says
-   "Contact us to buy credit".
+1. Add a maker, a model and a price: section 3.
+2. Make an account for yourself: **Customers**, **New customer**, with a user name and your own mail address. The next page shows a link, once. Open it in a private browser window, choose a password, sign in, type the code that comes by
+   mail, and answer the questions. (No code? Mail has to work first: 8.1.)
+3. Back in the console, on the page of the customer, **What you can do**, **Make an internal account**. An internal account may use a maker before its approval is
+   recorded. Then **Add credit**, for example Rp 20.000.
+4. As that customer, on the website: **Keys**, make a key named `verify` with a cap of Rp 10.000 for each month.
+5. Put it into `/opt/blance/.env` as `VERIFY_API_KEY`, with a cheap model as `VERIFY_MODEL`, then `sudo blancectl deploy --same`. From now on every new version must
+   answer a real question before customers reach it.
 
-✅ Expected: `https://blanceai.com` shows the landing page, `https://blanceai.com/console/`
-shows the sign-in page, `https://blanceai.com/docs/` the developer docs, and `make verify`
-passes checks 12 and 13.
+You should see on the website, under **Requests**, a line for each question with its cost.
 
-### 1.6c Operator console and payments
+### 2.11 Money, alarms, second place
 
-1. Root: enrol two-factor sign-in (section 13.3).
-2. Open the operator console (`make ops-url`, section 13) from an owner device.
-3. Payments: section 12 in order (service account, provider sandbox, provider live,
-   going-live checklist 12.7). Crypto stays off unless section 12.6 says otherwise.
+1. Payments, first in the sandbox: section 6.
+2. Alarms on your phone: section 8.3. Until then nobody tells you that something broke.
+3. The second place for backups: section 10.1.
+4. A monitor from outside: two addresses, `https://<domain>/healthz` must answer 200, and `https://api.<domain>/v1/models` must answer 401 (that is right: no key, no list).
+5. `sudo blancectl verify`
 
-✅ Expected: `make verify` passes checks 6 and 14 to 18.
+You should see: every line PASS. Lines with FAIL and a number from 30 on are things that only you can do; the line says what.
 
-### 1.7 Close public SSH (last step) and break-glass
+### 2.12 Close the last door
 
-Only after `tailscale ssh` has worked for a day:
+When you have reached the server through Tailscale for a day without trouble (`ssh ubuntu@blance` from your own computer):
 
-1. Set a password for the operator (`sudo passwd ubuntu`) and store it in a password
-   manager. sshd still refuses passwords; it is for the serial console only.
-2. OCI console → Networking → VCN → Security Lists → delete the ingress rule for TCP 22.
-   This layer can be reverted with one click from the console.
-3. From a **Tailscale SSH session**: `sudo bash /opt/newapi/scripts/close-public-ssh.sh`.
-   It refuses to run from a public session, without Tailscale SSH, or without an operator
-   password. It removes the single tcp/22 ACCEPT rule from the live chain and from
-   `/etc/iptables/rules.v4` (a dated backup stays next to it). It does not use
-   `netfilter-persistent save`, which would write Docker's runtime chains into the file.
+1. `sudo passwd ubuntu`, a long password into the password manager. It is only for the emergency screen of Oracle.
+2. From a *Tailscale* session: `sudo bash /opt/blance/host/close-public-ssh.sh`. It refuses when it would lock you out.
+3. Oracle, "Networking", your network, "Security Lists": delete the rule for port 22.
 
-Break-glass when the tailnet is unreachable:
+*If you ever lock yourself out:* Oracle, the instance, "Console connection", "Launch Cloud Shell connection". Sign in as `ubuntu` with that password, then
+`sudo bash /opt/blance/host/close-public-ssh.sh --reopen`, and put the rule for port 22 back.
 
-1. OCI console → the instance → Console connection → **Launch Cloud Shell connection**
-   (serial console). Log in with the operator password.
-2. `sudo bash /opt/newapi/scripts/close-public-ssh.sh --reopen`
-3. Re-add the TCP 22 ingress rule to the Security List. SSH over the reserved IP works again.
+### 2.13 Before the first customer
 
-## 2. Upstream channels and virtual tokens
+- [ ] The maker's written approval is recorded in the console (3.1).
+- [ ] A lawyer has read terms and privacy policy, and the companies that see customers' data (host, mail, backups, makers) are named in the policy.
+- [ ] Payments are in production, and you have paid the smallest amount once yourself with each way to pay (6.3).
+- [ ] No payment provider is in the sandbox any more.
+- [ ] A restore was tried on another machine (10.3).
+- [ ] The three papers are in two different places.
+- [ ] `sudo reboot` once at a quiet hour: a few minutes later everything runs by itself, and `sudo blancectl verify` is good.
 
-Dashboard labels can differ slightly between new-api versions.
+## 3. Model makers and prices
 
-### 2.1 Add an upstream channel
+### 3.1 The approval comes first
 
-1. Dashboard → **Channels** → **Add channel**.
-2. Type: the provider (for example *Anthropic Claude*). Name: provider + account, e.g.
-   `anthropic-org-main`.
-3. Key: an API key created in **our own** provider organization for this gateway only.
-4. Models: select only the models you sell. Group: `default`.
-5. Save, then press **Test** on the channel row. It must answer.
-6. A model that new-api has no built-in price for fails with "price not configured":
-   set its price under Settings → Group & Model Pricing.
+Most makers forbid reselling unless they allow it in writing. Paying for your account with them is not enough. Write to their sales team: who you are, that you sell prepaid access through your own
+website to customers in these countries, and that you ask for express approval to resell. Keep the answer.
 
-### 2.2 Create a virtual token with a quota
+Until an approval is recorded in the console, customers cannot use this maker. Only your own internal accounts can. Do not record one that you do not have: a ban at the maker would hit
+all your customers at once.
 
-1. Dashboard → **Tokens** → **Add token**.
-2. Name: customer + purpose. **Quota: a number, never "unlimited"**. 500,000 quota units
-   equal 1 USD at the default setting (`quota_per_unit`), so 5 USD is `2500000`.
-3. Set an expiry date, restrict the model list, and add an IP allow-list when the
-   customer has fixed addresses (it works: new-api sees the real client IP).
-4. Copy the key (`sk-...`) once and hand it over through a secure channel.
-5. For per-customer accounting create one new-api user per customer (Users → Add) with
-   its own balance, and create that customer's tokens while logged in as that user. The
-   user balance is the overall spend cap; the token quota is the per-key cap.
+### 3.2 Add a maker
 
-The customer's base URL is `https://api.[your-domain.tld]/v1` (OpenAI-compatible) or
-`https://api.[your-domain.tld]` for Anthropic-style clients (`/v1/messages`).
+**Service**, **Providers**, **Add a provider**. Choose the maker from the list, or **Another one** for any service that speaks the format of Anthropic or OpenAI. Then the page of the maker
+leads you through what is missing:
 
-### 2.3 The verification token
+1. *The key.* Make one at the maker, for this server only. Set a monthly limit there too. It is stored sealed, and nobody can read it again.
+2. *Countries.* Compare the list with the maker's own page and write the date of that page. A star means that the maker has no rule. Empty means that nobody is served. The same list counts for
+   your internal accounts.
+3. *The models.* **See what they offer** asks the maker for its list. Tick only what you want to sell. New models are switched off.
+4. *The price*, for each model, and **Change who can use it**: 3.3.
+5. **Switch … on**, then test it: **Send one small request for**. The answer stands above the page.
+6. *The approval*: **Record where it allows resale**, its number and date, and in the note who decided it. This is the step after which customers are served.
 
-Create a token named `verify-smoke` with quota `250000` (0.50 USD), restricted to the one
-model named in `TEST_MODEL`. `make verify` spends about 200 output tokens per run. Top it
-up when check 3 or 4 starts failing with a quota error.
+### 3.3 Set a price
 
-## 3. Image pins, upgrades, rollback
+**Service**, **Models and prices**, the model, **Set a new price**, **From dollars**. Fill in the maker's price for a million tokens, what a dollar costs you today, and your markup in percent. For known models
+the dollar prices are filled in: compare them with the maker's page.
 
-Rule: nothing runs on a floating tag after day 0. `.env` holds
-`NEW_API_TAG`, `EDGE_PROXY_TAG`, `CLOUDFLARED_TAG`, `BILLING_TAG` as
-`<version>@sha256:<digest>`; Docker resolves by digest. A push to `main` never changes image
-versions. `ops-proxy` runs the edge-proxy image and follows `EDGE_PROXY_TAG`; `BILLING_TAG` is
-the stock `python` image that runs `services/billing`.
+- The rate counts once, now. When the dollar moves, your price stays. Look at it once a month under **Money**, **Margin**.
+- Your markup must also pay the fee of the payment provider, tax, and refunds.
+- The console warns when a price is below your cost.
+- A price can begin later. Requests that run keep their price.
 
-A pin key that is new in the kit (like `BILLING_TAG` on its first deploy) has no running
-container to read a digest from: `make prepin SERVICE=billing` pulls the tag and writes its
-digest, before the merge that needs it (section 12.2). Until the next `make pin-tag`,
-`LAST_GOOD_TAG` has no value for the new key; `make rollback` then keeps the current one.
+Then, for the model, **Change who can use it**, **Served**. Now it is on the website.
 
-### 3.1 Pin what is running
+### 3.4 Take a model or a maker away
+
+To end sales in time: the model, **Change the model**, a day under **Switched off by its maker**. Customers see the day in the list.
+At once: the model, **Change who can use it**, **Off**; or, with an end for running requests too, **Stops**, **A model**.
+
+## 4. Every day
+
+Open **Today**. It takes a minute.
+
+- **Nothing needs you.** Close it again.
+- Otherwise the list stands in the order of importance, and each line has one link to the place where it is repaired.
+
+| When | What |
+|---|---|
+| Each day | **Today**. Answer customers' mails |
+| Each week | **Money**, **Payments**: compare the last days with the payment provider's own page |
+| Each month | **Margin** and the price of the dollar; `sudo blancectl status`, and `sudo reboot` at a quiet hour if it asks for it; the maker's invoice against **Provider cost** |
+| Each month too | open a backup with the paper: `sudo blancectl drill` (10.2) |
+| Every three months | look through **Operators**: who should not be there any more? |
+| Each year | domain and cards: are they still valid? Terms: still true? |
+
+*People who help you*: **Operators**, **Invite an operator**, as staff. Staff can read, decide payments, add up to Rp 1.000.000 of credit a day, stop a key, an account, a model or a maker. They cannot take
+credit, change prices or settings, or see any secret. When somebody leaves: **Operators**, **Switch off**, on the same day.
+
+## 5. Customers
+
+**Find or do**, at the top of every page, takes a user name, a complete mail address, an order number, the number of a request, or something you want to do. Every change asks for a note. The note stays.
+
+| The customer says | Do |
+|---|---|
+| "I paid, but there is no credit" | **Money**, the payment, **Ask again**. If the provider says paid, the credit is there at once. No such payment: **Unknown payments** (6.4) |
+| "I forgot my password" | they do it on the website, "Forgot password". Nobody of the house can set one |
+| "I lost my phone with the codes" | recovery codes first. None left: the page of the customer, **What you can do**, **Remove a lost second factor**. It takes 72 hours, and the owner of the mailbox can stop it. That is on purpose |
+| "My key was stolen" | they pause it on the website. If they cannot: the page of the customer, **Stop** beside the key |
+| "A request cost too much" | the page of the request shows each part of the price. A fault of ours: **Add credit**. They do not see your note, so answer their mail too |
+| "Give me my money back" | 6.5 |
+| "Delete my account", "What do you know about me?" | section 13. The law gives 72 hours |
+
+*Somebody abuses the service* (a maker complains, stolen cards, attacks): on the page of the customer, **Put on hold**. All keys stop at once, the balance stays, the customer reads your reason. **End the hold** makes everything as before.
+
+*Somebody without the website* (a company that pays by invoice): **New customer**, then **Add credit** when the money is there, with the invoice number in the note.
+
+**Top-up codes** for a meetup or a partner: **Money**, **Top-up codes**, **Make codes**. They are shown once. Whoever has one has the money: send them like money.
+
+## 6. Payments
+
+One provider for rupiah: Tripay or Duitku. The credit is added by itself, once, after the provider has confirmed the payment to our own question. A message that only claims a payment adds nothing.
+
+> [!WARNING]
+> *The sandbox adds real credit for play money.* While a provider is in the sandbox on your real site, anybody who can order can get credit for nothing. Close sign-up meanwhile (**Settings**, **New accounts**),
+> keep it short, and take back every credit of that time afterwards.
+
+### 6.1 Tripay
+
+1. Register at tripay.co.id. The sandbox can be used while they check you.
+2. In the sandbox, your merchant:
+   - callback address `https://<domain>/api/pay/webhook/tripay`, without `www`,
+   - whitelist: the reserved address of the machine (2.3),
+   - switch on QRIS, virtual accounts and e-wallets. *Never cards or pay-later*: they can be taken back after the credit is spent.
+3. In `/opt/blance/.env`: `PAY_PROVIDER=tripay`, `TRIPAY_MODE=sandbox`, `TRIPAY_MERCHANT_CODE`, `TRIPAY_API_KEY`, `TRIPAY_PRIVATE_KEY`. Then `sudo blancectl env check` and `sudo blancectl deploy --same`.
+4. Buy Rp 50.000 as your own customer with QRIS. In Tripay's sandbox open the payment, "Ubah Status Pembayaran", "PAID", and tick "Kirimkan Callback".
+
+You should see: the page of the payment changes to "Credit added" by itself, and the money stands in the statement. Also let one payment expire and cancel one.
+
+### 6.2 Duitku
+
+The customer chooses the way to pay on Duitku's page, not on ours.
+
+1. Register at duitku.com, make a project in the sandbox, copy merchant code and API key. There is no callback address to enter; we send it with each payment.
+2. In `.env`: `PAY_PROVIDER=duitku`, `DUITKU_MODE=sandbox`, `DUITKU_MERCHANT_CODE`, `DUITKU_API_KEY`. Check and deploy as above.
+3. Pay once with the demo page from Duitku's own documentation.
+4. Ask Duitku's support to switch cards and pay-later off for your project.
+
+### 6.3 From sandbox to production
+
+1. The provider wants to see: prices in rupiah, terms, a contact, a working site. Tripay refuses shops that also offer crypto, so keep crypto off while it looks.
+2. When it has approved you, copy the *production* values into `.env` and set `TRIPAY_MODE=production` or `DUITKU_MODE=production`. A sandbox key with production mode makes every payment fail.
+3. `sudo blancectl env check`, `sudo blancectl deploy --same`.
+4. Pay the smallest amount yourself, once with QRIS, once with a virtual account, once with an e-wallet.
+5. **Money**, **Payments**: take back every credit from the sandbox.
+
+Do not change the callback address later: Tripay stops the shop until it has checked it again.
+
+### 6.4 A payment needs a decision
+
+**Today** names it, with a link. What you may see:
+
+| It says | Do |
+|---|---|
+| more or less money arrived than was asked | **What arrived** adds exactly that; or **The whole order** |
+| the account is gone, or would have too much | **Nothing, close the order**, and pay back at the provider |
+| **A payment came in for an order we do not know** (after a restore) | **Unknown payments**, **Find the customer**, **Give it to …**. It cannot count twice |
+| the provider reports a refund | **Take back**; what the customer has spent already stays spent |
+| **Payment providers are not asked any more** | the provider or its key has a problem: `sudo blancectl logs core`, then the provider's own page. No payment is lost, it is asked again |
+
+### 6.5 Money back
+
+As a rule there is credit and no cash back; the terms say so. When you decide otherwise: first **Take back** on the page of the payment, then send the money at the provider or by bank, and write its reference into the note. Never the
+other way round, or the customer spends the credit meanwhile.
+
+## 7. Crypto
+
+Off by default, and it should stay off until a lawyer has said yes in writing.
+
+> [!IMPORTANT]
+> Bank Indonesia does not allow crypto as a means of payment in Indonesia. Visitors from Indonesia are therefore not offered it (`CRYPTO_BLOCK_COUNTRIES=ID`). Whether you may offer it to others, and how you
+> tax it, is a question for your lawyer, not for this book. Tripay does not accept shops with crypto.
+
+If the answer is yes: an account at OxaPay, a merchant key for this site only, coins USDT and USDC. *Never* put a payout key or the words of a wallet on the server. In `.env`: `CRYPTO_ENABLED=true`, `OXAPAY_MODE=sandbox`,
+`OXAPAY_MERCHANT_KEY`; check, deploy, pay a test invoice, then `OXAPAY_MODE=production` and one real payment of the smallest amount. A customer has to accept a notice before each first payment.
+
+The money stays at OxaPay until you move it by hand. Off again: `CRYPTO_ENABLED=false` and deploy. Payments that are open then are still added.
+
+## 8. Mail and Telegram
+
+### 8.1 Mail
+
+Without mail nobody can sign up or get a new password.
+
+1. At the mail provider add your domain. It shows some DNS records (SPF, DKIM, DMARC). Enter them at Cloudflare, "DNS", exactly, with the grey cloud. Wait until the provider says "verified".
+2. In `.env`:
+
+   ```
+   MAIL_MODE=smtp
+   MAIL_FROM='<Your name> <hello@<domain>>'
+   SMTP_HOST=<from the provider>
+   SMTP_PORT=465
+   SMTP_USER=<from the provider>
+   SMTP_PASSWORD='<from the provider>'
+   OPS_EMAIL=<your own address>
+   ```
+3. `sudo blancectl env check`, `sudo blancectl deploy --same`, then **Settings**, **Send a test mail**.
+
+If nothing arrives within a minute, look at **Mail** on the same page again: the answer of the mail server stands there. Oracle blocks port 25; 465 and 587 work.
+
+### 8.2 The bot for customers
+
+Customers link their account and get balance, notices, and a switch to pause a key.
+
+1. In Telegram, write to @BotFather: `/newbot`, a name, a user name. Copy the token into `.env` as `TG_BOT_TOKEN`.
+2. `sudo blancectl deploy --same`. `sudo blancectl logs bot` must say "at work".
+3. On the website, as your own customer: **Account**, **Telegram**, and follow the page.
+
+*Telegram's rules.* Digital goods may be sold inside Telegram only with Telegram's own "Stars", even when you also sell elsewhere. So the bot never names a price, a package or a way to pay. Do not ask us to add
+that, and do not write it into the bot's description either.
+
+`BOT_CHAT=on` lets customers talk to a model in Telegram with credit from the website; the documentation on the website then says so by itself. Whether Telegram allows this is not clear. Ask @BotSupport in writing first, and keep it `off` until they have answered. The bot has never yet
+been used against the real Telegram: try each command once yourself before you tell customers.
+
+### 8.3 Alarms for you
+
+1. A second bot at @BotFather. Its token is `TG_OPS_BOT_TOKEN`. Two bots, because Telegram could block the one for customers, and the alarms must go on.
+2. Write one message to it, open `https://api.telegram.org/bot<token>/getUpdates` in a browser, and copy the number behind `"chat":{"id":` into `TG_OPS_CHAT_ID`.
+3. `sudo blancectl env check` and `sudo blancectl deploy --same`.
+
+The machine looks at itself every minute and writes when something is wrong, again after four hours, and once more when it is over. The bot cannot tell you that the whole machine is gone. For that take the monitor from 2.11, and
+`WATCH_HEARTBEAT_URL`: an address, for example from healthchecks.io, that the machine calls every minute. When the calls stop, the monitor writes to you.
+
+## 9. New versions and changed settings
+
+### 9.1 Deploy
 
 ```bash
-make pin-tag     # record digests of the RUNNING containers in .env
-make pins        # show .env pins, LAST_GOOD_TAG, running images
+sudo blancectl deploy sha256:<digest>         # the line that the workflow "image" printed (2.6)
 ```
 
-`LAST_GOOD_TAG` always holds the pins that were in effect before the most recent pin
-change. `PIN_HISTORY` is the append-only log of all changes.
+What happens: signature, backup, start beside the old one, test questions, switch, five minutes of watching, old one off. Customers notice nothing; answers that run are finished. If the new version is bad it goes back by itself. Keep the
+window open. If the connection breaks all the same, the machine ends the work in a good place within a minute or two: `sudo blancectl status` says which version is live, and when it is the old one, start again.
 
-### 3.2 Upgrade one image (quiet hours; streams are cut when new-api restarts)
+After a change in `.env`: `sudo blancectl deploy --same`. After a change of a `*_PIN` line: `sudo blancectl deploy --infra`, at a quiet hour, because it cuts long answers and gives about 10 seconds without service.
+
+*Without typing anything:* `sudo systemctl enable --now blance-agent.service`. The machine then looks for a newly signed version itself. The other way is GitHub's runner, only for a private repository:
+`sudo bash /opt/blance/host/install-runner.sh <owner>/<repository>` and the GitHub variable `DEPLOY_ON_VM=true`. Never give the runner's user the group `docker`.
+
+### 9.2 Back to the version before
 
 ```bash
-make upgrade SERVICE=new-api                 # newest "latest"
-make upgrade SERVICE=new-api TAG=v1.0.0      # a specific release
-make upgrade SERVICE=cloudflared
-make upgrade SERVICE=edge-proxy       # also moves ops-proxy (same image)
-make upgrade SERVICE=billing          # python image; the billing code itself comes with a push
+sudo blancectl rollback
+sudo blancectl pins          # which versions are there
 ```
 
-It saves the current pins to `LAST_GOOD_TAG`, takes a backup, pulls, restarts only that
-service, pins the new digest, and runs the full verification. new-api gets 120 seconds to
-finish running streams before it stops. Read the new-api release notes first.
+It takes about as long as a deploy and keeps all data. It refuses when the old version cannot read today's database. Then the way forward is a repaired version, not a restore.
 
-### 3.3 Roll back an image upgrade
+### 9.3 Close the shop for some minutes
+
+`sudo blancectl maintenance on`, later `sudo blancectl maintenance off`. Visitors read "Back in a moment", programs get 503. To stop only the sale of answers and leave the website open: console, **Stops**, **All model requests**.
+
+## 10. Backup and restore
+
+### 10.1 What is saved, and where
+
+Every night at 02:30: a copy of the database, checked, sealed with your backup key, kept 14 days on the machine. `.env` is *not* in it.
+
+*The second place* saves you when the machine is gone. At Cloudflare R2: make a bucket for this only, set a lock of 30 days on it ("Bucket lock rules"), and make a token for this bucket only. Then:
 
 ```bash
-make rollback    # pins from LAST_GOOD_TAG -> .env, docker compose up -d, make verify
+sudo rclone config --config /opt/blance/rclone/rclone.conf     # new remote, name it second, type "s3", provider "Cloudflare"
+sudoedit /opt/blance/.env                                     # BACKUP_RCLONE_REMOTE=second:<bucket>
+sudo blancectl env check
+sudo blancectl backup
 ```
 
-If the newer new-api had already migrated the database and the older version
-misbehaves, also restore the snapshot taken just before the upgrade:
+You should see: "Done:" and the name of the copy. If the second place did not take it, that stands there in its place. `sudo blancectl restore` lists what lies in both places and changes nothing. Put a copy of `rclone.conf` into your password manager.
+
+*Never more than seconds lost:* the four lines `LITESTREAM_ACCESS_KEY_ID`, `LITESTREAM_SECRET_ACCESS_KEY`, `R2_ENDPOINT`, `R2_BUCKET` switch on a copy that runs all the time, to a bucket of its own. Without it, up to a day can be lost. This copy is not sealed by your key, so
+its bucket must be private and its token must open nothing else.
+
+### 10.2 Try it
+
+A backup counts only when it was opened once. The machine checks every Sunday that the newest copy is whole, but it cannot open it, because the key is not there. So take the paper out once a month:
 
 ```bash
-ls /opt/newapi/backup/$(date +%F)/
-sudo make restore FILE=/opt/newapi/backup/<day>/one-api-<stamp>.db.gz
+sudo blancectl drill --key-file /dev/stdin      # paste the backup key, Enter, then Ctrl-D
 ```
 
-Restoring only the gateway's database erases every credit added after `<stamp>`, while
-billing.db still says "Credit added" for those orders and nothing credits them again.
-Right after the restore, list them and add each missing credit by hand:
+You should see that a copy was opened and that its sums agree. Nothing of the live service is touched.
+
+### 10.3 A new machine
+
+The aim is under 30 minutes. In a rehearsal with a small database the commands from the fourth line on took 6 minutes together, and 5 of these the new server is only watched. The rest is waiting for Oracle and for
+Ubuntu's packages, and nobody has measured that on a real machine yet: do it once before you have customers (2.13), and write your own times here.
+
+You need: the reserved address, `.env` and `rclone.conf` from the password manager, the paper with the backup key, access to Oracle, Tailscale and GitHub.
+
+| Minutes | Step |
+|---|---|
+| 6 | Oracle: a new machine as in 2.3, and give it *the same reserved address* |
+| 2 | Tailscale, "Machines": remove the dead server, or the new one gets another name |
+| 1 | `git clone …` as in 2.7. Then `sudo install -d /opt/blance && sudo install -m 0400 <your copy of .env> /opt/blance/.env` |
+| 7 | `sudo RELEASE=sha256:<the digest> bash ~/kit/deploy/host/bootstrap.sh`. It finds your settings and asks for no keys, only whether it may add the firewall rules |
+| 1 | `sudo install -m 0600 <your copy of rclone.conf> /opt/blance/rclone/rclone.conf` |
+| 6 | `sudo blancectl init`, then `sudo blancectl deploy sha256:<the digest>`. It starts empty, and is watched for 5 minutes |
+| 2 | `sudo blancectl restore` lists the copies, those of the second place too. `sudo blancectl restore <name> --operator <your name>`, then the key from the paper, and the word `restore` when it asks |
+| 3 | After the restore: the list below |
+
+The tunnel needs nothing: the same token connects from the new machine.
+
+### 10.4 After every restore
+
+Everybody is signed out, every operator but you is switched off, and nothing is sold until you say so.
+
+1. Sign in to the console.
+2. `sudo blancectl server payments reconcile --since <day of the copy, such as 2026-12-23>`. It finds what was paid after the copy and adds it, each payment once. Duitku has no list: compare its own page with **Payments** by hand.
+3. **Unknown payments**: payments of people who came after the copy.
+4. **Stops**, lift the stop for all model requests. Customers are served again.
+5. **Operators**: invite the others again.
+6. `sudo blancectl verify`
+
+What customers used between copy and loss is gone from the books; you carry it. New keys and new accounts from that time are gone too. Tell your customers on the website.
+
+### 10.5 Back to an older copy on the same machine
+
+Only when the data itself is damaged. A bad version needs `rollback`, not this. `sudo blancectl restore` lists them. `sudo blancectl restore <file> --operator <your name>`, type the key and then the word `restore`, and go on with 10.4. The database of before stays in `/opt/blance/data/before-…` until you delete it.
+
+## 11. Changing secrets
+
+When: a person who knew it has left, a computer was lost, or somebody might have seen it. Always in this order: make the new one, use it, then end the old one.
+
+| Secret | How |
+|---|---|
+| *Tunnel token* (under 2 minutes, about 10 seconds without service) | Cloudflare, the tunnel, "Refresh token"; `sudoedit /opt/blance/.env`, `TUNNEL_TOKEN=`; `sudo blancectl env check`; `sudo blancectl restart cloudflared`. If the new one does not work, the old one goes on |
+| *Key of a maker* | the maker, new key; console, the maker, **Add a key**; test it; **Remove** the old one; end it at the maker |
+| *Master key* | 11.1 |
+| *Backup key* | `sudo blancectl env new-backup-key`; new paper; `.env`; `sudo blancectl env confirm-backup-key`; `sudo blancectl backup`. Keep the old paper as long as old copies exist |
+| *Tripay, Duitku, OxaPay* | new key on their page; `.env`; `sudo blancectl env check`; `sudo blancectl deploy --same`; one small payment. Payments in between are not lost |
+| *Mail password* | the same; then **Send a test mail** |
+| *Telegram tokens* | @BotFather, `/revoke`; `.env`; `sudo blancectl deploy --same` |
+| *Password between bot and server* | `openssl rand -hex 32` into `BOT_SERVICE_TOKEN`; `sudo blancectl deploy --same` |
+| *Your password* | console, your name, **Change the password** |
+| *Second factor of an operator* | another owner: **Operators**, **Reset second factor**. The only owner: `sudo blancectl server operator reset-2fa <name>` |
+| *Release key* | new pair (2.6); `RELEASE_PUBLIC_KEY` in `.env` first with the last signed version still running; then the secret at GitHub; then build a new version |
+| *Bucket tokens* | new token; `rclone.conf` or `.env`; `sudo blancectl backup`; delete the old one |
+| *Tailscale, a lost device* | "Machines", remove the device, at once |
+
+### 11.1 The master key
+
+1. `openssl rand -base64 32` gives the new key. In `.env` it stands first, with a higher number: `CORE_MASTER_KEYS='2:<new>,1:<old>'`
+2. `sudo blancectl deploy --same`
+3. `sudo blancectl server keys rewrap`, then `sudo blancectl server keys status`: nothing waits any more.
+4. Write the new key on paper, `sudo blancectl env confirm-master-key`.
+5. Take the old one out of `.env` and deploy again. *Keep the old paper for as long as copies of that time exist*: they open only with it.
+
+If the machine itself was broken into, the keys inside must change too: `sudo blancectl server keys rotate customer`, the same with `provider`, `lookup` and `audit`. And every maker's key.
+
+## 12. Something is wrong
+
+Always first:
 
 ```bash
-docker exec newapi-billing python -m billing credit-audit --since <stamp>   # e.g. 20261220T031500+0700
+sudo blancectl status
+sudo blancectl verify
 ```
 
-Each line marked `MISSING` is an order whose credit is not in the restored gateway: in the
-operator console, Customers → the customer → Add credit, the units shown, with the note
-`re-credit <order id> after restore`. Lines marked `CHECK BY HAND` were recorded as credited
-by an operator; look at the customer's history. Run it again until it reports 0 missing.
-Do not restore billing.db here: it is newer than the gateway snapshot and is the record of
-what customers paid (12.9).
+`verify` names the fault and, after "do:", what to do. Then **Today** in the console.
 
-Older digests than `LAST_GOOD_TAG` are in `PIN_HISTORY`; copy the wanted values into
-`.env` with an editor and run `make deploy`.
+| What people see | What it is | Do |
+|---|---|---|
+| Cloudflare page "Error 1033" | the tunnel is not connected | `sudo blancectl logs cloudflared`. "Unauthorized": the token is wrong (section 11). Else `sudo blancectl restart cloudflared` |
+| "Back in a moment", 503 | maintenance is on, or no server answers | `sudo blancectl status` says which. `sudo blancectl maintenance off`, or `sudo blancectl up` |
+| every model answers 503 `service_paused` | a stop is set | **Stops** |
+| one model answers 503 `model_unavailable` | its maker | 12.2 |
+| 403 `country_not_supported` for everybody | Cloudflare sends no country | 2.4, "IP Geolocation" |
+| 401 `invalid_api_key` | the customer's key: wrong or deleted | their page, **Keys** |
+| 402 | their cap or their balance is used up | nothing; the message says which of the two |
+| 429 `rate_limited` | too fast for one account | wait. For a good customer: on the page of the customer, **What you can do**, **Change limits** |
+| the console does not open | your device is not in the tailnet | start Tailscale; `tailscale status`; then `sudo blancectl ops-url` |
+| nobody can sign up | mail is off, or the facts of 2.9 are missing | **Today** says which |
 
-### 3.4 A deploy from `main` failed
+### 12.1 The disk is full
 
-The workflow already restored the previous kit files (`make rollback-config`) and ran
-verify again; the job stays red. Then:
-
-1. Read the failed step's log in GitHub Actions.
-2. On the VM: `make status`, `make verify`, `make logs`.
-3. Fix forward or `git revert <sha> && git push`. Until then `main` differs from what runs.
-4. Manual equivalent of the automatic step: `make rollback-config && make verify`.
-
-`rollback-config` never touches image pins, and `rollback` never touches kit files.
-
-## 4. Rotations
-
-### 4.1 SESSION_SECRET
-
-Effect: every dashboard session ends and admins log in again. API virtual tokens,
-passwords and quotas are **not** affected.
-
-```bash
-make rotate-session-secret
-make verify
-```
-
-### 4.2 TUNNEL_TOKEN (under 2 minutes; about 10 seconds of public downtime)
-
-1. Cloudflare Zero Trust → Networks → Tunnels → the tunnel → **Refresh token**, copy the
-   new token. The old token stops working for new connections; the running connector
-   stays up until it restarts. (No button in your dashboard version: Cloudflare's tunnel
-   documentation describes the same rotation through the API, "Rotate a tunnel token".)
-2. On the VM:
-
-```bash
-nano /opt/newapi/.env                           # replace the value of TUNNEL_TOKEN=
-cd /opt/newapi && make restart SERVICE=cloudflared    # the ONLY service to recreate
-make verify
-```
-
-### 4.3 An upstream provider key (no downtime)
-
-1. Provider console: create a new key in the same organization.
-2. Dashboard → Channels → edit the channel → paste the new key → Save → **Test**.
-3. Send one real request (`make verify` does) and check the usage log.
-4. Provider console: revoke the old key. Old backups still contain it, which is why it
-   must be revoked rather than just replaced.
-
-### 4.4 Tailscale devices
-
-- **Owner device lost or replaced:** admin console → Machines → remove the device. Add the
-  new device to the tailnet and give it the `tag:newapi-owner` tag (or rely on your user
-  identity, see `host/tailscale-acl.hujson`).
-- **Re-key the VM node:**
-
-```bash
-sudo tailscale logout
-sudo bash /opt/newapi/scripts/bootstrap.sh     # logs in again, re-publishes the dashboard, updates .env
-cd /opt/newapi && make restart SERVICE=new-api && make verify
-```
-
-  Remove the old `newapi-admin` entry in the admin console first, so the new node keeps
-  the same name. If the name changed anyway, bootstrap has written the new dashboard URL
-  to `SESSION_COOKIE_TRUSTED_URL`; the restart above applies it.
-- **Dashboard login loops or "request origin is not allowed":** the URL in the browser
-  must be one of the origins in `SESSION_COOKIE_TRUSTED_URL` in `.env` (the dashboard, the
-  operator console with `:8443`, the website). Fix the value (or set
-  `SESSION_COOKIE_SECURE=false` and empty `SESSION_COOKIE_TRUSTED_URL=`), then
-  `make restart SERVICE=new-api`.
-
-### 4.5 Billing service token
-
-Every 90 days and on any suspicion: section 12.3.
-
-### 4.6 Payment provider keys
-
-Rotate when a person who saw them leaves, when a backup may have leaked, or on the
-provider's request. `.env` is inside every backup, so an old key is revoked, not only replaced.
-
-| Provider | Where | Then |
-| --- | --- | --- |
-| Tripay | dashboard → Merchant → the merchant → Pengaturan API → renew API key and private key | `TRIPAY_API_KEY`, `TRIPAY_PRIVATE_KEY` in `.env` |
-| Duitku | dashboard → My Project → the project → new API key | `DUITKU_API_KEY` |
-| OxaPay | dashboard → merchant API keys → create a new one, delete the old one | `OXAPAY_MERCHANT_KEY` |
-
-Then `make restart SERVICE=billing && make verify`, and create one order to see that the
-provider accepts the new key. Payments that arrive during the switch are not lost: the
-poller asks the provider again within minutes.
-
-## 5. Troubleshooting
-
-### 5.1 Disk full
-
-`make verify` warns from 80 %. Symptoms of a full disk: new-api log lines with
-"database or disk is full", failing backups, containers restarting.
+From 80 % you get an alarm; at 95 % the database can stop taking requests.
 
 ```bash
 df -h /
-sudo du -xh --max-depth=2 /opt/newapi /var/lib/docker 2>/dev/null | sort -h | tail -n 15
-docker system df
-```
-
-Free space, most likely culprit first:
-
-```bash
-docker image prune -af                              # unused images (old versions)
+sudo du -xh --max-depth=2 /opt/blance /var/lib/docker | sort -h | tail
+sudo docker image prune --all            # old versions; the way back loads its version again
 sudo journalctl --vacuum-size=200M
-ls /opt/newapi/backup/                              # lower BACKUP_KEEP_DAYS in .env if needed
-sudo find /opt/newapi/logs/new-api -name 'oneapi-*.log' -mtime +3 -delete
+sudo ls /opt/blance/data                 # folders "before-…" of old restores can be deleted
 ```
 
-If the database itself is the big item (`ls -lh /opt/newapi/data`), delete old usage logs
-in the dashboard (Settings → Operation → log maintenance), then compact in a quiet window:
+Still too small: `BACKUP_KEEP_DAYS=7` in `.env`, or a larger boot volume at Oracle (up to 200 GB is free). *Never delete a file `blance.db`, `blance.db-wal` or `blance.db-shm`*: that is the money. When there is room again the server goes on by
+itself. Then `sudo blancectl verify`.
 
-```bash
-cd /opt/newapi && make backup
-docker compose --env-file .env -f compose/docker-compose.yml stop new-api
-sudo sqlite3 /opt/newapi/data/one-api.db 'VACUUM;'
-make up
-```
+### 12.2 A maker is down
 
-After any disk-full episode check the database and restore if it is not `ok`:
+**Today** says that a maker fails, or that it is off after errors. The page of the maker shows the last problem.
 
-```bash
-sudo sqlite3 /opt/newapi/data/one-api.db 'PRAGMA integrity_check;'
-```
+| It says | Do |
+|---|---|
+| its key was refused | **Add a key**, test it, switch the maker on again |
+| **Our account there cannot pay or is on hold** | pay at the maker, or write to it. The server tries again by itself |
+| **It cannot be reached now** | look at the maker's status page and wait. It is tried again by itself |
 
-Container logs cannot fill the disk: every container is capped at 3 × 10 MB
-(`/etc/docker/daemon.json` and the compose file).
+Customers get an error and pay nothing for it. If another maker has the same model, give it a second way: the model, **Add a provider**, with a higher number for priority. For a longer outage write a note on your status page.
 
-### 5.2 Something is down
+### 12.3 The server does not start or answers badly
 
-```bash
-cd /opt/newapi
-make status                       # container state, pins, serve, newest backup, disk
-make verify                       # which check fails
-make logs SERVICE=new-api         # or edge-proxy, cloudflared
-```
+`sudo blancectl logs core` shows its own words. After a new version: `sudo blancectl rollback`. After a change in `.env`: `sudo blancectl env check`; the running server keeps the old values until a deploy has worked. After a restart of the machine: `sudo blancectl up`.
 
-| Symptom (public caller sees) | Cause | Fix |
-| --- | --- | --- |
-| Cloudflare error 1033 / HTTP 530 | cloudflared is not connected | `make logs SERVICE=cloudflared`; invalid token → section 4.2; else `make restart SERVICE=cloudflared` |
-| JSON `{"error":{"code":"bad_gateway"}}` (502) or `gateway_timeout` (504) | new-api is down or restarting | `make logs SERVICE=new-api`, `make up` |
-| Cloudflare 502/520 page on a path outside `/v1/` | by design: edge-proxy closes such requests | nothing |
-| JSON `rate_limit_exceeded` (429) from the edge | one client IP over 20 req/s or 64 concurrent | raise the limits in `compose/edge-proxy/default.conf` via a PR if legitimate |
-| HTTP 524 | no bytes for 100 s on a non-streaming call | client should use `stream: true` |
-| HTTP 413 JSON `request_too_large` | body over 25 MB | `client_max_body_size` in the edge config |
-| 401 `new_api_error` | bad, expired or exhausted virtual token | dashboard → Tokens |
+Website dead, server healthy, and `verify --local` full of 503: the firewall rules of the machine were loaded again without Docker's. Check 26 of `verify` shows it. `sudo systemctl restart docker` puts them back; answers go on.
 
-| Symptom (on the VM) | Cause | Fix |
-| --- | --- | --- |
-| new-api exits right after start | `SESSION_COOKIE_SECURE` / `SESSION_COOKIE_TRUSTED_URL` mismatch, or an empty `SESSION_SECRET` | `./scripts/preflight.sh` names it; fix `.env`, `make up` |
-| new-api restarts in a loop | database problem or disk full | section 5.1; if integrity is not `ok` → `sudo make restore FILE=...` |
-| "database is locked" in the new-api log under load | SQLite single-writer limit reached | plan the move to PostgreSQL (`SQL_DSN`), an upstream-supported setup |
-| edge-proxy unhealthy | broken nginx config was started | `docker logs newapi-edge-proxy`; `make rollback-config` |
-| ops-proxy unhealthy, or the operator console does not load | broken `compose/ops-proxy/default.conf`, or `logs/ops-proxy` missing | `docker logs newapi-ops-proxy`; re-run bootstrap; `make rollback-config` |
-| billing unhealthy or restarting | invalid payment setting in `.env`, or `billing-data` not owned by uid 10001 | `make billing-logs`; `./scripts/preflight.sh` names it; section 12.11 |
-| `make deploy` waits, then fails on billing | billing waits for new-api to be healthy first | fix new-api, then `make up` |
-| `make` says permission denied on docker or `.env` | group membership not active | log out and in; re-run bootstrap |
-| after a VM reboot | nothing to do | containers (`unless-stopped`), tailscaled, serve and the backup timer start on their own |
+### 12.4 The sums do not agree
 
-A pending kernel update shows as a WARN in `make verify`. Reboot in a quiet window:
-`sudo reboot`, then `make verify`.
+**The nightly check of the ledger failed**, or `sudo blancectl server doctor` finds something. This must never happen. Stop all model requests, make a backup, and give the output of `doctor` to the programmer. Do not correct balances by hand before the cause is known.
 
-## 6. Restore onto a fresh VM (target: under 30 minutes)
+### 12.5 A key was stolen
 
-Needed: this repository, the newest off-site backup folder (`one-api-*.db.gz`,
-`billing-*.db.gz`, their `.sha256`, `config-*.tar.gz`), access to the Cloudflare and
-Tailscale consoles.
+*A customer's key.* They delete it and make a new one. What was used until then is used; the cap of the key is the most they can lose.
 
-| # | Step | Min |
-| --- | --- | --- |
-| 1 | OCI: create the A1 instance (Ubuntu 24.04 arm64), attach the **same Reserved Public IP** (section 1.1) | 6 |
-| 2 | `git clone <repo-url> ~/new-api-infra && sudo bash ~/new-api-infra/scripts/bootstrap.sh` (press Enter at the token prompt). Tailscale: remove the dead `newapi-admin` machine in the admin console first, then approve the login | 8 |
-| 3 | Log out and in. Fetch the backup: `rclone copy <remote>/<day> ~/restore --config <your rclone.conf>` | 3 |
-| 4 | Restore the configuration (keeps the old secrets, token and pins): `sudo tar -C /opt/newapi -xzf ~/restore/config-<stamp>.tar.gz && sudo chown root:newapi /opt/newapi/.env && sudo chmod 0660 /opt/newapi/.env`, then `sudo bash ~/new-api-infra/scripts/bootstrap.sh` once more | 3 |
-| 5 | `cd /opt/newapi && make init && make deploy` | 4 |
-| 6 | `sudo make restore FILE=$HOME/restore/one-api-<stamp>.db.gz`, then the same with `billing-<stamp>.db.gz` from the same folder | 3 |
-| 7 | `make backup && make verify` | 3 |
-| 8 | Re-register the GitHub Actions runner on the new VM (label `oracle-a1`), re-run bootstrap so the runner user gets its groups | later |
+*A maker's key.* End it *at the maker* first, then **Add a key** here. Compare the maker's list of usage with **Margin**.
 
-Notes:
+*The machine, or your operator account.*
 
-- The Cloudflare tunnel needs no change: the same `TUNNEL_TOKEN` connects from the new VM
-  and the public hostname keeps working.
-- Restore `rclone.conf` from your password manager into `/opt/newapi/rclone/rclone.conf`.
-- Data written after the last snapshot is lost (worst case about 24 hours of usage
-  records and quota changes). Reconcile against the upstream provider's usage page, and
-  payments against the payment provider's dashboard (section 12.8).
-- The Tripay whitelist and every provider callback keep working: the reserved IP and the
-  website hostname are the same.
-- Rehearse this once on a throwaway VM; it is the proof that the repository plus the
-  backups are the whole system.
+1. **Stops**, **All model requests**. If you cannot get in: `sudo blancectl maintenance on`.
+2. **Operators**: switch everybody off whom you do not know. **What operators did** shows every step; `sudo blancectl server audit verify` says whether somebody changed that log.
+3. If the machine was entered: a new machine (10.3) with a new version, and then *every* secret of section 11.
+4. Personal data may have been seen: the clock of 13.2 runs.
 
-## 7. Oracle Always-Free: idle reclamation and Pay As You Go
+### 12.6 The tunnel or Cloudflare is down
 
-- Oracle may reclaim Always-Free compute instances it considers idle. Per Oracle's
-  Always Free documentation an instance is idle when, over 7 days, CPU utilisation (95th
-  percentile), network utilisation and (on A1 shapes) memory utilisation are all below
-  20 %. A lightly used gateway on 4 OCPU / 24 GB meets that definition.
-- **Prevention: convert the tenancy to Pay As You Go** (section 1.1, step 1). Paid
-  accounts are not subject to idle reclamation, and Always-Free resources remain free.
-  Keep the 1 USD budget alert as a guard against accidental paid resources.
-- If the VM is reclaimed or lost anyway, this is what breaks:
-  - public API: Cloudflare error 1033 for every caller;
-  - dashboard and Tailscale SSH: unreachable;
-  - backups: stop; data since the last off-site upload is lost if the boot volume is gone;
-  - CI: deploy jobs queue forever (the runner is on the VM).
-- Recovery: start the instance again if it still exists (everything comes back by
-  itself), otherwise section 6.
-- Never depend on an ephemeral public IP: the reserved IP survives stop/start and can be
-  attached to a replacement VM.
+Look at cloudflarestatus.com. There is no second way in for customers, on purpose. Wait, and write on your status page. The console works through Tailscale all the time.
 
-## 8. Incident template
+### 12.7 A paper is lost
+
+Master key: the running machine still has it. `sudo grep CORE_MASTER_KEYS /opt/blance/.env`, write it down again, `sudo blancectl env confirm-master-key`. If somebody may have found the paper, make a new one (11.1).
+Backup key: it is nowhere else. Make a new one today and a backup right after (section 11); the older copies cannot be opened any more. Release key: section 11.
+
+### 12.8 Oracle takes the machine back
+
+Oracle may reclaim a machine of the free allowance that has little to do for 7 days (processor, network and memory all below 20 %). A small shop looks like that. An account with "Pay As You Go" is the usual protection (2.3), and Oracle writes a mail before; read
+mails from Oracle.
+
+If it is stopped: start it in Oracle's console. Everything comes back by itself; `sudo blancectl verify`. If it is gone: 10.3. Customers see "Error 1033" meanwhile; their keys work again afterwards without any change.
+
+## 13. Personal data
+
+### 13.1 Somebody asks about their data
+
+The law (UU PDP) gives you *72 hours* from the moment the request arrives, also on a weekend.
+
+1. Make sure that it is really them: they asked on the website while signed in, or the mail comes from the address of the account.
+2. Asked on the website, under Account, the request stands in the console by itself. Asked by mail or phone: on the page of the customer, **What you can do**, **Write down a privacy request**. **Today** and **Log**, **Privacy requests** show how much time is left.
+3. Do it:
+
+| They want | Do |
+|---|---|
+| a copy | **Download their data**. Send it only to the address of the account. Delete your own copy. They can also do it themselves on the website, under Account |
+| to be deleted | **Close the account**. It ends at once and is erased after 7 days; until then they can change their mind. Payments and the ledger stay for 10 years without the name, because tax law asks for it |
+| a correction | **Change facts and remark**. Address and password they change themselves |
+| a stop, or an objection | **Put on hold**, or explain |
+
+4. **Privacy requests**, **Answer …**: say what you have done. It goes out by mail.
+
+### 13.2 Data got out: 72 hours
+
+When somebody may have seen personal data who should not have:
+
+- *At once*: stop the leak (12.5). Write down the time at which you learned of it. Change nothing that could be proof: `sudo blancectl backup`, and copy `/opt/blance/logs`.
+- *Within a day*: whose data, which data, how many people. Call the lawyer.
+- *Within 72 hours*: write to each person concerned and to the authority: which data, when and how it happened, what you have done and what they should do. If it concerns the public, publish it too.
+- Then the incident form.
+
+The nightly copies still hold people who were erased, for at most 30 days. After a restore: erase again who was erased since that copy. The journal closes their account and their keys again, but look at each one.
+
+## 14. Incident form
 
 ```markdown
-# Incident YYYY-MM-DD: <one-line summary>
+# <day>: <one line: what happened>
 
-- Detected: <time, timezone> by <alert / customer / verify>
-- Resolved: <time>            Duration: <minutes>
-- Impact: <who could not do what; requests failed; money or quota affected>
-- Severity: <SEV1 outage | SEV2 degraded | SEV3 minor>
+- Noticed: <time WIB> by <alarm, customer, by chance>
+- Over: <time WIB>
+- Who could not do what:
+- Money: <wrong charges, payments without credit, our loss>
+- Personal data: <none, or whose and which; then 13.2 with its deadline>
 
-## Timeline (Asia/Jakarta)
-- HH:MM <event>
-- HH:MM <action taken>
+## What happened when
+- HH:MM
 
-## Evidence
-- make verify output:
-- make status output:
-- edge log excerpt (logs/edge-proxy/access.json.log, by cf_ray / newapi_request_id):
-- new-api log excerpt:
+## Proof
+- output of `sudo blancectl verify` and `status`
+- numbers of requests (`req_…`) and payments (`TU-…`), never names or keys
 
-## Root cause
-<what actually broke, and why it was possible>
+## Why it could happen
 
-## Fix
-<what was changed: commit, pin, config, rotation>
+## What was repaired
 
-## Follow-ups
-- [ ] <action> (owner, due date)
-- [ ] customer communication sent / not needed
-- [ ] credits or quota corrections applied / not needed
+## What will be different
+- [ ] <what> (<who>, until <when>)
+- [ ] customers told, or not needed because
+- [ ] credit given back, or not needed because
 ```
 
-## 9. Verification matrix (`make verify`)
-
-`scripts/verify.sh` prints PASS / FAIL / WARN per check and exits non-zero on any FAIL.
-`make verify-local` runs checks 1, 2, 7, 9, 12, 14 to 18 (and 11 as a warning).
-
-| # | Check | PASS means |
-| --- | --- | --- |
-| 1 | `127.0.0.1:3000/api/status` | new-api answers with `success: true` |
-| 2 | edge-proxy from inside the compose network | `/` → 404 from nginx, `/v1/models` without token → 401 from new-api (not 502), `/.env` → connection closed |
-| 3 | `GET https://api.[domain]/v1/models` with `TEST_VIRTUAL_KEY` | 200 and a non-empty model list |
-| 4 | streamed chat completion with `TEST_MODEL` | at least 2 distinct `data:` events, clean `[DONE]`, no 30 s stall, events spread over at least `SSE_MIN_SPREAD_MS` (not buffered) |
-| 5 | same URL without a token | 401 with a JSON error: tunnel, routing and auth are alive |
-| 6 | `tailscale serve status` | routes `:443` → `127.0.0.1:3000` and `:8443` → `127.0.0.1:8082` exist, funnel is off, this node resolves in the tailnet |
-| 7 | containers | all five (new-api, edge-proxy, billing, ops-proxy, cloudflared) running and healthy, no restart loop in the last 5 minutes |
-| 8 | backups | newest gateway `*.db.gz` younger than 25 h and, once `billing.db` exists, a `billing-*.db.gz` younger than 25 h (WARN while none exists yet); backup timer active |
-| 9 | exposure | no container port and none of 80/443/3000/8081/8082/8090/8091/20241 bound to a public interface; iptables INPUT accepts no port besides 22; other wildcard listeners are listed as WARN |
-| 10 | reserved IP | current egress IP equals `RESERVED_PUBLIC_IP` (also the address Tripay whitelists) |
-| 11 | image pins | all four images are digest-pinned |
-| 12 | web door from inside the compose network | landing page, console, `/docs/`, `/pay/return/` and `/api/status` answer 200; `/api/option/`, `/api/channel/`, `/api/user/`, `/api/redemption/`, `/api/setup`, `/v1/models` and the billing operator paths (`/api/billing/...`, `/api/pay/admin/...`) answer 404 |
-| 13 | `https://<WEB_HOSTNAME>/` | landing page 200, `/api/status` 200, `/api/option/` 404 from the internet |
-| 14 | billing service | `/healthz` on `172.30.0.50:8090` answers; `GET /api/pay/config` through the web door is JSON with `enabled` and `rate`; the API door closes `/api/pay/` |
-| 15 | forged webhooks | an unsigned callback to each of `/api/pay/webhook/tripay`, `duitku`, `oxapay` is refused with a status below 500 and is never answered as accepted |
-| 16 | key guard | `POST /api/token/` with `unlimited_quota` through the web door is refused with 400 `KEY_CAP_REQUIRED` by the billing service (the request never reaches new-api) |
-| 17 | operator door | `127.0.0.1:8082` serves the console with its CSP and `no-store`, `/api/status` and `/api/billing/status` (401 without a session) work behind it, and a container on the bridge gets 403 |
-| 18 | rupiah rate | `PAY_IDR_PER_USD` in `.env`, `currency.rate` in `web/config.js` and the rate the running billing service reports are the same number (WARN while it is the 16300 placeholder) |
-
-Check 6 proves the configuration. Whether an owner device can actually open the
-dashboard is confirmed by opening it (it also depends on the tailnet ACL).
-
-## 10. Design notes
-
-### Why nginx sits behind the tunnel as well
-
-Cloudflare remains the Layer-1 WAF. `edge-proxy` is the second layer, next to the origin:
-
-- **Path allow-list at the origin.** The API door forwards only `/v1/`; the web door
-  forwards only the customer endpoints on its allowlist. The admin API, the setup
-  endpoint and new-api's own web UI are unreachable from the internet even if a
-  Cloudflare rule is misconfigured.
-- **Survives origin-targeted scanning.** Probes that do get through the edge (`/.env`,
-  `/wp-login.php`, ...) are closed without a response and never reach the Go process.
-- **Rate shaping close to the origin**, keyed on the real client IP, independent of the
-  Cloudflare plan: 20 req/s, burst 40, 64 concurrent requests per IP.
-- **Streaming and body limits in one reviewed file**: buffering off, 900 s timeouts, 25 MB.
-- **An audit log we own**: JSON, 14 days, no query strings, no headers, no bodies.
-
-### Real client IPs
-
-cloudflared passes the visitor address in `CF-Connecting-IP`. `edge-proxy` trusts that
-header only from the compose bridge (`172.30.0.0/24`), then overwrites `X-Forwarded-For`
-and `X-Real-IP` with it. new-api is started with `TRUSTED_PROXIES=172.30.0.0/24`, its
-documented option for honoring forwarded headers, so its usage log, rate limits and
-token IP allow-lists use the real address. A client cannot spoof it by sending its own
-`X-Forwarded-For`.
-
-To correlate one request: take `X-Oneapi-Request-Id` from the client's response headers
-(or `CF-Ray`) and search for it:
-
-```bash
-grep '<request-id-or-cf-ray>' /opt/newapi/logs/edge-proxy/access.json.log | jq .
-```
-
-`newapi_request_id` in that line is the request id shown in the new-api usage log.
-
-### Firewall layers
-
-| Layer | State | Changed by this kit |
-| --- | --- | --- |
-| OCI Security List (VCN) | default: ingress tcp/22 only, all egress | no (you delete the tcp/22 rule in 1.7) |
-| Instance iptables | Oracle default: INPUT ends in REJECT, OUTPUT ACCEPT, tcp/22 allowed | no (1.7 removes the tcp/22 rule) |
-| Docker | adds its own FORWARD/NAT chains at runtime | automatic |
-| Tailscale | adds its own `ts-input` chain at runtime | automatic |
-
-`iptables-persistent` is installed and `/etc/iptables/rules.v4` is the permanent rule
-file. Never run `netfilter-persistent save` on this host: it would persist Docker's and
-Tailscale's runtime chains. A baseline of the original rules is kept in
-`/var/backups/newapi-iptables-baseline.rules`.
-
-No swap is configured and `vm.max_map_count` is left at its default: with 24 GB RAM and
-a Go binary, SQLite and nginx, neither is needed.
-
-### Permissions model
-
-- `/opt/newapi` is `root:newapi`, mode 2770. The operator and the CI runner user are in
-  the groups `newapi` and `docker`. Kit files are synced without "other" permissions.
-- `.env` is `root:newapi 0660`. It is not `0600 root` because Docker Compose, `make
-  pin-tag` and the CI runner must read (and pin-tag must write) it without sudo. No
-  other user can read it. Members of the `docker` group are root-equivalent on any
-  Docker host, so this is not a weaker boundary than `0600` would be.
-- The only sudo rule added: group `newapi` may run
-  `systemctl start newapi-backup.service` (the backup must read root-owned database
-  files).
-- `billing-data/` is owned by uid 10001 (the billing container's user) with group
-  `newapi`, mode 2750. `web/`, `ops/` and `services/` are synced world-readable because
-  unprivileged users inside containers read them; none of them holds a secret.
-- Secrets live only in `.env` and `rclone/rclone.conf` on the VM. GitHub holds none.
-
-### What CI does on a push to `main`
-
-`sync kit (including web/, ops/, services/) → preflight → backup → pull missing images →
-nginx -t (both configs) → compose up --wait → nginx reload (both) → verify`, on the VM, under
-concurrency group `production`. A config-only change reloads nginx gracefully and does not
-restart new-api. A change under `services/billing` recreates the billing container (its code
-hash is a container label); webhooks that arrive in that second get a 502 and are retried
-by the provider, and the poller catches anything missed. Pull requests run `lint.yml` on
-GitHub-hosted runners (YAML, compose, ports, shell, web and ops scripts, billing compile and
-unit tests, both nginx configs) and never touch the VM.
-
-## 11. Public website and customer console
-
-### 11.1 What it is and how to change it
-
-Everything in `web/` is plain HTML, CSS and JavaScript with no build step. A push to
-`main` syncs it to `/opt/newapi/web/`, and nginx serves the new files at once (no
-restart, no reload).
-
-| To change | Edit |
-| --- | --- |
-| Brand name, logo, accent colour, light/dark default | `web/config.js` → `brand`, `theme` |
-| API base URL shown in code samples | `web/config.js` → `links.apiBaseUrl` |
-| Support e-mail, sales / "buy credit" link, status page, legal links | `web/config.js` → `links` |
-| Displayed currency and its rate | `web/config.js` → `currency`, and the same rate in `.env` (`PAY_IDR_PER_USD`); see the launch list below |
-| Credit packs, minimum and maximum amounts, payment methods | `.env` (`PAY_*`, section 12.1), not `web/config.js` |
-| Developer documentation | `web/docs/` (section 14) |
-| Default spend cap and the four quick choices when a customer creates a key | `web/config.js` → `console` |
-| Hide sign-up links, playground, "forgot password" | `web/config.js` → `features` |
-| Online payments on the website ("Add credit") | `web/config.js` → `features.payments`: `"auto"` (default) follows the billing service's `GET /api/pay/config`; `false` always shows "Contact us to buy credit". `currency.rate` must equal `PAY_IDR_PER_USD`, or the site pauses payments |
-| Billing note and top-up pack buttons | `web/config.js` → `billing` |
-| Hero title, subtitle, FAQ | `web/config.js` → `landing`, or the text in `web/index.html` |
-| Any other landing copy or section | `web/index.html` |
-| Colours, spacing, type sizes | tokens at the top of `web/assets/css/base.css` |
-| Terms and Privacy | `web/terms.html`, `web/privacy.html` (drafts: have them reviewed) |
-
-Pages: `/` landing, `/console/` customer console (overview, API keys, usage, billing,
-models and pricing, playground, quickstart, settings), `/docs/` developer documentation,
-`/pay/return/` (where payment providers send the customer back), `/terms.html`,
-`/privacy.html`.
-
-The typefaces (Schibsted Grotesk and IBM Plex Mono, both under the SIL Open Font License)
-are served from `web/assets/fonts/`; the site loads nothing from other hosts. nginx lets
-browsers keep font files for a year, so give a replaced font a new file name.
-
-**Launch list for the website.** Do these before the first customer signs up:
-
-1. **Set your rupiah rate.** `currency.rate` in `web/config.js` is how many rupiah the
-   site shows for one US dollar of gateway credit, and `PAY_IDR_PER_USD` in `.env` is what
-   the billing service charges for it. They must be the same number: preflight blocks a
-   deploy with payments on when they differ, check 18 compares them with the running
-   service, and the site refuses to start a payment on a mismatch. Both ship as `16300`, a
-   placeholder (the market rate was about 18426 on 2026-12-20). The gateway keeps every
-   balance, cap and cost in US dollars; the rate changes what is displayed and what new
-   credit costs. Changing it later changes every balance, cap and past cost on the site at
-   once, without changing what a customer can actually spend. Decide who may change it,
-   and tell customers before you do.
-2. **Say how credit is bought.** With payments on (section 12) the Billing page offers
-   "Add credit" with packs, a free amount and the methods you configured; terms section 3
-   states the packs, minimum, methods and the refund policy. With payments off the site
-   says "Contact us to buy credit": put your contact channel in `links.salesUrl` (empty = an
-   e-mail to `links.supportEmail`).
-3. **Sign-up asks for an e-mail address and the sign-in page links "Forgot password".**
-   Both need outgoing mail and e-mail verification switched on in the gateway (section
-   11.2). Without them the gateway discards the address typed at sign-up and cannot send
-   a reset link. Until SMTP is configured, set `features.passwordReset: false`, otherwise
-   the link leads to a form that cannot send.
-4. **Check the address in the link preview.** `web/index.html` names
-   `https://blanceai.com` in its `og:url` and `og:image` tags. Change both if the site
-   lives on another hostname.
-5. **Have `web/terms.html` and `web/privacy.html` reviewed.** They are drafts.
-
-**Spend caps.** Every key has a cap, enforced on the server: the website's key creation
-and editing pass through the billing service's key guard, which refuses a key without a
-cap (section 12.10). A customer types the cap in rupiah; the console sends it as the key's
-quota. A key created in the admin dashboard with "unlimited quota" bypasses the guard; the
-console lists it as "No cap set" and offers "Set cap".
-
-### 11.2 Gateway settings that the console depends on
-
-Set these in the admin dashboard (door 2). Labels can differ slightly between versions.
-
-| Goal | Setting |
-| --- | --- |
-| Let customers sign up themselves | Settings → System: password registration on. Off = you create accounts under Users, and the console shows "Sign-up is closed" |
-| Stop bots on a public sign-up form | Settings → System: enable Cloudflare Turnstile (site key + secret). The console shows the widget automatically |
-| Verify the e-mail address given at sign-up, make "Forgot password" work | Settings → System: SMTP, then switch on e-mail verification, and set the server address to `https://<WEB_HOSTNAME>` so reset links open the console. Without e-mail verification the gateway does not store the address a customer types at sign-up, and a forgotten password can only be reset by you under Users |
-| Credit a new account receives | Settings → Operation: quota for new users (0 = must top up first) |
-| Sell credit with top-up codes | Confirm the payment compliance terms (Settings → payment), then Redemption codes → create codes; customers redeem them under Billing |
-| Prices shown on the landing page and in the console | Settings → Group & Model Pricing (a model without a price cannot be called) |
-| Bound how far parallel requests can take a balance or a key's cap below zero | Settings → Rate limits: model request rate limit per user (decide the number before launch). The gateway checks the balance and the key's cap only when it admits a request, reserves the input only, and charges the whole request when it ends: every request admitted while anything is left runs to the end. Without a per-user limit, one customer with 20 units left spent 180 in the sandbox with 15 parallel streams; the edge allows 64 requests in flight per address |
-
-Quota arithmetic: 500,000 units = 1 USD. A 10 USD top-up code is `5000000`.
-
-### 11.3 What the public door exposes
-
-- The allowlist is the `map ... $web_api_allowed` block in
-  `compose/edge-proxy/default.conf`: one line per `METHOD path`. Adding a line publishes
-  an endpoint to the internet; review such a change like code.
-- An administrator can sign in at the public console (it is the same user database),
-  but every admin endpoint answers 404 there. Still: give the admin account a long
-  unique password and a username that is not `root` or `admin`.
-- new-api itself limits sign-in, sign-up and top-up attempts to 20 per 20 minutes per
-  IP address; nginx adds 20 per minute per IP on the sign-in routes. A customer who hits
-  the limit sees "Too many requests" and can retry later.
-- The console keeps the short-lived access token in memory only. The refresh cookie is
-  HttpOnly, Secure and limited to `/api/user/auth`. Nothing secret is stored in
-  `localStorage`.
-- Online payment runs through the billing service (section 12), not through the
-  gateway's own payment settings: the gateway's EPay, Stripe and similar callbacks stay
-  off the allowlist and unconfigured. The public payment paths are `/api/pay/config`,
-  `/api/pay/channels`, the customer's own `/api/pay/orders...` and the three provider
-  webhooks. Top-up codes stay as the manual way to add credit.
-
-### 11.4 Troubleshooting
-
-| Symptom | Cause | Fix |
-| --- | --- | --- |
-| Console shows the sign-in page again after every reload | `https://<WEB_HOSTNAME>` missing from `SESSION_COOKIE_TRUSTED_URL` | re-run bootstrap, `make restart SERVICE=new-api` |
-| Landing page 403 | website files not world-readable (copied by hand) | let CI or `scripts/deploy-sync.sh` copy them |
-| Landing price table says "The price list could not be loaded" or "No models are listed yet" | the gateway requires sign-in for pricing, is down, or no model has a price. The page never carries a copied price list: it reads `GET /api/pricing` each time it opens | admin dashboard → pricing settings; `make status` |
-| Every top-up code is refused ("This code is not valid or was already used") | payment compliance not confirmed in the admin dashboard, so the gateway refuses all codes | section 11.2 |
-| A console action answers "Something went wrong. Try again." every time | the endpoint is not on the allowlist (the browser's network tab shows a 404 for it) | add it to `$web_api_allowed` deliberately, or do it in the admin dashboard |
-| "Forgot password" says a link was sent but nothing arrives | SMTP or e-mail verification is off in the gateway, so no address is stored | launch list item 3 in section 11.1 |
-| Amounts look 16,300 times too large or too small | `currency.rate` in `web/config.js` is wrong or was removed | launch list item 1 in section 11.1 |
-| "Add credit" is missing, the page says "Contact us to buy credit" | payments are off or the billing service does not answer | section 12.11 |
-| `/pay/return/` shows the console's sign-in page | the session was lost on the way back from the provider (rare) | the customer signs in; the order is shown and its state is correct either way |
-
-## 12. Payments: the billing service
-
-### 12.1 How it works
-
-Customers buy credit on the website's Billing page ("Add credit"). The billing service
-(`services/billing`, container `newapi-billing`) does the money work; the gateway only
-receives the final credit.
-
-```
-customer  -> Billing page: pack or amount, method -> POST /api/pay/orders
-billing   -> order TU-YYYYMMDD-XXXXXX saved FIRST, then the provider is asked for a payment page
-customer  -> pays on the provider's page -> back to https://<WEB_HOSTNAME>/pay/return/
-provider  -> POST https://<WEB_HOSTNAME>/api/pay/webhook/<tripay|duitku|oxapay>
-billing   -> checks the signature, then asks the provider for the payment's real status
-          -> only when status = paid, order id and amount all match: "paid"
-          -> one credit worker adds the credit with the service account's token
-             (POST /api/user/manage add_quota) -> "credited"
-poller    -> every 60 s: open orders older than 2 minutes are asked at the provider;
-             expired and cancelled orders keep being asked for 24 hours (a late payment
-             is still credited)
-```
-
-Rules that matter to an operator:
-
-- **Nothing is credited from the customer's browser or from a callback alone.** The
-  provider's own status answer decides.
-- **Each order is credited at most once.** When a credit call ends without a clear answer
-  (timeout, gateway error), the service looks for the credit in the gateway's log. Found:
-  "credited". Not found: "Needs review" (`needs_review`), and a person decides
-  (section 12.8). It never retries such a credit by itself.
-- **Credit is fixed when the order is created**: `units = ceil(rupiah x 500000 / rate)`,
-  stored with the order. Changing the rate later does not change open orders.
-- **The customer pays exactly the amount chosen.** Provider fees are the owner's cost.
-- Order states in the operator console: Waiting for payment (`created`, `pending`), Paid,
-  Adding credit (`crediting`), Credit added (`credited`), Expired, Cancelled, Failed,
-  Needs review (`needs_review`; the customer sees "Being checked"), Reversed. Every change is written to the order's event
-  trail with time, actor and note.
-
-Where things live:
-
-| What | Where |
-| --- | --- |
-| Orders, their event trail, provider references, the e-mail and phone a customer gave for payments | `/opt/newapi/billing-data/billing.db` (+ `-wal`, `-shm`), owned by uid 10001, in every backup |
-| Settings and provider keys | `/opt/newapi/.env` (`PAY_*`, `TRIPAY_*`, `DUITKU_*`, `CRYPTO_*`, `OXAPAY_*`, `BILLING_*`), documented in `.env.example` |
-| Log | `make billing-logs` (JSON lines; tokens, keys, signatures, e-mail addresses and phone numbers are never logged in full) |
-| Public endpoints | `/api/pay/config`, `/api/pay/channels`, `/api/pay/orders...`, `/api/pay/webhook/<provider>` and the key guard on `/api/token/`, all through the web door (`compose/edge-proxy/default.conf`) |
-| Operator endpoints | `/api/billing/...` on port 8091, reachable only through the operator console (section 13) |
-
-The billing database holds personal data (e-mail addresses, phone numbers). The privacy
-page names Tripay, Duitku and OxaPay as processors. Backups contain it; keep the off-site
-remote encrypted (`crypt`, section 1.6).
-
-Limits, all in `.env` (restart billing after a change):
-
-| Setting | Default | Meaning |
-| --- | --- | --- |
-| `PAY_PACKS_IDR` | 50000,100000,250000,500000 | pack buttons |
-| `PAY_MIN_IDR` / `PAY_MAX_IDR` | 20000 / 5000000 | free amount per order |
-| `PAY_DAILY_MAX_IDR` | 10000000 | most one customer may pay per day |
-| `PAY_MAX_OPEN_ORDERS` | 3 | unpaid orders per customer at once |
-| `PAY_ORDER_TTL_MIN` | 60 | minutes an order can be paid |
-| `CRYPTO_MIN_IDR` | 50000 | smallest crypto order |
-
-nginx adds a limit of 10 new or cancelled orders per minute per address (burst 10).
-
-### 12.2 First deploy of the billing service and the operator console
-
-This change adds two containers, a fourth pinned image and two server-only directories.
-CI runs `make verify` in full scope and rolls back on any failure, so prepare the VM
-**before** merging:
-
-```bash
-# 1. Server-only directories (bootstrap creates them too, but CI does not run bootstrap)
-sudo install -d -o 10001 -g newapi -m 2750 /opt/newapi/billing-data
-sudo install -d -o root -g newapi -m 0750 /opt/newapi/logs/ops-proxy
-
-# 2. Pin the billing image by digest (verify check 11 fails on a floating tag)
-docker pull python:3.12-alpine
-docker image inspect -f '{{index .RepoDigests 0}}' python:3.12-alpine    # python@sha256:<digest>
-echo 'BILLING_TAG=3.12-alpine@sha256:<digest>' >> /opt/newapi/.env       # paste the digest
-
-# 3. The operator console's tailnet port (check 6 looks for it)
-sudo tailscale serve --bg --https=8443 http://127.0.0.1:8082
-```
-
-4. Tailscale admin console → Access controls: add `tag:newapi-server:8443` to the owner
-   rule (`host/tailscale-acl.hujson`).
-5. Merge. CI deploys and verifies. Payments stay off (`PAY_PROVIDER=none`), so the site
-   keeps saying "Contact us to buy credit".
-6. Then, on the VM:
-
-```bash
-sudo bash /opt/newapi/scripts/bootstrap.sh   # adds the new .env keys, logrotate rule, trusted origin :8443
-make restart SERVICE=new-api                 # applies the new SESSION_COOKIE_TRUSTED_URL
-make pin-tag                                 # records all four pins and LAST_GOOD_TAG
-make backup && make verify
-```
-
-✅ Expected: `make verify` passes checks 14 to 18; `make ops-url` prints the operator
-console address.
-
-On later servers, `make prepin SERVICE=billing` does step 2 in one command.
-
-### 12.3 The billing service account and its token
-
-The service adds credit through the gateway with its own administrator account (role 10)
-and an access token limited to `user:write` and `log:read`. Never use root's token: a
-leaked root token is the whole gateway.
-
-**Create (once, about 10 minutes):** operator console → Settings and health → Billing
-service account. It walks you through four steps:
-
-1. Create the account. The console generates a random password and shows it once.
-2. Open a private browser window, go to the operator console and sign in as that account.
-3. There: Settings and health → Create service token. Copy the two lines it shows.
-4. Paste them into `/opt/newapi/.env` (`BILLING_GATEWAY_TOKEN=`, `BILLING_SERVICE_USERNAME=`),
-   then `make restart SERVICE=billing`. Sign out of the private window. Delete the password
-   from wherever you pasted it: nobody needs it again, and it must never be stored on the
-   server (with it, the account could also disable and delete customers).
-
-Check: Settings and health → Health → the credit account is named and the check is green
-(`GET /api/billing/status` asks the gateway who the token belongs to).
-
-**Rotate every 90 days** (put it in a calendar), and at once on any suspicion:
-
-1. Built-in dashboard (door 2) as root → Users → the service account → set a new random
-   password.
-2. Steps 2 to 4 above with that password. Then, still signed in as the service account,
-   delete the old token in the same list (it shows the last characters and the last use).
-3. `make verify`. Throw the password away again.
-
-The token is in every backup taken while it was valid, which is why an old token is
-deleted, not only replaced.
-
-**Revoke at once (token leaked, server compromised):** built-in dashboard as root → Users →
-the service account → Disable. Every token of the account stops working immediately.
-Payments keep being accepted: paid orders wait as "Paid" and are credited once a new token
-works (re-enable the account, set a new password, create a new token as above).
-
-### 12.4 Tripay: sandbox first, then live
-
-Tripay lets the customer pick the channel on our page (QRIS, virtual accounts, e-wallets).
-
-1. Register at tripay.co.id (personal or company account). While Tripay reviews the
-   account, its **sandbox** merchant can already be used.
-2. Tripay dashboard → Sandbox → Merchant:
-   - Callback URL: `https://<WEB_HOSTNAME>/api/pay/webhook/tripay` (the apex name exactly as
-     in `.env`, never `www.`);
-   - Whitelist IP: the VM's `RESERVED_PUBLIC_IP` (the service calls Tripay over IPv4 only);
-   - copy the merchant code, API key and private key;
-   - Channel Pembayaran: switch on the channels you sell, matching `TRIPAY_CHANNELS`. Never
-     card or pay-later channels: they can be charged back after the credit was spent.
-3. `/opt/newapi/.env`: `PAY_PROVIDER=tripay`, `TRIPAY_MODE=sandbox`, `TRIPAY_MERCHANT_CODE`,
-   `TRIPAY_API_KEY`, `TRIPAY_PRIVATE_KEY`. Then `make restart SERVICE=billing && make verify`.
-4. Test with a throwaway customer account: Add credit → Rp 50.000 → QRIS → you land on
-   Tripay's page. In the Tripay sandbox dashboard open the transaction → Ubah Status
-   Pembayaran → PAID, tick Kirimkan Callback. Within a minute the order shows "Credit
-   added" and the customer's statement shows the credit. Also let one order expire and
-   cancel one.
-5. Production merchant (Merchant → add): website URL `https://<WEB_HOSTNAME>`, the same
-   callback URL, the same whitelist IP, a description of what is sold. Tripay checks that
-   the site shows prices in rupiah, terms and contact details, and refuses crypto products:
-   keep `CRYPTO_ENABLED=false` while Tripay reviews. **Changing the callback URL later takes
-   the merchant offline until Tripay reviews it again.**
-6. After approval: production keys, `TRIPAY_MODE=production`, restart billing, then one
-   real payment of the smallest amount (section 12.7).
-
-> [!WARNING]
-> **A provider in sandbox mode on the live site adds real credit for test money.** Anyone
-> who can create an order while you test could have it marked paid (Duitku even has a
-> public demo page for this). Keep the sandbox window short, test with your own throwaway
-> account, then switch to production or back to `PAY_PROVIDER=none`. Afterwards review
-> every order of the window in the operator console (Payments) and reverse any you did
-> not make. `make deploy` and `make up` print a warning while a provider is in sandbox mode.
-
-### 12.5 Duitku POP: sandbox first, then live
-
-With Duitku POP the customer picks the channel on Duitku's page; our page shows none.
-
-1. Register at dashboard.duitku.com. My Project → Add Project, in sandbox. Copy the
-   merchant code and the API key.
-2. Nothing to register for callbacks: the service sends
-   `https://<WEB_HOSTNAME>/api/pay/webhook/duitku` and the return page
-   `https://<WEB_HOSTNAME>/pay/return/` with every invoice.
-3. `/opt/newapi/.env`: `PAY_PROVIDER=duitku`, `DUITKU_MODE=sandbox`, `DUITKU_MERCHANT_CODE`,
-   `DUITKU_API_KEY`, `DUITKU_SIGNATURE_VERSION=1`. Then `make restart SERVICE=billing && make verify`.
-4. Test: create an order, choose a virtual account on Duitku's page, then mark it paid with
-   Duitku's sandbox demo payment page (linked from Duitku's documentation). The warning in
-   12.4 applies here more than anywhere.
-5. Duitku shows every channel that is active on the project. Ask Duitku support to
-   activate only QRIS, virtual accounts and e-wallets: no credit card, no pay-later.
-6. Production: Duitku verifies the account first (KTP, NPWP and bank account in the same
-   name, the live website). Then create a production project, swap
-   `DUITKU_MERCHANT_CODE` and `DUITKU_API_KEY`, set `DUITKU_MODE=production`, restart
-   billing, one real payment of the smallest amount.
-7. `DUITKU_SIGNATURE_VERSION=2` is Duitku's newer signature. Switch to it only after a
-   sandbox payment has passed with it.
-
-Mixing a sandbox key with production mode (or the reverse) makes every order fail with a
-signature error at Duitku.
-
-### 12.6 Crypto (OxaPay): off by default
-
-> [!IMPORTANT]
-> Bank Indonesia has said since 2018 that virtual currency may not be used as a means of
-> payment in Indonesia, and OJK repeated in November 2026 that crypto-assets are not a
-> means of payment. Indonesian payment providers may not process crypto, and Tripay lists
-> crypto among prohibited products. This is not legal advice: switch crypto on only after
-> your own lawyer has looked at how you sell, to whom, and what you record.
-
-What the build does when it is on: visitors whose Cloudflare country is in
-`CRYPTO_BLOCK_COUNTRIES` (default `ID`) are not offered crypto; everyone else reads a notice
-and ticks a declaration before being sent to OxaPay. Invoices are priced in rupiah, USDT and
-USDC only, from `CRYPTO_MIN_IDR`. A payment within 1 % below the invoice is credited in full;
-a larger shortfall or an overpayment goes to "Needs review" for you to decide (12.8).
-
-Setup:
-
-1. OxaPay account. Merchant API key for this website only. Accepted coins: USDT and USDC.
-   Two-factor sign-in on. Never put a payout key, wallet key or seed phrase on the server.
-2. Optional: ask OxaPay support for its callback addresses and narrow the Cloudflare skip
-   rule to them (the signature and the status read-back are the real checks).
-3. `/opt/newapi/.env`: `CRYPTO_ENABLED=true`, `OXAPAY_MODE=sandbox`, `OXAPAY_MERCHANT_KEY`.
-   Restart billing. Create a sandbox invoice, pay it, let one expire, underpay one if the
-   sandbox allows it; check each order's state and event trail.
-4. `OXAPAY_MODE=production`, restart billing, one real payment of the minimum.
-
-Money received sits in your OxaPay balance until you withdraw it by hand to a wallet you
-control; treat it as money in transit. There are no crypto refunds by default; a refund, if
-you ever grant one, is a manual action in the OxaPay dashboard.
-
-Switching off: `CRYPTO_ENABLED=false`, restart billing. Open crypto orders are still checked
-and credited if paid.
-
-### 12.7 Going-live checklist for payments
-
-1. Rate decided (decision on margin, reviewed monthly): `PAY_IDR_PER_USD` in `.env` and
-   `currency.rate` in `web/config.js` are the same number. 16300 is a placeholder; the
-   market rate was about 18426 on 2026-12-20. Change both, push, `make restart SERVICE=billing`;
-   check 18 passes.
-2. Packs and limits reviewed (12.1).
-3. Billing service account and token in place (12.3); Settings and health is green.
-4. Provider approved, production mode and production keys in `.env`; Tripay's whitelist
-   holds `RESERVED_PUBLIC_IP` and check 10 passes.
-5. Callback URL registered exactly as in 12.4 (Tripay); Cloudflare skip rule for
-   `/api/pay/webhook/` in place (`compose/cloudflared/README-cloudflare-setup.md` 4b).
-6. `BILLING_TEST_BASE_URLS` empty; no provider in sandbox mode (`make up` prints no warning).
-7. Terms (section 3: packs, minimum, methods, no cash refunds, mistakes settled as credit)
-   and privacy page (processors) reviewed by a person.
-8. Root has two-factor sign-in (13.3).
-9. One real payment of the smallest amount per method family (QRIS, a virtual account, an
-   e-wallet; crypto if on): the order shows "Credit added", the customer's statement shows
-   the credit, the provider's dashboard shows the payment.
-10. `make backup && make verify`: no FAIL.
-11. Calendar: token rotation in 90 days; rate review monthly; reconciliation weekly (12.8).
-
-### 12.8 Reconciling, and orders that need review
-
-Weekly, and after any incident: compare the provider dashboard's paid transactions of the
-period with the operator console's Payments page (filter "Credit added"). Every paid
-transaction must have an order with "Credit added", and the reverse.
-
-Daily: Payments → filter "Needs review", and "Paid" older than a few minutes. Overview
-shows the count.
-
-On the VM the same lists are available without a browser:
-
-```bash
-docker exec newapi-billing python -m billing list-orders --status needs_review,paid
-docker exec newapi-billing python -m billing credit-check TU-20261220-XXXXXX   # order, trail, matching gateway log rows
-```
-
-| Why an order needs review (its trail says) | What to do |
-| --- | --- |
-| The credit call got no clear answer and no matching row was found in the gateway's log, read three times over about a minute | Look at the customer's balance and the trail (`credit-check` lists any matching gateway rows). Credit is there: Decide → Record as credited, with a note. Credit is not there: Decide → Add the credit |
-| Paid amount differs from the order (crypto shortfall over 1 %, overpayment, any amount mismatch) | Credit the order as it is (Decide → Add the credit), or close it (Decide → Cancel the order) and settle the difference as credit with a top-up code, with a note either way |
-| The customer account no longer exists | Decide → Cancel the order, with a note; return the money by hand outside the system |
-
-Decide → Cancel the order makes the order "Closed": final. The service stops asking the
-provider about it, and a payment the provider reports for it later adds no credit; it raises
-an alert on the order instead, for you to settle. This differs from a customer's own cancel,
-which stays payable (a late payment is credited). A closed order can still be decided again
-(Add the credit, or Record as credited) when you change your mind.
-| The provider reports a refund or chargeback after the credit | Reverse the credit (12.9) |
-
-"Paid" that does not move to "Credit added": the gateway refused the service's token
-(revoked, account disabled). Fix the token (12.3); the worker retries on its own with
-growing pauses.
-
-"Waiting for payment" although the customer paid: Payments → the order → Ask the provider again. If the
-provider says paid, the order is credited. If callbacks never arrive, check Cloudflare →
-Security → Events for blocked `/api/pay/webhook/` requests.
-
-Every operator action needs a note and is written to the order's trail.
-
-### 12.9 Reversals, refunds and restores
-
-- Policy (terms, section 3): no cash refunds as a rule; mistakes are settled as credit.
-- **Reverse credit:** Payments → the order ("Credit added") → Take back credit. The console reads the
-  customer's current balance and subtracts at most that, never more (the gateway would
-  allow a negative balance). The order becomes "Reversed", also when only part of its credit
-  was taken back; the rest can be taken back later on the same order, up to the order's
-  credit in total. A take-back clears a refund alert on the order. Any other alert is
-  cleared with Clear alert and a note, once it is handled.
-- **A cash refund you decide to make:** reverse the credit first, then transfer the money by
-  hand (Tripay and Duitku have no refund function for these methods); write the transfer
-  reference in the note.
-- **Restore:** `billing-*.db.gz` and `one-api-*.db.gz` of the same backup run belong together
-  (`sudo make restore FILE=...` for each). The backup takes the gateway snapshot first and
-  billing.db right after it, so billing.db may hold a credit or two that the gateway snapshot
-  lacks, never the reverse. After any restore of the gateway's database, with or without
-  billing.db, run `docker exec newapi-billing python -m billing credit-audit --since <stamp>`
-  and add every credit it reports `MISSING` by hand (3.3). After restoring an older billing.db,
-  payments made since then are missing from it: run the weekly reconciliation (12.8) for that
-  period and credit what is missing by hand with a note.
-
-### 12.10 The key guard (every key has a spend cap)
-
-On the website, `POST /api/token/` (create a key) and `PUT /api/token/` (edit a key) go
-through the billing service first. It refuses a key without a cap (`unlimited_quota`, or a
-missing, zero on create, or negative `remain_quota`) with "Every key needs a spend cap.",
-a group other than the default one, a field given twice, and another spelling of a field
-(`Unlimited_Quota`: the gateway reads names without regard to case). What it passes on is the
-checked fields, written out again, never the customer's own bytes.
-Listing, deleting, revealing a key and switching it on or off (`PUT /api/token/?status_only=true`)
-go to the gateway directly. nginx chooses by method and the exact query string
-(`$token_upstream` in `compose/edge-proxy/default.conf`); check 16 proves it on every verify.
-
-While billing is down, customers cannot create or edit keys (the site says the service is
-restarting); existing keys and all API traffic keep working.
-
-Keys made in the built-in dashboard (door 2) do not pass the guard. Do not create keys
-without a cap there either.
-
-### 12.11 Troubleshooting
-
-| Symptom | Cause | Fix |
-| --- | --- | --- |
-| Billing page shows "Contact us to buy credit" | payments off (`PAY_PROVIDER=none`, crypto off), or `/api/pay/config` failing | `make billing-logs`; check 14 |
-| "Add credit" refused with a message about prices changing | `PAY_IDR_PER_USD` differs from `web/config.js` or the running service has an old value | check 18 names which; fix, push, `make restart SERVICE=billing` |
-| `newapi-billing` restarts or is unhealthy | a setting in `.env` is invalid; the service refuses to start | `make billing-logs` (first line names the setting); `./scripts/preflight.sh` |
-| Order stays "Waiting for payment" after the customer paid | callback blocked (Cloudflare challenge, wrong callback URL), provider retries used up | Payments → Ask the provider again; Cloudflare Security events; README 4b skip rule |
-| Every Tripay order fails at once | Tripay refuses the VM's address (whitelist) or the keys are for the other mode | `make billing-logs`; whitelist `RESERVED_PUBLIC_IP`; check 10 |
-| Every Duitku order fails with a signature error | sandbox key in production mode (or the reverse), or the wrong `DUITKU_SIGNATURE_VERSION` | match keys and mode; version 1 |
-| Orders stay "Paid" | the service account's token is refused | 12.3 |
-| Customer: "Every key needs a spend cap." | the key guard, as designed | the customer sets a cap |
-| Customer cannot create keys, the site says the service is restarting | billing is down | `make status`, `make billing-logs` |
-| Check 15 says a forged callback was ACCEPTED | dangerous: a test switch is on or the service is misconfigured | set `PAY_PROVIDER=none` and `CRYPTO_ENABLED=false`, `make restart SERVICE=billing`, then investigate |
-| "Too many requests" while adding credit | more than 10 order requests a minute from one address (edge), or more than 10 payments started by one customer in 10 minutes (billing) | wait a few minutes |
-
-## 13. Operator console
-
-### 13.1 What it is and where
-
-A small console for the daily business: money in, customers, payments, providers, prices,
-top-up codes, usage, health. It is the files in `ops/`, served by its own nginx container
-`ops-proxy`, on the tailnet only:
-
-```
-owner device -> Tailscale -> tailscale serve --https=8443 (host) -> 127.0.0.1:8082
-  -> ops-proxy -> /            the console (ops/)
-               -> /assets/, /shared/, /config.js   shared files of the website (read-only)
-               -> /api/billing/ billing service, operator endpoints (172.30.0.50:8091)
-               -> /api/         the gateway's full API (172.30.0.10:3000)
-```
-
-Address: `https://<TAILSCALE_HOSTNAME>.<tailnet>.ts.net:8443/` (`make ops-url` prints it).
-The built-in dashboard stays at `https://<TAILSCALE_HOSTNAME>.<tailnet>.ts.net/` as the
-fallback for everything the console does not do.
-
-### 13.2 Who can open it
-
-- Tailscale ACL: owner devices (`tag:newapi-owner`) may reach port 8443 of the server
-  (`host/tailscale-acl.hujson`).
-- Sign-in: root (role 100) or an administrator (role 10); a customer account is refused.
-  The sign-in asks for the second factor when the account has one, and shows the
-  Turnstile check when Turnstile is on in the gateway.
-- `SESSION_COOKIE_TRUSTED_URL` must contain `https://<node>.<tailnet>.ts.net:8443`;
-  bootstrap writes it. Without it every sign-in ends after 15 minutes ("request origin is
-  not allowed").
-- The console and the built-in dashboard are on the same host name, so the browser shares
-  their session cookie: signing in on one can sign the other out. Use one at a time.
-
-### 13.3 Two-factor sign-in for root (before launch)
-
-Built-in dashboard → personal settings → two-factor authentication → enable, scan the code
-with an authenticator app, store the recovery codes in your password manager. With it:
-
-- a stolen root password cannot finish a sign-in, not even through the public website
-  (its second step is not on the public allowlist);
-- the console can show a stored provider key when you need it (without 2FA provider keys
-  are write-only: "Replace key").
-
-### 13.4 What it can and cannot do
-
-| Can | Cannot (use the built-in dashboard, or by design not at all) |
-| --- | --- |
-| Overview of money in, credit added, payments needing review, new customers, requests and spend, disabled providers | list, pause or delete a customer's keys (no such admin endpoint: disable the account instead) |
-| Payments: filter, event trail, ask the provider again, decide, take back credit | delete customers (disable only) |
-| Customers: find, balance in rupiah, usage, payments, add or subtract credit with a note, disable or enable (asks for your password) | change the display currency (stays USD), `QuotaPerUnit`, password sign-in or sign-up switches |
-| Providers: add (created switched off), test, edit, switch on or off, fetch models, delete one with typed confirmation | "update all balances", "delete all disabled channels", bulk deletes of any kind |
-| Models and prices: rupiah per 1M tokens, one model at a time | SMTP, Turnstile keys, groups, and every other setting: "Everything else" on Settings and health links to the dashboard |
-| Top-up codes: create (shown once, CSV), disable, delete one | |
-| Settings and health: billing and gateway status, a few switches, the billing service account (12.3) | |
-
-Money and destructive actions always ask for confirmation and name the target.
-
-The note you type when you add or subtract credit by hand is shown in the review step and
-the result, but the gateway does not store it (its log keeps only the amount and who made
-the change). Keep your own record of why. Notes on payment decisions and reversals are
-kept: they are in the order's event trail in the billing service.
-
-### 13.5 How the door is protected, and the checks
-
-- `ops-proxy` publishes `127.0.0.1:8082` only; nothing outside the VM can connect to it,
-  and `tailscale serve` is the only thing on the VM that forwards to it.
-- Peer guard (`compose/ops-proxy/default.conf`): a request is served only when the TCP peer
-  is the bridge gateway `172.30.0.1` (what a host connection through the published port
-  looks like) or loopback. Every other peer gets 403, so cloudflared or any other
-  container cannot use the full admin API even if a tunnel route pointed here by mistake.
-- The gateway records the device's tailnet address for sign-ins and audit rows (nginx
-  passes the address `tailscale serve` sets; the gateway trusts the bridge).
-- `make verify` check 17: the console answers on `127.0.0.1:8082` with its own security
-  headers, `/api/` and `/api/billing/` work behind it, and a container on the bridge gets
-  403. Check 6: the `:8443` mapping exists and funnel is off.
-- If check 17 reports 403 from the host: Docker on this host delivers published-port
-  traffic from another address. `tail -n 3 /opt/newapi/logs/ops-proxy/access.json.log | jq .peer_ip`
-  shows it; put that address into the `map $realip_remote_addr` block, push, deploy.
-
-### 13.6 Logs and limits
-
-- Access log: `/opt/newapi/logs/ops-proxy/access.json.log` (JSON, path only, 90 days),
-  with the device's tailnet address in `client_ip`.
-- nginx allows 30 requests per second per device (burst 200).
-- The gateway limits sign-ins, session refreshes and every password confirmation to 20 per
-  20 minutes per address in production. Disabling ten customers in a row costs ten
-  confirmations: space bulk work out.
-
-## 14. Developer documentation
-
-Pages: `https://<WEB_HOSTNAME>/docs/` (introduction, quickstart, authentication and keys,
-models and pricing, chat completions, messages, responses, embeddings, streaming, errors,
-limits, SDKs, billing and credit, changelog, support), plus `/llms.txt` (copy of
-`web/docs/llms.txt`, written by `node web/docs/make-search-index.js`) for tools.
-Plain files in `web/docs/<page>/index.html`; a push to `main` publishes them like the rest of
-`web/`. The price table on "Models and pricing" reads `GET /api/pricing` live, in rupiah.
-
-When you change a page:
-
-1. Edit the HTML. No inline scripts or styles (CI rejects them); a code sample that shows
-   an HTML attribute is built by `web/assets/js/docs.js`.
-2. Rebuild the search index and commit it with the page:
-   `node web/docs/make-search-index.js` (Node 18 or later, no packages).
-3. Date every model or price change on the changelog page.
-
-Check 12 fetches `/docs/` on every verify.
+## 15. Programs for customers
+
+`blance` for the command line and the desktop app are built at GitHub, for Linux, macOS and Windows.
+
+1. Once: a second key pair with `minisign -G -W -s client.key -p client.pub`. `client.pub` replaces `deploy/dist/client.pub` in the repository; `client.key` becomes the secret `CLIENT_KEY` in an environment `client-release` that allows only tags `client-v*`. Keep
+   `client.key` offline too: with it somebody could give your customers a false program.
+2. Once: the GitHub variable `SITE_URL=https://<domain>`, and a public bucket for the files (the names are at the top of `.github/workflows/clients.yml`). In `/opt/blance/.env`: `DOWNLOADS_URL`.
+   The desktop app is built only with the variable `DESKTOP=true`. Certificates of Apple and Windows, if you have them, belong into an environment `client-sign` that also allows only tags
+   `client-v*`, never into the secrets of the whole repository.
+3. Each time: raise the version in `Cargo.toml`, merge, then `git tag client-v<version>` and `git push origin client-v<version>`.
+
+| | Cost | Without it |
+|---|---|---|
+| Apple Developer Program | USD 99 a year | no desktop app for macOS |
+| certificate for Windows | a few hundred USD a year | Windows warns before the first start |
+
+Until the first release the page for downloads says that there is none yet.
+
+## 16. The checks of verify
+
+`sudo blancectl verify` asks everything, `--local` only what needs no internet, `--owner` only your own list. The end is 0 when all is good, 1 for a fault, 2 when only your own list is open.
+
+| | Good means |
+|---|---|
+| 01 | the server is ready and can write to its database |
+| 02, 12, 17 | API, website and console answer behind nginx, and nothing answers at the wrong door |
+| 03, 04, 05, 13 | the same from the internet: list of models, a streamed answer in both formats, 401 without a key, the website |
+| 06 | the console is reachable in the tailnet only, *funnel is off* |
+| 07, 11 | all containers run, each from a fixed version |
+| 08, 21 | a backup younger than a day; one was opened in the last days |
+| 09 | no port is open to the internet |
+| 10 | the machine goes out with its reserved address |
+| 14, 15 | payments are asked for; a forged message is refused |
+| 16 | nobody can make a key without a cap |
+| 19 | one server does the regular work, all sums agree |
+| 20 | mails go out |
+| 22 | disk, updates, timers |
+| 23 | no runner, or the repository is private |
+| 24 | nobody has cut or changed the log of what operators did |
+| 25 | requests of the last 10 minutes ended without errors of ours, and few were turned away |
+| 26 | our firewall rules and those of Docker are in place |
+| 27 | only root can read the files with secrets |
+| 30, 31 | you have proved both papers |
+| 32 | a maker has a recorded approval |
+| 33 | your facts for the terms and the rate of the dollar are filled in |

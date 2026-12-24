@@ -36,7 +36,7 @@ For a question about a payment, send the order number. It looks like `TU-2026122
 
 ## Payments
 
-- **You paid, and the credit is not there.** Open the payment under [Money](/app/money) and check it again. If the credit is still missing, write to us with the order number.
+- **You paid, and the credit is not there.** Open the payment under [Money](/app/money) and select **Check again**. If the credit is still missing, write to us with the order number.
 - **The page says "Being checked".** Something about the payment did not match, for example the amount. We look at it by hand.
 - **You paid after the time had run out.** The credit is still added when the right amount reaches us.
 - **The page says "Closed".** We closed the payment without adding credit. If you think that this is wrong, write to us.

@@ -8,7 +8,7 @@ updated = 2026-12-23
 
 ## Install
 
-Download the app from the page [Apps](/apps). It lists the files for each system, with checksums, and says what your system shows when a file is not signed.
+Download the app from the page [Apps](/apps). It lists the files for each system that the app is offered for today, with checksums, and says what your system shows when a file is not signed.
 
 | System | Needs |
 |---|---|
@@ -17,8 +17,6 @@ Download the app from the page [Apps](/apps). It lists the files for each system
 | Linux | Graphics with Vulkan or OpenGL |
 
 On a computer without such graphics, use the [command line](/docs/command-line).
-
-[OWNER: which systems the app is offered for at launch. The macOS version should wait for the Apple Developer Program.]
 
 ## Sign in
 

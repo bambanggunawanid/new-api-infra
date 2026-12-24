@@ -25,7 +25,7 @@ A new key starts with `sk-blc-` and has 45 characters. If you scan your code for
 
 ## Create a key
 
-Open [Keys](/app/keys) and select **Create key**. A key needs a name and a cap. Everything else is optional. You can show the key again later on its page, after you type your password or a sign-in code. An account can have up to {{ keys.max }} keys.
+Open [Keys](/app/keys) and select **New key**. A key needs a name and a cap. Everything else is optional. You can show the key again later on its page, after you type your password or a sign-in code. An account can have up to {{ keys.max }} keys.
 
 The page Try, the command line, the desktop app and the Telegram bot use keys of their own. You see them in the same list, each with its own cap.
 

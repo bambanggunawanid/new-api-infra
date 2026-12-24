@@ -10,9 +10,7 @@ updated = 2026-12-23
 
 The bot shows your balance, your usage and your keys, sends you notices, and can pause a key. It never shows a key, never creates one and never takes payments.
 
-The bot does not answer questions with a model.
-
-[OWNER: chat in the bot is built but switched off (`BOT_CHAT=off`). When you switch it on, replace the sentence above and add the section about chat, its cost and how long a conversation is kept.]
+{% if bot_chat %}It also answers questions with a model that you choose. See [Ask a model](#ask-a-model).{% else %}The bot does not answer questions with a model.{% endif %}
 
 Every function of the bot is also on the website.
 
@@ -23,9 +21,9 @@ Every function of the bot is also on the website.
 You confirm twice, once in Telegram and once on the website. So nobody can connect their Telegram to your account with a copied link.
 
 1. On the website, open [Account, Telegram](/app/account/telegram). If the bot is not offered at the moment, the page says so.
-2. Choose a cap for the bot's own key, then select Connect. A link opens in Telegram. It is valid for 10 minutes and works once.
+2. Choose how much chats may spend, then select **Make a link for Telegram**. The page shows a link and a picture to scan with your phone. The link is valid for 10 minutes and works once.
 3. The bot shows your e-mail address, partly hidden. Select Connect if it is yours.
-4. Go back to the website. It shows the name of the Telegram account that wants to connect. Select Allow if it is yours, or Refuse.
+4. Go back to the website and select **I pressed Connect**. It shows the name of the Telegram account that wants to connect. Select **Allow** if it is yours, or **Refuse, this is not me**.
 
 Nothing works before the last step. Afterwards you get an e-mail that says Telegram was connected.
 
@@ -42,7 +40,9 @@ The bot's key is made when you select Allow. You see it under [Keys](/app/keys),
 | `/start` | Explains the bot, or connects your account when you come from the website. |
 | `/balance` | Shows your balance, what is held for running requests, and a picture of your floor of tiles. |
 | `/usage` | Shows usage of today, of 7 days and of this month. |
-| `/keys` | Shows your keys with their state and what they spent. Each key has a button to pause it. |
+{% if bot_chat %}| `/model` | Chooses the model that answers you. |
+| `/new` | Begins a new conversation. |
+{% endif %}| `/keys` | Shows your keys with their state and what they spent. Each key has a button to pause it. |
 | `/settings` | Switches notices on or off, and changes the language. |
 | `/unlink` | Ends the connection. |
 | `/privacy` | Shows how the bot handles your data. |
@@ -53,7 +53,16 @@ The bot writes in English or Indonesian. It starts with the language of your Tel
 
 It works in private chats only. It leaves groups.
 
-## Pause a key
+{% if bot_chat %}## Ask a model
+
+Send a message, and the model answers. It is paid from your balance with the bot's own key, up to the cap that you gave it.
+
+- Choose the model with `/model`. `/new` forgets what was said and begins again.
+- You can add one file to a message: a picture up to 5 MB, a PDF up to 10 MB, or a text file up to 1 MB.
+- An answer has at most 4.096 tokens. You can ask up to 300 questions a day.
+- The conversation is kept only in the memory of the bot, for at most 24 hours. We do not store it. Telegram keeps the messages in your chat.
+
+{% endif %}## Pause a key
 
 Send `/keys` and select Pause next to the key. New requests with this key are refused from then on. Requests that are already running go on and are charged.
 

@@ -16,16 +16,14 @@ updated = 2026-12-23
 
 ### First version
 
-[OWNER: the date of the opening, and which of these programs are offered on that day.]
-
 The service opened with these parts:
 
 - The API for [chat completions](/docs/chat-completions), [Messages](/docs/messages), [Responses](/docs/responses) and [embeddings](/docs/embeddings)
-- A [command line](/docs/command-line), with setup for [coding tools](/docs/coding-tools)
 - An [account API](/docs/account-api) with personal tokens
-- A [Telegram bot](/docs/telegram) for balance and notices
-- A [desktop app](/docs/desktop)
-{% if moved_on %}
+{% if released.cli %}- A [command line](/docs/command-line), with setup for [coding tools](/docs/coding-tools)
+{% endif %}{% if released.telegram %}- A [Telegram bot](/docs/telegram) for balance and notices
+{% endif %}{% if released.desktop %}- A [desktop app](/docs/desktop)
+{% endif %}{% if moved_on %}
 {# Shown only when customers of an earlier system were moved over. "moved_on" is the date of that day. Without it the page
    says nothing about an earlier system. Before the section is used, compare it with the report of the import. #}
 ## The new system

@@ -159,6 +159,7 @@ mod tests {
             listed: Vec::new(),
             open: crate::facts::Doors::default(),
             released: Released::default(),
+            bot_chat: false,
             now: blance_common::Ms::new(1_798_009_200_000),
         })
     }

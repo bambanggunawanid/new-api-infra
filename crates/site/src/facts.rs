@@ -33,6 +33,8 @@ pub(crate) struct Facts {
     /// Whether people can make an account, and pay on the site.
     pub open: Doors,
     pub released: Released,
+    /// Whether the Telegram bot answers questions with a model.
+    pub bot_chat: bool,
     /// Addresses of pages that are not published yet. No text leads there.
     pub withheld: BTreeSet<&'static str>,
     /// `23 Dec 2026`
@@ -113,12 +115,13 @@ pub(crate) struct From<'a> {
     pub listed: Vec<Listed>,
     pub open: Doors,
     pub released: Released,
+    pub bot_chat: bool,
     pub now: Ms,
 }
 
 impl Facts {
     pub fn new(from: From<'_>) -> Self {
-        let From { settings, site, api, listed, open, released, now } = from;
+        let From { settings, site, api, listed, open, released, bot_chat, now } = from;
         let number = |n: u32| text::count(u64::from(n));
         let (limits, pay) = (&settings.limits, &settings.pay);
         let found = examples(&listed);
@@ -164,6 +167,7 @@ impl Facts {
             example,
             open,
             released,
+            bot_chat,
             withheld: BTreeSet::new(),
             date: day(now),
             listed,

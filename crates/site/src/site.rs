@@ -154,6 +154,7 @@ impl Site {
             listed: listed(&self.store.catalogue(), country, now),
             open,
             released,
+            bot_chat: self.config.bot_chat,
             now,
         });
         if !self.config.shows_drafts {

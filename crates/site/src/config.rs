@@ -18,15 +18,17 @@ pub struct Config {
     pub release_key: Option<String>,
     /// Whether pages with a mark for the owner are shown. Never on a real address, so that no draft is published.
     pub shows_drafts: bool,
+    /// `BOT_CHAT`: whether the Telegram bot answers questions with a model. The docs say what holds.
+    pub bot_chat: bool,
 }
 
 impl Config {
     pub fn new(site: Origin, api: Origin) -> Self {
         let shows_drafts = site.is_this_machine();
-        Self { site, api, downloads: None, release_key: key_in(RELEASE_KEY), shows_drafts }
+        Self { site, api, downloads: None, release_key: key_in(RELEASE_KEY), shows_drafts, bot_chat: false }
     }
 
-    /// `SITE_URL`, `API_URL` and `DOWNLOADS_URL`.
+    /// `SITE_URL`, `API_URL`, `DOWNLOADS_URL` and `BOT_CHAT`.
     pub fn from_env(env: &Env) -> Result<Self, Vec<Problem>> {
         let mut read = env.reader();
         let (site, api) = (read.need::<Origin>("SITE_URL"), read.need::<Origin>("API_URL"));
@@ -35,7 +37,8 @@ impl Config {
         if downloads.is_some() && folder.is_none() {
             read.problem("DOWNLOADS_URL", "write a full address that begins with https://, or nothing");
         }
-        read.build(|| Some(Self { downloads: folder, ..Self::new(site?, api?) }))
+        let bot_chat = read.or("BOT_CHAT", false);
+        read.build(|| Some(Self { downloads: folder, bot_chat, ..Self::new(site?, api?) }))
     }
 }
 

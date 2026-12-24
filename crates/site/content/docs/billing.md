@@ -101,7 +101,7 @@ When the model does not report a count, we count the tokens ourselves. The page 
 
 ## Add credit
 
-Open [Money](/app/money) and choose **Add credit**.
+Open [Money](/app/money).
 
 1. Choose an amount: {{ pay.packs }}, or any amount from {{ pay.min }} to {{ pay.max }}.
 2. Choose how to pay. The page lists the ways you can use: QRIS, bank transfer to a virtual account, and e-wallets.
