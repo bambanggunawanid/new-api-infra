@@ -19,6 +19,7 @@ const PAGES: &[(&str, &str, &str)] = &[
     ("models", "/docs/models", ""),
     ("errors", "/docs/errors", ""),
     ("billing", "/docs/billing", ""),
+    ("coding-tools", "/docs/coding-tools", ""),
     ("search", "/docs/search?q=cap+key", ""),
     ("terms", "/terms", ""),
     ("apps", "/apps", ""),
