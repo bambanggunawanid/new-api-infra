@@ -23,7 +23,8 @@ Usage: cargo xtask <command>
 
   names [folder]   finds names that lost against another name for the same thing
   parity           lists what the old product could do and no test names yet
-  young [days]     lists dependencies published less than 7 days ago
+  young [days]     lists dependencies published less than 7 days ago; those in xtask/young.txt may pass until their day
+  young release    the same without exceptions
   e2e [filter]     builds the programs and runs the end-to-end tests
   desktop [filter] builds the server and runs the desktop app's tests against it
   try              builds the programs and starts the whole service here, with stand-ins for everything outside
@@ -44,9 +45,10 @@ fn main() -> ExitCode {
         ["names"] => names::run(&root()),
         ["names", folder] => names::run(Path::new(folder)),
         ["parity"] => parity::run(&root()),
-        ["young"] => young::run(&root(), young::DAYS),
+        ["young"] => young::run(&root(), young::DAYS, false),
+        ["young", "release"] => young::run(&root(), young::DAYS, true),
         ["young", days] => match days.parse() {
-            Ok(days) => young::run(&root(), days),
+            Ok(days) => young::run(&root(), days, false),
             Err(_) => Err(anyhow::anyhow!("The number of days is not a number: {days}")),
         },
         ["try"] => e2e::keep_open(&root()),

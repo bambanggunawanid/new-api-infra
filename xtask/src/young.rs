@@ -4,6 +4,8 @@ use std::path::Path;
 use std::process::Command;
 
 use anyhow::{Context as _, Result, bail};
+use jiff::civil::Date;
+use jiff::tz::Offset;
 use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 
@@ -13,6 +15,8 @@ use crate::files;
 /// A package must have been public for this long: by then most stolen or broken releases have been noticed.
 pub const DAYS: i64 = 7;
 const INDEX: &str = "https://index.crates.io/";
+/// Packages that may pass until they are old enough.
+const EXCEPTIONS: &str = include_str!("../young.txt");
 
 /// A package from the public registry, as a lock file names it.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -37,9 +41,41 @@ impl Release {
     }
 }
 
+/// A line of `young.txt`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Exception<'a> {
+    /// A name, or the beginning of names and `*`.
+    name: &'a str,
+    /// From this day on it is old enough.
+    until: Date,
+}
+
+impl Exception<'_> {
+    fn is_for(&self, name: &str) -> bool {
+        self.name.strip_suffix('*').map_or(self.name == name, |start| name.starts_with(start))
+    }
+}
+
+/// Every line has a name, a day and a reason.
+fn exceptions(list: &str) -> Result<Vec<Exception<'_>>> {
+    let lines = list.lines().filter(|line| !line.is_empty() && !line.starts_with('#'));
+    lines
+        .map(|line| match line.splitn(3, ' ').collect::<Vec<_>>()[..] {
+            [name, until, why] if !why.is_empty() => {
+                let until = until.parse().with_context(|| format!("young.txt has no day in: {line}"))?;
+                Ok(Exception { name, until })
+            }
+            _ => bail!("young.txt needs a name, a day and a reason: {line}"),
+        })
+        .collect()
+}
+
 /// Lists the packages of every `Cargo.lock` in the repository that were published less than `days` days ago, each with the
-/// newest version that is old enough. It asks the public index for the dates, with `curl`.
-pub fn run(root: &Path, days: i64) -> Result<Outcome> {
+/// newest version that is old enough. It asks the public index for the dates, with `curl`. A release has no exceptions.
+pub fn run(root: &Path, days: i64, is_release: bool) -> Result<Outcome> {
+    let today = Offset::UTC.to_datetime(Timestamp::now()).date();
+    let all = exceptions(if is_release { "" } else { EXCEPTIONS })?;
+    let (exceptions, over): (Vec<_>, Vec<_>) = all.into_iter().partition(|exception| exception.until > today);
     let locks: Vec<_> =
         files::all(root)?.into_iter().filter(|f| f.path.split('/').next_back() == Some("Cargo.lock")).collect();
     let packages: BTreeSet<Package> = locks.iter().flat_map(|lock| packages(&lock.text)).collect();
@@ -54,9 +90,13 @@ pub fn run(root: &Path, days: i64) -> Result<Outcome> {
         match releases.iter().find(|r| r.vers == package.version).and_then(Release::published) {
             None => unknown += 1,
             Some(published) if published > limit => {
+                let day = published.strftime("%Y-%m-%d");
+                if let Some(exception) = exceptions.iter().find(|e| e.is_for(&package.name)) {
+                    println!("{:28} {:14} may pass until {}", package.name, package.version, exception.until);
+                    continue;
+                }
                 young += 1;
                 let older = older_choice(&releases, limit).unwrap_or("-");
-                let day = published.strftime("%Y-%m-%d");
                 println!("{:28} {:14} published {day}, older choice {older}", package.name, package.version);
             }
             Some(_) => {}
@@ -67,6 +107,9 @@ pub fn run(root: &Path, days: i64) -> Result<Outcome> {
         packages.len(),
         locks.len()
     );
+    for exception in &over {
+        println!("{} is old enough since {}: delete its line in xtask/young.txt.", exception.name, exception.until);
+    }
     Ok(if young == 0 { Outcome::Fine } else { Outcome::Found })
 }
 
@@ -165,6 +208,19 @@ version = "0.1.0"
 source = "git+https://example.com/fork"
 "#;
         assert_eq!(packages(lock), [Package { name: "serde".to_owned(), version: "1.0.228".to_owned() }]);
+    }
+
+    #[test]
+    fn an_exception_has_a_name_a_day_and_a_reason() {
+        let day = |text: &str| text.parse().unwrap();
+        let found = exceptions("# words\n\nwin-* 2026-12-28 The window.\ntray 2026-12-30 The tray.").unwrap();
+        assert_eq!(found[0], Exception { name: "win-*", until: day("2026-12-28") });
+        assert!(found[0].is_for("win-kit") && !found[0].is_for("window") && !found[0].is_for("tray"));
+        assert!(found[1].is_for("tray") && !found[1].is_for("tray-icon"));
+        for wrong in ["win-*", "win-* 2026-12-28", "win-* soon The window.", "win-* 2026-12-28 "] {
+            assert!(exceptions(wrong).is_err(), "{wrong}");
+        }
+        exceptions(EXCEPTIONS).unwrap();
     }
 
     #[test]

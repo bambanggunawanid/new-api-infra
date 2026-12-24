@@ -95,7 +95,7 @@ jobs:
     # Everything below follows from this one.
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -111,6 +111,9 @@ jobs:
           fi
           [[ "${BLANCE_SITE_URL}" == https://* ]] || { echo "::error::Set the variable SITE_URL to https://<domain>"; exit 1; }
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
+      - name: Nothing that is younger than a week goes to customers
+        if: startsWith(github.ref, 'refs/tags/')
+        run: cargo xtask young release
 
   linux:
     name: Linux ${{ matrix.processor }}
