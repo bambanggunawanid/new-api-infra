@@ -73,7 +73,6 @@ async fn e01_somebody_makes_an_account_with_the_code_from_the_mail() {
 }
 
 #[tokio::test]
-#[ignore = "needs Home, Keys, Requests and Money of the console"]
 async fn e01_from_the_first_visit_to_the_first_receipt_in_a_browser() {
     let stack = Stack::start().await;
     let browser = browser().await;
@@ -145,7 +144,6 @@ async fn e01_from_the_first_visit_to_the_first_receipt_in_a_browser() {
 }
 
 #[tokio::test]
-#[ignore = "needs Home, Keys, Requests and Money of the console"]
 async fn e02_everything_works_without_a_script() {
     let stack = Stack::start().await;
     let rina = stack.customer_with_credit("rina", 0).await;
