@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::fs;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use axum::Router;
@@ -171,15 +171,23 @@ async fn load(site: &str, seconds: u64, workers: u64, streams: u64) -> Result<()
     static GOOD: AtomicU64 = AtomicU64::new(0);
     static BAD: AtomicU64 = AtomicU64::new(0);
     static WHOLE: AtomicU64 = AtomicU64::new(0);
+    static CUT: AtomicU64 = AtomicU64::new(0);
+    static STOP: AtomicBool = AtomicBool::new(false);
     let begin = Instant::now();
     let end = begin + Duration::from_secs(seconds);
+    // Whoever started this ends it by closing the input: how long the deploys take depends on the machine.
+    std::thread::spawn(|| {
+        let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink());
+        STOP.store(true, Ordering::Relaxed);
+    });
+    let goes_on = move || Instant::now() < end && !STOP.load(Ordering::Relaxed);
     let client = client()?;
     let mut tasks = tokio::task::JoinSet::new();
     for worker in 0..workers {
         let (client, url) = (client.clone(), format!("{site}/v1/do"));
         tasks.spawn(async move {
             let mut n = 0_u64;
-            while Instant::now() < end {
+            while goes_on() {
                 n += 1;
                 // Every request from another network, or the limits of nginx would answer.
                 let from = format!("10.{worker}.{}.{}", n / 250 % 250, n % 250);
@@ -201,18 +209,22 @@ async fn load(site: &str, seconds: u64, workers: u64, streams: u64) -> Result<()
         });
     }
     for number in 0..streams {
-        let (client, url) = (client.clone(), format!("{site}/v1/stream?n={}&ms=100", seconds * 5));
+        // One answer of 15 seconds after the other.
+        let (client, url) = (client.clone(), format!("{site}/v1/stream?n=150&ms=100"));
         tasks.spawn(async move {
-            let sent = client.get(url).header("cf-connecting-ip", format!("10.200.0.{number}")).send().await;
-            if let Ok(answer) = sent
-                && answer.text().await.is_ok_and(|text| text.contains("[DONE]"))
-            {
-                WHOLE.fetch_add(1, Ordering::Relaxed);
+            while goes_on() {
+                let sent = client.get(&url).header("cf-connecting-ip", format!("10.200.0.{number}")).send().await;
+                let is_whole = match sent {
+                    Ok(answer) => answer.text().await.is_ok_and(|text| text.contains("[DONE]")),
+                    Err(_) => false,
+                };
+                if is_whole { &WHOLE } else { &CUT }.fetch_add(1, Ordering::Relaxed);
             }
         });
     }
     while tasks.join_next().await.is_some() {}
     let read = |number: &AtomicU64| number.load(Ordering::Relaxed);
-    println!("{{\"good\":{},\"bad\":{},\"whole\":{},\"streams\":{streams}}}", read(&GOOD), read(&BAD), read(&WHOLE));
+    let (good, bad, whole, cut) = (read(&GOOD), read(&BAD), read(&WHOLE), read(&CUT));
+    println!("{{\"good\":{good},\"bad\":{bad},\"whole\":{whole},\"cut\":{cut}}}");
     Ok(())
 }

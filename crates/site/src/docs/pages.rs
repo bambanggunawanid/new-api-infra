@@ -224,7 +224,14 @@ pub(crate) async fn search(State(site): State<Arc<Site>>, asked: Asked) -> Respo
         Ok(book) => book,
         Err(error) => return site.broken(&error, asked.around()),
     };
-    let q: String = asked.word("q").trim().chars().take(100).collect();
+    let mut q: String = asked.word("q").trim().chars().take(100).collect();
+    // A key that was pasted by mistake neither comes back on the page nor stays in the address.
+    if q.len() > 24 && q.starts_with("sk-") {
+        if asked.word("list").is_empty() {
+            return (StatusCode::SEE_OTHER, [(header::LOCATION, "/docs/search")]).into_response();
+        }
+        q.clear();
+    }
     // The script asks with every letter and shows a list; only a form that is sent leads away.
     if asked.word("list").is_empty()
         && let Some(href) = book.index.error(&q)

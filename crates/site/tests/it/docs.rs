@@ -28,6 +28,10 @@ async fn par_186_the_search_answers_without_a_script() {
     let hostile = service.get("/docs/search?q=%3C%2Ftitle%3E%3Cscript%3E").await.text();
     assert!(!hostile.contains("</title><script") && hostile.contains("&lt;script&gt;"));
     assert_eq!(service.get("/docs/search").await.status, 200);
+    let key = format!("sk-blc-{}", "7Kq2".repeat(10));
+    let pasted = service.get(&format!("/docs/search?q={key}")).await;
+    assert_eq!((pasted.status, pasted.header("location")), (303, "/docs/search"), "a key leaves the address");
+    assert!(!service.get(&format!("/docs/search?list=1&q={key}")).await.text().contains(&key));
 }
 
 #[tokio::test]

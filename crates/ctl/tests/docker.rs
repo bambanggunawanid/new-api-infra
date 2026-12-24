@@ -197,12 +197,14 @@ impl Machine {
     }
 
     /// Customers at the address of cloudflared, for so many seconds.
-    fn customers(&self, seconds: u64) -> Child {
+    /// Customers who ask until [`Child::wait_with_output`] closes their input, or for three minutes.
+    fn customers(&self) -> Child {
         let image = format!("blancectl-test/server@{}", self.digests["good1"]);
         let network = format!("container:{PROJECT}-cloudflared-1");
-        let (seconds, site) = (seconds.to_string(), format!("http://{}.1.20", self.net));
+        let site = format!("http://{}.1.20", self.net);
         Command::new("docker")
-            .args(["run", "--rm", "--network", &network, &image, "load", &site, &seconds, "20", "15"])
+            .args(["run", "-i", "--rm", "--network", &network, &image, "load", &site, "180", "20", "15"])
+            .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
@@ -293,13 +295,11 @@ fn a_whole_life_with_real_docker() {
     passed("first deploy");
 
     // Two deploys while customers ask all the time: one good, one that does not start.
-    let customers = machine.customers(45);
+    let customers = machine.customers();
     std::thread::sleep(Duration::from_secs(2));
-    let start = Instant::now();
     shown(machine.deploy(&ctl, "good2"));
     machine.deploy(&ctl, "exit").unwrap_err();
     assert!(machine.say.text().contains("this version does not start"), "{}", machine.say.text());
-    assert!(start.elapsed() < Duration::from_secs(42), "{:?}\n{}", start.elapsed(), machine.say.text());
     assert_eq!(machine.live(), ("green".to_owned(), machine.digests["good2"].clone()));
     let output = customers.wait_with_output().unwrap();
     let text = String::from_utf8_lossy(&output.stdout);
@@ -307,13 +307,14 @@ fn a_whole_life_with_real_docker() {
     let count: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
     eprintln!("customers: {text}");
     assert!(count["good"].as_u64().unwrap_or(0) > 5000, "{text} {complaints}");
-    let perfect = (count["bad"].as_u64(), count["whole"].as_u64()) == (Some(0), Some(15));
+    let perfect = (count["bad"].as_u64(), count["cut"].as_u64()) == (Some(0), Some(0));
     assert!(perfect, "{text}\n{complaints}\n{}", machine.say.text());
+    assert!(count["whole"].as_u64() >= Some(15), "every stream was open during a switch: {text}");
 
     passed("a good and a bad deploy under load");
 
     // A version that answers with errors goes back by itself, seen in nginx's own access log.
-    let customers = machine.customers(20);
+    let customers = machine.customers();
     std::thread::sleep(Duration::from_secs(2));
     machine.deploy(&ctl, "errors").unwrap_err();
     assert!(machine.say.text().contains("requests ended in an error of the new server"), "{}", machine.say.text());

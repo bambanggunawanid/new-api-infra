@@ -16,6 +16,7 @@ use super::detail::Detail;
 use super::filter::{Asked, DAYS, Filter, STATES};
 use super::words::{Empty, PeriodWords, Totals, empty, period_words, totals};
 use crate::base::{Asks, Broken, Console, Outcome, Who as _};
+use crate::find::row_of_key;
 use crate::home::{More, RUNNING, Running, running};
 use crate::live::{self, View};
 
@@ -197,6 +198,9 @@ async fn opened(who: &Console, id: Id<Req>) -> Result<Option<Detail>, StoreError
 /// The search field: the id of a request opens it, the name of one model filters by it, and everything else is a question
 /// for the page that finds things.
 async fn look_for(who: &Console, asked: &Asked) -> Outcome {
+    if let Some(row) = row_of_key(asked.q.trim()) {
+        return Ok(who.go(&row));
+    }
     let text: String = asked.q.trim().chars().take(100).collect();
     let filter = Filter::read(asked, &who.customer().zone);
     if let Ok(id) = text.parse::<Id<Req>>() {

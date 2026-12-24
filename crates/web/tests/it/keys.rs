@@ -374,6 +374,8 @@ async fn par_151_a_whole_key_in_a_search_is_found_and_not_repeated() {
     let page = agent.follow(got).await;
     assert_eq!(page.count(".key-row:not(.is-credit)"), 1);
     assert_eq!(page.count(&format!("[id='{}']", key.id)), 1, "the row of this key");
+    let got = agent.get(&format!("/app/requests?q={secret}")).await;
+    assert_eq!(got.leads_to(), format!("/app/keys?q={}", &secret[..11]), "not to a page that has it in its address");
     for path in ["/app/build/prices", "/app/find", "/app/requests"] {
         let page = agent.open(&format!("{path}?q={secret}")).await;
         assert_eq!(page.status, 200, "{path}");

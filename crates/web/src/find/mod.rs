@@ -61,6 +61,14 @@ pub(crate) fn is_whole_key(text: &str) -> bool {
     text.len() > 24 && text.starts_with(blance_accounts::TokenKind::ApiKey.prefix())
 }
 
+/// Where a search goes on with a whole key: to its row among the keys. Only its first characters, which every list shows, go
+/// along, so the key itself leaves the address too.
+pub(crate) fn row_of_key(text: &str) -> Option<String> {
+    let start = is_whole_key(text).then(|| blance_accounts::shown_parts(text).0)?;
+    let query = url::form_urlencoded::Serializer::new(String::new()).append_pair("q", &start).finish();
+    Some(format!("/app/keys?{query}"))
+}
+
 async fn page(who: Console, Asks(asked): Asks<Asked>) -> Outcome {
     who.allow(ASKED, &who.customer().id.to_string())?;
     let q: String = asked.q.trim().chars().take(200).collect();
