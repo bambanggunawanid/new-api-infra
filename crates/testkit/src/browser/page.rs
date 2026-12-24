@@ -1,4 +1,5 @@
 use std::fmt;
+use std::sync::Mutex;
 use std::time::Duration;
 
 use chromiumoxide::cdp::browser_protocol::browser::BrowserContextId;
@@ -39,6 +40,8 @@ pub struct Page {
     visitor: BrowserContextId,
     page: chromiumoxide::Page,
     questions: mpsc::Sender<Question>,
+    /// How it is looked at now.
+    look: Mutex<Look>,
 }
 
 impl fmt::Debug for Page {
@@ -57,7 +60,7 @@ impl Page {
         let listener = Listener::new(&page).await.expect("Chromium reports what happens on a page");
         let (questions, asked) = mpsc::channel(8);
         browser.0.stop.spawn(listener.run(asked));
-        let page = Self { browser, visitor, page, questions };
+        let page = Self { browser, visitor, page, questions, look: Mutex::new(look.clone()) };
         page.page.execute(network::EnableParams::default()).await.expect("Chromium reports requests");
         page.look(&look).await;
         page
@@ -120,6 +123,7 @@ impl Page {
             Ok::<_, chromiumoxide::error::CdpError>(())
         };
         done.await.expect("Chromium takes the look");
+        *self.look.lock().expect("nobody panics with it") = look.clone();
     }
 
     /// Opens an address, waits until it has loaded and returns the status of the page.
@@ -332,8 +336,22 @@ impl Page {
     }
 
     async fn picture(&self, whole: bool) -> Vec<u8> {
-        let ask = ScreenshotParams::builder().format(CaptureScreenshotFormat::Png).full_page(whole).build();
-        self.page.screenshot(ask).await.expect("Chromium takes a picture")
+        let look = self.look.lock().expect("nobody panics with it").clone();
+        let screen =
+            |height: i64| SetDeviceMetricsOverrideParams::new(i64::from(look.width), height, look.scale, look.phone);
+        if whole {
+            // A screen as high as the page, so that what stays at the lower edge is there and not in the middle.
+            let page = self.page.layout_metrics().await.expect("Chromium measures the page").css_content_size;
+            #[expect(clippy::cast_possible_truncation, reason = "a page is not that high")]
+            let height = i64::from(look.height).max(page.height.ceil() as i64);
+            self.page.execute(screen(height)).await.expect("Chromium takes the height of the page");
+        }
+        let ask = ScreenshotParams::builder().format(CaptureScreenshotFormat::Png).build();
+        let picture = self.page.screenshot(ask).await.expect("Chromium takes a picture");
+        if whole {
+            self.page.execute(screen(i64::from(look.height))).await.expect("Chromium takes the old height");
+        }
+        picture
     }
 
     /// Whether the page is wider than the screen, so that it can be moved sideways.
