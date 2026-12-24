@@ -28,7 +28,7 @@ pub use oauth::{DeviceStart, OAuthCode, OAuthError, Scope, TokenAnswer};
 pub use requests::{Endpoint, Line, LineKind, Receipt, RequestRow, RequestState, StreamReceipt};
 pub use site::{ClientVersions, OAuthPaths, SiteInfo, Versions};
 pub use telegram::{
-    Ack, BotFacts, BotHere, GuestChange, LinkCheck, LinkClaim, LinkOffer, Outgoing, Ready, TelegramSettings,
+    Ack, BotFacts, BotHere, GuestChange, LinkCheck, LinkClaim, LinkOffer, Outgoing, PausedKey, Ready, TelegramSettings,
     TelegramUser,
 };
 

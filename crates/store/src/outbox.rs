@@ -27,6 +27,10 @@ const PAUSES: [Duration; 5] = [
     Duration::from_secs(6 * 60 * 60),
 ];
 
+/// The longest pause on the ways to Telegram. The bot cannot see whether one message was refused or whether Telegram is away
+/// for all, and after an outage nobody may wait for hours for "a payment needs a decision" or "a new sign-in".
+const TELEGRAM_PAUSE: Duration = Duration::from_secs(5 * 60);
+
 /// How long a message rests that this server cannot read.
 const UNREADABLE: Duration = Duration::from_secs(10 * 60);
 
@@ -183,7 +187,8 @@ pub fn take(tx: &Tx, channel: Channel, most: u32) -> Result<Vec<Message>, StoreE
     // A time further ahead than any lease or pause was written while the clock was wrong, and a message that was never
     // tried is always due. Whoever waits for a code must not wait until the clock has caught up.
     let mut statement = tx.prepare_cached(
-        "SELECT id, public_id, user_id, target_enc, facts_enc, silent, created_at, tries FROM outbox
+        "SELECT id, public_id, user_id, target_enc, facts_enc, silent, created_at, tries,
+                (SELECT time_zone FROM users WHERE users.id = outbox.user_id) FROM outbox
          WHERE id IN (SELECT id FROM outbox
                       WHERE channel = ?1 AND state IN ('queued', 'sending') AND
                             (next_at <= ?2 OR tries = 0 OR next_at > ?4 OR (state = 'sending' AND next_at > ?5))
@@ -207,7 +212,8 @@ pub fn take(tx: &Tx, channel: Channel, most: u32) -> Result<Vec<Message>, StoreE
                 user: due.user,
                 target,
                 notice,
-                silent: due.silent,
+                // It may have waited: the hour in which it goes out counts, not the one in which it was written.
+                silent: due.zone.as_deref().map_or(due.silent, |zone| is_night(zone, now)),
                 created_at: due.created_at,
                 tries: due.tries + 1,
             }),
@@ -228,6 +234,8 @@ struct Due {
     silent: bool,
     created_at: Ms,
     tries: u32,
+    /// Of the customer. `None`: it is for an operator or for an address without an account.
+    zone: Option<String>,
 }
 
 impl Due {
@@ -241,6 +249,7 @@ impl Due {
             silent: r.get(5)?,
             created_at: r.get(6)?,
             tries: r.get(7)?,
+            zone: r.get(8)?,
         })
     }
 }
@@ -267,14 +276,19 @@ pub fn done(tx: &Tx, id: Id<Out>) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// It did not work this time: again after 30 s, 2 min, 10 min, 1 h and then every 6 h, until it is too old.
+/// It did not work this time: again after 30 s, 2 min, 10 min, 1 h and then every 6 h, until it is too old. To Telegram
+/// again after 30 s, 2 min and then every 5 min.
 pub fn retry(tx: &Tx, id: Id<Out>, why: &str) -> Result<(), StoreError> {
-    let sql = "SELECT tries FROM outbox WHERE public_id = ?1 AND state IN ('queued', 'sending')";
-    let Some(tries) = tx.prepare_cached(sql)?.query_row([id], |r| r.get::<_, u32>(0)).optional()? else {
+    let sql = "SELECT tries, channel FROM outbox WHERE public_id = ?1 AND state IN ('queued', 'sending')";
+    let found = tx.prepare_cached(sql)?.query_row([id], |r| Ok((r.get::<_, u32>(0)?, r.get::<_, Channel>(1)?)));
+    let Some((tries, channel)) = found.optional()? else {
         return Ok(());
     };
     let step = usize::try_from(tries.saturating_sub(1)).unwrap_or(usize::MAX).min(PAUSES.len() - 1);
-    let pause = PAUSES[step];
+    let pause = match channel {
+        Channel::Email => PAUSES[step],
+        Channel::Telegram | Channel::TelegramOps => PAUSES[step].min(TELEGRAM_PAUSE),
+    };
     tx.prepare_cached("UPDATE outbox SET state = 'queued', next_at = ?2, reply = ?3 WHERE public_id = ?1")?
         .execute((id, tx.now().plus(pause), without_addresses(why)))?;
     Ok(())

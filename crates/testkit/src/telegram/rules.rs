@@ -61,6 +61,8 @@ fn known(method: &str) -> Option<&'static [&'static str]> {
         ],
         "editMessageCaption" => &["chat_id", "message_id", "caption", "parse_mode", "caption_entities", "reply_markup"],
         "editMessageReplyMarkup" => &["chat_id", "message_id", "reply_markup"],
+        "editMessageMedia" => &["chat_id", "message_id", "media", "photo", "reply_markup"],
+        "leaveChat" => &["chat_id"],
         "deleteMessage" => &["chat_id", "message_id"],
         "sendChatAction" => &["chat_id", "action"],
         "answerCallbackQuery" => &["callback_query_id", "text", "show_alert", "url", "cache_time"],
@@ -90,6 +92,16 @@ pub(super) fn check(method: &str, body: &Value) -> Result<(), (u16, String)> {
     }
     if let Some(caption) = body.get("caption") {
         length(caption, CAPTION, "message caption is empty", "message caption is too long").or_else(bad)?;
+    }
+    if method == "editMessageMedia" {
+        let media = &body["media"];
+        if media["type"] != "photo" || !media["media"].as_str().is_some_and(|m| m.starts_with("attach://")) {
+            return bad("wrong type of the media".to_owned());
+        }
+        if media.get("caption").is_some() {
+            length(&media["caption"], CAPTION, "message caption is empty", "message caption is too long")
+                .or_else(bad)?;
+        }
     }
     if method == "answerCallbackQuery" && characters(&body["text"]) > 200 {
         return bad("MESSAGE_TOO_LONG".to_owned());

@@ -4,7 +4,7 @@ use blance_common::Ms;
 use blance_money::{Micros, text};
 use blance_shapes::Code;
 use blance_store::ledger::{Refusal, Short};
-use blance_wire::error::ApiError;
+use blance_wire::error::{Amounts, ApiError};
 
 /// An answer that core gives itself, with the numbers for the list of refused requests.
 #[derive(Clone, Debug)]
@@ -87,6 +87,12 @@ pub(crate) fn refused(refusal: &Refusal, may_see_balance: bool, attempt: Option<
                 _ => Deny::with(short.code, too_little(short, may_see_balance)),
             };
             (deny.needed, deny.left) = (Some(short.most), Some(short.left));
+            // As in the sentence: before the body was read nothing is known about the request.
+            deny.error.amounts = Some(Box::new(Amounts {
+                needed: (short.most > Micros::rupiah(1)).then(|| short.most.get()),
+                left: (short.code == Code::KeyCap || may_see_balance).then(|| short.left.get()),
+                fits: (short.fits > 0).then_some(short.fits),
+            }));
             deny
         }
     }
@@ -213,6 +219,16 @@ mod tests {
             "This account has Rp 4.240 left, and this request could cost up to Rp 12.776. Add credit, or ask for at most \
              4.095 output tokens."
         );
+        // The same goes for the numbers that programs read.
+        let numbers = |sees| refused(&short(Code::BalanceExhausted, 4_095, None), sees, None, NOW).error;
+        let details = |error: &ApiError| {
+            let body = error.body(blance_wire::Dialect::Messages, "req_1");
+            serde_json::from_str::<serde_json::Value>(&body).unwrap()["error"]["details"].clone()
+        };
+        let hidden = details(&numbers(false));
+        assert_eq!((hidden["needed_idr_micro"].as_i64(), hidden.get("left_idr_micro")), (Some(12_776_000_000), None));
+        assert_eq!(details(&numbers(true))["left_idr_micro"], 4_240_000_000_i64);
+        assert_eq!(details(&numbers(true))["fitting_max_tokens"], 4_095);
         let cut = says(&short(Code::BalanceExhausted, 10, Some(9_100)), false);
         assert!(!cut.contains("4.240") && cut.contains("9.100"), "{cut}");
     }

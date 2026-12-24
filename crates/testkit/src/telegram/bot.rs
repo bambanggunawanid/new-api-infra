@@ -439,6 +439,22 @@ impl TelegramBot {
                 Ok(books.write(body, &[(field, json!([{"file_id": id}]))]))
             }
             "editMessageText" | "editMessageCaption" | "editMessageReplyMarkup" => books.edit(body),
+            // A new picture with its caption. The file stands in the field that `media.media` names.
+            "editMessageMedia" => {
+                let named = body["media"]["media"].as_str().unwrap_or_default().trim_start_matches("attach://");
+                let Some((_, bytes)) = files.iter().find(|(name, _)| name == named) else {
+                    return no(400, "Bad Request: there is no such file in the request");
+                };
+                let id = format!("file{}", books.files.len() + 1);
+                books.files.insert(id.clone(), bytes.clone());
+                let key = (body["chat_id"].as_i64().unwrap_or(0), body["message_id"].as_i64().unwrap_or(0));
+                if let Some(message) = books.messages.get_mut(&key) {
+                    message["photo"] = json!([{"file_id": id}]);
+                }
+                let mut body = body.clone();
+                body["caption"] = body["media"]["caption"].clone();
+                books.edit(&body)
+            }
             "deleteMessage" => {
                 let key = (body["chat_id"].as_i64().unwrap_or(0), body["message_id"].as_i64().unwrap_or(0));
                 match books.messages.remove(&key) {

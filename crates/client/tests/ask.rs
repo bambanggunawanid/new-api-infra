@@ -429,7 +429,7 @@ async fn the_bot_asks_for_a_telegram_user() {
     assert_eq!(active.balance(77).await.unwrap(), facts::balance());
     let pause = format!("POST /internal/telegram/users/77/keys/{}/pause", key_id());
     new.on(&pause, |_| json(200, &facts::key("k")));
-    assert_eq!(active.pause_key(77, key_id()).await.unwrap().name, "k");
+    assert_eq!(active.pause_key(77, key_id()).await.unwrap().key.name, "k");
     new.on("POST /internal/telegram/outbox/ack", |_| text(204, "text/plain", ""));
     active.ack(&blance_shapes::Ack::default()).await.unwrap();
     assert!(Inside::active(&servers[..1]).await.is_none());
@@ -447,6 +447,8 @@ async fn the_bot_asks_for_a_telegram_user() {
         cap_period: blance_shapes::CapPeriod::Month,
         spent_idr_micro: Micros::ZERO,
         notices: TelegramSettings::default(),
+        blocked: false,
+        waiting: Vec::new(),
     };
     let offer = LinkOffer {
         email_masked: "b***i@example.com".into(),
@@ -460,6 +462,8 @@ async fn the_bot_asks_for_a_telegram_user() {
     new.on("POST /internal/telegram/links", move |_| json(200, &claimed));
     new.on("GET /internal/telegram/users/77/usage", |_| json(200, &facts::usage("x")));
     new.on("GET /internal/telegram/users/77/keys", |_| json(200, &Page::whole(vec![facts::key("k")])));
+    let cards = Page::whole(vec![facts::card("m-1", &[blance_shapes::Endpoint::Messages], "x")]);
+    new.on("GET /internal/telegram/users/77/models", move |_| json(200, &cards));
     new.on(&pause.replace("/pause", "/resume"), |_| json(200, &facts::key("k")));
     let known = blance_shapes::Outgoing {
         id: "out_7Kq2mZ0aBcDeFgHi".parse().unwrap(),
@@ -501,6 +505,7 @@ async fn the_bot_asks_for_a_telegram_user() {
     assert_eq!(active.change_user(77, &change).await.unwrap(), user);
     new.on("POST /internal/telegram/users/77/back", |_| text(204, "text/plain", ""));
     active.came_back(77).await.unwrap();
+    assert_eq!(active.cards(77).await.unwrap()[0].id, "m-1");
 }
 
 /// Our server never sends 502, 504 or 520 to 527 (20-relay 5.8), and its other errors carry a code or a number. So such a

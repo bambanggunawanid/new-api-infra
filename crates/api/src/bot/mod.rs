@@ -32,6 +32,7 @@ pub fn routes() -> Vec<Route> {
         Route::new(Method::GET, "/internal/telegram/users/{person}/balance", Need::Bot, press, people::balance),
         Route::new(Method::GET, "/internal/telegram/users/{person}/floor", Need::Bot, press, people::floor),
         Route::new(Method::GET, "/internal/telegram/users/{person}/usage", Need::Bot, press, people::usage),
+        Route::new(Method::GET, "/internal/telegram/users/{person}/models", Need::Bot, press, people::models),
         Route::new(Method::GET, "/internal/telegram/users/{person}/keys", Need::Bot, press, people::keys),
         Route::new(Method::POST, "/internal/telegram/users/{person}/keys/{id}/pause", Need::Bot, press, people::pause),
         Route::new(

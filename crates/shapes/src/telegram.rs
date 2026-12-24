@@ -1,10 +1,10 @@
 //! What the bot and the server say to each other on the internal listener.
 
-use blance_common::{Id, Key, Ms, Out, Tgl};
+use blance_common::{Id, Key as KeyRef, Ms, Out, Tgl};
 use blance_money::Micros;
 use serde::{Deserialize, Serialize};
 
-use crate::{CapPeriod, Notice};
+use crate::{CapPeriod, Key, Notice};
 
 /// `GET /internal/ready`. During a deploy the bot talks to the server that is active.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,11 +69,28 @@ pub struct TelegramUser {
     pub language: String,
     pub time_zone: String,
     pub model: Option<String>,
-    pub key_id: Option<Id<Key>>,
+    pub key_id: Option<Id<KeyRef>>,
     pub cap_idr_micro: Micros,
     pub cap_period: CapPeriod,
     pub spent_idr_micro: Micros,
     pub notices: TelegramSettings,
+    /// Telegram refused a notice because the person had blocked the bot. Whoever writes or presses something has not.
+    #[serde(default)]
+    pub blocked: bool,
+    /// Links of this person that wait for Allow on the website, also beside one that is linked.
+    #[serde(default)]
+    pub waiting: Vec<Id<Tgl>>,
+}
+
+/// `POST /internal/telegram/users/{telegram_user_id}/keys/{id}/pause`
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PausedKey {
+    #[serde(flatten)]
+    pub key: Key,
+    /// This person has paused it in the bot and may take that back here for a while. `false`: somebody else had paused it, or
+    /// it did not work anyway.
+    #[serde(default)]
+    pub can_undo: bool,
 }
 
 /// `PATCH /internal/telegram/users/{telegram_user_id}`: what a guest can set in the bot. `None` stays as it is.

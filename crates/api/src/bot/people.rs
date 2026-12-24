@@ -6,8 +6,8 @@ use axum::extract::{Request, State};
 use axum::http::Uri;
 use blance_accounts::telegram::{Guest, LinkError};
 use blance_common::{Key, Req};
-use blance_shapes::{ApiError, BotFacts, BotHere, Code, GuestChange, LinkCheck, LinkClaim, Ready};
-use blance_store::StoreError;
+use blance_shapes::{ApiError, BotFacts, BotHere, Code, GuestChange, LinkCheck, LinkClaim, Page, Ready};
+use blance_store::{StoreError, facts};
 use serde::de::DeserializeOwned;
 
 use crate::Api;
@@ -151,6 +151,19 @@ pub(super) async fn receipt(State(api): Server, At((person, request)): At<(Strin
         return Err(Refusal::no_such_thing());
     }
     json(&receipt)
+}
+
+/// The models that can answer in the chat, with their names and what they read. What the key of the link may not use is not
+/// among them; the country is the one of the browser that pressed Allow.
+pub(super) async fn models(State(api): Server, At(person): At<String>) -> Answer {
+    let guest = api.guest(&person).await?;
+    let cards = api.store.read(move |c| {
+        let allowed = guest.key.map(|(key, _)| facts::key(c, key)).transpose()?.and_then(|key| key.models);
+        let mut cards = blance_views::models(c, &guest.customer, guest.country)?;
+        cards.retain(|card| allowed.as_ref().is_none_or(|allowed| allowed.contains(&card.id)));
+        Ok::<_, StoreError>(cards)
+    });
+    json(&Page::whole(cards.await?))
 }
 
 pub(super) async fn keys(State(api): Server, At(person): At<String>) -> Answer {

@@ -6,7 +6,7 @@ use std::time::Duration;
 use blance_common::{Country, Id, Key as KeyRef, KeyId, Ms, Tgl};
 use blance_money::Micros;
 pub use blance_shapes::GuestChange;
-use blance_shapes::{CapPeriod, Key, TelegramSettings, TelegramUser};
+use blance_shapes::{CapPeriod, Key, PausedKey, TelegramSettings, TelegramUser};
 use blance_store::names::{KeyStatus, Language, LinkState, StateBy, Word};
 use blance_store::{Conn, StoreError, Tx, ledger};
 use rusqlite::OptionalExtension as _;
@@ -85,8 +85,9 @@ impl Accounts {
             .await
     }
 
-    /// Pauses any key of the account from the bot. [`Accounts::undo_pause`] takes it back for 10 minutes.
-    pub async fn pause_from_telegram(&self, guest: &Guest, id: Id<KeyRef>) -> Result<Key, KeyError> {
+    /// Pauses any key of the account from the bot. [`Accounts::undo_pause`] takes it back for 10 minutes, unless the key was
+    /// paused already by somebody else.
+    pub async fn pause_from_telegram(&self, guest: &Guest, id: Id<KeyRef>) -> Result<PausedKey, KeyError> {
         let guest = guest.clone();
         self.store()
             .write(move |tx| {
@@ -97,7 +98,11 @@ impl Accounts {
                     let detail = json!({"key_id": id, "key_name": key.name, "by": "Telegram"});
                     event(tx, user, kind::KEY_PAUSED, None, &detail)?;
                 }
-                Ok(show(tx, user, key.row)?)
+                let sql =
+                    "SELECT state = 'paused' AND state_reason IS ?2 AND state_at > ?3 FROM api_keys WHERE id = ?1";
+                let since = tx.now().minus(UNDO);
+                let can_undo = tx.prepare_cached(sql)?.query_row((key.row, by(&guest), since), |r| r.get(0))?;
+                Ok(PausedKey { key: show(tx, user, key.row)?, can_undo })
             })
             .await
     }
@@ -191,7 +196,7 @@ fn find(c: &Conn, telegram_user_id: i64) -> Result<Option<Guest>, KeyError> {
 /// `only`: this link and no other. Somebody who is moving to another account has two for a while.
 pub(super) fn describe(c: &Conn, telegram_user_id: i64, only: Option<i64>) -> Result<Option<TelegramUser>, StoreError> {
     let sql = "SELECT l.public_id, l.state, u.state, l.language, u.time_zone, l.model, k.id, k.public_id, l.cap,
-                      l.cap_period, u.notices
+                      l.cap_period, u.notices, l.blocked_at IS NOT NULL
                FROM telegram_links l JOIN users u ON u.id = l.user_id
                LEFT JOIN api_keys k ON k.id = l.api_key_id AND k.state <> 'deleted'
                WHERE l.telegram_user_id = ?1 AND (l.state = 'linked' OR (l.state = 'claimed' AND l.code_expires_at > ?2))
@@ -214,11 +219,18 @@ pub(super) fn describe(c: &Conn, telegram_user_id: i64, only: Option<i64>) -> Re
                 cap_period: r.get::<_, Word<CapPeriod>>(9)?.0,
                 spent_idr_micro: Micros::ZERO,
                 notices: wishes(&notices),
+                blocked: r.get(11)?,
+                waiting: Vec::new(),
             };
             Ok((user, r.get::<_, Option<KeyId>>(6)?))
         })
         .optional()?;
     let Some((mut user, key)) = found else { return Ok(None) };
+    let sql = "SELECT public_id FROM telegram_links
+               WHERE telegram_user_id = ?1 AND state = 'claimed' AND code_expires_at > ?2 ORDER BY id DESC LIMIT 10";
+    let mut waiting = c.prepare_cached(sql)?;
+    let waiting = waiting.query_map((telegram_user_id, c.now()), |r| r.get(0))?;
+    user.waiting = waiting.collect::<Result<_, _>>()?;
     if let Some(key) = key {
         // The customer may have changed the key on the website since.
         let money = ledger::key_money(c, key, c.now())?;

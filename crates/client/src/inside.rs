@@ -1,7 +1,7 @@
 use blance_common::{Id, Key as KeyRef, Req, Secret};
 use blance_shapes::{
-    Ack, Balance, BotFacts, BotHere, Floor, GuestChange, Key, LinkCheck, LinkClaim, LinkOffer, Outgoing, Page, Ready,
-    Receipt, TelegramUser, UsageReport,
+    Ack, Balance, BotFacts, BotHere, Floor, GuestChange, Key, LinkCheck, LinkClaim, LinkOffer, ModelCard, Outgoing,
+    Page, PausedKey, Ready, Receipt, TelegramUser, UsageReport,
 };
 use reqwest::Method;
 use serde::Serialize;
@@ -117,7 +117,8 @@ impl Inside {
         Ok(page.data)
     }
 
-    pub async fn pause_key(&self, telegram_user: i64, key: Id<KeyRef>) -> Result<Key, Error> {
+    /// Pauses a key, and says whether this person can take that back in the bot.
+    pub async fn pause_key(&self, telegram_user: i64, key: Id<KeyRef>) -> Result<PausedKey, Error> {
         self.key_action(telegram_user, key, "pause").await
     }
 
@@ -126,7 +127,18 @@ impl Inside {
         self.key_action(telegram_user, key, "resume").await
     }
 
-    async fn key_action(&self, telegram_user: i64, key: Id<KeyRef>, action: &str) -> Result<Key, Error> {
+    /// The models this person may use, in the order of the catalogue.
+    pub async fn cards(&self, telegram_user: i64) -> Result<Vec<ModelCard>, Error> {
+        let page: Page<ModelCard> = self.get(&format!("/internal/telegram/users/{telegram_user}/models")).await?;
+        Ok(page.data)
+    }
+
+    async fn key_action<T: DeserializeOwned>(
+        &self,
+        telegram_user: i64,
+        key: Id<KeyRef>,
+        action: &str,
+    ) -> Result<T, Error> {
         let path = format!("/internal/telegram/users/{telegram_user}/keys/{key}/{action}");
         // Both say how it should be, so a second one does no harm.
         let call = Call::json(Method::POST, path, &serde_json::json!({}), Again::Yes)?;

@@ -174,6 +174,31 @@ async fn messages_buttons_edits_and_photos() {
     let again = json!({"chat_id": CHAT, "photo": answer["result"]["photo"][0]["file_id"]});
     assert_eq!(call(&telegram, "sendPhoto", again).await.0, 200);
 
+    // The picture of a message is replaced together with its caption.
+    let number = answer["result"]["message_id"].as_i64().unwrap();
+    let edit = |media: &str| {
+        let part = |name: &str, more: &str, value: &str| {
+            format!("--cut\r\ncontent-disposition: form-data; name=\"{name}\"{more}\r\n\r\n{value}\r\n")
+        };
+        let media = format!(r#"{{"type":"photo","media":"{media}","caption":"456"}}"#);
+        let (chat, number) = (CHAT.to_string(), number.to_string());
+        let body = [
+            part("chat_id", "", &chat),
+            part("message_id", "", &number),
+            part("media", "", &media),
+            part("picture", "; filename=\"b.png\"", "png"),
+            "--cut--\r\n".to_owned(),
+        ];
+        let url = format!("{}/bot{}/editMessageMedia", telegram.url(), telegram.token());
+        plain_client().post(url).header("content-type", "multipart/form-data; boundary=cut").body(body.concat()).send()
+    };
+    assert_eq!(edit("attach://picture").await.unwrap().status(), 200);
+    let shown = telegram.chat(CHAT).into_iter().find(|m| m["message_id"] == number).unwrap();
+    assert_eq!(shown["caption"], "456");
+    assert_ne!(shown["photo"], answer["result"]["photo"]);
+    assert_eq!(edit("https://x.example/a.png").await.unwrap().status(), 400);
+    assert_eq!(call(&telegram, "leaveChat", json!({"chat_id": CHAT})).await.0, 200);
+
     telegram.user_sends_photo(CHAT, vec![1_u8; 1_000], "What is this?");
     telegram.user_sends_document(CHAT, "a.pdf", "application/pdf", "%PDF-1.7");
     let updates = call(&telegram, "getUpdates", json!({"offset": 1_002})).await.1["result"].clone();

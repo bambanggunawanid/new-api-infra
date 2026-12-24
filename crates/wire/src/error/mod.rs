@@ -33,12 +33,25 @@ pub struct ApiError {
     pub after: Option<u64>,
     /// Overrides what the code says about trying again.
     pub retry: Option<bool>,
+    /// Why there was not enough money, for programs. In Anthropic's format only: OpenAI's has no place for it.
+    pub amounts: Option<Box<Amounts>>,
+}
+
+/// Amounts in micro-rupiah beside the sentence that names them, with the names of the account API's errors.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Amounts {
+    /// `needed_idr_micro`: the most the request could have cost.
+    pub needed: Option<i64>,
+    /// `left_idr_micro`: what the key or the balance still had. Never the balance for an ordinary key.
+    pub left: Option<i64>,
+    /// `fitting_max_tokens`: the highest output limit that would have fitted.
+    pub fits: Option<u64>,
 }
 
 impl ApiError {
     /// An error with a message and nothing else.
     pub fn new(code: Code, message: impl Into<String>) -> Self {
-        Self { code, message: message.into(), param: None, after: None, retry: None }
+        Self { code, message: message.into(), param: None, after: None, retry: None, amounts: None }
     }
 
     /// Names the field it is about.
@@ -75,6 +88,13 @@ impl ApiError {
                 if let Some(param) = &self.param {
                     details.insert("param".to_owned(), Value::from(param.as_str()));
                 }
+                let amounts = self.amounts.as_deref().copied().unwrap_or_default();
+                let numbers = [
+                    ("needed_idr_micro", amounts.needed.map(Value::from)),
+                    ("left_idr_micro", amounts.left.map(Value::from)),
+                    ("fitting_max_tokens", amounts.fits.map(Value::from)),
+                ];
+                details.extend(numbers.into_iter().filter_map(|(name, value)| Some((name.to_owned(), value?))));
                 let kind = code::kind(self.code, dialect);
                 json!({
                     "type": "error",

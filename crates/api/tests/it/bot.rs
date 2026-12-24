@@ -5,7 +5,8 @@ use std::time::Duration;
 use blance_common::{Id, Tgl};
 use blance_money::Micros;
 use blance_shapes::{
-    Balance, BotFacts, CapPeriod, Code, Floor, Key, KeyState, LinkOffer, Page, Scope, TelegramUser, UsageReport,
+    Balance, BotFacts, CapPeriod, Code, Floor, Key, KeyState, LinkOffer, ModelCard, Page, Scope, TelegramUser,
+    UsageReport,
 };
 use blance_testkit::Buyer;
 use reqwest::Method;
@@ -117,6 +118,11 @@ async fn a_linked_person_sees_the_account_and_sets_what_the_bot_does() {
     assert_eq!((usage.total.cost_idr_micro, usage.groups[0].id.as_str()), (RP(700), "sample-1"));
     read("usage?group_by=x").await.is(Code::InvalidRequest);
     assert_eq!(typed::<Page<Key>>(&read("keys").await).data.len(), 2);
+    let cards = async || typed::<Page<ModelCard>>(&read("models").await).data;
+    assert_eq!(cards().await.iter().map(|card| card.id.as_str()).collect::<Vec<_>>(), ["sample-1"]);
+    world.db.sql("UPDATE api_keys SET models = '[\"another\"]' WHERE kind = 'telegram'").await;
+    assert!(cards().await.is_empty(), "the key of the link may not use it");
+    world.db.sql("UPDATE api_keys SET models = NULL WHERE kind = 'telegram'").await;
     // A request of another key is none of the chat's business.
     let request: String = world.db.one("SELECT public_id FROM requests").await;
     read(&format!("requests/{request}")).await.is(Code::NotFound);

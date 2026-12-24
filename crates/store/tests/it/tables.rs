@@ -153,6 +153,34 @@ async fn failed_messages_come_back_after_growing_pauses_until_they_are_too_old()
 }
 
 #[tokio::test]
+async fn after_an_outage_of_telegram_its_messages_come_within_five_minutes() {
+    let db = Db::shop().await;
+    db.write(|tx| outbox::push(tx, To::Operators, &Notice::TestMail { by: "ana".to_owned() }, "a")).await;
+    let id = take(&db, Channel::TelegramOps).await[0].id;
+    for pause in [30, 120, 300, 300, 300, 300, 300] {
+        db.write(move |tx| outbox::retry(tx, id, "Telegram did not take it")).await;
+        db.clock.advance(Duration::from_secs(pause - 1));
+        assert!(take(&db, Channel::TelegramOps).await.is_empty(), "{pause}");
+        db.clock.advance(Duration::from_secs(1));
+        assert_eq!(take(&db, Channel::TelegramOps).await.len(), 1, "{pause}");
+    }
+}
+
+#[tokio::test]
+async fn a_message_is_silent_when_it_goes_out_at_night_whenever_it_was_written() {
+    let db = Db::shop().await;
+    db.write(|tx| link(tx, 77)).await;
+    let at = |text: &str| Ms::parse(text).unwrap();
+    db.clock.set(at("2026-12-23T21:59:50+07:00"));
+    push(&db, low(), "a").await;
+    assert!(!take(&db, Channel::Telegram).await[0].silent);
+    db.clock.set(at("2026-12-24T03:00:00+07:00"));
+    assert!(take(&db, Channel::Telegram).await[0].silent);
+    db.clock.set(at("2026-12-24T07:00:00+07:00"));
+    assert!(!take(&db, Channel::Telegram).await[0].silent);
+}
+
+#[tokio::test]
 async fn whoever_blocked_the_bot_gets_nothing_more_there() {
     let db = Db::shop().await;
     db.write(|tx| link(tx, 77)).await;

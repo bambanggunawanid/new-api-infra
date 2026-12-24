@@ -183,7 +183,7 @@ async fn accounts_17_the_bot_hears_the_truth_when_it_asks_again() {
     assert!(user.link_id == id && !user.linked && between.has_lost());
     world.accounts.allow_telegram(&world.visit(&budi), id).await.unwrap();
     between.lose(Method::POST, "/internal/telegram/users/77/keys");
-    assert_eq!(bot.pause_key(77, key.id).await.unwrap().state, KeyState::Paused);
+    assert_eq!(bot.pause_key(77, key.id).await.unwrap().key.state, KeyState::Paused);
     assert!(between.has_lost());
     between.lose(Method::POST, "/internal/telegram/users/77/keys");
     assert_ne!(bot.resume_key(77, key.id).await.unwrap().state, KeyState::Paused);

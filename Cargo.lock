@@ -638,12 +638,34 @@ dependencies = [
 name = "blance-bot"
 version = "0.1.0"
 dependencies = [
+ "axum",
+ "blance-accounts",
+ "blance-api",
+ "blance-bot",
  "blance-client",
  "blance-common",
  "blance-markdown",
  "blance-money",
+ "blance-relay",
  "blance-shapes",
+ "blance-store",
+ "blance-testkit",
  "blance-tiles",
+ "blance-vault",
+ "blance-views",
+ "futures-util",
+ "minijinja",
+ "reqwest",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+ "webpki-roots",
 ]
 
 [[package]]

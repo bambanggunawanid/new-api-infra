@@ -127,7 +127,11 @@ async fn one_person_has_one_account_and_one_account_has_three_people() {
     let (id, code) = offer(&shop, &dewi).await;
     let claimed = shop.accounts.claim_telegram(claim(&code, 77)).await.unwrap();
     assert!(claimed.link_id == id && !claimed.linked, "the answer is about the new link, not the old one");
-    assert!(shop.accounts.telegram_user(77).await.unwrap().unwrap().linked, "until Allow the old account counts");
+    let user = shop.accounts.telegram_user(77).await.unwrap().unwrap();
+    assert!(
+        user.linked && user.waiting == [id],
+        "until Allow the old account counts, and the new link is seen beside it"
+    );
     shop.accounts.allow_telegram(&dewi, id).await.unwrap();
     assert_eq!(shop.accounts.telegram_guest(77).await.unwrap().customer.id, dewi.customer.id);
     assert!(shop.accounts.telegram_links(&budi.customer).await.unwrap().is_empty());
@@ -159,7 +163,8 @@ async fn the_bot_can_pause_any_key_and_take_back_only_its_own_pause() {
     let guest = shop.accounts.telegram_guest(77).await.unwrap();
     let key = shop.db.key(&budi).await;
     let undo = || shop.accounts.undo_pause(&guest, key.id);
-    assert_eq!(shop.accounts.pause_from_telegram(&guest, key.id).await.unwrap().state, KeyState::Paused);
+    let paused = shop.accounts.pause_from_telegram(&guest, key.id).await.unwrap();
+    assert!(paused.key.state == KeyState::Paused && paused.can_undo);
     assert_eq!(undo().await.unwrap().state, KeyState::Unused);
     assert_eq!(undo().await.unwrap().state, KeyState::Unused, "a second press finds it done");
     shop.accounts.pause_from_telegram(&guest, key.id).await.unwrap();
@@ -168,11 +173,13 @@ async fn the_bot_can_pause_any_key_and_take_back_only_its_own_pause() {
     let row = key.row.0;
     shop.db.sql(format!("UPDATE api_keys SET state = 'active' WHERE id = {row}")).await;
     shop.accounts.pause_key(&visit, key.id, false).await.unwrap();
+    assert!(!shop.accounts.pause_from_telegram(&guest, key.id).await.unwrap().can_undo, "it was paused already");
     assert!(matches!(undo().await, Err(KeyError::ConfirmInBrowser(_))), "paused on the website");
     linked(&shop, &visit, 78).await;
     let other = shop.accounts.telegram_guest(78).await.unwrap();
     shop.db.sql(format!("UPDATE api_keys SET state = 'active' WHERE id = {row}")).await;
-    shop.accounts.pause_from_telegram(&other, key.id).await.unwrap();
+    assert!(shop.accounts.pause_from_telegram(&other, key.id).await.unwrap().can_undo);
+    assert!(!shop.accounts.pause_from_telegram(&guest, key.id).await.unwrap().can_undo, "another person was first");
     assert!(undo().await.is_err(), "paused by another person");
     let (dewi, _) = shop.buyer("dewi").await;
     let foreign = shop.db.key(&dewi).await;

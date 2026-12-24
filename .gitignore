@@ -29,3 +29,7 @@ __pycache__/
 **/*.rs.bk
 **/*.snap.new
 **/*.pending-snap
+
+# Coverage of a test run
+*.profraw
+*.profdata
