@@ -493,7 +493,7 @@ async fn e35_the_lines_for_the_command_line_run() {
         if line.starts_with("git diff") {
             own = format!("cd work; {}", own.replace("git diff", "git diff --cached"));
         }
-        if ["setup", "delete", "clear"].iter().any(|word| line.contains(word)) {
+        if ["setup", "delete", "clear", "create", "keys cap"].iter().any(|word| line.contains(word)) {
             own += " --yes";
         }
         if line.contains("--with-key") {

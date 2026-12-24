@@ -5,6 +5,7 @@ use blance_tiles::cells::{self, Cell as Point, Look};
 use blance_tiles::{Fill, Slot};
 
 use super::account::{facts, quiet};
+use super::room::{self, Need};
 use crate::app::App;
 use crate::args::Keys;
 use crate::fail::{Done, Failure};
@@ -234,16 +235,9 @@ async fn create(app: &mut App, account: &Account, mut new: NewKey) -> Done {
         return Err(Failure::usage("Every key needs a cap.")
             .todo(format!("For example: blance keys create {} --cap 50.000", shell_word(&new.name))));
     }
-    let created = match account.create_key(&new).await {
-        Ok(created) => created,
-        Err(error) => {
-            let how =
-                if error.is(Code::ConfirmInBrowser) { super::tool_key::make_room(app, account).await } else { None };
-            let failure = Failure::from(error);
-            let todo = failure.todo.iter().chain(&how).map(String::as_str).collect::<Vec<_>>().join("\nOr stay here. ");
-            return Err(if todo.is_empty() { failure } else { failure.todo(todo) });
-        }
-    };
+    let part = new.cap_idr_micro.unwrap_or_default();
+    let need = Need { key: None, name: &new.name, part, period: new.cap_period, on_the_website: true };
+    let (created, _) = room::with(app, account, need, async || account.create_key(&new).await).await?;
     if app.out.json {
         return app.out.as_json(&created);
     }
@@ -324,7 +318,10 @@ async fn show(app: &mut App, account: &Account, key: &Key) -> Done {
 }
 
 async fn set_cap(app: &mut App, account: &Account, key: &Key, change: KeyChange) -> Done {
-    let new = account.change_key(key.id, &KeyChange { version: key.version, ..change }).await?;
+    let change = KeyChange { version: key.version, ..change };
+    let period = change.cap_period.unwrap_or(key.cap_period);
+    let need = Need::of_cap(key, change.cap_idr_micro.unwrap_or(key.cap_idr_micro), period);
+    let (new, _) = room::with(app, account, need, async || account.change_key(key.id, &change).await).await?;
     let was = cap(key.cap_idr_micro, key.cap_period);
     let words = format!("The cap of \"{}\" is now {}. It was {was}.", new.name, cap(new.cap_idr_micro, new.cap_period));
     tell(app, &new, &words)?;

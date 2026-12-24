@@ -8,7 +8,7 @@ use blance_common::Secret;
 use blance_money::Micros;
 use blance_shapes::{CapPeriod, Code, Key, KeyChange, NewKey};
 
-use super::keys::shell_word;
+use super::room::{self, Moved, Need};
 use crate::app::{App, Payer};
 use crate::fail::{Done, Failure};
 use crate::screen::text::cap;
@@ -26,23 +26,13 @@ pub enum Wish {
 pub struct Made {
     pub key: Key,
     pub secret: Secret<String>,
+    /// What the key of this computer has given for it.
+    moved: Option<Moved>,
 }
 
 fn account(payer: &Payer) -> Done<&Account> {
     let missing = || Failure::usage("A key of its own needs a sign-in.").todo("Run: blance login");
     payer.account.as_ref().ok_or_else(missing)
-}
-
-/// How a sign-in gets room for another key: the one of this computer counts with its whole cap, and at first that is all
-/// that the customer has allowed. `None`: that key is not known here.
-pub async fn make_room(app: &App, account: &Account) -> Option<String> {
-    let own = app.credential().await.ok().flatten()?.key_id?;
-    let key = account.key(own).await.ok()?;
-    let most = cap(key.cap_idr_micro, key.cap_period);
-    Some(format!(
-        "The key of this computer counts with its whole cap of {most}.\nLower it first: blance keys cap {} AMOUNT",
-        shell_word(&key.name)
-    ))
 }
 
 impl Wish {
@@ -105,21 +95,11 @@ impl Wish {
         match self {
             Self::AsItIs => Ok(None),
             Self::New(new) => {
-                let account = account?;
-                let created = match account.create_key(&new).await {
-                    Ok(created) => created,
-                    // A key that is made on the website would not reach the tool: there must be room for one here.
-                    Err(error) if error.is(Code::ConfirmInBrowser) => {
-                        let how = make_room(app, account).await;
-                        let failure = Failure::from(error);
-                        return Err(match how {
-                            Some(how) => failure.todo(how),
-                            None => failure,
-                        });
-                    }
-                    Err(error) => return Err(error.into()),
-                };
-                let made = Made { key: created.key, secret: Secret::new(created.secret) };
+                // A key that is made on the website would not reach the tool: there must be room for one here.
+                let (account, part) = (account?, new.cap_idr_micro.unwrap_or_default());
+                let need = Need { key: None, name: &new.name, part, period: new.cap_period, on_the_website: false };
+                let (created, moved) = room::with(app, account, need, async || account.create_key(&new).await).await?;
+                let made = Made { key: created.key, secret: Secret::new(created.secret), moved };
                 let (site, stored) =
                     (payer.site.clone(), ToolKey { key: made.secret.clone(), key_id: Some(made.key.id) });
                 let kept = match app.stored(move |c| c.save_tool(&site, tool.id(), &stored)).await {
@@ -138,7 +118,10 @@ impl Wish {
                     cap_period: Some(CapPeriod::Month),
                     ..KeyChange::default()
                 };
-                let new = account?.change_key(key.id, &change).await?;
+                let need = Need::of_cap(&key, most, CapPeriod::Month);
+                let account = account?;
+                let (new, _) =
+                    room::with(app, account, need, async || account.change_key(key.id, &change).await).await?;
                 let most = cap(new.cap_idr_micro, new.cap_period);
                 app.out.say(&format!("The cap of \"{}\" is now {most}.", new.name))?;
                 Ok(None)
@@ -150,14 +133,16 @@ impl Wish {
 impl Made {
     /// The rest did not work, so the key goes again. Gives the failure with what is left to do.
     pub async fn take_back(self, app: &mut App, payer: &Payer, tool: Tool, why: Failure) -> Failure {
-        let deleted = match &payer.account {
-            Some(account) => account.delete_key(self.key.id).await.is_ok(),
-            None => false,
-        };
-        if deleted {
+        if let Some(account) = &payer.account
+            && account.delete_key(self.key.id).await.is_ok()
+        {
             let site = payer.site.clone();
             let _ = app.stored(move |c| c.forget_tool(&site, tool.id())).await;
-            return Failure { what: format!("{} The new key was deleted again.", why.what), ..why };
+            let why = Failure { what: format!("{} The new key was deleted again.", why.what), ..why };
+            return match self.moved {
+                Some(moved) => moved.back(account, why).await,
+                None => why,
+            };
         }
         let what = format!("{} The key \"{}\" was made and still exists.", why.what, self.key.name);
         let left = format!("Delete it: blance keys delete {}", self.key.id);

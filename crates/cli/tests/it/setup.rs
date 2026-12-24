@@ -89,7 +89,8 @@ async fn a_key_of_its_own_that_has_no_room_says_how_to_make_some() {
         crate::common::error(&blance_shapes::ApiError::new(blance_shapes::Code::ConfirmInBrowser))
     });
     let person = Person::signed_in(&house);
-    let ran = person.run("setup codex --cap 25.000 --yes").await;
+    // More than the key of this computer has.
+    let ran = person.run("setup codex --cap 90.000 --yes").await;
     // A key made on the website would never reach the tool, so nobody is sent there.
     assert!(ran.code == 1 && ran.err.contains("Lower it first: blance keys cap rina-laptop AMOUNT"), "{ran:?}");
     assert!(!ran.err.contains("website\n") && !person.home(".codex/config.toml").exists(), "{ran:?}");

@@ -9,6 +9,7 @@ mod keys;
 mod login;
 mod models;
 mod requests;
+mod room;
 mod run;
 mod setup;
 mod shell;

@@ -11,7 +11,7 @@ Continue, Cline and `llm` into `target/clients` (3 GB), builds our own programs,
 lets every one of these programs work with it. Nothing leaves the machine after the installation, no key of anybody is
 used, and no home folder is touched: every program gets an empty one.
 
-Once a week ask the question that matters, whether the releases of this week still work:
+Whether the releases of this week still work is what the workflow `tools` asks at GitHub every Monday. The same here:
 
 ```bash
 crates/e2e/clients/run.sh --newest

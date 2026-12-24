@@ -209,17 +209,14 @@ async fn e37_without_settings_the_files_are_made_and_taken_away_again() {
 async fn e37_a_tool_with_a_cap_gets_a_key_of_its_own_within_the_allowance() {
     let shop = Shop::open().await;
     let home = Home::signed_in(&shop, 100_000).await;
-    // At first the key of this computer takes all that was allowed. The program says so, and how to change that.
-    let full = home.blance("setup codex --cap 40000 --yes").await;
-    let how = full
-        .err
-        .lines()
-        .find_map(|line| line.strip_prefix("Lower it first: blance "))
-        .unwrap_or_else(|| panic!("{full:?}"));
-    assert!(!home.path(".codex/config.toml").exists());
-    home.blance(&how.replace("AMOUNT", "30000")).await.good();
+    // At first the key of this computer has all that was allowed. It gives a part of its cap in the same step.
     let done = home.blance("setup codex --cap 40000 --yes").await;
-    assert_eq!(done.code, 0, "{done:?}");
+    assert!(done.code == 0 && done.err.contains("now has a cap of Rp 60.000 per month."), "{done:?}");
+    let caps = async || {
+        let sql = "SELECT group_concat(cap / 1000000, ' ') FROM (SELECT cap FROM api_keys WHERE state <> 'deleted' ORDER BY id DESC LIMIT 2)";
+        shop.stack.db.one::<String>(sql).await
+    };
+    assert_eq!(caps().await, "40000 60000", "together what the customer allowed");
     let row = "SELECT name || '|' || cap || '|' || cap_period FROM api_keys ORDER BY id DESC LIMIT 1";
     let name = shop.stack.db.one::<String>(row).await;
     assert!(name.starts_with("codex on ") && name.ends_with("|40000000000|month"), "{name}");
@@ -228,6 +225,7 @@ async fn e37_a_tool_with_a_cap_gets_a_key_of_its_own_within_the_allowance() {
     // Another cap changes the same key.
     home.blance("setup codex --cap 60000 --yes").await.good();
     assert!(shop.stack.db.one::<String>(row).await.ends_with("|60000000000|month"));
+    assert_eq!(caps().await, "60000 40000", "the difference came from the key of this computer");
     // More than the customer allowed has to be allowed on the website, and nothing changes here.
     let before = home.read(".codex/config.toml");
     let much = home.blance("setup codex --cap 900000 --yes").await;

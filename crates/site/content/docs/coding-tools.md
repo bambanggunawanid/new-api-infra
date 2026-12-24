@@ -39,14 +39,15 @@ blance setup claude-code
 2. It shows the exact change and asks before it writes.
 3. It makes a copy of the file, with the date, and changes only its own entries.
 
-To give a tool a cap of its own, add `--cap`. The new key has to fit into the amount you allowed at sign-in, and at first the key of this computer takes all of it. `blance keys` shows its name. Lower its cap once, then set up the tool:
+To give a tool a cap of its own, add `--cap`:
 
 ```bash
-blance keys cap budi-laptop 20000
 blance setup claude-code --cap 30000
 ```
 
-This makes a key for the tool, named for example "claude-code on budi-laptop", with a cap of Rp 30.000 a month, and stores it in the keychain of your system. If there is not enough room, nothing is changed and the command says so. The rule is explained under [Allowance](/docs/account-api#allowance). If you sign in with `blance login --device`, tick the box that lets this computer change keys, or `--cap` cannot make one.
+The new key has to fit into the amount you allowed at sign-in, and at first the key of this computer takes all of it. The command then asks whether it may take a part of that cap for the tool. If you allowed Rp 50.000 a month, Rp 20.000 stay with this computer in this example.
+
+This makes a key for the tool, named for example "claude-code on budi-laptop", with a cap of Rp 30.000 a month, and stores it in the keychain of your system. If there is not enough room even so, nothing is changed and the command says so. The rule is explained under [Allowance](/docs/account-api#allowance). If you sign in with `blance login --device`, tick the box that lets this computer change keys, or `--cap` cannot make one.
 
 | Option | What it does |
 |---|---|

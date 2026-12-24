@@ -14,6 +14,7 @@ mod keys;
 mod look;
 mod other;
 mod photo;
+mod room;
 mod setup;
 mod sign_in;
 mod speed;

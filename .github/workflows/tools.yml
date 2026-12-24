@@ -1,0 +1,43 @@
+---
+# The SDKs and coding tools of others, in the releases of this week, against our finished server. Their makers change them
+# without asking, and customers update at once: this says so before the customers do.
+#
+# When it is red: `crates/e2e/clients/run.sh --newest` shows the same on a computer. When it is green and versions have
+# changed, write them into crates/e2e/clients and the page "SDKs" (crates/e2e/clients/README.md says where).
+
+name: tools
+
+on:
+  schedule:
+    # Monday, 10:17 in Jakarta.
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: tools
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  newest:
+    name: Releases of this week
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: e2e
+          save-if: false
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-nextest@0.9.154
+      - run: crates/e2e/clients/run.sh --newest
