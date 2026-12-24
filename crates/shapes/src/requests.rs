@@ -144,6 +144,8 @@ pub struct Receipt {
     pub thinking_tokens: u64,
     pub held_first_idr_micro: Micros,
     pub held_last_idr_micro: Micros,
+    /// Everything that was held and not used, whether it came back at the first token or at the end: the larger hold less the
+    /// cost. Nothing while it runs.
     pub returned_idr_micro: Micros,
     pub limit_asked: Option<u64>,
     pub limit_sent: Option<u64>,

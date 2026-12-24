@@ -214,10 +214,19 @@ pub(crate) fn payment(c: &Conn, id: OrderId) -> Result<Option<Payment>, StoreErr
     Ok(c.prepare_cached(sql)?.query_row([id], read_payment).optional()?)
 }
 
-/// The key as it is after a change, for a live event; without the time of its last use, which changes all the time.
-pub(crate) fn quiet(mut key: Key) -> Key {
-    key.last_used_at = None;
-    key
+/// What a live event tells about a key: its state, its name and its limits. What it spent changes with every request, and
+/// the requests tell that themselves.
+pub(crate) fn quiet(key: Key) -> Key {
+    let none = blance_money::Micros::ZERO;
+    Key {
+        last_used_at: None,
+        spent_idr_micro: none,
+        held_idr_micro: none,
+        left_idr_micro: none,
+        period_started_at: blance_common::Ms::new(0),
+        period_ends_at: None,
+        ..key
+    }
 }
 
 pub(crate) fn key_ref(key: &Key) -> Id<KeyRef> {

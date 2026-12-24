@@ -107,7 +107,12 @@ impl Accounts {
         once: Option<String>,
     ) -> Result<KeyMade, KeyError> {
         let door = door.into();
-        self.store().write(move |tx| create(tx, &door, &new, once.as_deref())).await
+        let session = if let Door::Page(visit) = &door { Some(visit.session.clone()) } else { None };
+        let made = self.store().write(move |tx| create(tx, &door, &new, once.as_deref())).await?;
+        if let Some(session) = session {
+            self.house.fresh.add(made.key.id, session, self.store().now());
+        }
+        Ok(made)
     }
 
     /// The key of the page "Try", made at its first use with the cap from the settings, for each month (PAR-099). It asks

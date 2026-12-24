@@ -2,6 +2,7 @@
 @media not print { .print-only { display: none !important; } }
 
 /* Money: the gold there is, loose tiles for what a payment would add, then how to pay, then the books. */
+@media not print { .print-only { display: none !important; } }
 .pay-top { padding-block: 40px 0; }
 /* The words stand on the amounts, whether they need one line or two. */
 .promise { display: grid; align-content: end; min-height: 1.96em; font-size: 56px; line-height: .98; letter-spacing: -.045em; }

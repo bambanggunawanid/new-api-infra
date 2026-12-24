@@ -17,7 +17,7 @@
     <fieldset class="field">
       <legend>Cap</legend>
       <p class="hint">The most this key may spend. After that its requests are refused and cost nothing.</p>
-      {{ form.amounts("cap", presets, fields.own) }}
+      {{ form.amounts("cap", presets, fields.own, preview="/app/keys/new?cap=") }}
 {% if fields.cap.error %}
       {{ form.error_line("cap", fields.cap.error) }}
 {% endif %}
@@ -30,6 +30,8 @@
 {% include "web/keys/limits.html" %}
       </div>
     </details>
+{# What the key may do, in one sentence that follows the form (PAR-051). #}
+    <p class="lead new-promise">It may spend {% for o in presets %}<b class="for-{{ loop.index }}">{{ o.value|idr }}</b>{% endfor %}<b class="for-5" data-own-words>{{ own_idr|idr if own_idr else "this amount" }}</b><span class="every-total">, then it stops.</span><span class="every-month"> a month. It starts again on the 1st at 00:00 WIB.</span><span class="every-week"> a week. It starts again every Monday at 00:00 WIB.</span><span class="every-day"> a day. It starts again at 00:00 WIB.</span> <span class="if-some-models">It answers only for the models that are ticked. </span><span id="ends"{% if not fields.expires.value %} hidden{% endif %}>It ends with the last day that is set.</span></p>
     {{ form.proof(proof) }}
     <p class="actions"><button class="button">Create key</button><a href="/app/keys">Cancel</a></p>
   </div>
@@ -37,8 +39,9 @@
     {{ tile(next_tile, 240) }}
     <p class="lead">It gets this tile. You will see it on Home, in every list, in the command line and in the app.</p>
 {% for o in presets %}
-    <figure class="for-{{ loop.index }}">{{ gold(o.value * 1000000, picture_unit * 1000000, 5) }}<figcaption>It may spend <b>{{ o.value|idr }}</b>, then it stops. One tile is {{ picture_unit|idr }}.</figcaption></figure>
+    <figure class="for-{{ loop.index }}">{{ gold(o.value * 1000000, picture_unit * 1000000, 5) }}<figcaption>{{ o.value|idr }}. One tile is {{ picture_unit|idr }}.</figcaption></figure>
 {% endfor %}
+    <figure class="for-5" id="own-picture">{% if own_idr %}{{ gold(own_idr * 1000000, own_unit * 1000000, 5) }}<figcaption>{{ own_idr|idr }}. One tile is {{ own_unit|idr }}.</figcaption>{% endif %}</figure>
   </aside>
 </form>
 {% endblock %}

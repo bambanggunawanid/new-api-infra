@@ -101,7 +101,10 @@ const PITCH: u32 = 8;
 
 fn columns(hours: &[Hour], families: &[&str], class: &str, share_of_width: usize) -> (String, u32) {
     let (up, down) = rows(hours.len(), share_of_width);
-    let unit = square(hours.iter().map(|h| h.requests).max().unwrap_or(0), up);
+    let most = hours.iter().map(|h| h.requests).max().unwrap_or(0);
+    let unit = square(most, up);
+    // No empty rows above the highest column: on a narrow page they would push the list down.
+    let up = most.div_ceil(unit).clamp(4, up);
     let fail_unit = square(hours.iter().map(|h| h.failed).max().unwrap_or(0), down);
     // One path for each colour; what no key accounts for lies on top in grey.
     let mut stacks = vec![String::new(); families.len() + 1];

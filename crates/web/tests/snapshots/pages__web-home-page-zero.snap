@@ -25,7 +25,7 @@ Rp 188.204 of credit since Thu 17 Dec, Rp 188.204 spent. One tile is Rp 500
 A request holds the most it can cost. What it does not use comes back.
 ## Just finished
 [All requests](/app/requests)
-[16:54:12 production-backend claude-sonnet-5-6 Refused 9 times: not enough credit Rp 0](/app/requests/req_xvLzgR6IMODmNjtS)
+[16:31:04 to 16:54:12 production-backend claude-sonnet-5-6 Refused 9 times: not enough credit Rp 0](/app/requests/req_xvLzgR6IMODmNjtS)
 [16:52:58 production-backend gemini-2.5-flash 4.216 in, 453 out 6 s Rp 39](/app/requests/req_kX2RmEsG7Locaava)
 [16:52:31 production-backend claude-opus-5-6 1.823 in, 212 out 3 s Rp 235](/app/requests/req_8EClmbRL4JNjTEuq)
 [16:52:07 staging claude-haiku-5-5 2.044 in, 512 out 4 s Rp 75](/app/requests/req_AbEZgN2mzFi0N7t9)

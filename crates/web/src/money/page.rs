@@ -2,7 +2,6 @@
 
 use std::time::Duration;
 
-use axum::extract::Query;
 use axum::http::StatusCode;
 use blance_common::Ms;
 use blance_money::text::{ParseAmountError, parse_rupiah, rupiah};
@@ -17,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use super::books::Books;
 use super::buys::{Bought, Pack, buy};
 use super::methods::{self, Group, Shown};
-use crate::base::{Answer, Broken, Console, F, Outcome, Sent, Who as _, ticked};
+use crate::base::{Answer, Asks, Broken, Console, F, Outcome, Sent, Who as _, ticked};
 use crate::live::{self, View};
 
 /// Payments on one page.
@@ -149,7 +148,7 @@ struct Wrong {
     code: F,
 }
 
-pub(super) async fn page(who: Console, Query(asked): Query<Asked>) -> Outcome {
+pub(super) async fn page(who: Console, Asks(asked): Asks<Asked>) -> Outcome {
     let digits: String = asked.amount.chars().filter(char::is_ascii_digit).take(12).collect();
     let wrong = Wrong { typed: Typed { amount: digits, ..Typed::default() }, ..Wrong::default() };
     show(&who, StatusCode::OK, &asked, wrong).await

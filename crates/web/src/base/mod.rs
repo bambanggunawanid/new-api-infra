@@ -17,6 +17,7 @@
 
 mod again;
 mod answer;
+mod asks;
 mod flash;
 mod form;
 mod front;
@@ -29,6 +30,7 @@ mod web;
 mod who;
 
 pub use answer::{Answer, Outcome};
+pub use asks::Asks;
 pub use form::{Sent, SentByScript, TakesForm, amount, many, ticked};
 pub use front::Front;
 pub(crate) use front::with_return;

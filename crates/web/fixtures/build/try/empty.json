@@ -52,7 +52,9 @@
    "expires_at": null,
    "last_used_at": "2026-12-23T11:15:00+07:00",
    "created_at": "2026-12-04T10:12:00+07:00",
-   "version": 3
+   "version": 3,
+   "waits": false,
+   "ends_first": false
   },
   "cap_idr_micro": "Rp 25.000",
   "cap_period": "month"

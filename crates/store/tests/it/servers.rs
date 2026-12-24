@@ -197,8 +197,14 @@ async fn events_what_another_server_does_arrives_as_the_same_events() {
     assert_eq!((request.id, request.state, request.cost_idr_micro), (held.id, RequestState::Ok, RP(200)));
     let Live::Balance { balance } = next(&mut live).await else { panic!() };
     assert_eq!((balance.balance_idr_micro, balance.running_requests), (RP(99_800), 0));
-    let Live::KeyState { key } = next(&mut live).await else { panic!() };
-    assert_eq!(key.spent_idr_micro, RP(200));
+
+    // Its state is the same as before, so nothing is told about the key: what it spent says the request itself.
+    let held = there.hold(output(500)).await;
+    assert!(matches!(next(&mut live).await, Live::Admitted { .. }));
+    assert!(matches!(next(&mut live).await, Live::Balance { .. }));
+    there.spend(held.request, 100).await;
+    assert!(matches!(next(&mut live).await, Live::Settled { .. }));
+    assert!(matches!(next(&mut live).await, Live::Balance { .. }));
 
     // A key made, and one deleted, on the other server.
     let made = there.write(key_of).await;

@@ -17,7 +17,11 @@
 {% else %}
 <section class="new-floor" aria-labelledby="new-head">
   <div class="new-words">
+{% if status.is in ["on_hold", "paused"] %}
+    {% include "web/home/status.html" %}
+{% else %}
     <p class="hero-status">Welcome, {{ page.person.name }}. Three steps to the first answer.</p>
+{% endif %}
     <h1 id="new-head"><span class="hero-number">{{ 0|idr }}</span> <span class="hero-lasts">Nothing is laid yet. The credit you {{ "add" if page.buy == "online" else "buy" }} becomes tiles.</span></h1>
   </div>
 {% if page.buy == "online" %}

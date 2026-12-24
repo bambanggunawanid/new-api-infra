@@ -12,7 +12,7 @@ use blance_store::{Conn, StoreError};
 use rusqlite::OptionalExtension as _;
 
 pub use list::{KeyCounts, KeyFilter, KeyOrder, Keys, keys, tiles_in_use};
-pub use one::{KeyPage, ModelShare, key};
+pub use one::{KeyPage, ModelShare, deleted_key, key};
 pub(crate) use one::{by_model, models_of, newest};
 pub use row::KeyRow;
 pub(crate) use row::{load, load_one, load_with};

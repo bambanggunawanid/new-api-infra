@@ -8,13 +8,16 @@
     <svg class="hero-space" width="{{ drawn.gold_from }}" height="1" aria-hidden="true"></svg>
     <div class="hero-words">
       {% include "web/home/status.html" %}
-      <h1><span class="{{ classes("hero-number", drawn.balance|size_class) }}" id="hero-number">{{ drawn.balance|rupiah }}</span> <span class="hero-lasts">left. {{ drawn.forecast }}</span></h1>
+      <h1><span class="{{ classes("hero-number", drawn.balance|size_class) }}" id="hero-number">{{ drawn.balance|rupiah }}</span> <span class="hero-lasts">{% if status.is == "refusing" and balance_left %}left, too little to go on.{% else %}left. {{ drawn.forecast }}{% endif %}</span></h1>
       <p class="hero-held" id="held">{% if floor.held_idr_micro %}<b>{{ floor.free_idr_micro|rupiah }}</b> is free. {{ floor.held_idr_micro|rupiah }} is held by {{ floor.running_requests|plural("running request", "running requests") }}.{% endif %}</p>
 {% if offers and page.buy == "online" and not drawn.on_gold %}
 {% set best = offers[1] if offers|length > 1 else offers[0] %}
       <p class="actions hero-repair"><a class="button" href="{{ with_query("/app/money", amount=best.idr) }}">Add {{ best.idr|idr }}</a><a href="/app/money">Another amount</a></p>
 {% endif %}
     </div>
+{% if alert %}
+    <p class="hero-alert phone-only"><span class="state is-stop">{{ show.shape("blocked" if alert.by_us else "stopped") }}{{ alert.words }}</span> <a href="{{ alert.href }}">{{ alert.link }}</a></p>
+{% endif %}
 {% if drawn.on_gold %}
     <svg class="hero-space" width="{{ drawn.gold_after }}" height="1" aria-hidden="true"></svg>
 {% elif offers %}
@@ -24,9 +27,6 @@
     </div>
 {% endif %}
   </div>
-{% if alert %}
-  <p class="hero-alert phone-only"><span class="state is-stop">{{ show.shape("stopped") }}{{ alert.key.name }} has stopped.</span> <a href="#need-1">Raise its cap</a></p>
-{% endif %}
   <div class="hero-days wide-only">{{ drawn.wide_days }}</div>
   <div class="hero-floor wide-only" data-floor role="group" aria-label="Spending by day">{{ drawn.wide }}
 {% if drawn.door and not offers %}
@@ -39,7 +39,7 @@
 
 <section class="legend" aria-label="Who spent it">
   <div class="legend-scale">
-    <p id="floor-says" aria-live="polite">{{ drawn.total|rupiah }} of credit since {{ floor.start|day }}, {{ drawn.spent|rupiah }} spent. <span class="wide-only">One tile is {{ drawn.unit|rupiah }}.</span><span class="phone-only">One tile is {{ drawn.tall_unit|rupiah }}.</span></p>
+    <p id="floor-says" aria-live="polite">{{ drawn.total|rupiah }} of credit since {{ floor.start|day_or_today }}, {{ drawn.spent|rupiah }} spent. <span class="wide-only">One tile is {{ drawn.unit|rupiah }}.</span><span class="phone-only">One tile is {{ drawn.tall_unit|rupiah }}.</span></p>
     <a href="/app{{ "" if table else "?table=1#table" }}" data-table>{{ "Hide the table" if table else "Show as table" }}</a>
     <div class="legend-table" id="table"{% if not table %} hidden{% endif %}>
 {% if table %}
@@ -61,7 +61,7 @@
     <li data-key="{{ entry.pattern }}">
 {% if entry.is == "key" %}
 {% set k = keys_by_id[entry.id] if entry.id in keys_by_id else none %}
-      <a href="{{ "/app/keys/" ~ entry.id if k else with_query("/app/requests", key=entry.id) }}">{{ tile(entry.tile, 56) }}<span><b title="{{ entry.name }}">{{ entry.name }}</b><strong class="{{ entry.amount|size_class }}">{{ entry.amount|rupiah }}</strong><small>{% if not k %}deleted{% elif not balance_left and k.state in ["working", "near_cap", "unused"] %}waits for credit{% elif k.state in ["working", "near_cap"] %}{{ k.left_idr_micro|rupiah }} left of its cap{% elif k.state == "at_cap" %}stopped at its cap{% else %}{{ show.key_states[k.state][1]|lower_first }}{% endif %}</small></span></a>
+      <a href="{{ "/app/keys/" ~ entry.id if k else with_query("/app/requests", key=entry.id) }}">{{ tile(entry.tile, 56) }}<span><b title="{{ entry.name }}">{{ entry.name }}</b><strong class="{{ entry.amount|size_class }}">{{ entry.amount|rupiah }}</strong><small>{% if not k %}deleted{% elif k.waits or (not balance_left and k.state in ["working", "near_cap", "unused"]) %}waits for credit{% elif k.state in ["working", "near_cap"] %}{{ k.left_idr_micro|rupiah }} left of its cap{% elif k.state == "at_cap" %}stopped at its cap{% else %}{{ show.key_states[k.state][1]|lower_first }}{% endif %}</small></span></a>
 {% else %}
       <a href="/app/keys">{{ tile("other", 56) }}<span><b>{{ entry.keys|plural("other key", "other keys") if entry.keys else "Before" }}</b><strong class="{{ entry.amount|size_class }}">{{ entry.amount|rupiah }}</strong><small>together</small></span></a>
 {% endif %}

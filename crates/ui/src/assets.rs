@@ -208,14 +208,52 @@ pub fn minify_css(css: &str) -> String {
     out.replace(";}", "}")
 }
 
-/// Removes indentation and lines that are only a comment.
+/// Removes indentation, lines that are only a comment, and spaces that part nothing. Lines stay, so a missing semicolon means
+/// what it meant before. Texts and patterns stay as they are; the script has no template text over several lines.
 pub fn minify_js(js: &str) -> String {
     let lines = js.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with("//"));
     lines.fold(String::with_capacity(js.len()), |mut out, line| {
-        out.push_str(line);
+        squeeze(line, &mut out);
         out.push('\n');
         out
     })
+}
+
+/// Writes one line of a script without the spaces that no reader needs.
+fn squeeze(line: &str, out: &mut String) {
+    let is_word = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
+    // Inside of a text or a pattern: the character that ends it.
+    let mut ends: Option<char> = None;
+    let (mut is_escaped, mut in_brackets) = (false, false);
+    let mut before = '\n';
+    let mut rest = line.chars().peekable();
+    while let Some(c) = rest.next() {
+        match ends {
+            Some(end) => {
+                let is_over = c == end && !is_escaped && !in_brackets;
+                if end == '/' && !is_escaped {
+                    in_brackets = if in_brackets { c != ']' } else { c == '[' };
+                }
+                is_escaped = c == '\\' && !is_escaped;
+                if is_over {
+                    ends = None;
+                }
+            }
+            None if matches!(c, '"' | '\'' | '`') => ends = Some(c),
+            // A slash after a value divides; after anything else it begins a pattern.
+            None if c == '/' && "(,=:[!&|?{};\n".contains(before) => ends = Some('/'),
+            None if c == ' ' => {
+                let next = rest.peek().copied().unwrap_or('\n');
+                let parts = (is_word(before) && is_word(next)) || (matches!(before, '+' | '-') && next == before);
+                if !parts {
+                    continue;
+                }
+            }
+            None => {}
+        }
+        out.push(c);
+        before = c;
+    }
 }
 
 #[cfg(test)]
@@ -249,6 +287,15 @@ mod tests {
     fn small_styles_mean_the_same() {
         let css = "/* a */\na :hover, b > c {\n  margin: 0 auto;\n  width: calc(1px + 2px);\n}\n";
         assert_eq!(minify_css(css), "a :hover,b>c{margin:0 auto;width:calc(1px + 2px)}");
-        assert_eq!(minify_js("  // a\n  let a = 1; // b\n\n  a()\n"), "let a = 1; // b\na()\n");
+        assert_eq!(minify_js("  // a\n  let a = 1;\n\n  a()\n"), "let a=1;\na()\n");
+        for (long, short) in [
+            (r#"say("a  b", ' c ');"#, r#"say("a  b",' c ');"#),
+            (r"const x = a / b + +c, y = `1 ${ z }`;", r"const x=a/b+ +c,y=`1 ${ z }`;"),
+            (r#"t.replace(/[ /"] \/ x/g, "").split( " " )"#, r#"t.replace(/[ /"] \/ x/g,"").split(" ")"#),
+            (r#"if (a in b) return "x"; else return !c"#, r#"if(a in b)return"x";else return!c"#),
+            (r#""a \" b" + c"#, r#""a \" b"+c"#),
+        ] {
+            assert_eq!(minify_js(long).trim_end(), short);
+        }
     }
 }

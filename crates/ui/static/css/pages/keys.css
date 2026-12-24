@@ -6,7 +6,9 @@
 .slabs > .key-row { padding-block: var(--s4); }
 .slabs > .key-row.is-credit { padding-block: 0 var(--s4); background: none; }
 .key-row .key-name { gap: var(--s4); }
-.key-row h2 { overflow: hidden; font-size: var(--text-3); letter-spacing: 0; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+/* A long name takes a second line before it is cut. */
+.key-row h2 { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; font-size: var(--text-3); letter-spacing: 0; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.is-compact .key-row h2 { display: block; text-overflow: ellipsis; white-space: nowrap; }
 .key-row h2 a { text-decoration: none; }
 .key-row h2 a:hover { text-decoration: underline; }
 .key-row .key-name span > span { overflow: visible; }
@@ -93,4 +95,13 @@
   .story-chart .axis { bottom: 26px; }
   .is-compact .key-name > span { display: grid; gap: 0; }
   .slabs.is-compact > .key-row { padding-block: var(--s3); }
+}
+/* A tablet has room for the amount beside the name and for the buttons at their own width. */
+@media (600px <= width < 900px) {
+  .slabs:not(.is-compact) > .key-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .slabs:not(.is-compact) > .key-row > :is(.key-cap, .key-acts, .key-story, .key-raise) { grid-column: 1 / -1; }
+  .slabs:not(.is-compact) .key-left { text-align: right; }
+  .slabs:not(.is-compact) .key-left b { display: block; margin: 0; }
+  .slabs:not(.is-compact) .key-acts { justify-content: flex-end; }
+  .key-acts .button { flex: none; }
 }

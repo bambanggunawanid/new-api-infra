@@ -25,7 +25,9 @@
   "running": 0,
   "pace_idr_micro": 0,
   "reaches_on": null,
-  "made_by": null
+  "made_by": null,
+  "waits": false,
+  "ends_first": false
  },
  "raise": null,
  "secret": "sk-blc-7Kq2mX9vT4bRnW8aZ3cDe5FgH6jKLmN1pQrS2t",
@@ -72,5 +74,6 @@
    "ok": true,
    "text": "The key billing-emails is ready."
   }
- }
+ },
+ "refused": 0
 }

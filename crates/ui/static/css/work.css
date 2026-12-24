@@ -239,7 +239,9 @@ textarea.input { min-height: 6.5em; padding-block: var(--s2); line-height: 1.45;
 @media (width < 900px) { .is-periods .choice { flex-basis: calc(50% - var(--s2)); } }
 .every-total, .every-day, .every-week, .every-month { display: none; }
 form:has(.is-periods [value="total"]:checked) .every-total, form:has(.is-periods [value="day"]:checked) .every-day,
-form:has(.is-periods [value="week"]:checked) .every-week, form:has(.is-periods [value="month"]:checked) .every-month { display: revert; }
+form:has(.is-periods [value="week"]:checked) .every-week, form:has(.is-periods [value="month"]:checked) .every-month,
+form:has(#period [value="total"]:checked) .every-total, form:has(#period [value="day"]:checked) .every-day,
+form:has(#period [value="week"]:checked) .every-week, form:has(#period [value="month"]:checked) .every-month { display: revert; }
 
 @media (forced-colors: active) {
   :is(.segments, .tabs, .code-bar, .pick) a[aria-current] { text-decoration: underline; text-decoration-thickness: 3px; }

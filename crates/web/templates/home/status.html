@@ -5,7 +5,9 @@
 {%- if status.is == "working" -%}
 <b>Working.</b> {% if status.last_answer_at %}{{ status.running|plural("request", "requests") ~ " running, last" if status.running else "Nothing is running. Last" }} answer <span data-ago="{{ status.last_answer_at|iso }}">{{ status.last_answer_at|ago }}</span>.{% elif status.running %}{{ status.running|plural("request", "requests") }} running.{% else %}No answer yet.{% endif %}
 {%- elif status.is == "refusing" -%}
-{{ show.shape("stopped") }} <b>Requests are refused.</b> There is no credit left.
+{{ show.shape("stopped") }} <b>Requests are refused.</b> {% if status.needed_idr_micro %}{{ status.free_idr_micro|rupiah }} is too little for your last request, which could cost {{ status.needed_idr_micro|rupiah }}.{% else %}There is no credit left.{% endif %}
+{%- elif status.is == "short" -%}
+<span class="state">{{ show.shape("near") }}</span><b>Your last request was refused.</b> It could cost {{ status.needed_idr_micro|rupiah }}, and {{ status.free_idr_micro|rupiah }} is free.
 {%- elif status.is == "reserved" -%}
 <span class="state">{{ show.shape("near") }}</span><b>All credit is held.</b> New requests are refused until a running one ends.
 {%- elif status.is == "ready" -%}

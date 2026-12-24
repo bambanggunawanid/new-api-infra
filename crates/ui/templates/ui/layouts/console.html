@@ -32,10 +32,13 @@
 {% if page.flash %}
 <p class="flash" role="status">{{ show.shape("done" if page.flash.ok else "stopped") }}{{ page.flash.text }}</p>
 {% endif %}
+{% block banner %}
 {% if page.banner %}
-<p class="banner">
+<section class="banner" aria-label="Your credit">
 {% if page.banner.is == "empty" %}
   <span class="state is-stop">{{ show.shape("stopped") }}Your balance is empty. Requests are refused until you add credit.</span>
+{% elif page.banner.is == "too_low" %}
+  <span class="state is-stop">{{ show.shape("stopped") }}Your credit is too low. Requests are refused until you add credit.</span>
 {% elif page.banner.days == 0 %}
   <span class="state is-near">{{ show.shape("near") }}Less than a day of credit left at this week’s pace.</span>
 {% else %}
@@ -44,8 +47,9 @@
 {% if page.section != "money" %}
   <a href="/app/money">{{ "Add credit" if page.buy == "online" else "Contact us to buy credit" }}</a>
 {% endif %}
-</p>
+</section>
 {% endif %}
+{% endblock %}
 <main id="main" tabindex="-1">
 {% block main %}
 {% endblock %}

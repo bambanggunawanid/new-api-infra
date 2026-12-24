@@ -215,7 +215,9 @@
   "running": 0,
   "last_answer_at": null,
   "since": null,
-  "says": null
+  "says": null,
+  "needed_idr_micro": null,
+  "free_idr_micro": "Rp 199.388"
  },
  "keys_by_id": {},
  "alert": null,

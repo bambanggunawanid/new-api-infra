@@ -25,7 +25,9 @@
   "running": 2,
   "pace_idr_micro": 0,
   "reaches_on": null,
-  "made_by": null
+  "made_by": null,
+  "waits": false,
+  "ends_first": false
  },
  "raise": null,
  "secret": null,
@@ -266,5 +268,6 @@
   },
   "keys_stopped": 1,
   "live": "/app/live?view=key"
- }
+ },
+ "refused": 0
 }

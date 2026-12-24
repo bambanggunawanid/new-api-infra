@@ -14,7 +14,6 @@ use super::again::Again;
 use super::limits::Limits;
 use super::revealed::Revealed;
 use crate::TEMPLATES;
-use crate::live::Seats;
 
 /// Settings of the customer's pages.
 #[derive(Clone, Debug)]
@@ -58,7 +57,6 @@ pub struct Web {
     pub(super) limits: Limits,
     pub(super) again: Again,
     pub(crate) revealed: Revealed,
-    pub(crate) live: Seats,
     /// Customers of whom we know everything the console asks for. That never changes back.
     complete: Mutex<HashSet<UserId>>,
 }
@@ -80,7 +78,6 @@ impl Web {
             limits: Limits::default(),
             again: Again::default(),
             revealed: Revealed::default(),
-            live: Seats::default(),
             complete: Mutex::default(),
         })
     }

@@ -53,7 +53,9 @@
   "expires_at": null,
   "last_used_at": "2026-12-22T21:40:08+07:00",
   "created_at": "2026-12-21T08:55:00+07:00",
-  "version": 3
+  "version": 3,
+  "waits": false,
+  "ends_first": false
  },
  "words": "batch-import has spent its Rp 48.900.",
  "options": [
@@ -62,28 +64,28 @@
    "name": "+ 25.000",
    "note": "to 73.900",
    "chosen": false,
-   "days": "1 day"
+   "all_days": "1 day"
   },
   {
    "value": 98900,
    "name": "+ 50.000",
    "note": "to 98.900",
    "chosen": true,
-   "days": "2 days"
+   "all_days": "2 days"
   },
   {
    "value": 148900,
    "name": "+ 100.000",
    "note": "to 148.900",
    "chosen": false,
-   "days": "4 days"
+   "all_days": "4 days"
   },
   {
    "value": 298900,
    "name": "+ 250.000",
    "note": "to 298.900",
    "chosen": false,
-   "days": "10 days"
+   "all_days": "10 days"
   }
  ],
  "own": {

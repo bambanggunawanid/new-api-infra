@@ -6,14 +6,16 @@ const body = document.body;
 const one = (what, from = document) => from.querySelector(what);
 const all = (what, from = document) => [...from.querySelectorAll(what)];
 const by = id => document.getElementById(id);
-const policy = { createHTML: html => html };
-const rules = window.trustedTypes ? trustedTypes.createPolicy("blance", policy) : policy;
+const rules = window.trustedTypes?.createPolicy("blance", { createHTML: html => html });
+const safe = html => rules ? rules.createHTML(html) : html;
 const say = words => { if (by("said")) by("said").textContent = words; };
 const space = "\u00a0";
 
+const swap = (old, fresh) => old && fresh && old.replaceWith(fresh);
+
 // Runs `act` for an event inside anything that matches `what`, also when it came to the page later.
 const on = (event, what, act) => document.addEventListener(event, e => {
-  const found = e.target.closest && e.target.closest(what);
+  const found = e.target.closest?.(what);
   if (found) act(found, e);
 });
 const later = (wait, act) => { let timer; return (...with_) => { clearTimeout(timer); timer = setTimeout(act, wait, ...with_); }; };
@@ -25,7 +27,8 @@ const load = (address, then) => {
   ask.responseType = "document";
   ask.onload = () => {
     const same = new URL(ask.responseURL).pathname === new URL(address, location).pathname;
-    if (!same) location.reload();
+    // Something that is gone, such as a deleted key, must not go on standing there.
+    if (!same || ask.status === 404) location.reload();
     else if (ask.status < 400 && ask.response) then(ask.response);
   };
   ask.send();
@@ -37,28 +40,34 @@ const start = part => {
   for (const button of all("[data-hide]", part)) button.hidden = true;
   for (const floor of all("[data-floor]", part)) floor.tabIndex = 0;
   for (const late of all("[data-after]", part)) setTimeout(() => { late.hidden = false; late.previousElementSibling.remove(); }, late.dataset.after);
-  if (part.dataset && part.dataset.goneAfter) setTimeout(() => part.remove(), part.dataset.goneAfter);
+  if (part.dataset?.goneAfter) setTimeout(() => part.remove(), part.dataset.goneAfter);
 };
 
 // The word of a state is read aloud when it changes; the seconds that count beside it are not.
 const word = part => (one("b", part) || part).textContent;
 
+// The patterns of tiles that this page does not have yet. Each stands here once, however often a page is fetched.
+const patterns = from => {
+  const home = one(".tile-defs defs") || body;
+  for (const part of all(".tile-defs defs > *", from)) if (!by(part.id)) home.append(part);
+};
+
 // A live message: parts with an id replace the part with that id, others go to the top of the list they name.
 const put = html => {
   const box = document.createElement("template");
-  box.innerHTML = rules.createHTML(html);
+  box.innerHTML = safe(html);
+  patterns(box.content);
   for (const part of [...box.content.children]) {
     const { once, into } = part.dataset;
     const old = by(part.id), list = by(into);
-    if (once) {
-      if (!by(once)) body.append(part);
-    } else if (old) {
+    if (once) continue;
+    if (old) {
       if (part.id === "status" && word(old) !== word(part)) say(part.textContent);
       old.replaceWith(part);
     } else if (list) {
       part.classList.add("is-new");
       list.prepend(part);
-      for (const row of [...list.children].slice(list.dataset.keep || 50)) row.remove();
+      for (const row of [...list.children].slice(list.dataset.rows || 50)) row.remove();
     }
     start(part);
   }
@@ -77,27 +86,18 @@ const renew = later(400, now => load(location.href, page => {
   const only = one("main [data-holds]"), keeps = !!one("main [data-keep]") || !!only && !!one(only.dataset.holds, page);
   const waits = keeps || !now && all("main form :is(input,select,textarea)").some(begun);
   const places = [".top .places", ".top .credit", ".credit-line", ".side .places"];
-  if (!waits) { places.push("main"); if (by("newer")) by("newer").remove(); }
-  const at = document.activeElement, link = at && at.closest("main") && at.getAttribute("href");
+  if (!waits) { places.push("main"); by("newer")?.remove(); }
+  const at = document.activeElement, link = at?.closest("main") && at.getAttribute("href");
   const same = at && (at.id ? "#" + CSS.escape(at.id) : link && 'main a[href="' + CSS.escape(link) + '"]');
   const open = all("main details").map(part => part.open);
-  for (const what of places) {
-    const old = one(what), fresh = one(what, page);
-    if (old && fresh) old.replaceWith(fresh);
-  }
-  for (const defs of all(".tile-defs", page)) body.append(defs);
+  for (const what of places) swap(one(what), one(what, page));
+  patterns(page);
   start(body);
   if (waits) {
     if (keeps || by("newer")) return;
-    const line = document.createElement("p"), button = document.createElement("button");
-    line.id = "newer";
-    line.className = "flash";
-    button.className = "link";
-    button.dataset.newer = "";
-    button.textContent = "Show it";
-    line.append("Something changed while you were choosing.", button);
-    one("main").before(line);
-    return say("Something changed on this page.");
+    one("main").insertAdjacentHTML("beforebegin", safe(
+      '<p id="newer" class="flash">Something changed while you were choosing.<button class="link" data-newer>Show it</button></p>'));
+    return say("Something changed while you were choosing.");
   }
   all("main details").forEach((part, n) => { if (open[n]) part.open = true; });
   if (same && one(same)) one(same).focus({ preventScroll: true });
@@ -111,7 +111,7 @@ const follow = later(300, () => {
     const fresh = page.getElementById(part.id);
     if (!fresh || fresh.textContent === part.textContent) return;
     part.replaceWith(fresh);
-    body.append(...all(".tile-defs", page));
+    patterns(page);
     say(one("h2", fresh).textContent);
   });
 });
@@ -161,7 +161,7 @@ const over = new Set();
 const ahead = Date.parse(body.dataset.now) - Date.now();
 const lasts = s => {
   const pair = (a, b, c, d) => (a | 0) + space + b + (c | 0 ? space + (c | 0) + space + d : "");
-  return s < 1 ? "<" + space + "1" + space + "s" : s < 60 ? pair(s, "s") : s < 3600 ? pair(s / 60, "min", s % 60, "s") : pair(s / 3600, "h", s % 3600 / 60, "min");
+  return s < 1 ? "<\u00a01\u00a0s" : s < 60 ? pair(s, "s") : s < 3600 ? pair(s / 60, "min", s % 60, "s") : pair(s / 3600, "h", s % 3600 / 60, "min");
 };
 setInterval(() => {
   const now = Date.now() + ahead;
@@ -172,17 +172,17 @@ setInterval(() => {
   }
   for (const time of all("[data-ago]")) {
     const past = Math.floor((now - Date.parse(time.dataset.ago)) / 1000);
-    if (past < 3600) time.textContent = past < 1 ? "just now" : (past < 60 ? past + space + "s" : (past / 60 | 0) + space + "min") + space + "ago";
+    if (past < 3600) time.textContent = past < 1 ? "just now" : lasts(past < 60 ? past : past - past % 60) + space + "ago";
   }
 }, 1000);
 
 on("click", "[data-copy]", async button => {
   const from = button.dataset.copy;
   button.dataset.words = button.dataset.words || button.textContent;
-  let done = "Copied";
-  try { await navigator.clipboard.writeText(from[0] === "#" ? one(from).textContent : from); } catch { done = "Copy failed"; }
-  button.textContent = done;
-  say(done);
+  try { await navigator.clipboard.writeText(from[0] === "#" ? one(from).textContent : from); 
+    button.textContent = "Copied";
+  } catch { button.textContent = "Copy failed"; }
+  say(button.textContent);
   setTimeout(() => { button.textContent = button.dataset.words; }, 1600);
 });
 on("click", "[data-print]", () => print());
@@ -196,47 +196,58 @@ on("pointerdown", "[data-submit]", field => { field.dataset.pointed = "yes"; });
 on("keydown", "[data-submit]", field => { delete field.dataset.pointed; });
 on("change", "[data-submit]", field => { if (field.dataset.pointed) field.form.requestSubmit(); });
 on("change", "[name=theme]", choice => {
-  if (choice.value === "system") delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = choice.value;
+  document.documentElement.dataset.theme = choice.value;
   fetch(choice.form.action, { method: "POST", body: new URLSearchParams(new FormData(choice.form)) });
 });
 
 // Amounts get their dots while they are typed; the words that name the amount follow.
 const dots = digits => digits.replace(/\B(?=(\d{3})+$)/g, ".");
-const preview = later(350, field => load(field.dataset.preview + "?amount=" + field.value.replace(/\D/g, ""), page => {
-  for (const id of ["own-picture", "own-promise"]) if (by(id) && page.getElementById(id)) by(id).replaceWith(page.getElementById(id));
+const preview = later(350, (at, digits) => load(at + (at.includes("?") ? "" : "?amount=") + digits, page => {
+  patterns(page);
+  for (const id of ["own-picture", "own-promise"]) swap(by(id), page.getElementById(id));
 }));
-on("input", "[data-amount]", field => {
+// "100.000,00" is a hundred thousand: decimals stay as they are written, and the server drops them. "150 ribu" and "-5" are
+// left alone, because the server asks what they mean. Whoever takes a digit from 1.500 has 1.50, which are no decimals.
+const whole = (field, how = "") => {
+  const text = field.value.replace(/^\s*(rp\.?|idr)|\s/gi, "");
+  if (/[^\d.,]/.test(text)) return "";
+  const cents = how.startsWith("delete") && !field.dataset.cents ? "" : (text.match(/[.,]\d{0,2}$/) || [""])[0];
+  const digits = text.slice(0, text.length - cents.length).replace(/\D/g, "").replace(/^0+/, "").slice(0, 15);
   const behind = field.value.slice(field.selectionStart).replace(/\D/g, "").length;
-  const digits = field.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 12);
-  field.value = dots(digits);
+  field.dataset.cents = cents;
+  field.value = dots(digits) + cents;
   let at = field.value.length;
-  for (let n = behind; n && at; ) if (field.value[--at] !== ".") n--;
+  for (let n = behind; n && at; ) if (/\d/.test(field.value[--at])) n--;
   field.setSelectionRange(at, at);
+  return digits;
+};
+on("input", "[data-amount]", (field, e) => {
+  const digits = whole(field, e.inputType);
   if (field.dataset.own === undefined) return;
   const form = field.form, amount = Number(digits), { least = 1, most = Infinity } = field.dataset, fits = amount >= least && amount <= most;
   one(".pick-5", form).checked = true;
   // Nothing is promised for an amount that cannot be paid.
   form.classList.toggle("is-open-amount", !fits);
-  if (by("own-error")) by("own-error").remove();
+  by("own-error")?.remove();
   field.removeAttribute("aria-invalid");
   for (const words of all("[data-own-words]", form)) {
     words.textContent = fits ? "Rp" + space + dots(String(Math.round((words.dataset.plus || 0) / 1e6) + amount)) : field.dataset.most ? "" : "this amount";
   }
-  if (field.dataset.preview && digits) preview(field);
+  if (field.dataset.preview && digits) preview(field.dataset.preview, digits);
 });
 // Tab passes the field without choosing it. A typed amount counts no more when another one is chosen.
 on("click", "[data-own]", field => { one(".pick-5", field.form).checked = true; });
 on("change", "[name=amount]", choice => { const own = one("[data-own]", choice.form); if (own && choice.value !== "own") own.value = ""; });
+// The sentence about a new key says whether it ends.
+on("input", "[name=expires]", field => { if (by("ends")) by("ends").hidden = !field.value; });
 
 // One window for finding and for questions. Its content is a page of ours; styles come with it.
 const pane = document.createElement("dialog");
 const show = (address, what) => load(address, page => {
   for (const style of all("link[rel=stylesheet]", page)) if (!one('link[href="' + style.getAttribute("href") + '"]')) document.head.append(style);
   pane.replaceChildren(...all(what, page));
+  patterns(page);
   pane.setAttribute("aria-label", page.title.split(" \u00b7 ")[0]);
-  // The patterns of its tiles, which this page may not have yet.
-  body.append(...all(".tile-defs", page));
   if (!pane.isConnected) body.append(pane);
   if (!pane.open) pane.showModal();
   start(pane);
@@ -244,7 +255,7 @@ const show = (address, what) => load(address, page => {
 });
 const mark = step => {
   const rows = all("#found a", pane), at = rows.findIndex(row => row.classList.contains("is-first"));
-  if (at >= 0) rows[at].classList.remove("is-first");
+  rows[at]?.classList.remove("is-first");
   const row = rows[Math.max(0, Math.min(rows.length - 1, at + step))];
   if (row) { row.classList.add("is-first"); row.scrollIntoView({ block: "nearest" }); }
 };
@@ -257,13 +268,11 @@ const look = later(120, form => {
   const asked = form.q.value;
   load(form.action + "?q=" + encodeURIComponent(asked), page => {
     if (form.q.value !== asked) return;
-    by("found").replaceWith(page.getElementById("found"));
+    swap(by("found"), page.getElementById("found"));
+    patterns(page);
     mark(0);
   });
 });
-// On the page of the search one goes on typing where the words end.
-const typed = one(".find-page input");
-if (typed) typed.setSelectionRange(typed.value.length, typed.value.length);
 on("input", "dialog .find-form", form => {
   for (const row of all("#found .is-first", pane)) row.classList.remove("is-first");
   look(form);
@@ -283,23 +292,20 @@ document.addEventListener("keydown", e => {
   if (way) {
     const rows = all("[data-row]");
     const row = rows[Math.max(0, Math.min(rows.length - 1, rows.indexOf(document.activeElement) + way))];
-    if (row) row.focus();
+    row?.focus();
   }
 });
 
 // The floor answers what a day or a key spent. It is one stop for the Tab key; arrows go from day to day.
-const plain = new WeakMap();
+let plain;
 // The numbers come as a table, and only when somebody asks for them.
 const table = then => {
   const link = one("[data-table]"), place = by("table");
-  if (!link || !place) return;
   if (one("table", place)) return then(link, place);
   if (place.dataset.asked) return;
   place.dataset.asked = "yes";
   load(link.href.split("#")[0], page => {
-    const fresh = page.getElementById("table");
-    if (!fresh) return;
-    place.replaceChildren(...fresh.childNodes);
+    place.replaceChildren(...page.getElementById("table").childNodes);
     then(link, place);
   });
 };
@@ -313,13 +319,13 @@ const ask = (name, value) => {
   wanted = value;
   const floor = one("[data-floor] .tile-floor"), says = by("floor-says");
   if (!floor || !says) return;
-  if (!plain.has(says)) plain.set(says, [...says.childNodes]);
+  if (plain?.[0] !== says) plain = [says, [...says.childNodes]];
   floor.classList.toggle("is-asked", !!value);
   for (const path of all("path[data-day]", floor)) path.classList.toggle("is-on", path.dataset[name] === value);
   if (name === "day" && value && !one("tr[data-day]")) return table(() => { if (wanted === value) ask(name, value); });
   const rows = all("tr[data-day]").filter(row => row.dataset.day === value), cell = (row, n) => row.cells[n].textContent;
   if (rows[0]) says.textContent = cell(rows[0], 0) + ": " + rows.map(row => cell(row, 1) + " " + cell(row, 2)).join(", ") + ".";
-  else says.replaceChildren(...plain.get(says));
+  else says.replaceChildren(...plain[1]);
 };
 on("pointerover", "[data-floor] path[data-day]", path => ask("day", path.dataset.day));
 on("pointerover", ".legend-keys [data-key]", entry => ask("key", entry.dataset.key));

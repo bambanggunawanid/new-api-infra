@@ -3,7 +3,6 @@
 use std::cmp::Reverse;
 use std::time::Duration;
 
-use axum::extract::Query;
 use axum::http::StatusCode;
 use blance_accounts::KeyError;
 use blance_common::{Id, Key};
@@ -16,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use super::samples::{Example, LIMIT, Language, Line, languages};
 use super::{Choice, Sold, held, menu, sold};
-use crate::base::{Answer, Broken, Console, Outcome, Proof, Sent, Who as _};
+use crate::base::{Answer, Asks, Broken, Console, Outcome, Proof, Sent, Who as _};
 use crate::live::{self, View};
 
 const HERE: &str = "/app/build";
@@ -95,7 +94,7 @@ enum Call {
     },
 }
 
-pub(super) async fn page(who: Console, Query(asked): Query<Asked>) -> Outcome {
+pub(super) async fn page(who: Console, Asks(asked): Asks<Asked>) -> Outcome {
     show(&who, asked, None).await
 }
 

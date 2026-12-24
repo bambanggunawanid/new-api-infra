@@ -2,7 +2,7 @@ use blance_accounts::Customer;
 use blance_common::{Id, Key, KeyId, ModelId, Ms, UserId};
 use blance_money::Micros;
 use blance_store::{Conn, StoreError};
-use rusqlite::params_from_iter;
+use rusqlite::{OptionalExtension as _, params_from_iter};
 use serde::Serialize;
 
 use super::{KeyRow, Story, load_one, row_of, story};
@@ -79,6 +79,9 @@ pub struct KeyPage {
     pub story: Option<Story>,
 }
 
+/// More than there are codes: every cause has its row, so the rows add up to the number above them.
+const MOST_CAUSES: usize = 60;
+
 /// One key: its days, its newest requests, its failures and what stopped it. `days` is 7 or 30.
 pub fn key(c: &Conn, who: &Customer, id: Id<Key>, days: u32) -> Result<KeyPage, StoreError> {
     let number = row_of(c, who, id)?;
@@ -94,11 +97,17 @@ pub fn key(c: &Conn, who: &Customer, id: Id<Key>, days: u32) -> Result<KeyPage, 
         days: sums,
         models: by_model(c, who.user, Some(number), span)?,
         latest: newest(c, &ever, 6)?,
-        failures: log::causes(c, &query, 10)?,
+        failures: log::causes(c, &query, MOST_CAUSES)?,
         raise: row.raises(),
         story: story(c, who.user, &who.zone, &row)?,
         row,
     })
+}
+
+/// The name of a key of this customer that is deleted. `None`: it is not, or it is none of theirs.
+pub fn deleted_key(c: &Conn, who: &Customer, id: Id<Key>) -> Result<Option<String>, StoreError> {
+    let sql = "SELECT name FROM api_keys WHERE public_id = ?1 AND user_id = ?2 AND state = 'deleted'";
+    Ok(c.prepare_cached(sql)?.query_row((id, who.user), |r| r.get(0)).optional()?)
 }
 
 /// The newest entries. A refused group stands where its newest request does, because nobody pages from here.

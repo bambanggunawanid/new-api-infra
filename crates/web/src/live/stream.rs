@@ -1,24 +1,19 @@
 //! One open stream: it waits for whatever comes first and says it in time.
 
-use std::collections::HashMap;
 use std::convert::Infallible;
-use std::future::pending;
-use std::pin::Pin;
 use std::time::Duration;
 
-use blance_accounts::Visit;
+use blance_accounts::StreamSeat;
 use blance_common::{Id, Ms, Req};
 use blance_shapes::RequestRow;
 use blance_store::live::Listener;
-use blance_store::signals::Stop;
-use blance_store::{Conn, Store, StoreError, facts};
+use blance_store::{Conn, StoreError, facts};
 use blance_views::RefusedGroup;
 use bytes::Bytes;
 use tokio::time::{Instant, Interval, MissedTickBehavior, interval_at, sleep_until};
 
 use super::View;
 use super::board::{Board, event};
-use super::seats::Seat;
 use crate::base::{Answer, Console, Parts, Who as _};
 
 /// The times of a stream.
@@ -53,19 +48,19 @@ const REFUSED: Duration = Duration::from_secs(4);
 /// What a browser waits before it connects again.
 const RETRY: &str = "retry: 1000\n";
 
-type Ended = Pin<Box<dyn Future<Output = ()> + Send>>;
-
 /// See the module.
 pub(super) struct Stream {
     who: Console,
     board: Board,
     parts: Parts,
     events: Listener,
-    /// Ready when the session or everything of this customer was told to stop.
-    ended: Ended,
+    /// The place of this stream. It hears when the session, or everything of this customer, was told to stop.
+    seat: StreamSeat,
     pace: Pace,
     /// News go out from then on.
     tell_at: Instant,
+    /// It is time, and everything that had come has been heard.
+    tell_now: bool,
     reload_at: Instant,
     look: Interval,
     beat: Interval,
@@ -74,7 +69,6 @@ pub(super) struct Stream {
     refused: Option<(Ms, Instant)>,
     is_over: bool,
     first: Option<String>,
-    _seat: Seat,
 }
 
 /// What the database says about the requests of a customer.
@@ -85,10 +79,15 @@ struct Seen {
 
 impl Stream {
     /// `from`: when the page was made. If anything has changed since then it is told to load again.
-    pub async fn open(who: Console, view: View, from: Option<Ms>, seat: Seat, pace: Pace) -> Result<Self, StoreError> {
+    pub async fn open(
+        who: Console,
+        view: View,
+        from: Option<Ms>,
+        seat: StreamSeat,
+        pace: Pace,
+    ) -> Result<Self, StoreError> {
         let store = &who.web().store;
         let customer = who.customer().clone();
-        let ended = when_ended(store, &who.visit).await;
         let (known, events) = store.listen(customer.user).await?;
         let (status, is_old) = store
             .read(move |c| {
@@ -96,8 +95,7 @@ impl Stream {
                 Ok::<_, StoreError>((blance_views::status(c, &customer)?, is_old.unwrap_or(false)))
             })
             .await?;
-        let tiles: HashMap<_, _> = known.keys.iter().map(|key| (key.id, key.tile)).collect();
-        let mut board = Board::new(view, known.balance, status, tiles);
+        let mut board = Board::new(view, known.balance, status, &known.keys);
         board.runs_already(known.running);
         if is_old {
             board.load("resync", String::new());
@@ -113,9 +111,10 @@ impl Stream {
             board,
             parts,
             events,
-            ended,
+            seat,
             pace,
             tell_at: now,
+            tell_now: false,
             reload_at: now + pace.reload,
             look: every(pace.look),
             beat: every(pace.beat),
@@ -123,7 +122,6 @@ impl Stream {
             refused: None,
             is_over: false,
             first: Some(format!("{RETRY}\n")),
-            _seat: seat,
             who,
         })
     }
@@ -145,17 +143,44 @@ impl Stream {
                 return None;
             }
             let has_news = self.board.has_news();
-            if has_news && Instant::now() >= self.tell_at {
+            // Events of one moment are told together: what has come already is heard first, unless it never ends.
+            if has_news && Instant::now() >= self.tell_at + self.pace.between {
+                self.tell_now = true;
+            }
+            if has_news && self.tell_now {
+                self.tell_now = false;
                 self.tell_at = Instant::now() + self.pace.between;
                 let now = self.now();
                 let news = self.board.events(&self.parts, now);
                 if !news.is_empty() {
+                    // The news may be from after the end of this session: the bus is faster than the signal.
+                    if self.seat.was_called().await && !self.is_signed_in(false).await {
+                        return Some(self.last_words());
+                    }
                     return Some(format!("id: {}\n{news}", now.get()));
                 }
                 continue;
             }
             let looks = self.board.is_busy() || self.refused.is_some();
             tokio::select! {
+                // The end comes before everything that waits at the same moment.
+                biased;
+                () = self.seat.called() => {
+                    if !self.is_signed_in(false).await {
+                        return Some(self.last_words());
+                    }
+                }
+                () = sleep_until(self.end) => return Some(self.last_words()),
+                _ = self.beat.tick() => {
+                    if !self.is_signed_in(true).await {
+                        return Some(self.last_words());
+                    }
+                    self.look_at_status().await;
+                    // Scripts do not see the comment, proxies do not count the event: each has its reader.
+                    let mut beat = format!(":\nid: {}\n", self.now().get());
+                    event(&mut beat, "beat", "1");
+                    return Some(beat);
+                }
                 event = self.events.next() => match event {
                     Some(event) => {
                         let now = self.now();
@@ -168,30 +193,13 @@ impl Stream {
                     // This server is stopping: the other one has the streams.
                     None => return Some(self.last_words()),
                 },
-                () = &mut self.ended => {
-                    if !self.is_signed_in().await {
-                        return Some(self.last_words());
-                    }
-                    self.ended = when_ended(&self.who.web().store, &self.who.visit).await;
-                }
-                () = async { if has_news { sleep_until(self.tell_at).await } else { pending().await } } => {}
+                () = sleep_until(self.tell_at), if has_news => self.tell_now = true,
                 _ = self.look.tick(), if looks => self.look_again().await,
                 () = sleep_until(self.reload_at), if self.board.is_stale => {
                     self.board.is_stale = false;
                     self.reload_at = Instant::now() + self.pace.reload;
                     self.board.reload();
                 }
-                _ = self.beat.tick() => {
-                    if !self.is_signed_in().await {
-                        return Some(self.last_words());
-                    }
-                    self.look_at_status().await;
-                    // Scripts do not see the comment, proxies do not count the event: each has its reader.
-                    let mut beat = format!(":\nid: {}\n", self.now().get());
-                    event(&mut beat, "beat", "1");
-                    return Some(beat);
-                }
-                () = sleep_until(self.end) => return Some(self.last_words()),
             }
         }
     }
@@ -208,9 +216,10 @@ impl Stream {
         words
     }
 
-    /// When nobody can tell, the stream goes on until the next look.
-    async fn is_signed_in(&mut self) -> bool {
-        self.who.web().accounts.is_signed_in(&self.who.visit).await.unwrap_or(true)
+    /// `unsure`: what counts when nobody can tell. After a signal that is the end, otherwise the stream goes on until the
+    /// next look.
+    async fn is_signed_in(&self, unsure: bool) -> bool {
+        self.who.web().accounts.is_signed_in(&self.who.visit).await.unwrap_or(unsure)
     }
 
     async fn look_at_status(&mut self) {
@@ -251,22 +260,4 @@ impl Stream {
             self.board.finished(row, now);
         }
     }
-}
-
-/// Ready when somebody ends this session or stops everything of this customer from now on.
-async fn when_ended(store: &Store, visit: &Visit) -> Ended {
-    let signals = store.signals().await;
-    let (session, user) = (visit.session.as_str().to_owned(), visit.customer.id);
-    Box::pin(async move {
-        // Without signals the look at the session with every sign of life remains.
-        let Ok(mut signals) = signals else { return pending().await };
-        loop {
-            match signals.next().await.map(|signal| signal.stop) {
-                Ok(Stop::Session(id)) if id == session => return,
-                Ok(Stop::User(id)) if id == user => return,
-                Ok(_) => {}
-                Err(_) => return pending().await,
-            }
-        }
-    })
 }

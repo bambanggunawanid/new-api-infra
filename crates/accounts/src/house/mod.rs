@@ -28,9 +28,11 @@ pub use error::{Field, KeyError, OpsError};
 
 use seen::Seen;
 
-/// What this part keeps in memory: who was seen in the last minute, and where keys were used in the last hour.
+/// What this part keeps in memory: who was seen in the last minute, where keys were used in the last hour, and which session
+/// made a key a moment ago.
 #[derive(Default)]
 pub(crate) struct House {
     pub(crate) seen: Seen,
     pub(crate) watch: signs::Watch,
+    pub(crate) fresh: keys::FreshKeys,
 }

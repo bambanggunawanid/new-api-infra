@@ -24,6 +24,7 @@ pub use create::{KeyMade, PlaygroundKey};
 pub(crate) use create::{Recipe, make};
 pub(crate) use limits::check_cap;
 pub use limits::{expiry, network};
+pub(crate) use secret::FreshKeys;
 pub use secret::find_key;
 
 use super::programs::Grant;

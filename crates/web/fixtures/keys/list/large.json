@@ -76,7 +76,9 @@
    "running": 0,
    "stopped_at": "2026-12-23T03:12:40+07:00",
    "refused": 1204,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_uSztDCphrGM1cWUU",
@@ -104,7 +106,9 @@
    "running": 12,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_p6vYTOd1MHKm4rRu",
@@ -132,7 +136,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   }
  ],
  "may_spend": "Rp 999.999.999",

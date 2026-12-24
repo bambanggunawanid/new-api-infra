@@ -12,7 +12,7 @@ use serde::Serialize;
 
 use crate::names::Names;
 use crate::sql::{count, sum};
-use crate::{Bar, RequestFilter};
+use crate::{Bar, RequestFilter, log};
 
 /// What one key asked for.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -51,8 +51,7 @@ pub struct ModelPart {
     pub amount_idr_micro: Micros,
 }
 
-/// Who sent the requests of the bars of [`requests`](crate::requests), which are for key and model of the filter
-/// whatever state or cause it names. At most `most` keys by name.
+/// Who sent the requests of the bars of [`requests`](crate::requests), for exactly the filter. At most `most` keys by name.
 pub fn keys_used(
     c: &Conn,
     who: &Customer,
@@ -60,25 +59,12 @@ pub fn keys_used(
     bars: &[Bar],
     most: usize,
 ) -> Result<KeysUsed, StoreError> {
-    let filter = RequestFilter { state: None, cause: None, ..filter.clone() };
     let query = filter.query(c, who)?;
     let mut all: HashMap<KeyId, (u64, BTreeMap<Ms, u64>)> = HashMap::new();
-    let (hours, refusals) = (query.of_hours(), query.of_refusals());
-    for (sql, conditions) in [
-        (
-            format!("SELECT h.hour, h.key_id, sum(h.requests) FROM {} {} GROUP BY 1, 2", query.hours(), hours.text()),
-            hours,
-        ),
-        (format!("SELECT f.hour, f.key_id, sum(f.count) FROM refusals f {} GROUP BY 1, 2", refusals.text()), refusals),
-    ] {
-        let mut statement = c.prepare_cached(&sql)?;
-        let mut rows = statement.query(params_from_iter(conditions.values()))?;
-        while let Some(row) = rows.next()? {
-            let (key, requests) = all.entry(row.get(1)?).or_default();
-            let times = count(row, 2)?;
-            *key += times;
-            *requests.entry(row.get(0)?).or_default() += times;
-        }
+    for (hour, key, times) in log::by_key(c, &query)? {
+        let (sum, hours) = all.entry(key).or_default();
+        *sum += times;
+        *hours.entry(hour).or_default() += times;
     }
     // The counts of an hour in which too many causes came belong to no key.
     all.remove(&KeyId(0));

@@ -159,7 +159,16 @@ async fn requests(db: &TestDb, sample: &Sample) {
     let failed = db.read(move |c| blance_views::requests(c, &who, &filter, None, 50)).await;
     assert_eq!((failed.totals.usage.requests, failed.totals.refused, failed.totals.running), (9, 22, 0));
     assert_eq!(failed.totals.usage.cost_idr_micro, RP(0));
-    assert_eq!(failed.bars, list.bars, "failures are seen among everything else");
+    let sums = |list: &blance_views::Requests| {
+        list.bars.iter().fold((0, 0), |sum, bar| (sum.0 + bar.requests, sum.1 + bar.failed))
+    };
+    assert_eq!(
+        (sums(&list), sums(&failed)),
+        ((4_402, 31), (31, 31)),
+        "PAR-064: the drawing is about the same requests"
+    );
+    assert_eq!(failed.around, list.around);
+    assert_eq!((list.around.sent, list.around.failed), (4_405, 31));
     let rows: u64 = failed
         .groups
         .iter()
@@ -185,7 +194,8 @@ async fn receipts(db: &TestDb, sample: &Sample) {
         (found.receipt.request.cost_idr_micro, shown(found.receipt.held_first_idr_micro)),
         (sum, "Rp 1.240".into())
     );
-    assert_eq!(found.receipt.returned_idr_micro + sum, found.receipt.held_last_idr_micro);
+    let held = found.receipt.held_first_idr_micro.max(found.receipt.held_last_idr_micro);
+    assert_eq!(found.receipt.returned_idr_micro + sum, held, "held, cost and returned add up for a reader");
     assert_eq!((found.path, found.per_second, found.lowered), ("/v1/chat/completions", Some(104), None));
     assert_eq!(found.key.as_ref().map(|key| key.name.as_str()), Some("production-backend"));
 

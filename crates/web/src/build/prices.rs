@@ -1,6 +1,5 @@
 //! `/app/build/prices`: what credit buys, the price of every model, and what a month would cost (PAR-095 to PAR-097).
 
-use axum::extract::Query;
 use blance_money::text::{count, plural};
 use blance_money::{MAX_AMOUNT, Micros};
 use blance_shapes::{Endpoint, ModelCard};
@@ -8,7 +7,7 @@ use blance_ui::Section;
 use serde::{Deserialize, Serialize};
 
 use super::{Choice, Sold, menu, number, sold};
-use crate::base::{Console, F, Outcome, Who as _};
+use crate::base::{Asks, Console, F, Outcome, Who as _};
 use crate::money::ANSWER;
 
 /// The amount that every model is compared by, in whole rupiah.
@@ -99,7 +98,7 @@ struct Estimate {
     is_beyond: bool,
 }
 
-pub(super) async fn page(who: Console, Query(asked): Query<Asked>) -> Outcome {
+pub(super) async fn page(who: Console, Asks(asked): Asks<Asked>) -> Outcome {
     let models = sold(&who).await?;
     let (size, _, tokens) = SIZES.into_iter().find(|size| size.0 == asked.size).unwrap_or(SIZES[1]);
     let q: String = asked.q.trim().chars().take(100).collect();

@@ -26,7 +26,7 @@ pub(crate) fn rows<T: Shape>(c: &Conn, q: &Query, after: Option<&Cursor>, limit:
     match q.source() {
         Source::Nothing => Ok(Vec::new()),
         Source::Running => {
-            let mut rows = running(c, q)?;
+            let mut rows = if q.ended { Vec::new() } else { running(c, q)? };
             rows.retain(|row: &T| {
                 let place = row.place();
                 after.is_none_or(|after| after.is_before(place.at, &place.tie))
@@ -70,7 +70,7 @@ fn by_hours<T: Shape>(
     }
     let q = &q;
     // Requests that run are in no total yet.
-    let mut open: Vec<Ms> = if only_ok { Vec::new() } else { running_hours(c, q)? };
+    let mut open: Vec<Ms> = if only_ok || q.ended { Vec::new() } else { running_hours(c, q)? };
     let conditions = q.of_hours();
     let having = if only_ok { "HAVING sum(h.requests) > sum(h.failed)" } else { "" };
     let sql =

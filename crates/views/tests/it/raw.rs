@@ -137,7 +137,7 @@ async fn check(zone: &str, calendar: Calendar) {
             for model in [None, Some("b-model".to_owned())] {
                 for state in [None, Some(StateFilter::Ok), Some(StateFilter::Left), Some(StateFilter::Failed)] {
                     let period = Period::Last(days);
-                    let filter = RequestFilter { period, key, model: model.clone(), state, cause: None };
+                    let filter = RequestFilter { period, key, model: model.clone(), state, cause: None, ended: false };
                     check_list(&w, calendar, &filter, &ran, &refused).await;
                 }
             }

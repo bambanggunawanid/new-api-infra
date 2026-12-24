@@ -83,6 +83,25 @@ pub(crate) fn register(env: &mut Environment<'static>) {
         let day = calendar_day(date)?;
         Ok::<_, Error>(nb(&format!("{} {}", day.short(blance_tiles::Lang::En), month_name_short(day))))
     });
+    // "today" or "on Tue 29 Dec": a day that lies ahead, for sentences such as "it stops …".
+    env.add_filter("on_date", |state: &mut State, date: &str| {
+        let day = calendar_day(date)?;
+        let here = Here::of(state)?;
+        if day.0 == day_number(&here.zone.civil(here.now)) {
+            return Ok("today".to_owned());
+        }
+        Ok::<_, Error>(
+            nb(&format!("on {} {}", day.short(blance_tiles::Lang::En), month_name_short(day)))
+                .replacen('\u{a0}', " ", 1),
+        )
+    });
+    // "today" or "Tue 29 Dec", for "since …" and "until …".
+    env.add_filter("day_or_today", |state: &mut State, at: &str| {
+        let here = Here::of(state)?;
+        Ok::<_, Error>(if here.days_ago(at)? == 0 { "today".to_owned() } else { short_day(&here.civil(at)?) })
+    });
+    // Caps start again at midnight in Jakarta, wherever the account is: "Mon 28 Dec".
+    env.add_filter("wib_day", |at: &str| Ok::<_, Error>(short_day(&Zone::jakarta().civil(parse(at)?))));
     env.add_function("zone_label", |state: &mut State| {
         let here = Here::of(state)?;
         Ok::<_, Error>(here.zone.label(here.now))

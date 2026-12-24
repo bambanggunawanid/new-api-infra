@@ -4,56 +4,70 @@
   "running": 0,
   "last_answer_at": "2026-12-23T16:54:20+07:00",
   "since": null,
-  "says": null
+  "says": null,
+  "needed_idr_micro": null,
+  "free_idr_micro": "Rp 199.388"
  },
  "keys_by_id": {
   "key_u2t59f6arTL4ucxW": {
    "state": "working",
-   "left_idr_micro": "Rp 600.000"
+   "left_idr_micro": "Rp 600.000",
+   "waits": false
   },
   "key_2fCutKEudV6R2LY8": {
    "state": "working",
-   "left_idr_micro": "Rp 599.999"
+   "left_idr_micro": "Rp 599.999",
+   "waits": false
   },
   "key_8BPraIE75gO4HE2Q": {
    "state": "working",
-   "left_idr_micro": "Rp 599.998"
+   "left_idr_micro": "Rp 599.998",
+   "waits": false
   },
   "key_ih7C1Pm3otOKu2ZJ": {
    "state": "working",
-   "left_idr_micro": "Rp 599.997"
+   "left_idr_micro": "Rp 599.997",
+   "waits": false
   },
   "key_PwYaN0SxEFz16beO": {
    "state": "working",
-   "left_idr_micro": "Rp 599.996"
+   "left_idr_micro": "Rp 599.996",
+   "waits": false
   },
   "key_vKmUqgkWqvw0sqct": {
    "state": "working",
-   "left_idr_micro": "Rp 599.995"
+   "left_idr_micro": "Rp 599.995",
+   "waits": false
   },
   "key_podJx2spqgt4221J": {
    "state": "working",
-   "left_idr_micro": "Rp 599.994"
+   "left_idr_micro": "Rp 599.994",
+   "waits": false
   },
   "key_sNIGqy248TR07htk": {
    "state": "working",
-   "left_idr_micro": "Rp 599.993"
+   "left_idr_micro": "Rp 599.993",
+   "waits": false
   },
   "key_pk3DMdAcQ0XYU3FH": {
    "state": "working",
-   "left_idr_micro": "Rp 599.992"
+   "left_idr_micro": "Rp 599.992",
+   "waits": false
   },
   "key_FWMy3rj4kkvoLLZy": {
    "state": "working",
-   "left_idr_micro": "Rp 599.991"
+   "left_idr_micro": "Rp 599.991",
+   "waits": false
   },
   "key_ExmjZoR7Zl318L2q": {
    "state": "working",
-   "left_idr_micro": "Rp 599.990"
+   "left_idr_micro": "Rp 599.990",
+   "waits": false
   },
   "key_XT6UJMpmKTmoeV7r": {
    "state": "working",
-   "left_idr_micro": "Rp 599.989"
+   "left_idr_micro": "Rp 599.989",
+   "waits": false
   }
  },
  "alert": null,
@@ -1743,5 +1757,6 @@
     "tile": 11
    }
   ]
- }
+ },
+ "more_keys": null
 }

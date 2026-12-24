@@ -155,7 +155,9 @@
    "running": 0,
    "stopped_at": "2026-12-21T10:00:00+07:00",
    "refused": 3,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_4kizolde5uAUaScM",
@@ -183,7 +185,9 @@
    "running": 0,
    "stopped_at": "2026-12-21T10:00:00+07:00",
    "refused": 3,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_sG396z50SzHMiWwH",
@@ -211,7 +215,9 @@
    "running": 0,
    "stopped_at": "2026-12-21T10:00:00+07:00",
    "refused": 3,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_9pvE4ZwHNekMPQc4",
@@ -239,7 +245,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_V99O3C2RBckPWT3A",
@@ -267,7 +275,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_98KmuJFtSRTQVuqc",
@@ -295,7 +305,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_YMyjlH5tfboop5el",
@@ -323,7 +335,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_H8g7giuLnWcmmzO0",
@@ -351,7 +365,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_Z1V9if8aLP7jd6Ed",
@@ -379,7 +395,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_8D72RdY94d5zkAiu",
@@ -407,7 +425,9 @@
    "running": 1,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_Bp8MtBnGXWUhNApH",
@@ -435,7 +455,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_3o5atF8P8T4F5nNd",
@@ -463,7 +485,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_J3OgdGv911iq6n19",
@@ -491,7 +515,9 @@
    "running": 1,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_82MQqqUOvYbFpjer",
@@ -519,7 +545,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_kWhl8h7uhI6RLPJO",
@@ -547,7 +575,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_JvwNkTSgiUJM0GZC",
@@ -575,7 +605,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_zLICFXFjZZrB8fMZ",
@@ -603,7 +635,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_uxpmAJ95DOcWQvrp",
@@ -631,7 +665,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_TNWFzLQfdA9wL0hp",
@@ -659,7 +695,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_zktvdrKOnrlvfNv8",
@@ -687,7 +725,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_eKqtTTWeaHqZrX13",
@@ -715,7 +755,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_tkGTR7WwZPNUxava",
@@ -743,7 +785,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_O7oRKEqPZqg7wEeb",
@@ -771,7 +815,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_gUszm0rJdB5CL43Z",
@@ -799,7 +845,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_QfAAvTrljGa13YnC",
@@ -827,7 +875,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_jmrH2Qzjo75EuSaq",
@@ -855,7 +905,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_MnF3LdRkPbwdUL71",
@@ -883,7 +935,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_4XbXd7yVeHx4JBiW",
@@ -911,7 +965,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_M3J7fPN8cdjc5HnL",
@@ -939,7 +995,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_PxWqhhkvYiCAu8fE",
@@ -967,7 +1025,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_FpzlCHGTIAMUOsC1",
@@ -995,7 +1055,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_PMhvXBOaY50N9M8q",
@@ -1023,7 +1085,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_k7RmZEhFK6E0A8NH",
@@ -1051,7 +1115,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_Beyg3krlXCDpwCwS",
@@ -1079,7 +1145,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_FR7etOhWp0gumxmW",
@@ -1107,7 +1175,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_Bp03fnc4a07gGBo2",
@@ -1135,7 +1205,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_XtKlxfC9VcCpCoCu",
@@ -1163,7 +1235,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_u7b9JU89bVKxIF1V",
@@ -1191,7 +1265,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_cvswKZQBuKtGduG7",
@@ -1219,7 +1295,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_Cqh1UYjWWrUxAVrF",
@@ -1247,7 +1325,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_LSy3IL95bO2VDgUb",
@@ -1275,7 +1355,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_nFAYBzMSeaz9qvyJ",
@@ -1303,7 +1385,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_A8PEYnQUXTfHgRkw",
@@ -1331,7 +1415,9 @@
    "running": 0,
    "stopped_at": "2026-12-21T10:00:00+07:00",
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_ZBsAhPnmf7NZgJ0z",
@@ -1359,7 +1445,9 @@
    "running": 0,
    "stopped_at": "2026-12-21T10:00:00+07:00",
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_S2Z3RUcz0ktBaDj0",
@@ -1387,7 +1475,9 @@
    "running": 0,
    "stopped_at": "2026-12-21T10:00:00+07:00",
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_CWzBSg7PXp51cWK4",
@@ -1415,7 +1505,9 @@
    "running": 0,
    "stopped_at": "2026-12-21T10:00:00+07:00",
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_ieUTS1bRSg28gtXG",
@@ -1443,7 +1535,9 @@
    "running": 0,
    "stopped_at": "2026-12-21T10:00:00+07:00",
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_vhytcsGGHPQVVUsn",
@@ -1471,7 +1565,9 @@
    "running": 0,
    "stopped_at": "2026-12-21T10:00:00+07:00",
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_0OmeAbDUDzoDvHuk",
@@ -1499,7 +1595,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_s0nQ7QMV60tqMert",
@@ -1527,7 +1625,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   }
  ],
  "may_spend": "Rp 15.550.221",

@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use blance_common::{Id, Key as KeyRef, KeyId, Ms, Secret, UserId};
@@ -10,7 +12,7 @@ use serde_json::json;
 use super::{CONFIRMED_FOR_MORE, CONFIRMED_FOR_SECRETS, FRESH, KeyError, Row};
 use crate::house::events::{event, kind};
 use crate::house::standing::signed_in;
-use crate::{Accounts, Visit, key_hashes};
+use crate::{Accounts, SessionId, Visit, key_hashes};
 
 /// 20 keys an hour can be looked at in one account.
 const REVEALS: Rule = Rule { most: 20, window: Duration::from_secs(3_600), block: Duration::from_secs(3_600) };
@@ -42,9 +44,10 @@ impl Accounts {
             .await
     }
 
-    /// The secret of a key that was made on the website in the last 10 minutes, for the page that follows the form
-    /// (50-web.md 0.4). `None`: ask for a confirmation and call [`Accounts::reveal_key`].
+    /// The secret of a key that this session made on the website in the last 10 minutes, for the page that follows the form
+    /// (50-web.md 0.4). Another session of the same account has to confirm like for every key. `None`: ask for a confirmation and call [`Accounts::reveal_key`].
     pub async fn fresh_key(&self, visit: &Visit, id: Id<KeyRef>) -> Result<Option<Secret<String>>, KeyError> {
+        let is_own = self.house.fresh.is_of(id, &visit.session, self.store().now());
         let visit = visit.clone();
         self.store()
             .read(move |c| {
@@ -55,9 +58,36 @@ impl Accounts {
                     c.prepare_cached(sql)?.query_row([key.row], |r| Ok((r.get(0)?, r.get(1)?)))?;
                 let from_the_website = is_normal && key.device.is_none() && key.token.is_none();
                 let is_fresh = c.now().since(made) < FRESH && visit.confirmed(c.now(), CONFIRMED_FOR_MORE);
-                if from_the_website && is_fresh { Ok(Some(open(c, key.row, user)?)) } else { Ok(None) }
+                if is_own && from_the_website && is_fresh { Ok(Some(open(c, key.row, user)?)) } else { Ok(None) }
             })
             .await
+    }
+}
+
+/// Which session made which key a moment ago. In memory: when another server answers the next page, it asks for a
+/// confirmation, like for every other key.
+#[derive(Default)]
+pub(crate) struct FreshKeys(Mutex<HashMap<Id<KeyRef>, (SessionId, Ms)>>);
+
+impl FreshKeys {
+    /// More new keys at once than that, and the oldest are forgotten.
+    const MOST: usize = 10_000;
+
+    pub fn add(&self, key: Id<KeyRef>, session: SessionId, now: Ms) {
+        let mut keys = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        keys.retain(|_, (_, at)| now.since(*at) < FRESH);
+        if keys.len() >= Self::MOST
+            && let Some(oldest) = keys.iter().min_by_key(|(_, (_, at))| *at).map(|(key, _)| *key)
+        {
+            keys.remove(&oldest);
+        }
+        // A form that is sent twice makes one key, and the first session keeps it.
+        keys.entry(key).or_insert((session, now));
+    }
+
+    fn is_of(&self, key: Id<KeyRef>, session: &SessionId, now: Ms) -> bool {
+        let keys = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        keys.get(&key).is_some_and(|(of, at)| of == session && now.since(*at) < FRESH)
     }
 }
 

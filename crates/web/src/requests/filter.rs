@@ -90,7 +90,7 @@ impl Filter {
         ]);
         parts.retain(|(_, value)| !value.is_empty());
         Self {
-            asked: RequestFilter { period, key, model, state, cause },
+            asked: RequestFilter { period, key, model, state, cause, ended: true },
             after: Cursor::parse(&asked.cursor),
             open: asked.open.parse().ok(),
             days,
@@ -135,6 +135,11 @@ impl Filter {
     /// Whether this is the list as it comes without any choice, from its beginning.
     pub fn is_plain(&self) -> bool {
         self.parts.is_empty() && self.after.is_none()
+    }
+
+    /// Whether the list is about requests in every state.
+    pub fn is_of_all(&self) -> bool {
+        self.asked.state.is_none() && self.asked.cause.is_none()
     }
 
     /// Whether the list is only about failures.

@@ -2,9 +2,9 @@
  "totals": {
   "requests": 4402,
   "failed": 31,
-  "words": "4.402 requests this week.",
-  "failed_words": "31 failed, at no cost.",
-  "sums": "9.214.300 tokens in, 812.400 out, Rp 188.204."
+  "words": "4.405 requests this week.",
+  "sums": "9.214.300 tokens in, 812.400 out, Rp 188.204.",
+  "more": "3 running, 31 failed."
  },
  "hours": [
   {
@@ -1840,8 +1840,6 @@
   }
  ],
  "only_failed": false,
- "all_href": "/app/requests",
- "failed_href": "/app/requests?state=failed",
  "q": "",
  "key_options": [
   {
@@ -2424,48 +2422,6 @@
  },
  "detail": null,
  "close": null,
- "causes": [
-  {
-   "code": "api_key_spend_limit_exceeded",
-   "times": 14,
-   "at": "2026-12-23T16:53:20+07:00",
-   "key_id": "key_auFbMojDSB93mdbr",
-   "key_name": "batch-import",
-   "tile": 1,
-   "left_idr_micro": 0,
-   "href": "/app/requests?state=failed&cause=api_key_spend_limit_exceeded"
-  },
-  {
-   "code": "provider_timeout",
-   "times": 9,
-   "at": "2026-12-23T16:48:02+07:00",
-   "key_id": "key_AQe1j5hefCAaEsYJ",
-   "key_name": "production-backend",
-   "tile": 0,
-   "left_idr_micro": "Rp 109.536",
-   "href": "/app/requests?state=failed&cause=provider_timeout"
-  },
-  {
-   "code": "model_not_allowed",
-   "times": 5,
-   "at": "2026-12-23T13:47:02+07:00",
-   "key_id": "key_OvV5KPIkpsd2su4N",
-   "key_name": "staging",
-   "tile": 2,
-   "left_idr_micro": "Rp 3.749",
-   "href": "/app/requests?state=failed&cause=model_not_allowed"
-  },
-  {
-   "code": "api_key_spend_limit_exceeded",
-   "times": 3,
-   "at": "2026-12-23T14:18:44+07:00",
-   "key_id": "key_OvV5KPIkpsd2su4N",
-   "key_name": "staging",
-   "tile": 2,
-   "left_idr_micro": "Rp 3.749",
-   "href": "/app/requests?state=failed&cause=api_key_spend_limit_exceeded"
-  }
- ],
  "chips": [],
  "page": {
   "title": "Requests",
@@ -2546,5 +2502,98 @@
   }
  ],
  "state_value": "",
- "follows": true
+ "follows": true,
+ "is_used": true,
+ "has_chart": true,
+ "segments": [
+  {
+   "href": "/app/requests",
+   "name": "All",
+   "note": "4.405",
+   "on": true
+  },
+  {
+   "href": "/app/requests?state=failed",
+   "name": "Failed",
+   "note": "31",
+   "on": false
+  }
+ ],
+ "running_more": null,
+ "refused": 22,
+ "causes": {
+  "times": 31,
+  "first": [
+   {
+    "code": "api_key_spend_limit_exceeded",
+    "times": 14,
+    "at": "2026-12-23T16:53:20+07:00",
+    "left_idr_micro": 0,
+    "key_id": "key_auFbMojDSB93mdbr",
+    "keys": [
+     {
+      "name": "batch-import",
+      "tile": 1,
+      "times": 14,
+      "href": "/app/requests?state=failed&cause=api_key_spend_limit_exceeded"
+     }
+    ],
+    "other_times": 0,
+    "href": "/app/requests?state=failed&cause=api_key_spend_limit_exceeded"
+   },
+   {
+    "code": "provider_timeout",
+    "times": 9,
+    "at": "2026-12-23T16:48:02+07:00",
+    "left_idr_micro": "Rp 109.536",
+    "key_id": "key_AQe1j5hefCAaEsYJ",
+    "keys": [
+     {
+      "name": "production-backend",
+      "tile": 0,
+      "times": 9,
+      "href": "/app/requests?state=failed&cause=provider_timeout"
+     }
+    ],
+    "other_times": 0,
+    "href": "/app/requests?state=failed&cause=provider_timeout"
+   },
+   {
+    "code": "model_not_allowed",
+    "times": 5,
+    "at": "2026-12-23T13:47:02+07:00",
+    "left_idr_micro": "Rp 3.749",
+    "key_id": "key_OvV5KPIkpsd2su4N",
+    "keys": [
+     {
+      "name": "staging",
+      "tile": 2,
+      "times": 5,
+      "href": "/app/requests?state=failed&cause=model_not_allowed"
+     }
+    ],
+    "other_times": 0,
+    "href": "/app/requests?state=failed&cause=model_not_allowed"
+   },
+   {
+    "code": "api_key_spend_limit_exceeded",
+    "times": 3,
+    "at": "2026-12-23T14:18:44+07:00",
+    "left_idr_micro": "Rp 3.749",
+    "key_id": "key_OvV5KPIkpsd2su4N",
+    "keys": [
+     {
+      "name": "staging",
+      "tile": 2,
+      "times": 3,
+      "href": "/app/requests?state=failed&cause=api_key_spend_limit_exceeded"
+     }
+    ],
+    "other_times": 0,
+    "href": "/app/requests?state=failed&cause=api_key_spend_limit_exceeded"
+   }
+  ],
+  "more": [],
+  "more_times": 0
+ }
 }

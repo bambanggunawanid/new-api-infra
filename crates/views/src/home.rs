@@ -22,6 +22,7 @@ use crate::pace::Raise;
 use crate::pace::Spending;
 use crate::payments::{self, Payment};
 use crate::requests::{Entry, RequestLine, first_moment};
+use crate::short::{Short, short};
 use crate::{floor, pace};
 
 /// Everything on Home.
@@ -34,6 +35,8 @@ pub struct Home {
     pub steps: Option<Steps>,
     /// What needs somebody, the most urgent first, each with its repair.
     pub problems: Vec<Problem>,
+    /// Keys that need somebody too and are not among the problems.
+    pub more_keys: Option<MoreKeys>,
     /// The keys in the order of the list of keys: the first eight, and those that spent most of the floor.
     pub keys: Vec<KeyRow>,
     pub counts: KeyCounts,
@@ -52,8 +55,10 @@ pub enum StatusWord {
     /// Nothing was ever sent.
     Ready,
     Working,
-    /// The balance is empty.
+    /// The balance is empty, or too low for what this account sends.
     Refusing,
+    /// The newest request was refused because it could cost more than there is. Smaller ones may pass.
+    Short,
     /// Requests of everybody are paused.
     Paused,
     /// This account is on hold.
@@ -71,6 +76,16 @@ pub struct Status {
     pub since: Option<Ms>,
     /// What we say about the pause.
     pub says: Option<String>,
+    /// What the newest request could have cost, when it was refused for want of credit and nothing was answered since.
+    pub needed_idr_micro: Option<Micros>,
+}
+
+/// Keys beyond the first five that need somebody.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct MoreKeys {
+    pub count: usize,
+    /// What is the matter with all of them. `None`: different things.
+    pub state: Option<KeyState>,
 }
 
 /// What a new account has done already (PAR-034).
@@ -112,6 +127,8 @@ pub enum Problem {
 pub enum Low {
     /// Requests are refused until credit is added.
     Empty,
+    /// The same, although a little is left.
+    TooLow,
     /// "About N days of credit left". 0: less than a day.
     Days { days: i32 },
 }
@@ -139,10 +156,11 @@ pub fn home(c: &Conn, who: &Customer) -> Result<Home, StoreError> {
         status: status(c, who, &balance, is_new)?,
         steps: is_new.then_some(Steps { credit, key: counts.all > 0 }),
         problems: problems(c, who, &keys, &spending)?,
+        more_keys: more_keys(&keys),
         running,
         finished,
         models,
-        low: low(c, &floor, &balance),
+        low: low(c, &floor, &balance, short(c, who.user, &who.zone, &balance)?),
         keys: shown(keys, &floor),
         counts,
         balance,
@@ -160,7 +178,7 @@ pub(crate) fn was_used(c: &Conn, user: UserId) -> Result<bool, StoreError> {
 
 /// When the newest answer ended. The hourly totals say where to look: a client that is refused or fails for a week leaves
 /// nothing but that behind. Of an hour whose requests are gone its beginning.
-fn last_answer(c: &Conn, user: UserId) -> Result<Option<Ms>, StoreError> {
+pub(crate) fn last_answer(c: &Conn, user: UserId) -> Result<Option<Ms>, StoreError> {
     let sql = "SELECT hour FROM usage_hours WHERE user_id = ?1 AND requests > failed ORDER BY hour DESC LIMIT 1";
     let hour: Option<Ms> = c.prepare_cached(sql)?.query_row([user], |r| r.get(0)).optional()?;
     let Some(hour) = hour else { return Ok(None) };
@@ -197,16 +215,19 @@ pub(crate) fn status(c: &Conn, who: &Customer, balance: &Balance, is_new: bool) 
     let catalogue = c.catalogue();
     let now = c.now();
     let pause = catalogue.switch(&Target::All, now).or_else(|| catalogue.switch(&Target::Customer(who.id), now));
+    let short = short(c, who.user, &who.zone, balance)?;
     let is = if who.state != AccountState::Active {
         StatusWord::OnHold
     } else if pause.is_some() {
         StatusWord::Paused
     } else if is_new {
         StatusWord::Ready
-    } else if balance.balance_idr_micro < Micros::rupiah(1) {
-        StatusWord::Refusing
     } else {
-        StatusWord::Working
+        match short {
+            Some(Short { refuses_all: true, .. }) => StatusWord::Refusing,
+            Some(_) => StatusWord::Short,
+            None => StatusWord::Working,
+        }
     };
     Ok(Status {
         is,
@@ -214,12 +235,15 @@ pub(crate) fn status(c: &Conn, who: &Customer, balance: &Balance, is_new: bool) 
         last_answer_at: last_answer(c, who.user)?,
         since: pause.map(|p| p.set_at),
         says: pause.and_then(|p| p.public_text.clone()),
+        needed_idr_micro: short.and_then(|short| short.needed),
     })
 }
 
-fn low(c: &Conn, floor: &Floor, balance: &Balance) -> Option<Low> {
-    if balance.balance_idr_micro < Micros::rupiah(1) {
-        return Some(Low::Empty);
+fn low(c: &Conn, floor: &Floor, balance: &Balance, short: Option<Short>) -> Option<Low> {
+    match short {
+        Some(Short { needed: None, .. }) => return Some(Low::Empty),
+        Some(Short { refuses_all: true, .. }) => return Some(Low::TooLow),
+        _ => {}
     }
     if floor.too_early {
         return None;
@@ -264,6 +288,14 @@ fn problems(c: &Conn, who: &Customer, keys: &[KeyRow], spending: &Spending) -> R
     }
     problems.extend(model_problems(c, spending));
     Ok(problems)
+}
+
+/// The keys for which the list has no room.
+fn more_keys(keys: &[KeyRow]) -> Option<MoreKeys> {
+    let mut states = keys.iter().filter(|row| row.needs_me()).skip(PROBLEM_KEYS).map(|row| row.key.state);
+    let first = states.next()?;
+    let (count, is_same) = states.fold((1, true), |(count, is_same), state| (count + 1, is_same && state == first));
+    Some(MoreKeys { count, state: is_same.then_some(first) })
 }
 
 /// Models of the last seven days that are paused, were switched off by their maker, or will be in a month.
@@ -324,7 +356,11 @@ pub fn frame(c: &Conn, who: &Customer) -> Result<Frame, StoreError> {
     Ok(Frame {
         strip,
         keys_stopped,
-        low: if floor.too_early && !had_credit(&floor) { None } else { low(c, &floor, &balance) },
+        low: if floor.too_early && !had_credit(&floor) {
+            None
+        } else {
+            low(c, &floor, &balance, short(c, who.user, &who.zone, &balance)?)
+        },
         paused_since: pause.map(|p| p.set_at),
         paused_says: pause.and_then(|p| p.public_text.clone()),
         balance,

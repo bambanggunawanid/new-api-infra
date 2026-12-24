@@ -15,21 +15,22 @@
   <div class="split key-top">
     <figure class="runner">
       <div class="runner-floor{{ " has-words" if drawn.on_gold }}">{{ drawn.svg }}
-        <div class="{{ classes("runner-left", k.left_idr_micro|size_class) }}">{% if drawn.on_gold %}<svg width="0" height="{{ drawn.above }}" aria-hidden="true"></svg>{% endif %}<p><b>{{ k.left_idr_micro|rupiah }}</b> left of its {{ k.cap_idr_micro|rupiah }} cap{{ keys.period(k.cap_period) }}</p>{% if drawn.on_gold %}<svg width="0" height="{{ drawn.below }}" aria-hidden="true"></svg>{% endif %}</div>
+        <div class="{{ classes("runner-left", k.left_idr_micro|size_class) }}">{% if drawn.on_gold %}<svg width="0" height="{{ drawn.above }}" aria-hidden="true"></svg>{% endif %}<p><b>{{ k.left_idr_micro|rupiah }}</b> {{ keys.of_cap(k) }}</p>{% if drawn.on_gold %}<svg width="0" height="{{ drawn.below }}" aria-hidden="true"></svg>{% endif %}</div>
       </div>
       <figcaption class="unit">One tile is {{ drawn.unit|rupiah }}.</figcaption>
     </figure>
     <div class="key-words">
       <a class="back" href="/app/keys">Keys</a>
       <h1 class="{{ "is-long" if k.name|length > 24 }}">{{ k.name }}</h1>
-      <p class="lead key-lead">{{ show.key_state(k.state) }}.
-{%- if k.state == "at_cap" and k.stopped_at %} It spent its cap {{ k.stopped_at|at }}.{% if k.refused %} {{ k.refused|plural("request has", "requests have") }} been refused since and cost nothing.{% endif %}
-{%- elif k.state == "at_cap" %} Its cap is below what it has spent, so its requests are refused and cost nothing.
+      <p class="lead key-lead">{{ show.key_state(k.state, k.waits) }}.
+{%- if k.state == "at_cap" and k.stopped_at %} It spent its cap {{ k.stopped_at|at }}.{% if k.refused %} {{ k.refused|plural("request has", "requests have") }} been refused since and cost nothing.{% endif %} {{ keys.starts_again(k) }}
+{%- elif k.state == "at_cap" %} Its cap is below what it has spent, so its requests are refused and cost nothing. {{ keys.starts_again(k) }}
+{%- elif k.waits %} There is too little credit in the account, so its requests are refused and cost nothing.
 {%- elif k.state == "unused" %} It waits for its first request.
 {%- elif k.state == "paused" %} Requests are refused{% if k.stopped_at %} since {{ k.stopped_at|on }}{% endif %}.
-{%- elif k.state == "blocked" %} Its requests are refused{% if k.stopped_at %} since {{ k.stopped_at|on }}{% endif %} and cost nothing. Write to us, we tell you why.
+{%- elif k.state == "blocked" %} Its requests have been refused{% if k.stopped_at %} since {{ k.stopped_at|when }}{% endif %} and cost nothing. Write to us and we will tell you why.
 {%- elif k.state == "expired" %} It worked until {{ k.expires_at|last_day }}. Requests are refused until you set a new date.
-{%- else %}{% if k.running %} {{ k.running|plural("request", "requests") }} running, {{ k.held_idr_micro|rupiah }} held.{% endif %}{% if k.reaches_on %} At {{ k.pace_idr_micro|rupiah }} a day it reaches its cap on {{ k.reaches_on|short_date }}.{% endif %}
+{%- else %}{% if k.running %} {{ k.running|plural("request", "requests") }} running, {{ k.held_idr_micro|rupiah }} held.{% endif %}{% if k.state == "near_cap" %} {{ keys.starts_again(k) }}{% endif %}{% if k.reaches_on %} At {{ k.pace_idr_micro|rupiah }} a day it reaches its cap {{ k.reaches_on|on_date }}.{% elif k.ends_first %} It ends on {{ k.expires_at|last_day }}, before it reaches its cap at {{ k.pace_idr_micro|rupiah }} a day.{% endif %}
 {%- endif %}</p>
 {% if raise %}
       <div>{{ keys.raise(k, raise) }}</div>
@@ -40,9 +41,14 @@
 {% else %}
 {% if k.state == "expired" %}
         <a class="button" href="/app/keys/{{ k.id }}/edit#expires">Set a new date</a>
+{% elif k.waits %}
+        <a class="button" href="/app/money">{{ "Add credit" if page.buy == "online" else "Contact us to buy credit" }}</a>
 {% endif %}
-        <a {% if not raise and k.state != "expired" %}class="button" {% endif %}href="/app/keys/{{ k.id }}/raise">{{ "Another cap" if raise else "Raise the cap" }}</a>
+        <a {% if not raise and k.state != "expired" and not k.waits %}class="button" {% endif %}href="/app/keys/{{ k.id }}/raise">{{ "Another cap" if raise else "Raise the cap" }}</a>
+{# A key that has expired is refused whatever its switch says. #}
+{% if k.state != "expired" %}
         {{ form.switch("/app/keys/" ~ k.id, k.state != "paused", k.name) }}
+{% endif %}
 {% endif %}
       </div>
 {% if k.running and k.state in ["paused", "blocked", "expired", "at_cap"] %}
@@ -103,7 +109,7 @@ ANTHROPIC_API_KEY={{ secret }}</pre>
 {% endif %}
 {% if models %}
       <div class="key-models">
-        {{ part.head("By model", note="since " ~ days[0].date|day) }}
+        {{ part.head("By model", note="since " ~ days[0].date|day ~ ((", without the " ~ refused|count ~ " refused") if refused else "")) }}
         <ul class="slabs models">
 {% for m in models %}
           <li><code class="one-line">{{ m.name }}</code><span class="quiet small">{{ m.requests|plural("request", "requests") }}</span><b>{{ m.amount_idr_micro|rupiah }}</b>{{ share_strip([[k.tile, m.amount_idr_micro]], models[0].amount_idr_micro, 44) }}</li>
@@ -116,7 +122,7 @@ ANTHROPIC_API_KEY={{ secret }}</pre>
       <section aria-labelledby="rules-head">
         {{ part.head("What it may do", id="rules-head", href="/app/keys/" ~ k.id ~ "/edit", link="Change") }}
         <dl class="slabs facts">
-          <div><dt>Cap</dt><dd>{{ k.cap_idr_micro|rupiah }}{% if k.cap_period == "total" %} in all{% else %}{{ keys.period(k.cap_period) }}, starts again on {{ k.period_ends_at|date }} at 00:00 WIB{% endif %}</dd></div>
+          <div><dt>Cap</dt><dd>{{ k.cap_idr_micro|rupiah }}{% if k.cap_period == "total" %} in all{% else %}{{ keys.period(k.cap_period) }}, starts again {{ "at" if k.cap_period == "day" else "on " ~ k.period_ends_at|wib_day ~ " at" }} 00:00 WIB{% endif %}</dd></div>
           <div><dt>Models</dt><dd>{% if k.models %}{% for m in k.models %}<code>{{ m }}</code>{{ ", " if not loop.last }}{% endfor %}{% else %}All models{% endif %}</dd></div>
           <div><dt>Addresses</dt><dd>{% if k.addresses %}{% for a in k.addresses %}<code>{{ a }}</code>{{ ", " if not loop.last }}{% endfor %}{% else %}Any IP address{% endif %}</dd></div>
           <div><dt>Works until</dt><dd>{{ k.expires_at|last_day if k.expires_at else "No end date" }}</dd></div>

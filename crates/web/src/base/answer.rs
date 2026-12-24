@@ -26,6 +26,11 @@ impl Answer {
         Self::bare(StatusCode::NOT_FOUND)
     }
 
+    /// Whether it is [`Answer::not_found`].
+    pub(crate) fn is_missing(&self) -> bool {
+        self.0.status() == StatusCode::NOT_FOUND
+    }
+
     /// Something of ours broke. The reason goes to the log only.
     pub fn broken(error: &dyn std::fmt::Display) -> Self {
         tracing::error!(%error, "a page could not be made");

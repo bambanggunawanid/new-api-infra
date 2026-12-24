@@ -41,7 +41,13 @@
 .requests-models:not(:first-child) { margin-top: var(--s7); }
 .requests-models .models > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2) var(--s4); }
 .requests-list { display: grid; gap: var(--s6); align-content: start; }
-.cause-key { display: inline-flex; align-items: center; gap: var(--s2); }
+.cause-key { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; max-width: 100%; color: inherit; }
+.cause-key span { overflow-wrap: anywhere; }
+.causes .cause-key { font-weight: 400; }
+.cause-keys { display: flex; flex-wrap: wrap; gap: 0 var(--s4); font-size: var(--text-2); }
+.cause-keys li { display: flex; max-width: 100%; }
+.more-causes { margin-top: var(--s3); }
+.more-causes[open] summary { margin-bottom: var(--s3); }
 .causes-note { margin-top: var(--s4); }
 
 /* The opened request: one large cost, then the reasons for it. */
@@ -114,4 +120,9 @@
   .sky-days.is-many li { display: none; }
   .sum td:nth-child(2) { white-space: normal; }
   .detail-close { padding: 11px; margin-right: -11px; }
+}
+/* A tablet has room for all filters in one line. */
+@media (600px <= width < 900px) {
+  .requests-body .filters :is(.input-group, .field), .requests-body .filters > .button { flex: 1 1 90px; }
+  .requests-body .filters .input-group { flex-basis: 200px; }
 }

@@ -3,18 +3,19 @@
 
 use std::time::Duration;
 
-use axum::extract::Query;
 use blance_money::text::rupiah;
 use blance_shapes::KeyState;
 use blance_views::{Found, KeyFilter, KeyRow, RequestPage};
 use serde::{Deserialize, Serialize};
 
-use crate::base::{Console, Limit, Outcome, Pages, Who as _};
+use crate::base::{Asks, Console, Limit, Outcome, Pages, Who as _};
 
 /// The script asks with every letter.
 const ASKED: Limit = Limit { name: "find", most: 240, per: Duration::from_secs(60) };
 /// Keys that come with things to do.
 const KEYS: usize = 3;
+/// Keys for a verb that names none.
+const FOR_A_VERB: usize = 8;
 
 pub(crate) fn pages() -> Pages {
     Pages::new().get("/app/find", page)
@@ -46,6 +47,7 @@ struct Item {
     tile: Option<u32>,
     mark: String,
     state: Option<KeyState>,
+    waits: bool,
 }
 
 impl Item {
@@ -54,7 +56,7 @@ impl Item {
     }
 }
 
-async fn page(who: Console, Query(asked): Query<Asked>) -> Outcome {
+async fn page(who: Console, Asks(asked): Asks<Asked>) -> Outcome {
     who.allow(ASKED, &who.customer().id.to_string())?;
     let q: String = asked.q.trim().chars().take(200).collect();
     // A whole key that was pasted is found, and never shown again.
@@ -66,12 +68,13 @@ async fn page(who: Console, Query(asked): Query<Asked>) -> Outcome {
         if found.is_empty() && text != whole {
             found = blance_views::find(c, &customer, &whole)?;
         }
-        let first = KeyFilter { per_page: KEYS, ..KeyFilter::default() };
-        let first = if text.is_empty() { blance_views::keys(c, &customer, &first)?.rows } else { Vec::new() };
+        // Without a name: the first keys of the list, or every key that the verb may fit.
+        let few = KeyFilter { per_page: if whole.is_empty() { KEYS } else { 1_000 }, ..KeyFilter::default() };
+        let first = if text.is_empty() { blance_views::keys(c, &customer, &few)?.rows } else { Vec::new() };
         Ok((found, first))
     });
     let (shell, (found, first)) = who.page("Find or do").need("The search", read.await).await?;
-    let groups = if q.is_empty() { start(&who, &first) } else { results(&q, &found) };
+    let groups = if q.is_empty() { start(&who, &first) } else { results(&q, &found, &first) };
     let q = if is_key { String::new() } else { q };
     Ok(shell.show("web/find/page.html", Shown { q, groups }).await)
 }
@@ -89,43 +92,51 @@ fn start(who: &Console, keys: &[KeyRow]) -> Vec<Group> {
         ],
     }];
     if !keys.is_empty() {
-        groups.push(Group { name: "Keys", items: keys.iter().map(key).collect() });
+        groups.push(Group { name: "Keys", items: keys.iter().map(|row| key(row, keys)).collect() });
     }
     let pages = vec![Item::new("?", "Docs", "/docs/"), Item::new(&first, "Account", "/app/account")];
     groups.push(Group { name: "Pages", items: pages });
     groups
 }
 
-fn key(row: &KeyRow) -> Item {
-    let shows_left = matches!(row.key.state, KeyState::Working | KeyState::NearCap | KeyState::Unused);
+/// The name of a key. Two may have the same one: then the last characters of each tell them apart.
+fn name(row: &KeyRow, among: &[KeyRow]) -> String {
+    let is_twin = among.iter().any(|other| other.key.id != row.key.id && other.key.name == row.key.name);
+    if is_twin { format!("{} …{}", row.key.name, row.key.last4) } else { row.key.name.clone() }
+}
+
+fn key(row: &KeyRow, among: &[KeyRow]) -> Item {
+    let shows_left = row.works() && !row.waits;
     Item {
-        name: row.key.name.clone(),
+        name: name(row, among),
         href: format!("/app/keys/{}", row.key.id),
         note: if shows_left { format!(", {} left", rupiah(row.key.left_idr_micro)) } else { String::new() },
         tile: Some(row.key.tile),
         state: Some(row.key.state),
+        waits: row.waits,
         ..Item::default()
     }
 }
 
-/// "pause staging", "raise the cap of staging": the word for the action and the rest.
+/// "pause staging", "raise the cap of staging", "raise": the word for the action and the rest, which may be missing.
 fn verb(text: &str) -> Option<(&'static str, &str)> {
-    const VERBS: [(&str, &str); 6] = [
+    const VERBS: [(&str, &str); 7] = [
         ("raise the cap of", "raise"),
+        ("raise the cap", "raise"),
         ("raise", "raise"),
         ("pause", "pause"),
-        ("resume", "pause"),
+        ("resume", "resume"),
         ("change", "edit"),
         ("delete", "delete"),
     ];
     let low = text.to_ascii_lowercase();
-    let (word, action) = VERBS.iter().find(|(word, _)| low.starts_with(&format!("{word} ")))?;
+    let (word, action) = VERBS.iter().find(|(word, _)| low == *word || low.starts_with(&format!("{word} ")))?;
     Some((action, text.get(word.len()..)?.trim()))
 }
 
 /// What can be done with a key. Each address asks before anything happens.
-fn actions(row: &KeyRow, only: Option<&str>) -> Vec<Item> {
-    let (name, home) = (&row.key.name, format!("/app/keys/{}", row.key.id));
+fn actions(row: &KeyRow, among: &[KeyRow], only: Option<&str>) -> Vec<Item> {
+    let (name, home) = (name(row, among), format!("/app/keys/{}", row.key.id));
     let act = |words: &str, page: &str| Item {
         tile: Some(row.key.tile),
         ..Item::new("", format!("{words} {name}"), format!("{home}{page}"))
@@ -133,7 +144,7 @@ fn actions(row: &KeyRow, only: Option<&str>) -> Vec<Item> {
     let all = [
         ("raise", act("Raise the cap of", "/raise"), row.key.state != KeyState::Blocked),
         ("pause", act("Pause", "/pause"), !matches!(row.key.state, KeyState::Paused | KeyState::Blocked)),
-        ("pause", act("Resume", ""), row.key.state == KeyState::Paused),
+        ("resume", act("Resume", ""), row.key.state == KeyState::Paused),
         ("edit", act("Change", "/edit"), true),
         ("delete", act("Delete", "/delete"), only == Some("delete")),
     ];
@@ -143,7 +154,7 @@ fn actions(row: &KeyRow, only: Option<&str>) -> Vec<Item> {
         .collect()
 }
 
-fn results(q: &str, found: &Found) -> Vec<Group> {
+fn results(q: &str, found: &Found, all: &[KeyRow]) -> Vec<Group> {
     let wish = verb(q).map(|(action, _)| action);
     let mut groups = Vec::new();
     let mut add = |name, items: Vec<Item>| {
@@ -169,12 +180,17 @@ fn results(q: &str, found: &Found) -> Vec<Group> {
         );
     }
     let few = found.keys.len() <= KEYS;
-    let doing: Vec<Item> = found.keys.iter().take(KEYS).flat_map(|row| actions(row, wish)).collect();
-    if wish.is_some() {
+    let doing: Vec<Item> = found.keys.iter().take(KEYS).flat_map(|row| actions(row, &found.keys, wish)).collect();
+    let keys = || found.keys.iter().map(|row| key(row, &found.keys)).collect();
+    if wish.is_some() && !all.is_empty() {
+        // Only the verb: the keys it fits, those that need it first.
+        add("Do", all.iter().flat_map(|row| actions(row, all, wish)).take(FOR_A_VERB).collect());
+        add("Keys", keys());
+    } else if wish.is_some() {
         add("Do", doing);
-        add("Keys", found.keys.iter().map(key).collect());
+        add("Keys", keys());
     } else {
-        add("Keys", found.keys.iter().map(key).collect());
+        add("Keys", keys());
         add("Do", if few { doing } else { Vec::new() });
     }
     let model = |id: &String| Item {
@@ -201,6 +217,6 @@ mod tests {
         assert_eq!(verb("raise the cap of my app"), Some(("raise", "my app")));
         assert_eq!(verb("raise my-app"), Some(("raise", "my-app")));
         assert_eq!(verb("raiser"), None);
-        assert_eq!(verb("delete"), None);
+        assert_eq!(verb("delete"), Some(("delete", "")), "alone it lists the keys it fits");
     }
 }

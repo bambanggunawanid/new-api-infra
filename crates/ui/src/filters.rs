@@ -21,7 +21,11 @@ pub(crate) fn register(env: &mut Environment<'static>) {
     env.add_filter("idr_digits", |rupiah: i64| digits(whole(rupiah)));
     env.add_filter("brief", |amount: i64| {
         let amount = Micros::new(amount);
-        if amount.whole_rupiah().abs() < 1_000_000 { digits(amount) } else { nb(&text::axis(amount)) }
+        if rounded(amount) < 1_000_000 {
+            digits(amount)
+        } else {
+            nb(&text::axis(whole(rounded(amount).try_into().unwrap_or(i64::MAX))))
+        }
     });
     env.add_filter("axis", |amount: i64| nb(&text::axis(Micros::new(amount))));
     env.add_filter("count", |number: i64| text::count(u64::try_from(number).unwrap_or(0)));
@@ -84,9 +88,15 @@ fn whole(rupiah: i64) -> Micros {
     Micros::new(rupiah.saturating_mul(blance_money::MICROS_PER_RUPIAH))
 }
 
-/// `98.900`, for a field and for `+ 50.000`.
+/// `98.900`, for a field and for `+ 50.000`: the same number that [`text::rupiah`] writes behind its "Rp".
 fn digits(amount: Micros) -> String {
-    text::count(amount.whole_rupiah().unsigned_abs())
+    text::count(rounded(amount))
+}
+
+/// Whole rupiah without the sign, half of one upwards.
+fn rounded(amount: Micros) -> u64 {
+    let one = blance_money::MICROS_PER_RUPIAH.unsigned_abs();
+    (amount.get().unsigned_abs() + one / 2) / one
 }
 
 /// Keeps a number and the word after it on one line, for headlines: `31 failed`.
@@ -244,6 +254,9 @@ mod tests {
             "Rp\u{a0}50.000 50.000 1.240"
         );
         assert_eq!(show("{{ 453303000|rupiah_exact }}"), "Rp\u{a0}453,30");
+        // Above a column and in the row of the same day stands the same number.
+        assert_eq!(show("{{ 3999600000|digits }} {{ 3999600000|rupiah }}"), "4.000 Rp\u{a0}4.000");
+        assert_eq!(show("{{ 999999500000|brief }} {{ 3999400000|digits }}"), "1\u{a0}jt 3.999");
         assert_eq!(show("{{ 13000|duration }} {{ 400|seconds }}"), "13\u{a0}s 0,4\u{a0}s");
         assert_eq!(show("{{ 3|plural('request', 'requests') }}"), "3 requests");
     }

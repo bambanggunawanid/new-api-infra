@@ -4,6 +4,7 @@
 
 mod agent;
 mod look;
+pub mod people;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -30,7 +31,8 @@ use blance_web::{Deps, Web};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 
-pub use agent::{Agent, Got};
+pub use agent::{Agent, Ear, Got};
+pub use look::press;
 
 /// The password of every customer who can sign in.
 pub const PASSWORD: &str = "kopi susu gula aren";

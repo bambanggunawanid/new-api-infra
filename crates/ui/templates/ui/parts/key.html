@@ -52,7 +52,7 @@
 {% macro row(k, scale, words="", compact=false, close="/app/keys", marked=false) %}
 {% set cap = scale.cap(k.tile, k.cap_idr_micro, k.spent_idr_micro, k.held_idr_micro) %}
 <li class="{{ classes("key-row", "is-open" if k.open else "", "is-new" if marked else "") }}" id="{{ k.id }}">
-  <div class="key-name">{{ tile(k.tile, 28 if compact else 56) }}<span><h2 title="{{ k.name }}"><a href="/app/keys/{{ k.id }}" data-row>{{ k.name }}</a></h2><span>{{ show.key_state(k.state) }}{% if k.running %}, {{ k.running|count }} running{% endif %}</span>{% if not compact %}<span>{{ shown(k) }} <a href="/app/keys/{{ k.id }}#secret">Reveal</a></span>{% if k.kind != "normal" %}<span>{{ kinds[k.kind] }}</span>{% endif %}{% elif k.kind != "normal" %}<span class="for-readers">, {{ kinds[k.kind]|lower_first }}</span>{% endif %}</span></div>
+  <div class="key-name">{{ tile(k.tile, 28 if compact else 56) }}<span><h2 title="{{ k.name }}"><a href="/app/keys/{{ k.id }}" data-row>{{ k.name }}</a></h2><span>{{ show.key_state(k.state, k.waits) }}{% if k.running %}, {{ k.running|count }} running{% endif %}</span>{% if not compact %}<span>{{ shown(k) }} <a href="/app/keys/{{ k.id }}#secret">Reveal</a></span>{% if k.kind != "normal" %}<span>{{ kinds[k.kind] }}</span>{% endif %}{% elif k.kind != "normal" %}<span class="for-readers">, {{ kinds[k.kind]|lower_first }}</span>{% endif %}</span></div>
   <div class="key-cap">{{ cap.svg }}{% if not compact %}<p>{{ words }}{% if cap.broken %} Its cap is far larger than the others, so the strip is cut.{% endif %}</p>{% endif %}</div>
   <p class="key-left"><b>{{ k.left_idr_micro|rupiah }}</b> <span>left of {{ k.cap_idr_micro|rupiah }}{{ period(k.cap_period) }}</span></p>
   <div class="key-acts">
@@ -61,7 +61,9 @@
 {% elif k.state == "blocked" %}
     <a class="button is-line is-repair" href="mailto:{{ site.support_email }}">Contact support</a>
 {% elif k.state == "expired" %}
-    <a class="button is-line is-repair" href="/app/keys/{{ k.id }}/edit#expires" aria-label="New date for {{ k.name }}">New date</a>
+    <a class="button is-line is-repair" href="/app/keys/{{ k.id }}/edit#expires" aria-label="Set a new date for {{ k.name }}">Set a new date</a>
+{% elif k.waits %}
+    <a class="button is-line is-repair" href="/app/money">{{ "Add credit" if page.buy == "online" else "Contact us" }}</a>
 {% elif compact and k.state == "paused" %}
     <form method="post" action="/app/keys/{{ k.id }}/resume">{{ form.hidden() }}<button class="button is-line" aria-label="Resume {{ k.name }}">Resume</button></form>
 {% elif compact and k.state in ["working", "unused"] %}
@@ -69,7 +71,7 @@
 {% else %}
     <a class="button is-line is-repair" href="/app/keys/{{ k.id }}/raise" aria-label="Raise the cap of {{ k.name }}">Raise</a>
 {% endif %}
-{% if not compact and k.state != "blocked" %}
+{% if not compact and k.state not in ["blocked", "expired"] %}
     {{ form.switch("/app/keys/" ~ k.id, k.state != "paused", k.name) }}
 {% endif %}
   </div>
@@ -83,10 +85,17 @@
 {% set kinds = {"normal": "", "playground": "For the page Try", "device": "For the command line or the app", "telegram": "For Telegram"} %}
 
 {# What a key may not do, in a few words: "2 models, 1 address, until 31 Dec". Empty when it may do everything. #}
-{% macro limits(k) %}
-{% set parts = [k.models|length|plural("model", "models") if k.models else "", k.addresses|length|plural("address", "addresses") if k.addresses else "", ("until " ~ (k.expires_at|last_day)) if k.expires_at and k.state != "expired" else ""]|select|list %}
+{% macro limits(k, end=true) %}
+{% set parts = [k.models|length|plural("model", "models") if k.models else "", k.addresses|length|plural("address", "addresses") if k.addresses else "", ("until " ~ (k.expires_at|last_day)) if end and k.expires_at and k.state != "expired" else ""]|select|list %}
 {% if parts %}Only {{ parts|join(", ") }}.{% endif %}
 {%- endmacro %}
 
 {# "every day" for a cap that starts again #}
 {% macro period(p) %}{{ {"total": "", "day": " a day", "week": " a week", "month": " a month"}[p] }}{% endmacro %}
+
+{# "left of its daily cap of Rp 2.000" #}
+{% macro of_cap(k) %}{% if k.cap_period == "total" %}left of its {{ k.cap_idr_micro|rupiah }} cap{% else %}left of its {{ {"day": "daily", "week": "weekly", "month": "monthly"}[k.cap_period] }} cap of {{ k.cap_idr_micro|rupiah }}{% endif %}{% endmacro %}
+
+{# "Rp 5 left of Rp 2.000 today. It starts again at 00:00 WIB." For a cap that starts again: waiting may be enough. #}
+{% macro left_now(k) %}{{ k.left_idr_micro|rupiah }} left of {{ k.cap_idr_micro|rupiah }}{{ {"total": "", "day": " today", "week": " this week", "month": " this month"}[k.cap_period] }}.{% endmacro %}
+{% macro starts_again(k) %}{% if k.cap_period == "day" %}It starts again at 00:00 WIB.{% elif k.cap_period != "total" %}It starts again on {{ k.period_ends_at|wib_day }}.{% endif %}{% endmacro %}

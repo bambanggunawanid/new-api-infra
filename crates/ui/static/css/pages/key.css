@@ -43,6 +43,14 @@
   .key-models .models > li { grid-template-columns: minmax(0, 1fr) auto; }
   .key-models .models > li > .quiet { grid-row: 2; }
 }
+/* In a list of one key the tile would say the same in every row. */
+.request-row.is-plain { grid-template-columns: 68px minmax(0, 1fr) auto 96px 68px minmax(68px, auto); }
+.request-row.is-plain:has(> .request-why) { grid-template-columns: 68px minmax(0, 1fr) minmax(0, 1.35fr) minmax(68px, auto); }
+.is-plain .request-name code { color: inherit; font-size: var(--text-2); }
+@container rows (width < 640px) {
+  .request-row.is-plain, .request-row.is-plain:has(> .request-why) { grid-template-columns: 0 auto minmax(0, 1fr) auto; column-gap: 0; }
+  .is-plain time { margin-right: var(--s3); }
+}
 .key-delete a { color: var(--stop); font-weight: 600; }
 
 /* A month: thirty-one narrow columns, names once a week. */
@@ -70,6 +78,8 @@
 .new-picture { position: sticky; top: var(--s5); display: grid; align-self: start; gap: var(--s5); }
 .new-picture .gold-block { width: 100%; height: auto; max-width: calc(40px * 20); }
 .new-picture figcaption { margin-top: var(--s3); }
+.new-promise { max-width: 30em; }
+form:not(:has([name="models_are"][value="some"]:checked)) .if-some-models { display: none; }
 .new-picture .lead { max-width: 24em; }
 .model-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--s2); }
 .more .form { padding-top: var(--s5); }

@@ -63,7 +63,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   }
  ],
  "may_spend": "Rp 96.588",

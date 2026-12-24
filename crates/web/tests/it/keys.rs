@@ -5,7 +5,7 @@ use std::time::Duration;
 use blance_money::Micros;
 use blance_testkit::{Browser, Look};
 
-use crate::stage::{Agent, Got, PASSWORD, Stage};
+use crate::stage::{Agent, Got, PASSWORD, Stage, press};
 
 /// Makes a key through its page and gives back the page of the key.
 async fn make(agent: &mut Agent, fields: &[(&str, &str)]) -> Got {
@@ -68,7 +68,7 @@ async fn par_051_a_new_key_is_shown_whole_for_ten_minutes_and_a_reload_makes_no_
     assert!(lines.contains(&format!("ANTHROPIC_API_KEY={secret}")));
     let again = agent.post("/app/keys/new", &form).await;
     assert_eq!(again.leads_to(), format!("/app/keys/{}", id(&page)));
-    assert_eq!(agent.get("/app/keys").await.says("h1"), "1 key.");
+    assert_eq!(agent.get("/app/keys").await.says("h1"), "1 key. It waits for credit.");
     stage.db.later(Duration::from_secs(11 * 60));
     let later = agent.get(&format!("/app/keys/{}", id(&page))).await;
     assert!(!later.body.contains(&secret), "after ten minutes it is hidden again");
@@ -244,7 +244,7 @@ async fn par_059_a_deleted_key_is_gone_and_its_requests_stay() {
     let page = agent.follow(got).await;
     assert_eq!(page.says(".flash"), "batch-import is deleted. What it spent stays in your statement.");
     assert_eq!(page.says("h1"), "5 keys. 1 near its cap.");
-    assert_eq!(agent.get(&format!("/app/keys/{batch}")).await.status, 404);
+    assert_eq!(agent.get(&format!("/app/keys/{batch}")).await.leads_to(), "/app/keys");
     let home = agent.get("/app").await;
     assert_eq!(home.status, 200);
     assert!(home.says(".legend-keys").contains("Rp 48.900deleted"), "{}", home.says(".legend-keys"));
@@ -281,7 +281,7 @@ async fn from_twelve_keys_on_there_are_filters_a_search_and_pages_of_fifty() {
     let mut agent = stage.agent_of("budi").await;
     make(&mut agent, &[("name", "layananpelanggantokodaringnusantaraserverutama2026")]).await;
     let page = agent.get("/app/keys").await;
-    assert_eq!((page.says("h1").as_str(), page.count(".key-row")), ("61 keys.", 51));
+    assert_eq!((page.says("h1").as_str(), page.count(".key-row")), ("61 keys. They wait for credit.", 51));
     assert_eq!(page.says(".pages p"), "1 to 50 of 61");
     let next = page.attr(".pages a[rel=next]", "href").unwrap();
     let page = agent.get(&next).await;
@@ -321,14 +321,6 @@ async fn e02_a_key_lives_its_whole_life_without_scripts() {
     press(&page, ".question .is-danger").await;
     page.wait_for_text(".flash", "phone-app is deleted.").await;
     page.assert_clean().await;
-}
-
-/// Clicks when the page stands still: while one page fades into the next the browser takes no clicks.
-async fn press(page: &blance_testkit::Page, selector: &str) {
-    let stands = "document.readyState === 'complete' && document.fonts.status === 'loaded' && \
-                  !document.getAnimations().some(a => a.effect.pseudoElement?.startsWith('::view-transition'))";
-    blance_testkit::eventually(Duration::from_secs(5), || async { page.run(stands).await == true }).await;
-    page.click(selector).await;
 }
 
 #[tokio::test]

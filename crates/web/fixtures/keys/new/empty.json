@@ -118,5 +118,7 @@
  },
  "problem": null,
  "proof": null,
- "picture_unit": 2500
+ "picture_unit": 2500,
+ "own_idr": null,
+ "own_unit": 1000
 }

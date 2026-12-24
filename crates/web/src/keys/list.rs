@@ -1,6 +1,5 @@
 //! The list of keys: what needs somebody first, every cap on one scale.
 
-use axum::extract::Query;
 use blance_common::{Id, Key, Ms, Zone};
 use blance_money::Micros;
 use blance_money::text::count;
@@ -10,7 +9,7 @@ use blance_views::{KeyCounts, KeyFilter, Keys};
 use serde::{Deserialize, Serialize};
 
 use super::{KeyView, RaiseChoice, StoryView, raises, story};
-use crate::base::{Console, Outcome, Who as _};
+use crate::base::{Asks, Console, Outcome, Who as _};
 use crate::live::{self, View};
 
 /// From so many keys on every one has a line of its own height, and there is a search.
@@ -96,7 +95,7 @@ struct Paging {
     older: Option<String>,
 }
 
-pub(super) async fn page(who: Console, Query(asked): Query<Asked>) -> Outcome {
+pub(super) async fn page(who: Console, Asks(asked): Asks<Asked>) -> Outcome {
     let customer = who.customer().clone();
     let state = STATES.iter().find(|state| state.0 == asked.state);
     let filter = KeyFilter {
@@ -180,12 +179,19 @@ fn query(parts: &[(&str, &str)]) -> String {
 
 /// "1 stopped, 1 near its cap."
 fn words(counts: &KeyCounts) -> String {
+    if counts.waiting > 0 && counts.waiting == counts.all {
+        return if counts.all == 1 { "It waits for credit." } else { "They wait for credit." }.to_owned();
+    }
     let near = if counts.near_cap == 1 { "near its cap" } else { "near their cap" };
-    let parts: Vec<String> = [(counts.stopped(), "stopped"), (counts.near_cap, near)]
-        .into_iter()
-        .filter(|(count, _)| *count > 0)
-        .map(|(count, words)| format!("{count} {words}"))
-        .collect();
+    let waiting = if counts.waiting == 1 { "waits for credit" } else { "wait for credit" };
+    // While there is no credit it matters little how near a cap is.
+    let near_cap = if counts.waiting > 0 { 0 } else { counts.near_cap };
+    let parts: Vec<String> =
+        [(counts.stopped(), "stopped"), (counts.expired, "expired"), (near_cap, near), (counts.waiting, waiting)]
+            .into_iter()
+            .filter(|(count, _)| *count > 0)
+            .map(|(count, words)| format!("{count} {words}"))
+            .collect();
     if parts.is_empty() { String::new() } else { format!("{}.", parts.join(", ")) }
 }
 

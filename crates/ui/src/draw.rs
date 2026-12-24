@@ -372,13 +372,22 @@ impl Object for CapScale {
                 let last = ticks.len().saturating_sub(1);
                 // The last name stands to the left of its mark, so the one before it has less room.
                 let end = ticks.last().is_some_and(|t| t.at > 0.85);
+                let name = |i: usize, t: &blance_tiles::Tick| match () {
+                    () if self.in_millions() => text::count(t.amount.whole_rupiah().unsigned_abs() / 1_000_000),
+                    () if i == 0 => nb(&text::rupiah(t.amount)),
+                    () => text::count(t.amount.whole_rupiah().unsigned_abs()),
+                };
+                // Where a scale ends close behind a mark, the two names would run into each other. The mark stays, and
+                // its name goes. A strip is 500 px wide on the page these are counted for, a digit 7,4 px.
+                let last_length = ticks.last().map_or(0, |t| name(last, t).len());
+                let has_room = |at: f64, name: &str| {
+                    let needs = ((name.len() + last_length) as f64 * 7.4 + 24.0) / 500.0;
+                    ticks.last().is_none_or(|last| !end || last.at - at > needs)
+                };
                 let ticks = ticks.iter().enumerate().map(|(i, t)| {
-                    let name = match () {
-                        () if self.in_millions() => text::count(t.amount.whole_rupiah().unsigned_abs() / 1_000_000),
-                        () if i == 0 => nb(&text::rupiah(t.amount)),
-                        () => text::count(t.amount.whole_rupiah().unsigned_abs()),
-                    };
                     let last_named = i == last && end;
+                    let name = name(i, t);
+                    let name = if i == last || i == 0 || has_room(t.at, &name) { name } else { String::new() };
                     let crowded = i % 2 == 1 || (end && i + 1 == last);
                     context! { x => part(t.at), end => last_named, name, wide_only => last > 2 && crowded && !last_named }
                 });

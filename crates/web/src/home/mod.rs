@@ -6,7 +6,6 @@ mod offers;
 
 use std::collections::HashMap;
 
-use axum::extract::Query;
 use blance_common::Ms;
 use blance_money::Micros;
 use blance_shapes::{Balance, Floor, KeyState};
@@ -15,9 +14,9 @@ use blance_ui::Section;
 use blance_views::{Entry, ModelUse, Period, RequestFilter, RequestLine, Status, StatusWord, Steps};
 use serde::{Deserialize, Serialize};
 
-use crate::base::{Broken, Console, Outcome, Pages, Who as _};
+use crate::base::{Asks, Broken, Console, Outcome, Pages, Who as _};
 use crate::live::{self, View};
-use needs::Need;
+use needs::{Alert, More as MoreKeys, Need};
 use offers::{Answer, Offer};
 
 pub(crate) fn pages() -> Pages {
@@ -42,8 +41,9 @@ struct Shown {
     floor: Floor,
     /// What the legend says about the keys that spent the floor.
     keys_by_id: HashMap<String, KeyWord>,
-    alert: Option<Need>,
+    alert: Option<Alert>,
     problems: Vec<Need>,
+    more_keys: Option<MoreKeys>,
     running: Vec<Running>,
     running_more: Option<More>,
     finished: Vec<Entry>,
@@ -60,7 +60,7 @@ struct New {
     status: StatusView,
     floor: Floor,
     keys_by_id: HashMap<String, KeyWord>,
-    alert: Option<Need>,
+    alert: Option<Alert>,
     table: bool,
     steps: [Step; 3],
     offers: Vec<Offer>,
@@ -78,6 +78,7 @@ struct Step {
 #[derive(Serialize)]
 struct KeyWord {
     state: KeyState,
+    waits: bool,
     left_idr_micro: Micros,
 }
 
@@ -89,6 +90,9 @@ pub(crate) struct StatusView {
     pub last_answer_at: Option<Ms>,
     since: Option<Ms>,
     says: Option<String>,
+    free_idr_micro: Micros,
+    /// What the newest request could have cost, when it was refused for want of credit and nothing was answered since.
+    pub needed_idr_micro: Option<Micros>,
 }
 
 impl StatusView {
@@ -98,6 +102,7 @@ impl StatusView {
                 StatusWord::Ready => "ready",
                 StatusWord::Working => "working",
                 StatusWord::Refusing => "refusing",
+                StatusWord::Short => "short",
                 StatusWord::Paused => "paused",
                 StatusWord::OnHold => "on_hold",
             },
@@ -105,6 +110,8 @@ impl StatusView {
             last_answer_at: status.last_answer_at,
             since: status.since,
             says: status.says,
+            free_idr_micro: balance.free_idr_micro,
+            needed_idr_micro: status.needed_idr_micro,
         };
         view.follow(balance);
         view
@@ -113,16 +120,22 @@ impl StatusView {
     /// The same with another balance.
     pub fn follow(&mut self, balance: &Balance) {
         self.running = balance.running_requests;
+        self.free_idr_micro = balance.free_idr_micro;
+        // More credit than the refused request needed, and it counts no more.
+        self.needed_idr_micro = self.needed_idr_micro.filter(|needed| *needed > balance.free_idr_micro);
         if matches!(self.is, "paused" | "on_hold") {
             return;
         }
         let least = Micros::rupiah(1);
         self.is = if balance.balance_idr_micro < least {
+            self.needed_idr_micro = None;
             if self.is == "ready" { "ready" } else { "refusing" }
         } else if balance.free_idr_micro < least {
             "reserved"
         } else if self.is == "ready" && self.running == 0 {
             "ready"
+        } else if self.needed_idr_micro.is_some() && self.running == 0 && matches!(self.is, "refusing" | "short") {
+            self.is
         } else {
             "working"
         };
@@ -169,7 +182,7 @@ struct Model {
     by: Vec<(u32, Micros)>,
 }
 
-async fn page(who: Console, Query(asked): Query<Asked>) -> Outcome {
+async fn page(who: Console, Asks(asked): Asks<Asked>) -> Outcome {
     let customer = who.customer().clone();
     let shell = who.page("Home").section(Section::Home).live(live::address(&who, View::Parts));
     let read = who.web().store.read(move |c| blance_views::home(c, &customer)).await;
@@ -177,14 +190,15 @@ async fn page(who: Console, Query(asked): Query<Asked>) -> Outcome {
 
     let table = asked.table == "1";
     let word = |row: &blance_views::KeyRow| {
-        (row.key.id.to_string(), KeyWord { state: row.key.state, left_idr_micro: row.key.left_idr_micro })
+        let (state, left_idr_micro) = (row.key.state, row.key.left_idr_micro);
+        (row.key.id.to_string(), KeyWord { state, left_idr_micro, waits: row.waits })
     };
     let keys_by_id: HashMap<String, KeyWord> = home.keys.iter().map(word).collect();
     let status = StatusView::new(home.status, &home.balance);
     let problems = std::mem::take(&mut home.problems);
     let zone = &who.customer().zone;
     let problems: Vec<Need> = problems.into_iter().map(|problem| Need::new(problem, zone)).collect();
-    let alert = problems.iter().find(|need| need.is == "key_at_cap").cloned();
+    let alert = Alert::of(&problems, home.counts.stopped(), &who.web().store.settings().brand.support_email);
     if let Some(steps) = home.steps {
         let (answer, offers) = offers::answers(&who).await?;
         let new = New {
@@ -212,6 +226,7 @@ async fn page(who: Console, Query(asked): Query<Asked>) -> Outcome {
         keys_by_id,
         alert,
         problems,
+        more_keys: home.more_keys.map(MoreKeys::new),
         running_more: More::of(held(&home.running).into_iter(), RUNNING),
         running: running(&home.running, RUNNING),
         finished: home.finished,
@@ -276,7 +291,8 @@ mod tests {
 
     #[test]
     fn the_first_line_follows_the_balance() {
-        let status = |is| Status { is, running: 0, last_answer_at: None, since: None, says: None };
+        let status =
+            |is| Status { is, running: 0, last_answer_at: None, since: None, says: None, needed_idr_micro: None };
         let is = |word, of: Balance| StatusView::new(status(word), &of).is;
         assert_eq!(is(StatusWord::Ready, balance(0, 0, 0)), "ready", "a new account has not been refused anything");
         assert_eq!(is(StatusWord::Ready, balance(100, 10, 1)), "working");
@@ -285,6 +301,20 @@ mod tests {
         assert_eq!(is(StatusWord::Working, balance(5_000, 5_000, 2)), "reserved");
         assert_eq!(is(StatusWord::Paused, balance(0, 0, 0)), "paused");
         assert_eq!(is(StatusWord::OnHold, balance(5_000, 0, 0)), "on_hold");
+    }
+
+    #[test]
+    fn a_few_rupiah_are_no_credit_until_there_is_enough_for_the_request_that_was_refused() {
+        let needed_idr_micro = Some(Micros::rupiah(1_076));
+        let status = |is| Status { is, running: 0, last_answer_at: None, since: None, says: None, needed_idr_micro };
+        for (word, name) in [(StatusWord::Refusing, "refusing"), (StatusWord::Short, "short")] {
+            let mut view = StatusView::new(status(word), &balance(2, 0, 0));
+            assert_eq!(view.is, name);
+            view.follow(&balance(1_075, 0, 0));
+            assert_eq!(view.is, name);
+            view.follow(&balance(1_076, 0, 0));
+            assert_eq!((view.is, view.needed_idr_micro), ("working", None));
+        }
     }
 
     #[test]

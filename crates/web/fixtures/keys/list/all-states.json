@@ -84,7 +84,9 @@
    "running": 0,
    "stopped_at": "2026-12-21T09:00:00+07:00",
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_auFbMojDSB93mdbr",
@@ -112,7 +114,9 @@
    "running": 0,
    "stopped_at": "2026-12-22T21:40:08+07:00",
    "refused": 14,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_OvV5KPIkpsd2su4N",
@@ -140,7 +144,9 @@
    "running": 1,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_AQe1j5hefCAaEsYJ",
@@ -168,7 +174,9 @@
    "running": 2,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_u7b9JU89bVKxIF1V",
@@ -196,7 +204,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_s0nQ7QMV60tqMert",
@@ -224,7 +234,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_pGKcu3TIzIjwOyqn",
@@ -252,7 +264,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_wr87P5g5LjMEx1ew",
@@ -280,7 +294,9 @@
    "running": 0,
    "stopped_at": null,
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   },
   {
    "id": "key_K0GlJiLxQarbwYSQ",
@@ -308,7 +324,9 @@
    "running": 0,
    "stopped_at": "2026-12-18T15:20:00+07:00",
    "refused": 0,
-   "open": null
+   "open": null,
+   "waits": false,
+   "ends_first": false
   }
  ],
  "may_spend": "Rp 49.000.000",

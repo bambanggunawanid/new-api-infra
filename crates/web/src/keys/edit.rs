@@ -17,6 +17,12 @@ use crate::base::{Console, Named, Outcome, Proof, Sent, Who as _};
 const CHANGED: &str = "This key was changed somewhere else since you opened this page. Here is how it is now. Nothing of \
                        yours was saved.";
 
+const SAVED: &str = "The changes are saved.";
+
+fn is_nothing(change: &KeyChange, row: &KeyRow) -> bool {
+    *change == KeyChange { version: row.key.version, ..KeyChange::default() }
+}
+
 #[derive(Serialize)]
 struct Shown {
     key: KeyView,
@@ -41,36 +47,44 @@ pub(super) async fn send(named: Named<Key>, form: Sent<Console, Typed>) -> Outco
     let (who, typed) = (form.who, form.fields);
     let row = page::row(&who, id).await?;
     let zone = who.customer().zone.clone();
+    let to = format!("/app/keys/{id}");
     if typed.version != row.key.version.to_string() {
-        let now = Typed::of(&row, &zone);
-        return show(&who, WRONG, row, now, &[], Some(CHANGED.to_owned()), None).await;
+        return changed_meanwhile(&who, row, typed).await;
     }
     let read = typed.clone().without_old_date(&row, &zone).read(&zone, who.web().store.now());
     let change = match read.and_then(|wish| change(&row, wish, &typed, &zone)) {
         Ok(change) => change,
         Err(wrong) => return show(&who, WRONG, row, typed, &wrong, None, None).await,
     };
-    let to = format!("/app/keys/{id}");
-    if change == (KeyChange { version: row.key.version, ..KeyChange::default() }) {
+    if is_nothing(&change, &row) {
         return Ok(who.done(&to, "Nothing was changed."));
     }
     match who.web().accounts.update_key(&who.visit, id, change).await {
-        Ok(key) => Ok(who.changed(&to, "The changes are saved.", &key.id.to_string())),
+        Ok(key) => Ok(who.changed(&to, SAVED, &key.id.to_string())),
         Err(KeyError::ConfirmFirst) => {
             let proof = who.ask_proof().await?;
             show(&who, WRONG, row, typed, &[], None, Some(proof)).await
         }
         Err(KeyError::Wrong(wrong)) => show(&who, WRONG, row, typed, &wrong, None, None).await,
-        Err(KeyError::VersionConflict) => {
-            let row = page::row(&who, id).await?;
-            let now = Typed::of(&row, &zone);
-            show(&who, WRONG, row, now, &[], Some(CHANGED.to_owned()), None).await
-        }
+        Err(KeyError::VersionConflict) => changed_meanwhile(&who, page::row(&who, id).await?, typed).await,
         Err(error @ (KeyError::StoppedByUs | KeyError::OnHold)) => {
             show(&who, WRONG, row, typed, &[], Some(error.to_string()), None).await
         }
         Err(error) => Err(error.into()),
     }
+}
+
+/// The key has another version than the form. When it is as it was wished already, this is the same form a second time, for
+/// example the second click of a double click. Otherwise the form shows the key as it is now.
+async fn changed_meanwhile(who: &Console, row: KeyRow, typed: Typed) -> Outcome {
+    let zone = &who.customer().zone;
+    let read = typed.clone().without_old_date(&row, zone).read(zone, who.web().store.now());
+    if read.and_then(|wish| change(&row, wish, &typed, zone)).is_ok_and(|change| is_nothing(&change, &row)) {
+        let id = row.key.id;
+        return Ok(who.changed(&format!("/app/keys/{id}"), SAVED, &id.to_string()));
+    }
+    let now = Typed::of(&row, zone);
+    show(who, StatusCode::UNPROCESSABLE_ENTITY, row, now, &[], Some(CHANGED.to_owned()), None).await
 }
 
 impl Typed {

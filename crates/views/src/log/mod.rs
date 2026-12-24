@@ -18,7 +18,7 @@ pub use refused::RefusedGroup;
 pub(crate) use refused::{refused, refused_one};
 pub(crate) use rows::{Shape, rows, running};
 pub use sums::Cause;
-pub(crate) use sums::{ByHour, SUMS, causes, explain, finished, hourly, hourly_of, sum_up, usage};
+pub(crate) use sums::{ByHour, SUMS, by_key, causes, explain, finished, hourly, hourly_of, sum_up, usage};
 
 use crate::days::Span;
 use crate::sql::Where;
@@ -84,6 +84,8 @@ pub(crate) struct Query {
     /// The code of a failure or a refusal.
     pub cause: Option<String>,
     pub span: Span,
+    /// Only what has ended: what runs stands above the list.
+    pub ended: bool,
 }
 
 /// Where the requests of a query are found.
@@ -109,7 +111,7 @@ pub(crate) enum Odd {
 
 impl Query {
     pub fn new(user: Option<UserId>, span: Span) -> Self {
-        Self { user, key: None, model: None, provider: None, state: None, cause: None, span }
+        Self { user, key: None, model: None, provider: None, state: None, cause: None, span, ended: false }
     }
 
     pub fn source(&self) -> Source {
@@ -158,6 +160,9 @@ impl Query {
             .maybe("r.key_id = ?", self.key)
             .maybe("r.model_id = ?", self.model.as_ref().map(|m| m.0))
             .maybe("r.provider_id = ?", self.provider);
+        if self.ended {
+            conditions.fixed("r.state <> 'running'");
+        }
         conditions
     }
 

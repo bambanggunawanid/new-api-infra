@@ -26,9 +26,11 @@
   "expired": ["expired", "Expired", "is-stop"],
   "blocked": ["blocked", "Stopped by us", "is-stop"],
   "unused": ["unused", "Not used yet", ""],
+  "waits": ["near", "Waits for credit", "is-near"],
 } %}
-{% macro key_state(state) %}
-{% set s = key_states[state] %}
+{# `waits`: it would take requests, but there is no credit for them. #}
+{% macro key_state(state, waits=false) %}
+{% set s = key_states["waits" if waits else state] %}
 <span class="{{ classes("state", s[2]) }}">{{ shape(s[0]) }}{{ s[1] }}</span>
 {%- endmacro %}
 

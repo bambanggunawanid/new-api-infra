@@ -1,7 +1,6 @@
 //! `/app/build/try`: a conversation with a model, paid by a key of its own (PAR-098 to PAR-102). What is said stays in the
 //! browser: the server passes it on and keeps nothing of it.
 
-use axum::extract::Query;
 use blance_common::{Id, Req};
 use blance_money::Micros;
 use blance_shapes::{CapPeriod, Endpoint, Key, KeyKind, RequestState};
@@ -13,7 +12,7 @@ use serde_json::json;
 
 use super::prices::QUESTION;
 use super::{Choice, held, menu, number, sold};
-use crate::base::{Answer, Console, Outcome, SentByScript, Who as _};
+use crate::base::{Answer, Asks, Console, Outcome, SentByScript, Who as _};
 use crate::live::{self, View};
 
 /// The longest answer, unless somebody chooses another one.
@@ -125,7 +124,7 @@ impl Role {
     }
 }
 
-pub(super) async fn page(who: Console, Query(asked): Query<Asked>) -> Outcome {
+pub(super) async fn page(who: Console, Asks(asked): Asks<Asked>) -> Outcome {
     let live = live::address(&who, View::Parts);
     let mut models = sold(&who).await?;
     models.retain(|model| model.card.endpoints.contains(&Endpoint::Chat));

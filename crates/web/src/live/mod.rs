@@ -8,19 +8,17 @@
 //! ```
 
 mod board;
-mod seats;
 mod stream;
 
 use axum::body::Body;
-use axum::extract::Query;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::Response;
+use blance_accounts::StreamError;
 use blance_common::Ms;
 use blance_store::StoreError;
 use serde::Deserialize;
 
-use crate::base::{Answer, Console, Front, Outcome, Pages, Who};
-pub(crate) use seats::Seats;
+use crate::base::{Answer, Asks, Console, Front, Outcome, Pages, Who};
 pub use stream::Pace;
 use stream::Stream;
 
@@ -30,7 +28,7 @@ pub(crate) fn pages() -> Pages {
 
 /// The same with other times, for tests that cannot wait for them.
 pub fn pages_at(path: &'static str, pace: Pace) -> Pages {
-    Pages::new().get(path, move |front: Front, asked: Query<Asked>| live(front, asked, pace))
+    Pages::new().get(path, move |front: Front, asked: Asks<Asked>| live(front, asked, pace))
 }
 
 /// How much of a page the live updates know.
@@ -60,14 +58,25 @@ pub(crate) fn address(front: &Front, view: View) -> String {
     format!("/app/live?view={view}&from={}", front.web().store.now().get() - COMMIT)
 }
 
-async fn live(front: Front, Query(asked): Query<Asked>, pace: Pace) -> Outcome {
+async fn live(front: Front, Asks(asked): Asks<Asked>, pace: Pace) -> Outcome {
     // A script cannot follow anybody to the sign-in page.
     let who = Console::enter(front.clone()).await.map_err(|_| Answer::bare(StatusCode::UNAUTHORIZED))?;
-    let session = who.visit.session.as_str();
-    let seat = front.web().live.take(session, &who.customer().id.to_string()).ok_or_else(|| Answer::too_many(15))?;
+    let (accounts, session) = (&front.web().accounts, who.visit.session.as_str().to_owned());
+    let seat = match accounts.open_stream(who.customer(), session).await {
+        Ok(seat) => seat,
+        Err(StreamError::Full(_)) => return Err(Answer::too_many(15)),
+        Err(StreamError::Store(StoreError::Closed)) => return Err(Answer::bare(StatusCode::SERVICE_UNAVAILABLE)),
+        Err(StreamError::Store(error)) => return Err(error.into()),
+    };
+    // The session was good a moment ago. From now on a signal says when it ends, so nothing is missed in between.
+    if !accounts.is_signed_in(&who.visit).await.unwrap_or(true) {
+        return Err(Answer::bare(StatusCode::UNAUTHORIZED));
+    }
     let view = if asked.view == "whole" { View::Whole } else { View::Parts };
     let last = front.headers().get("last-event-id").and_then(|id| id.to_str().ok()?.parse().ok());
-    let from = last.or_else(|| asked.from.parse().ok()).map(Ms::new);
+    // A time that has not been yet, or none at all, is nobody's: then the page is as new as the stream.
+    let now = front.web().store.now().get();
+    let from = last.or_else(|| asked.from.parse().ok()).filter(|from| (0..=now).contains(from)).map(Ms::new);
     let stream = match Stream::open(who, view, from, seat, pace).await {
         Ok(stream) => stream,
         // The other server has the streams now.

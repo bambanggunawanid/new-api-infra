@@ -129,39 +129,101 @@ pub struct Raise {
     /// What is added.
     pub add_idr: i64,
     /// Whole days that the added amount lasts at the pace of this key. `None`: it is too early to say, or the cap starts
-    /// again every day, week or month and the amount with it.
+    /// again every day, week or month and the amount with it. 0: less than one, and there is no larger amount.
     pub days: Option<i64>,
+    /// The same for everything that can be spent under the new cap, what is left of the old one included.
+    pub all_days: Option<i64>,
     /// The one to offer first.
     pub chosen: bool,
 }
 
-const AMOUNTS: [i64; 11] =
-    [10_000, 25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000, 2_500_000, 5_000_000, 10_000_000, 25_000_000];
+const AMOUNTS: [i64; 15] = [
+    10_000,
+    25_000,
+    50_000,
+    100_000,
+    250_000,
+    500_000,
+    1_000_000,
+    2_500_000,
+    5_000_000,
+    10_000_000,
+    25_000_000,
+    50_000_000,
+    100_000_000,
+    250_000_000,
+    500_000_000,
+];
 
-/// Up to four amounts to raise a cap by, from the first one that lasts at least a day. `spent` and `held` count when the
-/// cap was set below them: the new one always leaves room. `lasts` says whether the days mean anything.
-pub(crate) fn raises(cap: Micros, spent: Micros, held: Micros, pace: Micros, lasts: bool) -> Vec<Raise> {
-    let days = |add: i64| pace.is_positive().then(|| Micros::rupiah(add).get() / pace.get());
-    let fits = |add: &i64| days(*add).is_none_or(|days| days >= 1);
-    let first = AMOUNTS.iter().position(fits).unwrap_or(AMOUNTS.len() - 1);
-    // Without a pace the amounts of the form for a new key are the usual ones.
-    let first = if pace.is_positive() { first } else { 1 };
+/// What a raise is about.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ToRaise {
+    pub cap: Micros,
+    /// `spent` and `held` count when the cap was set below them: the new one always leaves room.
+    pub spent: Micros,
+    pub held: Micros,
+    pub pace: Micros,
+    /// The cap starts again every day, week or month, and an amount that is added to it does too.
+    pub restarts: bool,
+    /// The key is too new to say how long an amount lasts.
+    pub too_early: bool,
+    /// The credit of the account. Nobody is led to a larger amount than that.
+    pub balance: Micros,
+}
+
+/// Up to four amounts to raise a cap by. With a pace they begin with the first one that lasts at least a day; without one,
+/// and for a cap that starts again, they follow the size of the cap.
+pub(crate) fn raises(of: &ToRaise) -> Vec<Raise> {
     // A cap is shown in whole rupiah; what is spent may have a fraction.
-    let from = cap.max(spent.saturating_add(held));
+    let from = of.cap.max(of.spent.saturating_add(of.held));
     let whole = from.get().div_euclid(1_000_000) + i64::from(from.get().rem_euclid(1_000_000) > 0);
-    AMOUNTS
-        .iter()
-        .skip(first.min(AMOUNTS.len() - 4))
-        .take(4)
-        .enumerate()
-        .map(|(n, add)| Raise {
-            cap_idr: whole + add,
-            add_idr: *add,
-            days: days(*add).filter(|_| lasts),
-            chosen: n == 1,
-        })
-        .filter(|raise| raise.cap_idr <= MAX_AMOUNT.whole_rupiah())
-        .collect()
+    let days = |amount: Micros| {
+        of.pace.is_positive().then(|| amount.get() / of.pace.get()).filter(|_| !of.restarts && !of.too_early)
+    };
+    let by_days = !of.restarts && of.pace.is_positive();
+    let amounts: Vec<i64> = if by_days {
+        let first = AMOUNTS.iter().position(|add| Micros::rupiah(*add) >= of.pace).unwrap_or(AMOUNTS.len() - 1);
+        AMOUNTS.iter().skip(first).take(4).copied().collect()
+    } else {
+        let mut amounts: Vec<i64> = [50, 100, 200, 400].map(|percent| round(whole.max(2_000) * percent / 100)).to_vec();
+        amounts.dedup();
+        amounts
+    };
+    // The one to begin with: not the smallest one of a pace, and one that at least doubles a cap without.
+    let usual = if by_days { 1 } else { amounts.iter().position(|add| *add >= whole).unwrap_or(0) };
+    let affordable = amounts.iter().rposition(|add| Micros::rupiah(*add) <= of.balance).unwrap_or(0);
+    let chosen = usual.min(affordable);
+    let spendable = |cap: i64| Micros::rupiah(cap).minus_or_zero(of.spent.saturating_add(of.held));
+    let raise = |(n, add): (usize, &i64)| Raise {
+        cap_idr: whole + add,
+        add_idr: *add,
+        days: days(Micros::rupiah(*add)),
+        all_days: days(spendable(whole + add)),
+        chosen: n == chosen,
+    };
+    let fits = |raise: &Raise| raise.cap_idr <= MAX_AMOUNT.whole_rupiah();
+    let mut raises: Vec<Raise> = amounts.iter().enumerate().map(raise).filter(fits).collect();
+    if !raises.iter().any(|raise| raise.chosen)
+        && let Some(last) = raises.last_mut()
+    {
+        last.chosen = true;
+    }
+    raises
+}
+
+/// The nearest of 1, 2, 5, 10, 20 … by ratio.
+fn round(amount: i64) -> i64 {
+    let mut power = 1;
+    while amount >= power * 10 {
+        power *= 10;
+    }
+    // The borders lie between the steps: 1,41 and 3,16 and 7,07.
+    match amount * 100 / power {
+        0..=141 => power,
+        142..=316 => 2 * power,
+        317..=707 => 5 * power,
+        _ => 10 * power,
+    }
 }
 
 #[cfg(test)]
@@ -191,7 +253,7 @@ mod tests {
     #[test]
     fn par_057_the_amounts_of_the_designs() {
         let offers = |raises: Vec<Raise>| raises.iter().map(|r| (r.add_idr, r.cap_idr, r.days)).collect::<Vec<_>>();
-        let stopped = raises(RP(48_900), RP(48_900), RP(0), RP(24_450), true);
+        let stopped = raises(&to_raise(48_900, 48_900, 0, RP(24_450)));
         assert!(stopped[1].chosen && stopped.iter().filter(|r| r.chosen).count() == 1);
         assert_eq!(
             offers(stopped),
@@ -202,29 +264,74 @@ mod tests {
                 (250_000, 298_900, Some(10))
             ]
         );
-        let near = raises(RP(32_600), RP(28_451), RP(400), Micros::new(15_243_000_000 / 7), true);
+        let near = raises(&to_raise(32_600, 28_451, 400, Micros::new(15_243_000_000 / 7)));
+        assert_eq!(near[1].all_days, Some(13), "Rp 28.749 to spend at Rp 2.178 a day");
         assert_eq!(
             offers(near)[..3],
             [(10_000, 42_600, Some(4)), (25_000, 57_600, Some(11)), (50_000, 82_600, Some(22))]
         );
     }
 
+    fn to_raise(cap: i64, spent: i64, held: i64, pace: Micros) -> ToRaise {
+        let (restarts, too_early, balance) = (false, false, RP(1_000_000_000));
+        ToRaise { cap: RP(cap), spent: RP(spent), held: RP(held), pace, restarts, too_early, balance }
+    }
+
+    /// What is added, and which one is chosen.
+    fn adds(of: &ToRaise) -> (Vec<i64>, Option<i64>) {
+        let raises = raises(of);
+        assert!(raises.iter().filter(|r| r.chosen).count() <= 1);
+        let chosen = raises.iter().find(|r| r.chosen).map(|r| r.add_idr);
+        (raises.iter().map(|r| r.add_idr).collect(), chosen)
+    }
+
     #[test]
-    fn an_amount_says_no_days_when_they_would_mean_nothing() {
-        let daily = raises(RP(10_000), RP(10_000), RP(0), RP(10_000), false);
+    fn the_amounts_for_a_cap_that_starts_again_follow_its_size() {
+        let daily = |cap: i64| ToRaise { restarts: true, ..to_raise(cap, cap, 0, RP(cap)) };
+        assert_eq!(adds(&daily(2_000)), (vec![1_000, 2_000, 5_000, 10_000], Some(2_000)));
+        assert_eq!(adds(&daily(59_000)), (vec![20_000, 50_000, 100_000, 200_000], Some(100_000)));
+        assert!(raises(&daily(2_000)).iter().all(|r| r.days.is_none() && r.all_days.is_none()));
+        // The same without a pace.
+        assert_eq!(adds(&to_raise(59_000, 0, 0, RP(0))).0, [20_000, 50_000, 100_000, 200_000]);
+    }
+
+    #[test]
+    fn no_amount_is_offered_that_lasts_less_than_a_day_while_a_larger_one_does_not() {
+        let fast = to_raise(17_636_683, 17_636_683, 0, RP(17_636_683));
+        assert_eq!(adds(&fast), (vec![25_000_000, 50_000_000, 100_000_000, 250_000_000], Some(50_000_000)));
+        let faster = raises(&to_raise(1, 1, 0, RP(900_000_000)));
         assert_eq!(
-            daily.iter().map(|r| (r.add_idr, r.days)).collect::<Vec<_>>()[..2],
-            [(10_000, None), (25_000, None)]
+            faster.iter().map(|r| (r.add_idr, r.days, r.chosen)).collect::<Vec<_>>(),
+            [(500_000_000, Some(0), true)]
         );
     }
 
     #[test]
+    fn nobody_is_led_to_an_amount_above_the_balance() {
+        let of = |balance: i64| ToRaise { balance: RP(balance), ..to_raise(48_900, 48_900, 0, RP(24_450)) };
+        assert_eq!(adds(&of(60_000)).1, Some(50_000));
+        assert_eq!(adds(&of(49_999)).1, Some(25_000));
+        assert_eq!(adds(&of(0)).1, Some(25_000));
+    }
+
+    #[test]
     fn a_new_cap_is_always_above_what_is_spent_and_never_too_large() {
-        let low = raises(RP(10_000), Micros::new(50_000_500_000), RP(200), RP(0), true);
-        assert_eq!((low[0].cap_idr, low[0].days), (50_201 + 25_000, None));
-        let most = raises(RP(999_980_000), RP(999_980_000), RP(0), RP(0), true);
-        assert!(most.is_empty());
-        let fast = raises(RP(1), RP(1), RP(0), RP(900_000_000), true);
-        assert_eq!(fast.last().map(|r| r.add_idr), Some(25_000_000));
+        let low = raises(&ToRaise { spent: Micros::new(50_000_500_000), ..to_raise(10_000, 0, 200, RP(0)) });
+        assert_eq!((low[0].cap_idr, low[0].days), (50_201 + 20_000, None));
+        assert!(raises(&to_raise(999_999_000, 999_999_000, 0, RP(0))).is_empty());
+        let near = raises(&to_raise(900_000_000, 900_000_000, 0, RP(30_000_000)));
+        assert_eq!(
+            near.iter().map(|r| (r.add_idr, r.chosen)).collect::<Vec<_>>(),
+            [(50_000_000, false), (100_000_000, true)]
+        );
+    }
+
+    #[test]
+    fn the_nearest_round_amount() {
+        for (amount, round_one) in
+            [(1, 1), (29_500, 20_000), (32_000, 50_000), (59_000, 50_000), (118_000, 100_000), (72_000, 100_000)]
+        {
+            assert_eq!(round(amount), round_one, "{amount}");
+        }
     }
 }

@@ -44,7 +44,8 @@
      "note": "",
      "tile": null,
      "mark": "+",
-     "state": null
+     "state": null,
+     "waits": false
     },
     {
      "name": "New key",
@@ -52,7 +53,8 @@
      "note": "",
      "tile": null,
      "mark": "+",
-     "state": null
+     "state": null,
+     "waits": false
     },
     {
      "name": "Connect your code",
@@ -60,7 +62,8 @@
      "note": "",
      "tile": null,
      "mark": ">",
-     "state": null
+     "state": null,
+     "waits": false
     }
    ]
   },
@@ -73,7 +76,8 @@
      "note": "",
      "tile": 1,
      "mark": "",
-     "state": "at_cap"
+     "state": "at_cap",
+     "waits": false
     },
     {
      "name": "staging",
@@ -81,7 +85,8 @@
      "note": ", Rp 3.749 left",
      "tile": 2,
      "mark": "",
-     "state": "near_cap"
+     "state": "near_cap",
+     "waits": false
     },
     {
      "name": "production-backend",
@@ -89,7 +94,8 @@
      "note": ", Rp 109.536 left",
      "tile": 0,
      "mark": "",
-     "state": "working"
+     "state": "working",
+     "waits": false
     }
    ]
   },
@@ -102,7 +108,8 @@
      "note": "",
      "tile": null,
      "mark": "?",
-     "state": null
+     "state": null,
+     "waits": false
     },
     {
      "name": "Account",
@@ -110,7 +117,8 @@
      "note": "",
      "tile": null,
      "mark": "R",
-     "state": null
+     "state": null,
+     "waits": false
     }
    ]
   }

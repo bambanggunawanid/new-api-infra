@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::panic, reason = "helper functions of tests are not seen as tests")]
 
 mod cases;
+mod credit;
 mod designs;
 mod floors;
 mod keys;

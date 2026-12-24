@@ -24,11 +24,14 @@ pub struct RequestFilter {
     pub state: Option<StateFilter>,
     /// The code of a failure or a refusal.
     pub cause: Option<String>,
+    /// The rows are only those that have ended. A page that shows what runs above its list does not repeat it in there,
+    /// and has as many rows as it says.
+    pub ended: bool,
 }
 
 impl Default for RequestFilter {
     fn default() -> Self {
-        Self { period: Period::WEEK, key: None, model: None, state: None, cause: None }
+        Self { period: Period::WEEK, key: None, model: None, state: None, cause: None, ended: false }
     }
 }
 
@@ -49,6 +52,7 @@ impl RequestFilter {
         let mut query = Query::new(Some(who.user), span);
         (query.key, query.model, query.state) = (key, model, self.state);
         query.cause.clone_from(&self.cause);
+        query.ended = self.ended;
         Ok(query)
     }
 }
@@ -159,6 +163,15 @@ impl Totals {
     }
 }
 
+/// What a list would show without its state and its cause: the numbers on the way there.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Around {
+    /// Everything somebody sent, running and refused ones included.
+    pub sent: u64,
+    /// What failed or was refused.
+    pub failed: u64,
+}
+
 /// One bar of the chart.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct Bar {
@@ -192,8 +205,9 @@ pub struct DayGroup {
 pub struct Requests {
     pub span: Span,
     pub totals: Totals,
-    /// Every hour of the period, or every day when it is longer than a month. For key and model of the filter, whatever
-    /// state or cause it asks for: a failure is only seen among what went well.
+    /// The same for its period, key and model alone, whatever state or cause it asks for.
+    pub around: Around,
+    /// Every hour of the period, or every day when it is longer than a month, for exactly the filter.
     pub bars: Vec<Bar>,
     pub bars_are_hours: bool,
     /// Every day of the period, the oldest first; in a period of more than a month only those with requests.
@@ -216,6 +230,8 @@ pub(crate) fn as_text<S: serde::Serializer>(cursor: &Option<Cursor>, s: S) -> Re
 }
 
 const MONTH: i64 = 31 * 24;
+/// Causes that are read, one for each key: enough for every cause of a hundred keys.
+const MOST_CAUSES: usize = 1_000;
 
 /// One page of the list. `after` is the `next` of the page before.
 pub fn requests(
@@ -249,18 +265,24 @@ pub(crate) fn page(
         log::sum_up(&mut totals.usage, &hour.usage);
         totals.refused += hour.refused;
     }
+    let mut everything = Around { sent: running.len() as u64, failed: 0 };
+    for hour in around.values() {
+        everything.sent += hour.usage.requests + hour.refused;
+        everything.failed += hour.usage.failed + hour.refused;
+    }
     let part = entries(c, query, after, limit)?;
     Ok(Requests {
         span: query.span,
         totals,
-        bars: bars(zone, query.span, &around, long),
+        around: everything,
+        bars: bars(zone, query.span, &hours, long),
         bars_are_hours: !long,
         held_idr_micro: running.iter().map(|line| line.request.held_idr_micro).sum(),
         running,
         groups: by_day(zone, query.span, &days, part.rows),
         days,
         next: part.next,
-        causes: log::causes(c, query, 20)?,
+        causes: log::causes(c, query, MOST_CAUSES)?,
     })
 }
 

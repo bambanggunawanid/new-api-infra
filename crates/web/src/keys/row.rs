@@ -16,6 +16,10 @@ pub(crate) struct KeyView {
     pace_idr_micro: Micros,
     /// `2026-12-29`
     reaches_on: Option<String>,
+    /// Its last day comes before it reaches its cap.
+    ends_first: bool,
+    /// There is no credit for its requests.
+    pub waits: bool,
     pub running: u32,
     pub stopped_at: Option<Ms>,
     pub refused: u64,
@@ -27,6 +31,8 @@ impl KeyView {
         Self {
             pace_idr_micro: if is_known { row.pace_idr_micro } else { Micros::ZERO },
             reaches_on: row.reaches_on.filter(|_| is_known).map(|at| blance_views::date(zone, at)),
+            ends_first: row.ends_first,
+            waits: row.waits,
             running: row.running,
             stopped_at: row.stopped_at,
             refused: row.refused,
@@ -42,18 +48,28 @@ pub(crate) struct RaiseChoice {
     pub add: i64,
     /// `4 days`, or `a month` for a cap that starts again. Empty: too early to say.
     pub days: String,
+    /// The same for everything that can be spent under the new cap.
+    pub all_days: String,
     pub chosen: bool,
 }
 
 pub(crate) fn raises(raises: &[Raise], period: CapPeriod) -> Vec<RaiseChoice> {
+    let whole = |days: i64| plural(u64::try_from(days).unwrap_or(0), "day", "days");
     let days = |days: Option<i64>| match (days, period) {
-        (Some(days), _) => plural(u64::try_from(days).unwrap_or(0), "day", "days"),
+        (Some(0), _) => "less than a day".to_owned(),
+        (Some(days), _) => whole(days),
         (None, CapPeriod::Day) => "a day".to_owned(),
         (None, CapPeriod::Week) => "a week".to_owned(),
         (None, CapPeriod::Month) => "a month".to_owned(),
         (None, CapPeriod::Total) => String::new(),
     };
-    let choice = |r: &Raise| RaiseChoice { cap: r.cap_idr, add: r.add_idr, days: days(r.days), chosen: r.chosen };
+    let choice = |r: &Raise| RaiseChoice {
+        cap: r.cap_idr,
+        add: r.add_idr,
+        days: days(r.days),
+        all_days: r.all_days.filter(|days| *days > 0).map(whole).unwrap_or_default(),
+        chosen: r.chosen,
+    };
     raises.iter().map(choice).collect()
 }
 

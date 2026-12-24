@@ -140,6 +140,47 @@ fn odd(c: &Conn, q: &Query, which: Odd) -> Result<Vec<(Ms, Usage)>, StoreError> 
     Ok(found.collect::<Result<_, _>>()?)
 }
 
+/// How many requests of a query each key sent in each hour, refused ones included. Those that run are not counted.
+pub(crate) fn by_key(c: &Conn, q: &Query) -> Result<Vec<(Ms, KeyId, u64)>, StoreError> {
+    let mut found: BTreeMap<(Ms, KeyId), u64> = BTreeMap::new();
+    let mut read = |sql: &str, conditions: &Where, takes: bool| -> Result<(), StoreError> {
+        let mut statement = c.prepare_cached(sql)?;
+        let mut rows = statement.query(params_from_iter(conditions.values()))?;
+        while let Some(row) = rows.next()? {
+            let sum = found.entry((row.get(0)?, row.get(1)?)).or_default();
+            let times = count(row, 2)?;
+            *sum = if takes { sum.saturating_sub(times) } else { *sum + times };
+        }
+        Ok(())
+    };
+    let source = q.source();
+    if matches!(source, Source::All | Source::Ok) {
+        let hours = q.of_hours();
+        let sql = format!("SELECT h.hour, h.key_id, sum(h.requests) FROM {} {} GROUP BY 1, 2", q.hours(), hours.text());
+        read(&sql, &hours, false)?;
+    }
+    if let Some(which) = match source {
+        Source::Ok => Some(Odd::Every),
+        Source::Odd(which) => Some(which),
+        _ => None,
+    } {
+        let mut odd = q.of_odd(which);
+        odd.and("r.started_at >= ?", q.span.from).and("r.started_at < ?", q.span.to);
+        let sql = format!(
+            "SELECT r.started_at - r.started_at % 3600000, r.key_id, count(*) FROM requests r INDEXED BY {} {} GROUP BY 1, 2",
+            q.odd_index(),
+            odd.text()
+        );
+        read(&sql, &odd, matches!(q.source(), Source::Ok))?;
+    }
+    if q.wants_refused() {
+        let refusals = q.of_refusals();
+        let sql = format!("SELECT f.hour, f.key_id, sum(f.count) FROM refusals f {} GROUP BY 1, 2", refusals.text());
+        read(&sql, &refusals, false)?;
+    }
+    Ok(found.into_iter().map(|((hour, key), times)| (hour, key, times)).collect())
+}
+
 /// A cause as the database gives it: code, key, how often, the newest moment, its model and what was left then.
 type Found = (String, Option<KeyId>, u64, Ms, String, Option<Micros>);
 
@@ -164,8 +205,12 @@ pub struct Cause {
     pub fix: &'static str,
 }
 
-/// The causes of everything in a query that failed or was refused, for each key, the most frequent first.
+/// The causes of everything in a query that failed or was refused, for each key, the most frequent first. A query about
+/// requests that ended in another way has none.
 pub(crate) fn causes(c: &Conn, q: &Query, limit: usize) -> Result<Vec<Cause>, StoreError> {
+    if !matches!(q.state, None | Some(StateFilter::Failed | StateFilter::Refused)) {
+        return Ok(Vec::new());
+    }
     let failed = Query { state: Some(StateFilter::Failed), ..q.clone() };
     let mut found: Vec<Found> = Vec::new();
     let mut conditions = failed.of_odd(Odd::Failed);
@@ -177,7 +222,9 @@ pub(crate) fn causes(c: &Conn, q: &Query, limit: usize) -> Result<Vec<Cause>, St
         q.odd_index(),
         conditions.text()
     );
-    read_causes(c, &sql, &conditions, &mut found)?;
+    if q.state != Some(StateFilter::Refused) {
+        read_causes(c, &sql, &conditions, &mut found)?;
+    }
     if failed.wants_refused() {
         let conditions = failed.of_refusals();
         let sql = format!(

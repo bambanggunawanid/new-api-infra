@@ -1,10 +1,10 @@
 {
  "totals": {
-  "requests": 4402,
+  "requests": 31,
   "failed": 31,
-  "words": "4.402 requests this week.",
-  "failed_words": "31 failed, at no cost.",
-  "sums": ""
+  "words": "31 requests failed this week.",
+  "sums": "",
+  "more": ""
  },
  "hours": [
   {
@@ -13,6 +13,14 @@
    "by": [
     0,
     0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
     0,
     0
    ]
@@ -23,6 +31,14 @@
    "by": [
     0,
     0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
     0,
     0
    ]
@@ -33,245 +49,202 @@
    "by": [
     0,
     0,
-    0,
     0
    ]
   },
   {
-   "requests": 1,
+   "requests": 0,
    "failed": 0,
    "by": [
-    1,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 1,
-   "failed": 0,
-   "by": [
-    1,
     0,
     0,
     0
    ]
   },
   {
-   "requests": 1,
+   "requests": 0,
    "failed": 0,
    "by": [
-    1,
     0,
     0,
     0
    ]
   },
   {
-   "requests": 5,
+   "requests": 0,
    "failed": 0,
    "by": [
-    3,
-    0,
-    1,
-    1
-   ]
-  },
-  {
-   "requests": 11,
-   "failed": 0,
-   "by": [
-    8,
-    0,
-    1,
-    2
-   ]
-  },
-  {
-   "requests": 18,
-   "failed": 0,
-   "by": [
-    11,
-    0,
-    3,
-    4
-   ]
-  },
-  {
-   "requests": 25,
-   "failed": 0,
-   "by": [
-    16,
-    0,
-    4,
-    5
-   ]
-  },
-  {
-   "requests": 45,
-   "failed": 0,
-   "by": [
-    30,
-    0,
-    8,
-    7
-   ]
-  },
-  {
-   "requests": 38,
-   "failed": 0,
-   "by": [
-    25,
-    0,
-    5,
-    8
-   ]
-  },
-  {
-   "requests": 40,
-   "failed": 0,
-   "by": [
-    29,
-    0,
-    5,
-    6
-   ]
-  },
-  {
-   "requests": 34,
-   "failed": 0,
-   "by": [
-    25,
-    0,
-    4,
-    5
-   ]
-  },
-  {
-   "requests": 38,
-   "failed": 0,
-   "by": [
-    26,
-    0,
-    6,
-    6
-   ]
-  },
-  {
-   "requests": 29,
-   "failed": 0,
-   "by": [
-    20,
-    0,
-    5,
-    4
-   ]
-  },
-  {
-   "requests": 28,
-   "failed": 0,
-   "by": [
-    21,
-    0,
-    3,
-    4
-   ]
-  },
-  {
-   "requests": 22,
-   "failed": 0,
-   "by": [
-    17,
-    0,
-    2,
-    3
-   ]
-  },
-  {
-   "requests": 13,
-   "failed": 0,
-   "by": [
-    9,
-    0,
-    2,
-    2
-   ]
-  },
-  {
-   "requests": 9,
-   "failed": 0,
-   "by": [
-    7,
-    0,
-    1,
-    1
-   ]
-  },
-  {
-   "requests": 7,
-   "failed": 0,
-   "by": [
-    5,
-    0,
-    1,
-    1
-   ]
-  },
-  {
-   "requests": 4,
-   "failed": 0,
-   "by": [
-    2,
-    0,
-    1,
-    1
-   ]
-  },
-  {
-   "requests": 2,
-   "failed": 0,
-   "by": [
-    2,
     0,
     0,
     0
    ]
   },
   {
-   "requests": 1,
+   "requests": 0,
    "failed": 0,
    "by": [
-    1,
     0,
     0,
     0
    ]
   },
   {
-   "requests": 1,
+   "requests": 0,
    "failed": 0,
    "by": [
-    1,
     0,
     0,
     0
    ]
   },
   {
-   "requests": 1,
+   "requests": 0,
    "failed": 0,
    "by": [
-    1,
     0,
     0,
     0
    ]
   },
   {
-   "requests": 1,
+   "requests": 0,
    "failed": 0,
    "by": [
-    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
     0,
     0,
     0
@@ -283,965 +256,742 @@
    "by": [
     1,
     0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
     0,
     0
    ]
   },
   {
-   "requests": 1,
+   "requests": 0,
    "failed": 0,
    "by": [
-    1,
     0,
     0,
     0
    ]
   },
   {
-   "requests": 5,
+   "requests": 0,
    "failed": 0,
    "by": [
-    3,
     0,
-    1,
-    1
+    0,
+    0
    ]
   },
   {
-   "requests": 9,
+   "requests": 0,
    "failed": 0,
    "by": [
-    6,
     0,
-    2,
-    1
+    0,
+    0
    ]
   },
   {
-   "requests": 18,
+   "requests": 0,
    "failed": 0,
    "by": [
-    12,
     0,
-    3,
-    3
+    0,
+    0
    ]
   },
   {
-   "requests": 36,
+   "requests": 0,
    "failed": 0,
    "by": [
-    24,
     0,
-    5,
-    7
+    0,
+    0
    ]
   },
   {
-   "requests": 45,
+   "requests": 0,
    "failed": 0,
    "by": [
-    29,
     0,
-    8,
-    8
+    0,
+    0
    ]
   },
   {
-   "requests": 59,
+   "requests": 0,
    "failed": 0,
    "by": [
-    35,
     0,
-    12,
-    12
+    0,
+    0
    ]
   },
   {
-   "requests": 68,
+   "requests": 0,
    "failed": 0,
    "by": [
-    44,
     0,
-    12,
-    12
+    0,
+    0
    ]
   },
   {
-   "requests": 61,
+   "requests": 0,
    "failed": 0,
    "by": [
-    35,
     0,
-    14,
-    12
+    0,
+    0
    ]
   },
   {
-   "requests": 58,
+   "requests": 0,
    "failed": 0,
    "by": [
-    36,
     0,
-    10,
-    12
+    0,
+    0
    ]
   },
   {
-   "requests": 74,
+   "requests": 0,
    "failed": 0,
    "by": [
-    48,
     0,
-    11,
-    15
+    0,
+    0
    ]
   },
   {
-   "requests": 59,
+   "requests": 0,
    "failed": 0,
    "by": [
-    37,
     0,
-    12,
-    10
+    0,
+    0
    ]
   },
   {
-   "requests": 49,
+   "requests": 0,
    "failed": 0,
    "by": [
-    31,
     0,
-    11,
-    7
+    0,
+    0
    ]
   },
   {
-   "requests": 32,
+   "requests": 0,
    "failed": 0,
    "by": [
-    17,
     0,
-    7,
-    8
+    0,
+    0
    ]
   },
   {
-   "requests": 23,
+   "requests": 0,
    "failed": 0,
    "by": [
-    14,
     0,
-    4,
-    5
+    0,
+    0
    ]
   },
   {
-   "requests": 16,
+   "requests": 0,
    "failed": 0,
    "by": [
-    10,
     0,
-    2,
-    4
+    0,
+    0
    ]
   },
   {
-   "requests": 9,
+   "requests": 0,
    "failed": 0,
    "by": [
-    5,
     0,
-    2,
-    2
+    0,
+    0
    ]
   },
   {
-   "requests": 8,
+   "requests": 0,
    "failed": 0,
    "by": [
-    5,
     0,
-    1,
-    2
+    0,
+    0
    ]
   },
   {
-   "requests": 5,
+   "requests": 0,
    "failed": 0,
    "by": [
-    3,
     0,
-    1,
-    1
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
    ]
   },
   {
    "requests": 2,
-   "failed": 0,
-   "by": [
-    1,
-    0,
-    1,
-    0
-   ]
-  },
-  {
-   "requests": 0,
-   "failed": 0,
-   "by": [
-    0,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 0,
-   "failed": 0,
-   "by": [
-    0,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 0,
-   "failed": 0,
-   "by": [
-    0,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 0,
-   "failed": 0,
-   "by": [
-    0,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 0,
-   "failed": 0,
-   "by": [
-    0,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 1,
-   "failed": 0,
-   "by": [
-    1,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 1,
-   "failed": 0,
-   "by": [
-    1,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 3,
-   "failed": 0,
-   "by": [
-    3,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 6,
-   "failed": 0,
-   "by": [
-    6,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 7,
-   "failed": 0,
-   "by": [
-    7,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 14,
-   "failed": 0,
-   "by": [
-    14,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 9,
-   "failed": 0,
-   "by": [
-    9,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 13,
-   "failed": 0,
-   "by": [
-    13,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 12,
-   "failed": 0,
-   "by": [
-    12,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 13,
-   "failed": 0,
-   "by": [
-    13,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 12,
-   "failed": 0,
-   "by": [
-    12,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 10,
-   "failed": 0,
-   "by": [
-    10,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 7,
-   "failed": 0,
-   "by": [
-    7,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 3,
-   "failed": 0,
-   "by": [
-    3,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 3,
-   "failed": 0,
-   "by": [
-    3,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 2,
-   "failed": 0,
-   "by": [
-    2,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 1,
-   "failed": 0,
-   "by": [
-    1,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 1,
-   "failed": 0,
-   "by": [
-    1,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 0,
-   "failed": 0,
-   "by": [
-    0,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 0,
-   "failed": 0,
-   "by": [
-    0,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 0,
-   "failed": 0,
-   "by": [
-    0,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 0,
-   "failed": 0,
-   "by": [
-    0,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 0,
-   "failed": 0,
-   "by": [
-    0,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 0,
-   "failed": 0,
-   "by": [
-    0,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 1,
-   "failed": 0,
-   "by": [
-    1,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 1,
-   "failed": 0,
-   "by": [
-    1,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 3,
-   "failed": 0,
-   "by": [
-    3,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 6,
-   "failed": 0,
-   "by": [
-    6,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 8,
-   "failed": 0,
-   "by": [
-    8,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 11,
-   "failed": 0,
-   "by": [
-    11,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 10,
-   "failed": 0,
-   "by": [
-    10,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 8,
-   "failed": 0,
-   "by": [
-    8,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 10,
-   "failed": 0,
-   "by": [
-    10,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 8,
-   "failed": 0,
-   "by": [
-    8,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 8,
-   "failed": 0,
-   "by": [
-    8,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 9,
-   "failed": 0,
-   "by": [
-    9,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 4,
-   "failed": 0,
-   "by": [
-    4,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 3,
-   "failed": 0,
-   "by": [
-    3,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 2,
-   "failed": 0,
-   "by": [
-    2,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 2,
-   "failed": 0,
-   "by": [
-    2,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 1,
-   "failed": 0,
-   "by": [
-    1,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 1,
-   "failed": 0,
-   "by": [
-    1,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 0,
-   "failed": 0,
-   "by": [
-    0,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 1,
-   "failed": 0,
-   "by": [
-    1,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 1,
-   "failed": 0,
-   "by": [
-    1,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 1,
-   "failed": 0,
-   "by": [
-    1,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 1,
-   "failed": 0,
-   "by": [
-    1,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 3,
-   "failed": 0,
-   "by": [
-    2,
-    0,
-    1,
-    0
-   ]
-  },
-  {
-   "requests": 4,
-   "failed": 0,
-   "by": [
-    3,
-    0,
-    1,
-    0
-   ]
-  },
-  {
-   "requests": 9,
-   "failed": 0,
-   "by": [
-    6,
-    0,
-    3,
-    0
-   ]
-  },
-  {
-   "requests": 18,
-   "failed": 0,
-   "by": [
-    14,
-    0,
-    4,
-    0
-   ]
-  },
-  {
-   "requests": 35,
-   "failed": 0,
-   "by": [
-    26,
-    0,
-    9,
-    0
-   ]
-  },
-  {
-   "requests": 114,
-   "failed": 0,
-   "by": [
-    32,
-    69,
-    13,
-    0
-   ]
-  },
-  {
-   "requests": 123,
    "failed": 2,
    "by": [
-    44,
-    67,
-    12,
-    0
-   ]
-  },
-  {
-   "requests": 149,
-   "failed": 0,
-   "by": [
-    55,
-    77,
-    17,
-    0
-   ]
-  },
-  {
-   "requests": 148,
-   "failed": 0,
-   "by": [
-    45,
-    86,
-    17,
-    0
-   ]
-  },
-  {
-   "requests": 144,
-   "failed": 0,
-   "by": [
-    39,
-    88,
-    17,
-    0
-   ]
-  },
-  {
-   "requests": 114,
-   "failed": 2,
-   "by": [
-    39,
-    62,
-    13,
-    0
-   ]
-  },
-  {
-   "requests": 132,
-   "failed": 0,
-   "by": [
-    46,
-    70,
-    16,
-    0
-   ]
-  },
-  {
-   "requests": 114,
-   "failed": 0,
-   "by": [
-    38,
-    62,
-    14,
-    0
-   ]
-  },
-  {
-   "requests": 86,
-   "failed": 0,
-   "by": [
-    31,
-    46,
-    9,
-    0
-   ]
-  },
-  {
-   "requests": 51,
-   "failed": 0,
-   "by": [
-    19,
-    26,
-    6,
-    0
-   ]
-  },
-  {
-   "requests": 33,
-   "failed": 0,
-   "by": [
-    10,
-    20,
-    3,
-    0
-   ]
-  },
-  {
-   "requests": 27,
-   "failed": 0,
-   "by": [
-    7,
-    17,
-    3,
-    0
-   ]
-  },
-  {
-   "requests": 7,
-   "failed": 0,
-   "by": [
-    5,
-    0,
-    2,
-    0
-   ]
-  },
-  {
-   "requests": 4,
-   "failed": 0,
-   "by": [
-    3,
-    0,
-    1,
-    0
-   ]
-  },
-  {
-   "requests": 3,
-   "failed": 0,
-   "by": [
     2,
     0,
-    1,
     0
    ]
   },
   {
-   "requests": 1,
+   "requests": 0,
    "failed": 0,
    "by": [
-    1,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 1,
-   "failed": 0,
-   "by": [
-    1,
     0,
     0,
     0
    ]
   },
   {
-   "requests": 1,
+   "requests": 0,
    "failed": 0,
    "by": [
-    1,
     0,
     0,
     0
    ]
   },
   {
-   "requests": 1,
+   "requests": 0,
    "failed": 0,
    "by": [
-    1,
     0,
     0,
     0
@@ -1249,380 +999,459 @@
   },
   {
    "requests": 2,
-   "failed": 0,
+   "failed": 2,
    "by": [
     2,
     0,
-    0,
     0
    ]
   },
   {
-   "requests": 4,
+   "requests": 0,
    "failed": 0,
    "by": [
-    3,
     0,
-    1,
+    0,
     0
    ]
   },
   {
-   "requests": 9,
+   "requests": 0,
    "failed": 0,
    "by": [
-    8,
     0,
-    1,
+    0,
     0
    ]
   },
   {
-   "requests": 17,
+   "requests": 0,
    "failed": 0,
    "by": [
-    14,
     0,
-    3,
+    0,
     0
    ]
   },
   {
-   "requests": 28,
+   "requests": 0,
    "failed": 0,
    "by": [
-    24,
     0,
-    4,
+    0,
     0
    ]
   },
   {
-   "requests": 86,
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
    "failed": 1,
    "by": [
-    37,
-    42,
-    7,
+    1,
+    0,
     0
    ]
   },
   {
-   "requests": 128,
+   "requests": 0,
    "failed": 0,
    "by": [
-    49,
-    70,
-    9,
+    0,
+    0,
     0
    ]
   },
   {
-   "requests": 121,
+   "requests": 0,
    "failed": 0,
    "by": [
-    60,
-    51,
-    10,
+    0,
+    0,
     0
    ]
   },
   {
-   "requests": 135,
+   "requests": 0,
    "failed": 0,
    "by": [
-    50,
-    75,
-    10,
+    0,
+    0,
     0
    ]
   },
   {
-   "requests": 147,
+   "requests": 0,
    "failed": 0,
    "by": [
-    61,
-    77,
-    9,
+    0,
+    0,
     0
    ]
   },
   {
-   "requests": 131,
+   "requests": 2,
    "failed": 2,
    "by": [
-    43,
-    78,
-    10,
-    0
-   ]
-  },
-  {
-   "requests": 112,
-   "failed": 0,
-   "by": [
-    44,
-    57,
-    11,
-    0
-   ]
-  },
-  {
-   "requests": 95,
-   "failed": 0,
-   "by": [
-    34,
-    52,
-    9,
-    0
-   ]
-  },
-  {
-   "requests": 66,
-   "failed": 0,
-   "by": [
-    24,
-    38,
-    4,
-    0
-   ]
-  },
-  {
-   "requests": 51,
-   "failed": 0,
-   "by": [
-    22,
-    25,
-    4,
-    0
-   ]
-  },
-  {
-   "requests": 35,
-   "failed": 0,
-   "by": [
-    14,
-    19,
     2,
+    0,
     0
    ]
   },
   {
-   "requests": 21,
+   "requests": 0,
    "failed": 0,
    "by": [
-    8,
-    12,
-    1,
+    0,
+    0,
     0
    ]
   },
   {
-   "requests": 7,
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 4,
    "failed": 4,
    "by": [
-    6,
+    4,
     0,
-    1,
     0
    ]
   },
   {
-   "requests": 5,
+   "requests": 1,
    "failed": 1,
    "by": [
-    4,
-    0,
     1,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 1,
+   "by": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 1,
+   "by": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 1,
+   "by": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
     0
    ]
   },
   {
    "requests": 3,
-   "failed": 1,
-   "by": [
-    3,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 2,
-   "failed": 1,
-   "by": [
-    1,
-    0,
-    1,
-    0
-   ]
-  },
-  {
-   "requests": 2,
-   "failed": 0,
-   "by": [
-    1,
-    0,
-    1,
-    0
-   ]
-  },
-  {
-   "requests": 2,
-   "failed": 0,
-   "by": [
-    1,
-    0,
-    1,
-    0
-   ]
-  },
-  {
-   "requests": 2,
-   "failed": 0,
-   "by": [
-    1,
-    0,
-    1,
-    0
-   ]
-  },
-  {
-   "requests": 2,
-   "failed": 0,
-   "by": [
-    1,
-    0,
-    1,
-    0
-   ]
-  },
-  {
-   "requests": 5,
-   "failed": 0,
-   "by": [
-    3,
-    0,
-    2,
-    0
-   ]
-  },
-  {
-   "requests": 11,
-   "failed": 0,
-   "by": [
-    7,
-    0,
-    4,
-    0
-   ]
-  },
-  {
-   "requests": 20,
-   "failed": 1,
-   "by": [
-    12,
-    0,
-    8,
-    0
-   ]
-  },
-  {
-   "requests": 38,
-   "failed": 0,
-   "by": [
-    19,
-    0,
-    19,
-    0
-   ]
-  },
-  {
-   "requests": 66,
    "failed": 3,
    "by": [
-    40,
+    3,
     0,
-    26,
     0
    ]
   },
   {
-   "requests": 73,
+   "requests": 0,
    "failed": 0,
    "by": [
-    47,
     0,
-    26,
+    0,
     0
    ]
   },
   {
-   "requests": 70,
+   "requests": 4,
    "failed": 4,
    "by": [
-    43,
+    4,
     0,
-    27,
     0
    ]
   },
   {
-   "requests": 79,
+   "requests": 0,
    "failed": 0,
    "by": [
-    43,
     0,
-    36,
+    0,
     0
    ]
   },
   {
-   "requests": 86,
+   "requests": 3,
    "failed": 3,
    "by": [
-    46,
+    3,
     0,
-    40,
     0
    ]
   },
   {
-   "requests": 81,
+   "requests": 1,
    "failed": 1,
    "by": [
-    47,
+    1,
     0,
-    34,
     0
    ]
   },
   {
-   "requests": 60,
+   "requests": 0,
    "failed": 0,
    "by": [
-    37,
     0,
-    23,
+    0,
     0
    ]
   },
   {
-   "requests": 47,
+   "requests": 4,
    "failed": 4,
    "by": [
-    27,
-    0,
-    20,
-    0
-   ]
-  },
-  {
-   "requests": 0,
-   "failed": 0,
-   "by": [
-    0,
-    0,
+    4,
     0,
     0
    ]
@@ -1631,7 +1460,6 @@
    "requests": 0,
    "failed": 0,
    "by": [
-    0,
     0,
     0,
     0
@@ -1643,7 +1471,6 @@
    "by": [
     0,
     0,
-    0,
     0
    ]
   },
@@ -1651,17 +1478,6 @@
    "requests": 0,
    "failed": 0,
    "by": [
-    0,
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "requests": 0,
-   "failed": 0,
-   "by": [
-    0,
     0,
     0,
     0
@@ -1673,6 +1489,14 @@
    "by": [
     0,
     0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
     0,
     0
    ]
@@ -1682,6 +1506,14 @@
    "failed": 0,
    "by": [
     0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
     0,
     0,
     0
@@ -1690,81 +1522,74 @@
  ],
  "sky_keys": [
   {
-   "name": "production-backend",
-   "tile": 0,
-   "requests": 2234
-  },
-  {
    "name": "batch-import",
    "tile": 1,
-   "requests": 1286
+   "requests": 14
+  },
+  {
+   "name": "production-backend",
+   "tile": 0,
+   "requests": 9
   },
   {
    "name": "staging",
    "tile": 2,
-   "requests": 700
-  },
-  {
-   "name": "mobile-app-test",
-   "tile": 3,
-   "requests": 182
+   "requests": 8
   }
  ],
  "models": [],
  "days": [
   {
    "at": "2026-12-17T00:00:00+07:00",
-   "requests": 372,
+   "requests": 0,
    "href": "/app/requests?day=2026-12-17",
    "on": false,
    "failed": 0
   },
   {
    "at": "2026-12-18T00:00:00+07:00",
-   "requests": 641,
+   "requests": 1,
    "href": "/app/requests?day=2026-12-18",
    "on": false,
    "failed": 1
   },
   {
    "at": "2026-12-19T00:00:00+07:00",
-   "requests": 118,
+   "requests": 0,
    "href": "/app/requests?day=2026-12-19",
    "on": false,
    "failed": 0
   },
   {
    "at": "2026-12-20T00:00:00+07:00",
-   "requests": 96,
+   "requests": 0,
    "href": "/app/requests?day=2026-12-20",
    "on": false,
    "failed": 0
   },
   {
    "at": "2026-12-21T00:00:00+07:00",
-   "requests": 1322,
+   "requests": 4,
    "href": "/app/requests?day=2026-12-21",
    "on": false,
    "failed": 4
   },
   {
    "at": "2026-12-22T00:00:00+07:00",
-   "requests": 1207,
+   "requests": 9,
    "href": "/app/requests?day=2026-12-22",
    "on": false,
    "failed": 9
   },
   {
    "at": "2026-12-23T00:00:00+07:00",
-   "requests": 646,
+   "requests": 17,
    "href": "/app/requests?day=2026-12-23",
    "on": false,
    "failed": 17
   }
  ],
  "only_failed": true,
- "all_href": "/app/requests",
- "failed_href": "/app/requests?state=failed",
  "q": "",
  "key_options": [
   {
@@ -1816,77 +1641,7 @@
   }
  ],
  "day_value": "7",
- "running": [
-  {
-   "id": "req_wRBL3VyVWyQLpk9R",
-   "at": "2026-12-23T16:54:27+07:00",
-   "key_id": "key_AQe1j5hefCAaEsYJ",
-   "key_name": "production-backend",
-   "tile": 0,
-   "model": "claude-sonnet-5-6",
-   "endpoint": "chat",
-   "streamed": true,
-   "state": "running",
-   "http_status": null,
-   "error_code": null,
-   "input_tokens": 2705,
-   "cached_tokens": 0,
-   "output_tokens": 214,
-   "cost_idr_micro": "Rp 1.240",
-   "held_idr_micro": "Rp 1.240",
-   "first_token_ms": 400,
-   "total_ms": null,
-   "estimated": false,
-   "so_far_idr_micro": "Rp 184,60",
-   "waits": false
-  },
-  {
-   "id": "req_sItpxqx64wkpBa8r",
-   "at": "2026-12-23T16:54:29+07:00",
-   "key_id": "key_AQe1j5hefCAaEsYJ",
-   "key_name": "production-backend",
-   "tile": 0,
-   "model": "claude-sonnet-5-6",
-   "endpoint": "chat",
-   "streamed": true,
-   "state": "running",
-   "http_status": null,
-   "error_code": null,
-   "input_tokens": 1118,
-   "cached_tokens": 0,
-   "output_tokens": 66,
-   "cost_idr_micro": "Rp 1.240",
-   "held_idr_micro": "Rp 1.240",
-   "first_token_ms": 400,
-   "total_ms": null,
-   "estimated": false,
-   "so_far_idr_micro": "Rp 70,81",
-   "waits": false
-  },
-  {
-   "id": "req_ilns2C16nQS4yLFI",
-   "at": "2026-12-23T16:54:30+07:00",
-   "key_id": "key_OvV5KPIkpsd2su4N",
-   "key_name": "staging",
-   "tile": 2,
-   "model": "claude-haiku-5-5",
-   "endpoint": "chat",
-   "streamed": true,
-   "state": "running",
-   "http_status": null,
-   "error_code": null,
-   "input_tokens": 980,
-   "cached_tokens": 0,
-   "output_tokens": 0,
-   "cost_idr_micro": "Rp 400",
-   "held_idr_micro": "Rp 400",
-   "first_token_ms": null,
-   "total_ms": null,
-   "estimated": false,
-   "so_far_idr_micro": null,
-   "waits": true
-  }
- ],
+ "running": [],
  "held_idr_micro": "Rp 2.880",
  "groups": [
   {
@@ -2370,48 +2125,6 @@
  "paging": null,
  "detail": null,
  "close": null,
- "causes": [
-  {
-   "code": "api_key_spend_limit_exceeded",
-   "times": 14,
-   "at": "2026-12-23T16:53:20+07:00",
-   "key_id": "key_auFbMojDSB93mdbr",
-   "key_name": "batch-import",
-   "tile": 1,
-   "left_idr_micro": 0,
-   "href": "/app/requests?state=failed&cause=api_key_spend_limit_exceeded"
-  },
-  {
-   "code": "provider_timeout",
-   "times": 9,
-   "at": "2026-12-23T16:48:02+07:00",
-   "key_id": "key_AQe1j5hefCAaEsYJ",
-   "key_name": "production-backend",
-   "tile": 0,
-   "left_idr_micro": "Rp 109.536",
-   "href": "/app/requests?state=failed&cause=provider_timeout"
-  },
-  {
-   "code": "model_not_allowed",
-   "times": 5,
-   "at": "2026-12-23T13:47:02+07:00",
-   "key_id": "key_OvV5KPIkpsd2su4N",
-   "key_name": "staging",
-   "tile": 2,
-   "left_idr_micro": "Rp 3.749",
-   "href": "/app/requests?state=failed&cause=model_not_allowed"
-  },
-  {
-   "code": "api_key_spend_limit_exceeded",
-   "times": 3,
-   "at": "2026-12-23T14:18:44+07:00",
-   "key_id": "key_OvV5KPIkpsd2su4N",
-   "key_name": "staging",
-   "tile": 2,
-   "left_idr_micro": "Rp 3.749",
-   "href": "/app/requests?state=failed&cause=api_key_spend_limit_exceeded"
-  }
- ],
  "chips": [],
  "page": {
   "title": "Requests",
@@ -2491,5 +2204,98 @@
   }
  ],
  "state_value": "failed",
- "follows": false
+ "follows": false,
+ "is_used": true,
+ "has_chart": true,
+ "segments": [
+  {
+   "href": "/app/requests",
+   "name": "All",
+   "note": "4.405",
+   "on": false
+  },
+  {
+   "href": "/app/requests?state=failed",
+   "name": "Failed",
+   "note": "31",
+   "on": true
+  }
+ ],
+ "running_more": null,
+ "refused": 0,
+ "causes": {
+  "times": 31,
+  "first": [
+   {
+    "code": "api_key_spend_limit_exceeded",
+    "times": 14,
+    "at": "2026-12-23T16:53:20+07:00",
+    "left_idr_micro": 0,
+    "key_id": "key_auFbMojDSB93mdbr",
+    "keys": [
+     {
+      "name": "batch-import",
+      "tile": 1,
+      "times": 14,
+      "href": "/app/requests?state=failed&cause=api_key_spend_limit_exceeded"
+     }
+    ],
+    "other_times": 0,
+    "href": "/app/requests?state=failed&cause=api_key_spend_limit_exceeded"
+   },
+   {
+    "code": "provider_timeout",
+    "times": 9,
+    "at": "2026-12-23T16:48:02+07:00",
+    "left_idr_micro": "Rp 109.536",
+    "key_id": "key_AQe1j5hefCAaEsYJ",
+    "keys": [
+     {
+      "name": "production-backend",
+      "tile": 0,
+      "times": 9,
+      "href": "/app/requests?state=failed&cause=provider_timeout"
+     }
+    ],
+    "other_times": 0,
+    "href": "/app/requests?state=failed&cause=provider_timeout"
+   },
+   {
+    "code": "model_not_allowed",
+    "times": 5,
+    "at": "2026-12-23T13:47:02+07:00",
+    "left_idr_micro": "Rp 3.749",
+    "key_id": "key_OvV5KPIkpsd2su4N",
+    "keys": [
+     {
+      "name": "staging",
+      "tile": 2,
+      "times": 5,
+      "href": "/app/requests?state=failed&cause=model_not_allowed"
+     }
+    ],
+    "other_times": 0,
+    "href": "/app/requests?state=failed&cause=model_not_allowed"
+   },
+   {
+    "code": "api_key_spend_limit_exceeded",
+    "times": 3,
+    "at": "2026-12-23T14:18:44+07:00",
+    "left_idr_micro": "Rp 3.749",
+    "key_id": "key_OvV5KPIkpsd2su4N",
+    "keys": [
+     {
+      "name": "staging",
+      "tile": 2,
+      "times": 3,
+      "href": "/app/requests?state=failed&cause=api_key_spend_limit_exceeded"
+     }
+    ],
+    "other_times": 0,
+    "href": "/app/requests?state=failed&cause=api_key_spend_limit_exceeded"
+   }
+  ],
+  "more": [],
+  "more_times": 0
+ }
 }

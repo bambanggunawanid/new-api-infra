@@ -1,6 +1,5 @@
 //! A new key: name, cap, and what it may do (PAR-051 to PAR-055, PAR-061).
 
-use axum::extract::Query;
 use axum::http::StatusCode;
 use blance_accounts::{Field, KeyError};
 use blance_money::text::rupiah;
@@ -11,7 +10,7 @@ use blance_ui::Section;
 use serde::{Deserialize, Serialize};
 
 use super::fields::{Fields, PERIODS, PeriodChoice, Typed, models};
-use crate::base::{Console, Outcome, Proof, Sent, Who as _};
+use crate::base::{Asks, Console, Outcome, Proof, Sent, Who as _};
 
 /// What other pages can fill in.
 #[derive(Default, Deserialize)]
@@ -28,6 +27,9 @@ struct Shown {
     presets: Vec<Preset>,
     /// One tile of the drawings, whole rupiah.
     picture_unit: i64,
+    /// The amount in the field for others, and one tile of its own drawing.
+    own_idr: Option<i64>,
+    own_unit: i64,
     period: String,
     periods: &'static [PeriodChoice],
     /// The part with the limits is open.
@@ -47,11 +49,13 @@ struct Preset {
     chosen: bool,
 }
 
-pub(super) async fn page(who: Console, Query(asked): Query<Asked>) -> Outcome {
+pub(super) async fn page(who: Console, Asks(asked): Asks<Asked>) -> Outcome {
     let usual = who.web().store.settings().keys.default_cap_idr.to_string();
     let typed = Typed {
         name: asked.name.chars().take(50).collect(),
-        cap: if asked.cap.is_empty() { usual } else { asked.cap },
+        cap: if asked.cap.is_empty() { usual } else { asked.cap.clone() },
+        // In the field for other amounts too: the script asks for the drawing of what is written there.
+        own: asked.cap,
         period: asked.period,
         ..Typed::default()
     };
@@ -89,6 +93,14 @@ pub(super) async fn send(form: Sent<Console, Typed>) -> Outcome {
         Err(KeyError::AlreadyCreated(Some(id))) => {
             Ok(who.done(&format!("/app/keys/{id}"), "This key was made already."))
         }
+        Err(KeyError::AlreadyCreated(None)) => {
+            Ok(who.sorry("/app/keys", "That key was made and deleted already. Make another one with a new form."))
+        }
+        // The page was still open, and a field was changed since the form was sent the first time. What it made exists.
+        Err(KeyError::IdempotencyConflict) => {
+            let says = "This form has made a key already. Look at your keys, or send it again to make another one.";
+            show(&who, WRONG, typed, &[], Some(says.to_owned()), None).await
+        }
         Err(KeyError::ConfirmFirst) => {
             let proof = who.ask_proof().await?;
             show(&who, WRONG, typed, &[], None, Some(proof)).await
@@ -99,6 +111,15 @@ pub(super) async fn send(form: Sent<Console, Typed>) -> Outcome {
         }
         Err(error) => Err(error.into()),
     }
+}
+
+/// The smallest of 1, 2, 5, 10 … with which an amount is at most a hundred tiles.
+fn tile_of(amount: i64) -> i64 {
+    let powers = std::iter::successors(Some(1i64), |power| power.checked_mul(10));
+    powers
+        .flat_map(|power| [1, 2, 5].map(|step| power.saturating_mul(step)))
+        .find(|unit| amount / unit <= 100)
+        .unwrap_or(1)
 }
 
 async fn show(
@@ -127,9 +148,12 @@ async fn show(
         chosen: typed.cap != "own" && chosen == Some(value),
     };
     let largest = amounts.iter().copied().max().unwrap_or(100_000);
+    let own_idr = text::parse_rupiah(&typed.own).ok().map(Micros::whole_rupiah);
     let shown = Shown {
         presets: amounts.iter().map(preset).collect(),
         picture_unit: (largest / 100).max(1),
+        own_idr,
+        own_unit: tile_of(own_idr.unwrap_or(1)),
         period: typed.period.clone(),
         periods: &PERIODS,
         more_open: typed.limits_something(),

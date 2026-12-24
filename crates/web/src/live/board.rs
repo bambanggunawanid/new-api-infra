@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use blance_common::{Id, Key as KeyRef, Ms, Req};
 use blance_money::Micros;
-use blance_shapes::{Balance, KeyState, Live, OrderState, RequestRow, RequestState};
+use blance_shapes::{Balance, Key, KeyState, Live, OrderState, RequestRow, RequestState};
 use blance_ui::RenderError;
 use blance_views::{RefusedGroup, RequestLine, Status};
 use serde::Serialize;
@@ -35,6 +35,8 @@ enum News {
 pub(super) struct Board {
     view: View,
     tiles: HashMap<Id<KeyRef>, u32>,
+    /// What this page has been told about each key.
+    keys: HashMap<Id<KeyRef>, KeyState>,
     /// The newest first.
     running: Vec<Running>,
     ended: VecDeque<Id<Req>>,
@@ -82,10 +84,11 @@ struct StatusPart<'a> {
 }
 
 impl Board {
-    pub fn new(view: View, balance: Balance, status: Status, tiles: HashMap<Id<KeyRef>, u32>) -> Self {
+    pub fn new(view: View, balance: Balance, status: Status, keys: &[Key]) -> Self {
         Self {
             view,
-            tiles,
+            tiles: keys.iter().map(|key| (key.id, key.tile)).collect(),
+            keys: keys.iter().map(|key| (key.id, key.state)).collect(),
             running: Vec::new(),
             ended: VecDeque::new(),
             status: StatusView::new(status, &balance),
@@ -133,7 +136,8 @@ impl Board {
             Live::Refused { .. } => self.is_stale = true,
             Live::KeyState { key } => {
                 self.tiles.insert(key.id, key.tile);
-                self.load("key_state", state_of_key(&key.name, key.state));
+                let before = self.keys.insert(key.id, key.state);
+                self.load("key_state", state_of_key(&key.name, before, key.state));
             }
             Live::KeyDeleted { .. } => self.load("key_deleted", "A key was deleted.".to_owned()),
             Live::Balance { balance } => self.balance_is(*balance),
@@ -214,6 +218,8 @@ impl Board {
         if !matches!(request.state, RequestState::Failed | RequestState::Lost) {
             let ended = request.total_ms.map_or(now, |ms| Ms::new(request.at.get() + ms));
             self.status.last_answer_at = self.status.last_answer_at.max(Some(ended));
+            // Something was answered, so the credit was enough.
+            self.status.needed_idr_micro = None;
         }
         // It keeps its place until the page has been told, so that its strip has the right scale.
         let line = self.row(request, false).line;
@@ -325,14 +331,19 @@ pub(super) fn event(out: &mut String, name: &str, data: &str) {
     out.push('\n');
 }
 
-fn state_of_key(name: &str, state: KeyState) -> String {
+/// What people hear about a key. `before`: its state as this page knew it.
+fn state_of_key(name: &str, before: Option<KeyState>, state: KeyState) -> String {
     let words = match state {
+        _ if before == Some(state) => "was changed",
+        // Its first request, which is told already.
+        KeyState::Working if before == Some(KeyState::Unused) => return String::new(),
         KeyState::Blocked => "was stopped by us",
         KeyState::Paused => "is paused",
         KeyState::Expired => "has expired",
         KeyState::AtCap => "has stopped at its cap",
         KeyState::NearCap => "is near its cap",
-        KeyState::Unused | KeyState::Working => "was changed and is allowed",
+        KeyState::Unused | KeyState::Working if before.is_none() => "is a new key",
+        KeyState::Unused | KeyState::Working => "is allowed again",
     };
     format!("{name} {words}.")
 }

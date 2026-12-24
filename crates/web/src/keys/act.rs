@@ -4,13 +4,13 @@ use axum::http::StatusCode;
 use blance_accounts::KeyError;
 use blance_common::Key;
 use blance_money::text::plural;
-use blance_shapes::{KeyChange, KeySwitch};
+use blance_shapes::{KeyChange, KeyState, KeySwitch};
 use blance_ui::Section;
 use blance_views::KeyRow;
 use serde::{Deserialize, Serialize};
 
 use super::{KeyView, page};
-use crate::base::{Console, Named, Outcome, Proof, Sent, Who as _, ticked};
+use crate::base::{Answer, Console, Named, Outcome, Proof, Sent, Who as _, ticked};
 
 /// One question.
 #[derive(Serialize)]
@@ -49,6 +49,9 @@ pub(super) async fn back(who: Console, named: Named<Key>) -> Outcome {
 pub(super) async fn ask_pause(who: Console, named: Named<Key>) -> Outcome {
     let id = named.id()?;
     let row = page::row(&who, id).await?;
+    if row.key.state == KeyState::Blocked {
+        return Ok(by_us(&who, id));
+    }
     let running = u64::from(row.running);
     let ask = Ask {
         head: format!("Pause {}?", row.key.name),
@@ -68,6 +71,9 @@ pub(super) async fn pause(named: Named<Key>, form: Sent<Console, Pause>) -> Outc
     let id = named.id()?;
     let who = form.who;
     let row = page::row(&who, id).await?;
+    if row.key.state == KeyState::Blocked {
+        return Ok(by_us(&who, id));
+    }
     let key = who.web().accounts.pause_key(&who.visit, id, form.fields.stop).await?;
     let says = match row.running {
         0 => String::new(),
@@ -76,6 +82,11 @@ pub(super) async fn pause(named: Named<Key>, form: Sent<Console, Pause>) -> Outc
     };
     let to = who.came_from(&format!("/app/keys/{id}/pause"), &format!("/app/keys/{id}"));
     Ok(who.changed(&to, &format!("{} is paused.{says}", key.name), &id.to_string()))
+}
+
+/// A key that we have stopped cannot be paused or resumed by its owner.
+fn by_us(who: &Console, id: blance_common::Id<Key>) -> Answer {
+    who.sorry(&format!("/app/keys/{id}"), &KeyError::StoppedByUs.to_string())
 }
 
 pub(super) async fn resume(named: Named<Key>, form: Sent<Console, ()>) -> Outcome {
@@ -87,8 +98,8 @@ pub(super) async fn resume(named: Named<Key>, form: Sent<Console, ()>) -> Outcom
     match who.web().accounts.update_key(&who.visit, id, change).await {
         Ok(key) => {
             let says = match key.state {
-                blance_shapes::KeyState::AtCap => "It is at its cap, so its requests are still refused.",
-                blance_shapes::KeyState::Expired => "Its date has passed, so its requests are still refused.",
+                KeyState::AtCap => "It is at its cap, so its requests are still refused.",
+                KeyState::Expired => "Its date has passed, so its requests are still refused.",
                 _ => "It answers again.",
             };
             Ok(who.changed(&to, &format!("{} is allowed. {says}", key.name), &id.to_string()))
@@ -153,7 +164,10 @@ struct Gone {
 
 pub(super) async fn ask_delete(who: Console, named: Named<Key>) -> Outcome {
     let id = named.id()?;
-    let row = page::row(&who, id).await?;
+    let row = match page::row(&who, id).await {
+        Ok(row) => row,
+        Err(answer) => return page::or_deleted(&who, id, answer).await,
+    };
     let title = format!("Delete {}", row.key.name);
     let shown = Gone { k: KeyView::new(row, &who.customer().zone) };
     Ok(who.page(&title).section(Section::Keys).show("web/keys/delete.html", shown).await)
@@ -162,8 +176,17 @@ pub(super) async fn ask_delete(who: Console, named: Named<Key>) -> Outcome {
 pub(super) async fn delete(named: Named<Key>, form: Sent<Console, ()>) -> Outcome {
     let id = named.id()?;
     let who = form.who;
-    let row = page::row(&who, id).await?;
-    who.web().accounts.delete_key(&who.visit, id).await?;
+    let row = match page::row(&who, id).await {
+        Ok(row) => row,
+        // The second click of a double click, or another tab.
+        Err(answer) => return page::or_deleted(&who, id, answer).await,
+    };
+    match who.web().accounts.delete_key(&who.visit, id).await {
+        Ok(_) => {}
+        // Both clicks of a double click have found it.
+        Err(KeyError::NotFound) => return page::or_deleted(&who, id, Answer::not_found()).await,
+        Err(error) => return Err(error.into()),
+    }
     Ok(who.done("/app/keys", &format!("{} is deleted. What it spent stays in your statement.", row.key.name)))
 }
 

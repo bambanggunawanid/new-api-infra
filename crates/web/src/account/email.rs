@@ -1,6 +1,5 @@
 //! `/app/account/email`: another address, with a code from it (accounts.md 4.9).
 
-use axum::extract::Query;
 use axum::http::StatusCode;
 use blance_accounts::people::{EmailError, MailState};
 use blance_money::text::plural;
@@ -9,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::{HOME, MINUTES, Step, shell};
 use crate::auth::letter::{Letter, MailCode};
 use crate::auth::second::CodePage;
-use crate::base::{Console, F, Outcome, Proof, Sent};
+use crate::base::{Asks, Console, F, Outcome, Proof, Sent};
 
 const HERE: &str = "/app/account/email";
 
@@ -45,7 +44,7 @@ struct Waits {
     letter: CodePage,
 }
 
-pub(super) async fn page(who: Console, Query(step): Query<Step>) -> Outcome {
+pub(super) async fn page(who: Console, Asks(step): Asks<Step>) -> Outcome {
     if step.another.is_none() && who.web().accounts.email_waiting(&who.visit).await?.is_some() {
         return ask_code(&who, F::default()).await;
     }

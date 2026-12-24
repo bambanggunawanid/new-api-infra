@@ -4,57 +4,47 @@
   "running": 0,
   "last_answer_at": "2026-12-23T16:48:11+07:00",
   "since": null,
-  "says": null
+  "says": null,
+  "needed_idr_micro": null,
+  "free_idr_micro": "Rp 199.388"
  },
  "keys_by_id": {
   "key_auFbMojDSB93mdbr": {
    "state": "at_cap",
-   "left_idr_micro": "Rp 0"
+   "left_idr_micro": "Rp 0",
+   "waits": false
   },
   "key_OvV5KPIkpsd2su4N": {
    "state": "near_cap",
-   "left_idr_micro": "Rp 3.749"
+   "left_idr_micro": "Rp 3.749",
+   "waits": false
   },
   "key_AQe1j5hefCAaEsYJ": {
    "state": "working",
-   "left_idr_micro": "Rp 109.536"
+   "left_idr_micro": "Rp 109.536",
+   "waits": false
   },
   "key_pGKcu3TIzIjwOyqn": {
    "state": "unused",
-   "left_idr_micro": "Rp 163.000"
+   "left_idr_micro": "Rp 163.000",
+   "waits": false
   },
   "key_OWTCYys9F6vBqK3q": {
    "state": "working",
-   "left_idr_micro": "Rp 16.170"
+   "left_idr_micro": "Rp 16.170",
+   "waits": false
   },
   "key_K0GlJiLxQarbwYSQ": {
    "state": "paused",
-   "left_idr_micro": "Rp 391"
+   "left_idr_micro": "Rp 391",
+   "waits": false
   }
  },
  "alert": {
-  "key": {
-   "id": "key_auFbMojDSB93mdbr",
-   "name": "batch-import",
-   "kind": "normal",
-   "tile": 1,
-   "prefix": "sk-blc-hnJM",
-   "last4": "73DL",
-   "state": "at_cap",
-   "cap_idr_micro": "Rp 48.900",
-   "cap_period": "total",
-   "spent_idr_micro": "Rp 48.900",
-   "held_idr_micro": "Rp 0",
-   "left_idr_micro": "Rp 0",
-   "period_started_at": "2026-12-04T10:12:00+07:00",
-   "period_ends_at": null,
-   "models": null,
-   "addresses": null,
-   "expires_at": null,
-   "last_used_at": "2026-12-22T21:40:08+07:00",
-   "created_at": "2026-12-21T08:55:00+07:00",
-   "version": 3
-  }
+  "words": "batch-import has stopped.",
+  "by_us": false,
+  "href": "#need-1",
+  "link": "Raise its cap"
  },
  "problems": [
   {
@@ -79,7 +69,9 @@
     "expires_at": null,
     "last_used_at": "2026-12-22T21:40:08+07:00",
     "created_at": "2026-12-21T08:55:00+07:00",
-    "version": 3
+    "version": 3,
+    "waits": false,
+    "ends_first": false
    },
    "stopped_at": "2026-12-22T21:40:08+07:00",
    "refused": 14,
@@ -485,5 +477,6 @@
     "tile": 3
    }
   ]
- }
+ },
+ "more_keys": null
 }

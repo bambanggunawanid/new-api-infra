@@ -174,6 +174,8 @@ pub enum Banner {
     Low {
         days: u32,
     },
+    /// Something is left, but no request is likely to fit into it.
+    TooLow,
     Empty,
 }
 

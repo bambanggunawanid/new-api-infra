@@ -70,7 +70,7 @@
 .legend-keys li > * > span { display: grid; min-width: 0; line-height: 1.25; }
 .legend-keys b, .legend-keys small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .legend-keys strong { font-size: min(var(--money-1), 2.3vw); letter-spacing: -.025em; line-height: 1.15; white-space: nowrap; }
-.legend-keys small { color: var(--ink-2); font-weight: 400; }
+.legend-keys small { color: var(--ink-2); font-weight: 400; white-space: normal; }
 .legend-keys a:hover b { text-decoration: underline; }
 
 /* An account that is new: piles of loose gold on a bare floor. */
@@ -94,7 +94,7 @@
 .example-floor { margin: 0 calc(-1 * var(--out)) var(--s4); border: solid var(--band); border-width: 3px 0; font-weight: 600; }
 .example-floor .tile-days { display: block; height: 28px; font-size: var(--text-1); }
 
-.home-unit { margin-top: var(--s3); }
+.home-unit, .problems-more { margin-top: var(--s3); }
 #running-part { margin-bottom: var(--s7); }
 .home-models .models > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2) var(--s4); }
 @media (width >= 1080px) {
@@ -116,12 +116,12 @@
 @media (width < 1180px) { .hero-days .tile-days { font-size: var(--text-1); } }
 @media (width < 900px) {
   .hero { display: grid; grid-template-columns: 62px minmax(0, 1fr); }
-  .hero-over, .hero-alert { grid-column: 1 / -1; padding-inline: var(--page); }
+  .hero-over { grid-column: 1 / -1; padding-inline: var(--page); }
   .hero-over { padding-block: var(--s3) var(--s4); }
   .hero-space { display: none; }
   .hero-number { margin: var(--s1) 0 var(--s3) -.04em; font-size: min(120px, calc((100cqw - 2 * var(--page)) / var(--em))); }
   .hero-held { margin-top: var(--s2); font-size: var(--text-2); text-wrap: balance; }
-  .hero-alert { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s4); min-height: 48px; background: var(--slab); }
+  .hero-alert { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s4); min-height: 48px; margin: var(--s4) calc(-1 * var(--page)) 0; padding-inline: var(--page); background: var(--slab); }
   .hero-alert .state { padding-top: var(--s1); }
   .hero-alert a { font-weight: 700; }
   .hero-offer { margin-top: var(--s5); }

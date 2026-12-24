@@ -3,8 +3,8 @@
   "requests": 0,
   "failed": 0,
   "words": "No request matches.",
-  "failed_words": "Key my-app, 7 days.",
-  "sums": ""
+  "sums": "",
+  "more": ""
  },
  "hours": [
   {
@@ -902,8 +902,6 @@
   }
  ],
  "only_failed": false,
- "all_href": "/app/requests",
- "failed_href": "/app/requests?state=failed",
  "q": "",
  "key_options": [
   {
@@ -967,7 +965,6 @@
  "paging": null,
  "detail": null,
  "close": null,
- "causes": [],
  "chips": [],
  "page": {
   "title": "Requests",
@@ -1047,5 +1044,29 @@
   }
  ],
  "state_value": "",
- "follows": false
+ "follows": false,
+ "is_used": true,
+ "has_chart": true,
+ "segments": [
+  {
+   "href": "/app/requests",
+   "name": "All",
+   "note": "4.405",
+   "on": true
+  },
+  {
+   "href": "/app/requests?state=failed",
+   "name": "Failed",
+   "note": "31",
+   "on": false
+  }
+ ],
+ "running_more": null,
+ "refused": 22,
+ "causes": {
+  "times": 0,
+  "first": [],
+  "more": [],
+  "more_times": 0
+ }
 }

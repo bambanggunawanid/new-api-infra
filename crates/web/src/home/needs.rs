@@ -1,8 +1,8 @@
 //! "Needs you": what stopped, what waits, each with its repair.
 
 use blance_common::{Ms, Zone};
-use blance_shapes::OrderState;
-use blance_store::names::PayMethod;
+use blance_money::text::plural;
+use blance_shapes::{KeyState, OrderState};
 use blance_views::{Payment, Problem};
 use serde::Serialize;
 
@@ -27,6 +27,60 @@ pub(super) struct Need {
     says: Option<String>,
     /// `2026-12-31`
     at: Option<String>,
+}
+
+/// The line about stopped keys above the floor of a phone, where the list "Needs you" is far below (51-design.md 2).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(super) struct Alert {
+    words: String,
+    by_us: bool,
+    href: String,
+    link: &'static str,
+}
+
+impl Alert {
+    /// `stopped`: how many keys take no requests, those that the list has no room for included.
+    pub fn of(needs: &[Need], stopped: usize, support: &str) -> Option<Self> {
+        let is_stop = |need: &&Need| matches!(need.is, "key_blocked" | "key_at_cap");
+        let first = needs.iter().find(is_stop)?;
+        let by_us = first.is == "key_blocked";
+        if stopped > 1 {
+            let words = format!("{} have stopped.", plural(u64::try_from(stopped).unwrap_or(u64::MAX), "key", "keys"));
+            return Some(Self { words, by_us, href: "#needs".to_owned(), link: "See them" });
+        }
+        let name = &first.key.as_ref()?.key.name;
+        let place = needs.iter().position(|need| need.is == first.is).unwrap_or(0) + 1;
+        Some(if by_us {
+            let href = format!("mailto:{support}");
+            Self { words: format!("{name} was stopped by us."), by_us, href, link: "Contact support" }
+        } else {
+            Self { words: format!("{name} has stopped."), by_us, href: format!("#need-{place}"), link: "Raise its cap" }
+        })
+    }
+}
+
+/// Keys that need somebody and have no entry of their own, as one line.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(super) struct More {
+    count: usize,
+    words: String,
+    href: String,
+}
+
+impl More {
+    pub fn new(of: blance_views::MoreKeys) -> Self {
+        let says = |one: &str, many: &str, state: &str| {
+            let words =
+                if of.count == 1 { format!("1 more key {one}") } else { format!("{} more keys {many}", of.count) };
+            Self { count: of.count, words, href: format!("/app/keys{state}") }
+        };
+        match of.state {
+            Some(KeyState::Blocked) => says("was stopped by us", "were stopped by us", "?state=blocked"),
+            Some(KeyState::AtCap) => says("has stopped", "have stopped", "?state=at_cap"),
+            Some(KeyState::NearCap) => says("is near its cap", "are near their cap", "?state=near_cap"),
+            _ => says("needs you", "need you", ""),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -83,31 +137,8 @@ impl Order {
             id: order.id,
             state: order.state,
             amount_idr: order.amount_idr,
-            method: method(order.method, order.channel.as_deref()).to_owned(),
+            method: crate::money::way_name(order.method, order.channel.as_deref()),
             expires_at: order.expires_at,
         }
-    }
-}
-
-/// A way to pay, as people say it.
-fn method(method: PayMethod, channel: Option<&str>) -> &'static str {
-    const CHANNELS: [(&str, &str); 11] = [
-        ("QRIS", "QRIS"),
-        ("QRIS2", "QRIS"),
-        ("QRISC", "QRIS"),
-        ("BCAVA", "BCA virtual account"),
-        ("MANDIRIVA", "Mandiri virtual account"),
-        ("BNIVA", "BNI virtual account"),
-        ("BRIVA", "BRI virtual account"),
-        ("PERMATAVA", "Permata virtual account"),
-        ("OVO", "OVO"),
-        ("DANA", "DANA"),
-        ("SHOPEEPAY", "ShopeePay"),
-    ];
-    let known = channel.and_then(|code| CHANNELS.iter().find(|known| known.0 == code));
-    match (method, known) {
-        (PayMethod::Crypto, _) => "Crypto",
-        (_, Some((_, name))) => name,
-        _ => "Bank transfer, e-wallet or QRIS",
     }
 }

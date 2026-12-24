@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use blance_testkit::{Browser, Look, Page};
+use blance_testkit::{Browser, Look, Page, eventually};
 
 use super::Stage;
 
@@ -55,6 +55,9 @@ impl Stage {
         let problems: Vec<String> = problems.iter().map(ToString::to_string).collect();
         let real: Vec<_> = problems.iter().filter(|p| status == 200 || !p.contains(&status.to_string())).collect();
         assert!(real.is_empty(), "{at}: {real:#?}");
+        if scripts {
+            assert_eq!(axe(page).await, Vec::<String>::new(), "{at}");
+        }
     }
 
     /// Pictures of the page as it stands, at 1360 and 390 px, light and dark, when `BLANCE_LOOK` names a folder.
@@ -74,4 +77,22 @@ impl Stage {
             }
         }
     }
+}
+
+/// What axe-core finds on the page (E33), when `BLANCE_AXE` names the file `axe.min.js`. It is not in this repository.
+async fn axe(page: &Page) -> Vec<String> {
+    let Some(file) = std::env::var_os("BLANCE_AXE") else { return Vec::new() };
+    page.run(&(std::fs::read_to_string(file).unwrap() + "; 1")).await;
+    let run = "axe.run(document, { resultTypes: ['violations'] }).then(r => r.violations.map(v => \
+               v.id + ': ' + v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(' | ')))";
+    let found = page.run(run).await;
+    found.as_array().unwrap().iter().map(|words| words.as_str().unwrap().to_owned()).collect()
+}
+
+/// Clicks when the page stands still: while one page fades into the next the browser takes no clicks.
+pub async fn press(page: &Page, selector: &str) {
+    let stands = "document.readyState === 'complete' && document.fonts.status === 'loaded' && \
+                  !document.getAnimations().some(a => a.effect.pseudoElement?.startsWith('::view-transition'))";
+    eventually(std::time::Duration::from_secs(5), || async { page.run(stands).await == true }).await;
+    page.click(selector).await;
 }

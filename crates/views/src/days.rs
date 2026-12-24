@@ -10,7 +10,7 @@ pub(crate) const DAY: i64 = 24 * HOUR;
 
 /// The hour in which something happened, as `usage_hours` and `refusals` count it.
 pub(crate) const fn hour_of(at: Ms) -> Ms {
-    Ms::new(at.get() - at.get().rem_euclid(HOUR))
+    Ms::new(at.get().saturating_sub(at.get().rem_euclid(HOUR)))
 }
 
 /// `2026-12-23`

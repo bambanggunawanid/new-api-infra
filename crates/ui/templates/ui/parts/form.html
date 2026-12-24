@@ -52,10 +52,10 @@
 {% endmacro %}
 
 {# An amount in whole rupiah. f.value is what was typed, or a number that is written with its dots. #}
-{% macro amount(name, label, f, hint="", focus=false) %}
+{% macro amount(name, label, f, hint="", focus=false, own=false, preview="") %}
 <div class="field">
   <label for="{{ name }}">{{ label }}</label>
-  <div class="input-group"><span aria-hidden="true">Rp</span><input class="input" id="{{ name }}" name="{{ name }}" inputmode="numeric" autocomplete="off" value="{{ f.value|idr_digits if f.value is number else f.value }}" data-amount{% if focus or f.error %} autofocus{% endif %}{% if f.error %} aria-invalid="true"{% endif %}{% if hint or f.error %} aria-describedby="{% if f.error %}{{ name }}-error{% endif %}{% if hint %} {{ name }}-hint{% endif %}"{% endif %}></div>
+  <div class="input-group"><span aria-hidden="true">Rp</span><input class="input" id="{{ name }}" name="{{ name }}" inputmode="numeric" autocomplete="off" value="{{ f.value|idr_digits if f.value is number else f.value }}" data-amount{% if own %} data-own{% endif %}{% if preview %} data-preview="{{ preview }}"{% endif %}{% if focus or f.error %} autofocus{% endif %}{% if f.error %} aria-invalid="true"{% endif %}{% if hint or f.error %} aria-describedby="{% if f.error %}{{ name }}-error{% endif %}{% if hint %} {{ name }}-hint{% endif %}"{% endif %}></div>
   {{ error_line(name, f.error) }}
 {% if hint %}
   <p class="hint" id="{{ name }}-hint">{{ hint }}</p>
@@ -72,16 +72,18 @@
 </fieldset>
 {% endmacro %}
 
+{# `own`: writing into it chooses it among the amounts beside it, and the words with data-own-words follow. `preview`: the address
+   whose parts #own-picture and #own-promise show what the amount means; the amount is put behind it. #}
 {# Amounts to choose from, and a field for another one that shows when "own" is chosen. options: [{value, name, note, chosen}];
    own: {value, error, chosen}. Words that belong to a choice stand in .for-1 … .for-4, those of the own amount in .for-5. #}
-{% macro amounts(name, options, own, own_name="Another cap", own_note="", own_label="How much?", own_hint="", label="") %}
+{% macro amounts(name, options, own, own_name="Another cap", own_note="", own_label="How much?", own_hint="", label="", preview="") %}
 <fieldset class="choices"{% if label %} aria-label="{{ label }}"{% endif %}>
 {% for o in options %}
   <label class="choice"><b>{{ o.name }}</b><input class="pick-{{ loop.index }}" type="radio" name="{{ name }}" value="{{ o.value }}"{% if o.chosen and not own.chosen %} checked{% endif %}>{% if o.note %}<small>{{ o.note }}</small>{% endif %}</label>
 {% endfor %}
   <label class="choice"><b>{{ own_name }}</b><input class="pick-5" type="radio" name="{{ name }}" value="own"{% if own.chosen %} checked{% endif %}>{% if own_note %}<small>{{ own_note }}</small>{% endif %}</label>
 </fieldset>
-<div class="for-5">{{ amount("own", own_label, own, hint=own_hint) }}</div>
+<div class="for-5">{{ amount("own", own_label, own, hint=own_hint, own=true, preview=preview) }}</div>
 {% endmacro %}
 
 {# How often an amount starts again. value: total, day, week or month. Words that belong to one of them stand in .every-total,

@@ -2,9 +2,9 @@
  "totals": {
   "requests": 4402,
   "failed": 31,
-  "words": "4.402 requests this week.",
-  "failed_words": "31 failed, at no cost.",
-  "sums": "9.214.300 tokens in, 812.400 out, Rp 188.204."
+  "words": "4.405 requests this week.",
+  "sums": "9.214.300 tokens in, 812.400 out, Rp 188.204.",
+  "more": "3 running, 31 failed."
  },
  "hours": [
   {
@@ -1763,8 +1763,6 @@
   }
  ],
  "only_failed": false,
- "all_href": "/app/requests",
- "failed_href": "/app/requests?state=failed",
  "q": "",
  "key_options": [
   {
@@ -2401,7 +2399,6 @@
   }
  },
  "close": "/app/requests",
- "causes": [],
  "chips": [],
  "page": {
   "title": "Requests",
@@ -2482,5 +2479,29 @@
   }
  ],
  "state_value": "",
- "follows": true
+ "follows": true,
+ "is_used": true,
+ "has_chart": true,
+ "segments": [
+  {
+   "href": "/app/requests",
+   "name": "All",
+   "note": "4.405",
+   "on": true
+  },
+  {
+   "href": "/app/requests?state=failed",
+   "name": "Failed",
+   "note": "31",
+   "on": false
+  }
+ ],
+ "running_more": null,
+ "refused": 22,
+ "causes": {
+  "times": 0,
+  "first": [],
+  "more": [],
+  "more_times": 0
+ }
 }

@@ -195,7 +195,11 @@ async fn every_state_of_a_key_has_its_place_in_the_list() {
 
     let keys = shop.keys(KeyFilter::default()).await;
     let names: Vec<_> = keys.rows.iter().map(|row| row.key.name.as_str()).collect();
-    assert_eq!(names, ["blocked", "full", "near", "my-app", "old", "paused"]);
+    assert_eq!(
+        names,
+        ["blocked", "full", "near", "old", "my-app", "paused"],
+        "an expired key refuses requests, so it stands before those that work"
+    );
     assert_eq!((keys.counts.stopped(), keys.counts.expired, keys.counts.paused, keys.counts.all), (2, 1, 1, 6));
     assert_eq!(keys.rows[1].stopped_at, keys.rows[1].key.last_used_at, "nothing was refused yet");
     assert!(keys.rows[0].needs_me() && !keys.rows[3].needs_me());

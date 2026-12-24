@@ -1,6 +1,5 @@
 //! A higher cap: by one of the amounts, or any (PAR-057). The form sends the new cap itself, so sending it twice raises once.
 
-use axum::extract::Query;
 use axum::http::StatusCode;
 use blance_accounts::KeyError;
 use blance_common::Key;
@@ -14,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use super::edit::above_spent;
 use super::fields::{Own, cap};
 use super::{KeyView, RaiseChoice, page, raises};
-use crate::base::{Console, Named, Outcome, Proof, Sent, Who as _};
+use crate::base::{Asks, Console, Named, Outcome, Proof, Sent, Who as _};
 
 #[derive(Clone, Default, Deserialize)]
 #[serde(default)]
@@ -42,7 +41,7 @@ struct Choice {
     name: String,
     note: String,
     chosen: bool,
-    days: String,
+    all_days: String,
 }
 
 /// What stands on the page beside the key.
@@ -55,7 +54,7 @@ struct Say {
     proof: Option<Proof>,
 }
 
-pub(super) async fn page(who: Console, named: Named<Key>, Query(typed): Query<Typed>) -> Outcome {
+pub(super) async fn page(who: Console, named: Named<Key>, Asks(typed): Asks<Typed>) -> Outcome {
     let id = named.id()?;
     let row = page::row(&who, id).await?;
     let proof = who.proof_if_older(12 * 60).await?;
@@ -101,7 +100,12 @@ pub(super) async fn send(named: Named<Key>, form: Sent<Console, Typed>) -> Outco
             show(&who, WRONG, row, &typed, Say { error, ..Say::default() }).await
         }
         Err(KeyError::VersionConflict) => {
-            let row = page::row(&who, id).await?;
+            let now = page::row(&who, id).await?;
+            // Both clicks of a double click were on their way at once.
+            if now.key.cap_idr_micro == wish {
+                return Ok(done(&now.key));
+            }
+            let row = now;
             let says =
                 "This key was changed somewhere else since you opened the page. Look at its cap and choose again.";
             show(&who, WRONG, row, &typed, Say { problem: Some(says.to_owned()), ..Say::default() }).await
@@ -132,7 +136,7 @@ async fn show(who: &Console, status: StatusCode, row: KeyRow, typed: &Typed, say
         name: format!("+ {}", digits(option.add)),
         note: format!("to {}", digits(option.cap)),
         chosen: option.chosen,
-        days: option.days,
+        all_days: option.all_days,
     };
     let shown = Shown {
         words: words(&row),

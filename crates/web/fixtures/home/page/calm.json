@@ -4,20 +4,25 @@
   "running": 0,
   "last_answer_at": "2026-12-23T16:42:10+07:00",
   "since": null,
-  "says": null
+  "says": null,
+  "needed_idr_micro": null,
+  "free_idr_micro": "Rp 199.388"
  },
  "keys_by_id": {
   "key_AQe1j5hefCAaEsYJ": {
    "state": "working",
-   "left_idr_micro": "Rp 109.536"
+   "left_idr_micro": "Rp 109.536",
+   "waits": false
   },
   "key_OvV5KPIkpsd2su4N": {
    "state": "working",
-   "left_idr_micro": "Rp 3.749"
+   "left_idr_micro": "Rp 3.749",
+   "waits": false
   },
   "key_K0GlJiLxQarbwYSQ": {
    "state": "paused",
-   "left_idr_micro": "Rp 391"
+   "left_idr_micro": "Rp 391",
+   "waits": false
   }
  },
  "alert": null,
@@ -402,5 +407,6 @@
     "tile": 3
    }
   ]
- }
+ },
+ "more_keys": null
 }

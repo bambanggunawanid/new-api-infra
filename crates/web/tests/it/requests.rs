@@ -9,7 +9,7 @@ async fn par_064_the_sums_are_those_of_exactly_this_filter() {
     let stage = Stage::with_sample().await;
     let mut agent = stage.agent_of("rina").await;
     let page = agent.get("/app/requests").await;
-    assert_eq!(page.says("h1"), "4.402 requests this week. 31 failed, at no cost.");
+    assert_eq!(page.says("h1"), "4.405 requests this week. 3 running, 31 failed.");
     assert!(page.says(".requests-sum").ends_with("out, Rp 188.204."), "{}", page.says(".requests-sum"));
     assert!(page.attr("body", "data-live").unwrap().contains("view=parts"));
     let staging = stage.sample.as_ref().unwrap().staging.id;
@@ -59,7 +59,7 @@ async fn failures_stand_by_cause_and_each_leads_to_its_repair() {
     assert_eq!(page.attr(".causes li p a", "href"), Some(format!("/app/keys/{batch}/raise")));
     let them = page.attr(".causes li p a + a", "href").unwrap();
     let page = agent.get(&them).await;
-    assert_eq!(page.says("h1"), "14 requests failed. Cap reached.");
+    assert_eq!(page.says("h1"), "14 requests failed this week. Cap reached.");
 }
 
 #[tokio::test]

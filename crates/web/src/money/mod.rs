@@ -11,6 +11,11 @@ use crate::base::Pages;
 
 pub(crate) use buys::ANSWER;
 
+/// The way of a payment as people say it: `BNI virtual account`.
+pub(crate) fn way_name(method: blance_store::names::PayMethod, channel: Option<&str>) -> String {
+    methods::way(method, channel).name
+}
+
 pub(crate) fn pages() -> Pages {
     Pages::new()
         .get("/app/money", page::page)

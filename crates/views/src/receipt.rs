@@ -202,7 +202,11 @@ fn receipt_of(c: &Conn, found: &Found) -> Result<Receipt, StoreError> {
         thinking_tokens: found.tokens.thinking,
         held_first_idr_micro: found.holds[0],
         held_last_idr_micro: found.holds[1],
-        returned_idr_micro: if runs { Micros::ZERO } else { found.holds[1].minus_or_zero(found.cost) },
+        returned_idr_micro: if runs {
+            Micros::ZERO
+        } else {
+            found.holds[0].max(found.holds[1]).minus_or_zero(found.cost)
+        },
         limit_asked: found.limits[0],
         limit_sent: found.limits[1],
         stop_reason: found.stop_reason.clone(),

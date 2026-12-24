@@ -1,8 +1,11 @@
 //! Requests: the list with its filters, one request, and what stopped it (PAR-063 to PAR-072).
 
+mod causes;
+mod chart;
 mod detail;
 mod filter;
 mod list;
+mod words;
 
 use blance_common::Req;
 use blance_ui::Section;

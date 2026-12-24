@@ -21,7 +21,7 @@
 {% for o in options %}
       <figure class="for-{{ loop.index }}">
         {{ scale.cap(k.tile, o.value * 1000000, k.spent_idr_micro, k.held_idr_micro).svg }}
-        <figcaption><b>{{ (o.value * 1000000 - k.spent_idr_micro - k.held_idr_micro)|rupiah }}</b> to spend{% if o.days %}, {{ o.days }} at its pace{% endif %}</figcaption>
+        <figcaption><b>{{ (o.value * 1000000 - k.spent_idr_micro - k.held_idr_micro)|rupiah }}</b> to spend{% if o.all_days %}, {{ o.all_days }} at its pace{% endif %}</figcaption>
       </figure>
 {% endfor %}
       <figure class="for-5">

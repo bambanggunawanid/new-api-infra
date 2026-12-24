@@ -3,7 +3,7 @@
 
 {# One finished request as a link. `longest` is the longest duration of the list. #}
 {% macro row(r, longest, href="", open=false, only_model=false, dated=false) %}
-<a class="request-row{{ " is-plain" if only_model }}" href="{{ href or "/app/requests/" ~ r.id }}"{% if open %} aria-current="true"{% endif %} data-row>
+<a class="{{ classes("request-row", "is-plain" if only_model else ("is-long" if [r.key_name|length, r.model|length - 2]|max > 20 else "")) }}" href="{{ href or "/app/requests/" ~ r.id }}"{% if open %} aria-current="true"{% endif %} data-row>
   <time datetime="{{ r.at|iso }}">{{ r.at|clock }}{% if dated and not r.at|is_today %}<span>{{ r.at|day_word }}</span>{% endif %}</time>
 {% if not only_model %}
   {{ tile(r.tile, 28) }}
@@ -23,10 +23,10 @@
 {# The id of the row of a refused group. Its newest request changes, and the row stays the same. #}
 {% macro group_id(r) %}ref-{{ r.key_id or "many" }}-{{ r.code }}-{{ r.model }}-{{ r.first_at|iso }}{% endmacro %}
 
-{# Refused before it began: one row per key, cause and hour. #}
+{# Refused before it began: one row per key, cause and hour, with its first and its last moment. #}
 {% macro refused(r, href="", open=false, dated=false, only_model=false) %}
 <a class="request-row{{ " is-plain" if only_model }}" href="{{ href or "/app/requests/" ~ r.id }}"{% if open %} aria-current="true"{% endif %} data-row>
-  <time datetime="{{ r.at|iso }}">{{ r.at|clock }}{% if dated and not r.at|is_today %}<span>{{ r.at|day_word }}</span>{% endif %}</time>
+  <time datetime="{{ r.first_at|iso }}">{{ r.first_at|clock }}{% if r.first_at|clock != r.at|clock %} <span>to {{ r.at|clock }}</span>{% endif %}{% if dated and not r.at|is_today %}<span>{{ r.at|day_word }}</span>{% endif %}</time>
 {% if not only_model %}
   {{ tile(r.tile, 28) }}
 {% endif %}

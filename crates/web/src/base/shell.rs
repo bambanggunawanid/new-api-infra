@@ -290,6 +290,7 @@ fn money(frame: &blance_views::Frame) -> Money {
 fn banner(low: blance_views::Low) -> Banner {
     match low {
         blance_views::Low::Empty => Banner::Empty,
+        blance_views::Low::TooLow => Banner::TooLow,
         blance_views::Low::Days { days } => Banner::Low { days: u32::try_from(days).unwrap_or(0) },
     }
 }

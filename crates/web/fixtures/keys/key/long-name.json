@@ -25,7 +25,9 @@
   "running": 2,
   "pace_idr_micro": "Rp 32.278.571",
   "reaches_on": "2027-01-04",
-  "made_by": null
+  "made_by": null,
+  "waits": false,
+  "ends_first": false
  },
  "raise": null,
  "secret": null,
@@ -132,5 +134,6 @@
    ]
   },
   "keys_stopped": 1
- }
+ },
+ "refused": 0
 }

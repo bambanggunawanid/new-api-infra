@@ -19,8 +19,8 @@
 <li class="problem is-closed"{% if n %} id="need-{{ n }}"{% endif %}>
   {{ tile(p.key.tile if tiled else ("loose" if p.order is defined else "empty"), 40) }}
   <div class="problem-words">
-{%- if p.is == "key_at_cap" %}<h3>{{ p.key.name }} has stopped</h3><p>{% if p.stopped_at %}Its {{ p.key.cap_idr_micro|rupiah }} cap was spent {{ p.stopped_at|at }}.{% else %}Its cap is below what it has spent.{% endif %}{% if p.refused %} {{ p.refused|count }} refused since.{% endif %}</p>
-{%- elif p.is == "key_near_cap" %}<h3>{{ p.key.name }} is near its cap</h3><p>{{ p.key.left_idr_micro|rupiah }} left{% if p.reaches_on %}, stops on {{ p.reaches_on|short_date }}{% endif %}.</p>
+{%- if p.is == "key_at_cap" %}<h3>{{ p.key.name }} has stopped</h3><p>{% if p.stopped_at %}Its {{ p.key.cap_idr_micro|rupiah }} cap was spent {{ p.stopped_at|at }}.{% else %}Its cap is below what it has spent.{% endif %}{% if p.refused %} {{ p.refused|count }} refused since.{% endif %} {{ keys.starts_again(p.key) }}</p>
+{%- elif p.is == "key_near_cap" %}<h3>{{ p.key.name }} is near its cap</h3><p>{% if p.key.cap_period != "total" %}{{ keys.left_now(p.key) }} {{ keys.starts_again(p.key) }}{% else %}{{ p.key.left_idr_micro|rupiah }} left{% if p.reaches_on %}, stops {{ p.reaches_on|on_date }}{% endif %}.{% endif %}</p>
 {%- elif p.is == "payment_waiting" %}<h3>{{ p.order.amount_idr|idr }} is not paid yet</h3><p>{{ p.order.method }}, <span data-until="{{ p.order.expires_at|iso }}">{{ p.order.expires_at|left_until }}</span> left.</p>
 {%- elif p.is == "payment_checked" %}<h3>{{ p.order.amount_idr|idr }} is being checked</h3><p>We look at it by hand and write to you.</p>
 {%- elif p.is == "no_email" %}<h3>No e-mail address</h3><p>Without one we cannot warn you.</p>
@@ -28,7 +28,7 @@
 {%- elif p.is == "model_retires" %}<h3 class="one-line">{{ p.model }}</h3><p>Its maker switches it off on {{ p.at|short_date }}.</p>
 {%- elif p.is == "model_retired" %}<h3 class="one-line">{{ p.model }}</h3><p>Its maker switched it off on {{ p.at|short_date }}.</p>
 {%- elif p.is == "payment_failed" %}<h3>{{ p.order.amount_idr|idr }} was not paid</h3><p>{{ p.order.method }}. Nothing was added.</p>
-{%- elif p.is == "key_blocked" %}<h3>{{ p.key.name }} was stopped by us</h3><p>Write to us, we tell you why.</p>
+{%- elif p.is == "key_blocked" %}<h3>{{ p.key.name }} was stopped by us</h3><p>Write to us and we will tell you why.</p>
 {%- endif %}</div>
   <a class="button is-line" href="{{ "/app/keys/" ~ p.key.id if key else ("/app/money/" ~ p.order.id if p.order is defined else "") }}{{ way[0] }}"{% if key %} aria-label="Raise the cap of {{ p.key.name }}"{% endif %}>{{ way[1] }}</a>
 </li>
@@ -38,14 +38,14 @@
   {{ tile(p.key.tile, 56) }}
   <div>
     <div class="problem-words"><h3>{{ p.key.name }} has stopped</h3>
-    <p>{% if p.stopped_at %}It spent its {{ p.key.cap_idr_micro|rupiah }} cap {{ p.stopped_at|at }}.{% else %}Its cap of {{ p.key.cap_idr_micro|rupiah }} is below what it has spent.{% endif %}{% if p.refused %} {{ p.refused|plural("request has", "requests have") }} been refused since and cost nothing.{% endif %}</p></div>
+    <p>{% if p.stopped_at %}It spent its {{ p.key.cap_idr_micro|rupiah }} cap {{ p.stopped_at|at }}.{% else %}Its cap of {{ p.key.cap_idr_micro|rupiah }} is below what it has spent.{% endif %}{% if p.refused %} {{ p.refused|plural("request has", "requests have") }} been refused since and cost nothing.{% endif %} {{ keys.starts_again(p.key) }}</p></div>
     {{ keys.raise(p.key, p.raise, filled=first) }}
   </div>
 {% elif p.is == "key_near_cap" %}
   {{ tile(p.key.tile, 56) }}
   <div>
     <div class="problem-words"><h3>{{ p.key.name }} is near its cap</h3>
-    <p>{{ p.key.left_idr_micro|rupiah }} left of {{ p.key.cap_idr_micro|rupiah }}.{% if p.reaches_on %} At {{ p.pace_idr_micro|rupiah }} a day it stops on {{ p.reaches_on|short_date }}.{% endif %}</p></div>
+    <p>{{ keys.left_now(p.key) }} {{ keys.starts_again(p.key) }}{% if p.reaches_on %} At {{ p.pace_idr_micro|rupiah }} a day it stops {{ p.reaches_on|on_date }}.{% endif %}</p></div>
     {{ keys.raise(p.key, p.raise, filled=first) }}
   </div>
 {% elif p.is == "payment_waiting" %}
@@ -94,7 +94,7 @@
   {{ tile(p.key.tile, 56) }}
   <div>
     <div class="problem-words"><h3>{{ p.key.name }} was stopped by us</h3>
-    <p>{% if p.stopped_at %}Since {{ p.stopped_at|when }} its{% else %}Its{% endif %} requests are refused and cost nothing. Often the key has appeared in public. Write to us, we tell you why.</p></div>
+    <p>Its requests have been refused{% if p.stopped_at %} since {{ p.stopped_at|when }}{% endif %} and cost nothing. Often the key has appeared in public. Write to us and we will tell you why.</p></div>
     <p class="actions"><a class="{{ classes("button", "" if first else "is-line") }}" href="mailto:{{ site.support_email }}">Contact support</a><a href="/app/keys/{{ p.key.id }}">See the key</a></p>
   </div>
 {% endif %}

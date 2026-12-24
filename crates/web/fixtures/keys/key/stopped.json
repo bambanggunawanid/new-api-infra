@@ -25,7 +25,9 @@
   "running": 0,
   "pace_idr_micro": 0,
   "reaches_on": null,
-  "made_by": null
+  "made_by": null,
+  "waits": false,
+  "ends_first": false
  },
  "raise": [
   {
@@ -219,5 +221,6 @@
    ]
   },
   "keys_stopped": 1
- }
+ },
+ "refused": 0
 }

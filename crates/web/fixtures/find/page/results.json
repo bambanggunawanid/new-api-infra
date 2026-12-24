@@ -44,7 +44,8 @@
      "note": ", Rp 109.536 left",
      "tile": 0,
      "mark": "",
-     "state": "working"
+     "state": "working",
+     "waits": false
     }
    ]
   },
@@ -57,7 +58,8 @@
      "note": "",
      "tile": null,
      "mark": "+",
-     "state": null
+     "state": null,
+     "waits": false
     },
     {
      "name": "Pause production-backend",
@@ -65,7 +67,8 @@
      "note": "asks first",
      "tile": null,
      "mark": "II",
-     "state": null
+     "state": null,
+     "waits": false
     }
    ]
   },
@@ -78,7 +81,8 @@
      "note": "2.234 this week",
      "tile": 0,
      "mark": "",
-     "state": null
+     "state": null,
+     "waits": false
     }
    ]
   }

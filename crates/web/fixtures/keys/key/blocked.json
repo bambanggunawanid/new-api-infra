@@ -33,7 +33,9 @@
   "made_by": {
    "id": "dev_1",
    "name": "Rina’s laptop"
-  }
+  },
+  "waits": false,
+  "ends_first": false
  },
  "raise": null,
  "secret": null,
@@ -274,5 +276,6 @@
   },
   "keys_stopped": 1,
   "live": "/app/live?view=key"
- }
+ },
+ "refused": 0
 }

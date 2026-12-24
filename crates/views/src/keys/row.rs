@@ -10,7 +10,8 @@ use serde::Serialize;
 
 use super::story::Refusals;
 use crate::days::hour_of;
-use crate::pace::{self, Raise, Spending};
+use crate::pace::{self, Raise, Spending, ToRaise};
+use crate::short::short;
 use crate::sql::count;
 
 /// A key with what the list says about it.
@@ -23,6 +24,10 @@ pub struct KeyRow {
     /// The first moment of the day on which it reaches its cap at that pace. `None`: later than in thirty days, its
     /// period starts again before, it does not work, or it is too early to say.
     pub reaches_on: Option<Ms>,
+    /// Its last day comes before it reaches its cap at that pace.
+    pub ends_first: bool,
+    /// It would take requests, but there is no credit for them.
+    pub waits: bool,
     /// Its first spending is less than two days old, or there was none: no forecast yet.
     pub too_early: bool,
     /// Requests that run now.
@@ -37,6 +42,9 @@ pub struct KeyRow {
     /// Spending on each of the last seven days.
     #[serde(skip)]
     pub(crate) week: Vec<Micros>,
+    /// The credit of the account.
+    #[serde(skip)]
+    pub(crate) balance: Micros,
 }
 
 impl KeyRow {
@@ -60,8 +68,15 @@ impl KeyRow {
         // A week says nothing about a key that stopped in it, or that began in it.
         let is_part = self.key.state == KeyState::AtCap || self.too_early;
         let pace = if is_part { pace::while_working(&self.week) } else { self.pace_idr_micro };
-        let lasts = !self.too_early && self.key.cap_period == CapPeriod::Total;
-        pace::raises(self.key.cap_idr_micro, self.key.spent_idr_micro, self.key.held_idr_micro, pace, lasts)
+        pace::raises(&ToRaise {
+            cap: self.key.cap_idr_micro,
+            spent: self.key.spent_idr_micro,
+            held: self.key.held_idr_micro,
+            pace,
+            restarts: self.key.cap_period != CapPeriod::Total,
+            too_early: self.too_early,
+            balance: self.balance,
+        })
     }
 
     /// Place in the list: what needs somebody first, then what works, then what rests.
@@ -70,10 +85,11 @@ impl KeyRow {
             KeyState::Blocked => (0, 0),
             KeyState::AtCap => (1, self.stopped_at.map_or(0, Ms::get)),
             KeyState::NearCap => (2, self.share()),
-            KeyState::Working if self.pace_idr_micro.is_positive() => (3, self.pace_idr_micro.get()),
-            KeyState::Unused => (4, 0),
-            KeyState::Working => (5, 0),
-            KeyState::Expired => (6, 0),
+            // Its requests are refused, like those of a stopped one.
+            KeyState::Expired => (3, 0),
+            KeyState::Working if self.pace_idr_micro.is_positive() => (4, self.pace_idr_micro.get()),
+            KeyState::Unused => (5, 0),
+            KeyState::Working => (6, 0),
             KeyState::Paused => (7, 0),
         };
         (rank, Reverse(weight), Reverse(self.key.last_used_at), Reverse(self.key.created_at))
@@ -140,10 +156,14 @@ fn rows(
         .query_map((user, pace::two_days_ago(now), only), |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
         .collect::<Result<_, _>>()?;
     let running = running(c, user)?;
+    let balance = facts::balance(c, user)?;
+    let has_credit = short(c, user, zone, &balance)?.is_none_or(|short| !short.refuses_all);
     let row = |(key, (row, stopped_at, state_at, too_early)): (Key, (KeyId, _, _, bool))| {
         let mut row = KeyRow {
             pace_idr_micro: Micros::ZERO,
             reaches_on: None,
+            ends_first: false,
+            waits: false,
             too_early,
             running: running.get(&row).copied().unwrap_or(0),
             stopped_at: match key.state {
@@ -155,12 +175,20 @@ fn rows(
             refused: 0,
             row,
             week: spending.week_of(row).to_vec(),
+            balance: balance.balance_idr_micro,
             key,
         };
         if row.works() {
             row.pace_idr_micro = pace::per_day(pace::total(&row.week));
             let reaches = pace::runs_out(zone, now, row.key.left_idr_micro, row.pace_idr_micro);
             row.reaches_on = reaches.filter(|at| !too_early && row.key.period_ends_at.is_none_or(|end| *at < end));
+            row.waits = !has_credit;
+            if row.waits {
+                // Nothing can be spent until there is credit.
+                row.reaches_on = None;
+            } else if row.reaches_on.zip(row.key.expires_at).is_some_and(|(cap, end)| end <= cap) {
+                (row.reaches_on, row.ends_first) = (None, true);
+            }
         }
         row
     };

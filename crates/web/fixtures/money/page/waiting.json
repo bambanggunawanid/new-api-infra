@@ -212,7 +212,8 @@
      "note": "any bank or wallet app",
      "phone": false,
      "crypto": false,
-     "chosen": true
+     "chosen": true,
+     "waits": false
     }
    ]
   },
@@ -225,7 +226,8 @@
      "note": "",
      "phone": false,
      "crypto": false,
-     "chosen": false
+     "chosen": false,
+     "waits": false
     },
     {
      "value": "MANDIRIVA",
@@ -233,7 +235,8 @@
      "note": "",
      "phone": false,
      "crypto": false,
-     "chosen": false
+     "chosen": false,
+     "waits": false
     },
     {
      "value": "BNIVA",
@@ -241,7 +244,8 @@
      "note": "",
      "phone": false,
      "crypto": false,
-     "chosen": false
+     "chosen": false,
+     "waits": false
     },
     {
      "value": "BRIVA",
@@ -249,7 +253,8 @@
      "note": "",
      "phone": false,
      "crypto": false,
-     "chosen": false
+     "chosen": false,
+     "waits": false
     },
     {
      "value": "PERMATAVA",
@@ -257,7 +262,8 @@
      "note": "",
      "phone": false,
      "crypto": false,
-     "chosen": false
+     "chosen": false,
+     "waits": false
     }
    ]
   },
@@ -270,7 +276,8 @@
      "note": "",
      "phone": true,
      "crypto": false,
-     "chosen": false
+     "chosen": false,
+     "waits": false
     },
     {
      "value": "DANA",
@@ -278,7 +285,8 @@
      "note": "",
      "phone": false,
      "crypto": false,
-     "chosen": false
+     "chosen": false,
+     "waits": false
     },
     {
      "value": "SHOPEEPAY",
@@ -286,7 +294,8 @@
      "note": "",
      "phone": false,
      "crypto": false,
-     "chosen": false
+     "chosen": false,
+     "waits": false
     }
    ]
   },
@@ -299,7 +308,8 @@
      "note": "",
      "phone": false,
      "crypto": false,
-     "chosen": false
+     "chosen": false,
+     "waits": false
     },
     {
      "value": "INDOMARET",
@@ -307,7 +317,8 @@
      "note": "",
      "phone": false,
      "crypto": false,
-     "chosen": false
+     "chosen": false,
+     "waits": false
     }
    ]
   }

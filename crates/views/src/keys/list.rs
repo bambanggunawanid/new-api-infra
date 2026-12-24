@@ -45,12 +45,15 @@ pub struct KeyCounts {
     pub unused: usize,
     pub expired: usize,
     pub paused: usize,
+    /// Those that would work if there were credit.
+    pub waiting: usize,
 }
 
 impl KeyCounts {
     pub(crate) fn of(rows: &[KeyRow]) -> Self {
         let mut counts = Self { all: rows.len(), ..Self::default() };
         for row in rows {
+            counts.waiting += usize::from(row.waits);
             *match row.key.state {
                 KeyState::Blocked => &mut counts.blocked,
                 KeyState::AtCap => &mut counts.at_cap,

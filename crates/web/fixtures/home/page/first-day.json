@@ -4,12 +4,15 @@
   "running": 0,
   "last_answer_at": "2026-12-23T16:41:02+07:00",
   "since": null,
-  "says": null
+  "says": null,
+  "needed_idr_micro": null,
+  "free_idr_micro": "Rp 199.388"
  },
  "keys_by_id": {
   "key_AQe1j5hefCAaEsYJ": {
    "state": "working",
-   "left_idr_micro": "Rp 96.588"
+   "left_idr_micro": "Rp 96.588",
+   "waits": false
   }
  },
  "alert": null,
@@ -166,5 +169,6 @@
     "tile": 0
    }
   ]
- }
+ },
+ "more_keys": null
 }
