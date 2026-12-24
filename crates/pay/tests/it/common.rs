@@ -38,7 +38,17 @@ impl Deref for Shop {
     }
 }
 
+/// Waits until something is so.
+pub async fn until(is: impl Fn() -> bool) {
+    blance_testkit::eventually(Duration::from_secs(10), || async { is() }).await;
+}
+
 impl Shop {
+    /// Nothing that was begun behind an answer is still going on.
+    pub fn pay_is_idle(&self) -> bool {
+        self.stop.running() == 0
+    }
+
     /// Tripay takes new payments, OxaPay too, and Duitku is connected.
     pub async fn new() -> Self {
         Self::with(&[]).await

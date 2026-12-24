@@ -1,0 +1,8 @@
+{
+  "$from": "address.json",
+  "email": {
+    "value": "rina",
+    "error": "Enter a full e-mail address, such as name@example.com."
+  },
+  "proof": null
+}

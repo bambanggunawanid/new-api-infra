@@ -189,7 +189,7 @@ async fn par_194_whatever_goes_wrong_at_the_provider_leaves_a_failed_order() {
     for fault in faults {
         let shop = Shop::new().await;
         let budi = shop.customer("budi").await;
-        shop.pay.channels(100_000).await.unwrap();
+        shop.pay.channels(100_000, MINUTE).await.unwrap();
         shop.tills.tripay.fault(Operation::Create, fault.clone());
         let error = shop.start(&budi, bank(100_000)).await.unwrap_err();
         assert_eq!(error.code(), Code::PaymentUnavailable, "{fault:?}");
@@ -210,7 +210,7 @@ async fn par_081_a_customer_who_closes_the_browser_still_has_an_order() {
     let shop = Shop::new().await;
     let budi = shop.customer("budi").await;
     let gate = blance_testkit::Gate::new();
-    shop.pay.channels(100_000).await.unwrap();
+    shop.pay.channels(100_000, MINUTE).await.unwrap();
     shop.tills.tripay.fault(Operation::Create, Fault::Hold(gate.clone()));
     let (pay, customer) = (shop.pay.clone(), budi.customer.clone());
     let task = tokio::spawn(async move { pay.start(&customer, bank(100_000), &indonesia()).await });
@@ -230,7 +230,7 @@ async fn a_cancel_while_the_page_is_being_made_keeps_the_number_for_late_money()
     let shop = Shop::new().await;
     let budi = shop.customer("budi").await;
     let gate = blance_testkit::Gate::new();
-    shop.pay.channels(100_000).await.unwrap();
+    shop.pay.channels(100_000, MINUTE).await.unwrap();
     shop.tills.tripay.fault(Operation::Create, Fault::Hold(gate.clone()));
     let (pay, customer) = (shop.pay.clone(), budi.customer.clone());
     let task = tokio::spawn(async move { pay.start(&customer, bank(100_000), &indonesia()).await });
@@ -279,7 +279,7 @@ async fn a_reference_that_another_order_has_goes_to_an_operator() {
 async fn par_194_a_browser_that_goes_away_while_the_order_is_written_leaves_no_created_order() {
     let shop = Shop::new().await;
     let budi = shop.customer("budi").await;
-    shop.pay.channels(100_000).await.unwrap();
+    shop.pay.channels(100_000, MINUTE).await.unwrap();
     let new = bank(100_000);
     let lock = rusqlite::Connection::open(shop.path()).unwrap();
     lock.execute_batch("PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE").unwrap();

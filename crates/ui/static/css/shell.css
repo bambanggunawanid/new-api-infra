@@ -35,7 +35,7 @@
 .find-link svg { fill: none; stroke: currentColor; stroke-width: 2.5; }
 .find-link kbd { margin-left: var(--s6); font-weight: 700; }
 .credit { display: flex; align-items: stretch; min-height: var(--control); border: 2px solid var(--fill); font-size: var(--text-2); font-weight: 700; text-decoration: none; white-space: nowrap; }
-.credit > span { display: flex; align-items: center; gap: var(--s2); padding-inline: var(--s3); }
+.credit > span:not(.for-readers) { display: flex; align-items: center; gap: var(--s2); padding-inline: var(--s3); }
 .credit-sum + .credit-add { border-left: 2px solid var(--fill); }
 .credit:hover .credit-add { background: var(--fill); color: var(--on-fill); }
 .me { display: grid; flex: none; place-items: center; width: var(--control); height: var(--control); background: var(--press); font-weight: 700; text-decoration: none; }
@@ -94,7 +94,10 @@ dialog::backdrop { background: #0a1322b0; }
   .places :focus-visible { outline-color: var(--on-band); outline-offset: -5px; }
   .places a[aria-current]:focus-visible { outline-color: var(--ink); }
   .count > span { position: absolute; clip-path: inset(50%); }
-  .credit > span { padding-inline: var(--s2); }
+  .credit > span:not(.for-readers) { padding-inline: var(--s2); }
+  /* The sign for adding stands for its words, which are still read aloud. */
+  .credit-add.is-short::before { content: "+" / ""; }
+  .credit-add.is-short > span { position: absolute; clip-path: inset(50%); }
   .find-link .find-words { display: none; }
   .page { padding-top: var(--s6); padding-bottom: var(--s8); }
   .places.is-site { margin-inline: 0; }

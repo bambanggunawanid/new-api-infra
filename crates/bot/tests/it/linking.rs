@@ -24,8 +24,13 @@ async fn e39_connecting_needs_connect_here_and_allow_on_the_website() {
     let waiting = world.hears("tekan Allow").await;
     assert_eq!(waiting["message_id"], question["message_id"], "the question is gone");
     assert!(waiting["reply_markup"].is_null());
-    let name = "SELECT claimed_name || '|' || language || '|' || state FROM telegram_links";
-    assert_eq!(world.db.one::<String>(name).await, "Rina|id|claimed", "a press comes from an app in Indonesian here");
+    let name = "SELECT claimed_name || '|' || coalesce(claimed_username, 'none') || '|' || language || '|' || state \
+                FROM telegram_links";
+    assert_eq!(
+        world.db.one::<String>(name).await,
+        "Rina|none|id|claimed",
+        "a press comes from an app in Indonesian here"
+    );
     assert!(world.accounts.telegram_guest(ME).await.is_err(), "nothing works yet");
     world.say("/balance");
     eventually(SOON, async || world.texts().iter().filter(|text| text.contains("Allow")).count() == 2).await;

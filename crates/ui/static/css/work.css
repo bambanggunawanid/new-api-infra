@@ -189,7 +189,13 @@ textarea.input { min-height: 6.5em; padding-block: var(--s2); line-height: 1.45;
 }
 
 /* A question before something that cannot be undone. It is a page, and the script shows it in the window. */
-.question { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 0 var(--s5); max-width: 760px; }
+/* The tile says which key it is about. Without one the words take the whole width. */
+.question { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4) var(--s5); max-width: 760px; }
+.question:has(> .tile-icon) { grid-template-columns: 80px minmax(0, 1fr); }
+@media (width < 600px) {
+  .question:has(> .tile-icon) { grid-template-columns: minmax(0, 1fr); }
+  .question > .tile-icon { width: 56px; height: 56px; }
+}
 .question h1 { font-size: var(--text-6); line-height: 1.05; letter-spacing: -.035em; overflow-wrap: anywhere; }
 .question p { margin-top: var(--s3); }
 .question .actions { margin-top: var(--s5); }
@@ -234,3 +240,7 @@ textarea.input { min-height: 6.5em; padding-block: var(--s2); line-height: 1.45;
 .every-total, .every-day, .every-week, .every-month { display: none; }
 form:has(.is-periods [value="total"]:checked) .every-total, form:has(.is-periods [value="day"]:checked) .every-day,
 form:has(.is-periods [value="week"]:checked) .every-week, form:has(.is-periods [value="month"]:checked) .every-month { display: revert; }
+
+@media (forced-colors: active) {
+  :is(.segments, .tabs, .code-bar, .pick) a[aria-current] { text-decoration: underline; text-decoration-thickness: 3px; }
+}

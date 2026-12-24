@@ -182,7 +182,7 @@
    "new": true
   },
   {
-   "text": "    api_key=\"sk-blc-YgBT…s9oM\",",
+   "text": "    api_key=\"YOUR_KEY\",",
    "new": true
   },
   {
@@ -225,7 +225,7 @@
    "new": false
   },
   {
-   "text": "OPENAI_API_KEY=sk-blc-YgBT…s9oM",
+   "text": "OPENAI_API_KEY=YOUR_KEY",
    "new": false
   },
   {
@@ -233,12 +233,10 @@
    "new": false
   },
   {
-   "text": "ANTHROPIC_API_KEY=sk-blc-YgBT…s9oM",
+   "text": "ANTHROPIC_API_KEY=YOUR_KEY",
    "new": false
   }
  ],
- "first": null,
- "running": null,
  "page": {
   "title": "Connect",
   "section": "build",
@@ -272,6 +270,13 @@
    ]
   },
   "keys_stopped": 1,
-  "live": "/app/live?view=connect"
- }
+  "live": "/app/live"
+ },
+ "all_keys": [],
+ "broken": {},
+ "here": "/app/build?key=key_pGKcu3TIzIjwOyqn",
+ "call": {
+  "is": "waiting"
+ },
+ "proof": null
 }

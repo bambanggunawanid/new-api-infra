@@ -178,7 +178,8 @@ async fn accounts_17_the_bot_hears_the_truth_when_it_asks_again() {
     let base = Base::inside(&format!("http://127.0.0.1:{}", between.port)).unwrap();
     let bot = Inside::new(&world.library(), base, Secret::new(BOT.to_owned()));
     between.lose(Method::POST, "/internal/telegram/links");
-    let claim = LinkClaim { code, telegram_user_id: 77, name: "Budi".to_owned(), language: "id".to_owned() };
+    let claim =
+        LinkClaim { code, telegram_user_id: 77, name: "Budi".to_owned(), username: None, language: "id".to_owned() };
     let user = bot.claim_link(&claim).await.unwrap();
     assert!(user.link_id == id && !user.linked && between.has_lost());
     world.accounts.allow_telegram(&world.visit(&budi), id).await.unwrap();

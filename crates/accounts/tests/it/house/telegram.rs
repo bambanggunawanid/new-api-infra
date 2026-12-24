@@ -30,7 +30,8 @@ fn claim(code: &str, person: i64) -> LinkClaim {
     LinkClaim {
         code: code.to_owned(),
         telegram_user_id: person,
-        name: "Budi S. (@budi)".to_owned(),
+        name: "Budi S.".to_owned(),
+        username: Some("budi_s".to_owned()),
         language: "id".to_owned(),
     }
 }
@@ -64,7 +65,8 @@ async fn nothing_works_before_both_sides_have_agreed() {
     assert!(matches!(shop.accounts.telegram_guest(77).await, Err(KeyError::NotFound)));
     assert_eq!(shop.db.one::<i64>("SELECT count(*) FROM api_keys").await, 0, "no key before Allow");
     let views = shop.accounts.telegram_links(&visit.customer).await.unwrap();
-    assert_eq!((views[0].state, views[0].name.as_deref()), (LinkState::Claimed, Some("Budi S. (@budi)")));
+    assert_eq!((views[0].state, views[0].name.as_deref()), (LinkState::Claimed, Some("Budi S.")));
+    assert_eq!(views[0].username.as_deref(), Some("budi_s"));
     let (_, dewi) = shop.buyer("dewi").await;
     assert!(matches!(shop.accounts.allow_telegram(&dewi, id).await, Err(KeyError::NotFound)));
 
@@ -78,6 +80,7 @@ async fn nothing_works_before_both_sides_have_agreed() {
     );
     let views = shop.accounts.telegram_links(&visit.customer).await.unwrap();
     assert_eq!((views[0].state, views[0].name.as_deref()), (LinkState::Linked, None), "the name is forgotten");
+    assert_eq!(views[0].username, None);
     assert!(shop.notices().await.contains(&"telegram_linked".to_owned()));
 
     shop.accounts.end_telegram(&visit, id).await.unwrap();
@@ -101,8 +104,13 @@ async fn an_offer_waits_ten_minutes_and_a_new_one_replaces_it() {
     );
     let job = shop.accounts.jobs().into_iter().find(|job| job.name == "telegram_links").unwrap();
     (job.run)(shop.db.store.now()).await.unwrap();
-    let left: i64 =
-        shop.db.one("SELECT count(*) FROM telegram_links WHERE state <> 'ended' OR claimed_name IS NOT NULL").await;
+    let left: i64 = shop
+        .db
+        .one(
+            "SELECT count(*) FROM telegram_links WHERE state <> 'ended' OR claimed_name IS NOT NULL
+                     OR claimed_username IS NOT NULL",
+        )
+        .await;
     assert_eq!(left, 0);
     assert!(matches!(
         shop.accounts.offer_telegram(&visit, Micros::rupiah(1), CapPeriod::Month).await,
@@ -116,6 +124,36 @@ async fn an_offer_waits_ten_minutes_and_a_new_one_replaces_it() {
     let (_, visit) = quiet.buyer("budi").await;
     let off = quiet.accounts.offer_telegram(&visit, Micros::rupiah(1), CapPeriod::Month).await;
     assert!(matches!(off, Err(KeyError::NotOffered(_))), "the bot has never said its name");
+}
+
+/// Blank letters push the real user name out of sight, or a first name claims to be somebody else's user name.
+#[tokio::test]
+async fn a_claim_shows_name_and_user_name_apart_and_without_blank_letters() {
+    let shop = shop().await;
+    let (_, visit) = shop.buyer("budi").await;
+    let (_, other) = shop.buyer("dewi").await;
+    let (id, code) = offer(&shop, &visit).await;
+    let name = format!("Budi (@budi_k){}", "\u{2800}\u{3164}".repeat(20));
+    let mallory = LinkClaim { name, username: Some("mallory".to_owned()), ..claim(&code, 66) };
+    shop.accounts.claim_telegram(mallory).await.unwrap();
+    let link = shop.accounts.telegram_links(&visit.customer).await.unwrap().remove(0);
+    assert_eq!((link.name.as_deref(), link.username.as_deref()), (Some("Budi (@budi_k)"), Some("mallory")));
+    assert!(shop.accounts.had_telegram(&visit.customer, id).await.unwrap());
+    assert!(!shop.accounts.had_telegram(&other.customer, id).await.unwrap());
+}
+
+/// The Telegram name is forgotten after Allow, so the keys have to tell the links apart.
+#[tokio::test]
+async fn the_key_of_a_second_telegram_account_has_a_name_of_its_own() {
+    let shop = shop().await;
+    let (_, visit) = shop.buyer("budi").await;
+    let first = linked(&shop, &visit, 77).await;
+    linked(&shop, &visit, 78).await;
+    let names = "SELECT group_concat(name, ', ') FROM (SELECT name FROM api_keys WHERE state <> 'deleted' ORDER BY id)";
+    assert_eq!(shop.db.one::<String>(names).await, "Telegram, Telegram 2");
+    shop.accounts.end_telegram(&visit, first).await.unwrap();
+    linked(&shop, &visit, 79).await;
+    assert_eq!(shop.db.one::<String>(names).await, "Telegram 2, Telegram");
 }
 
 #[tokio::test]

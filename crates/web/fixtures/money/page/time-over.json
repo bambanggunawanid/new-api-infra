@@ -1,0 +1,53 @@
+{
+ "$from": "form.json",
+ "payments": [
+  {
+   "id": "TU-20261223-8QK4MZ",
+   "state": "pending",
+   "partly": false,
+   "amount_idr": 50000,
+   "method": "BNI virtual account",
+   "short_method": "BNI virtual account",
+   "started_at": "2026-12-23T16:35:00+07:00",
+   "expires_at": "2026-12-23T17:35:30+07:00",
+   "credited_at": null,
+   "qr_text": null,
+   "pay_code": null,
+   "checkout_url": null,
+   "is_over": true,
+   "credited_idr": 0
+  },
+  {
+   "id": "TU-20261217-R7XW2C",
+   "state": "credited",
+   "partly": false,
+   "amount_idr": 250000,
+   "method": "QRIS",
+   "short_method": "QRIS",
+   "started_at": "2026-12-17T07:58:00+07:00",
+   "expires_at": "2026-12-17T07:58:00+07:00",
+   "credited_at": "2026-12-17T08:02:00+07:00",
+   "qr_text": null,
+   "pay_code": null,
+   "checkout_url": null,
+   "is_over": false,
+   "credited_idr": 250000
+  },
+  {
+   "id": "TU-20261212-JM93PA",
+   "state": "credited",
+   "partly": false,
+   "amount_idr": 100000,
+   "method": "BCA virtual account",
+   "short_method": "BCA virtual account",
+   "started_at": "2026-12-12T19:40:00+07:00",
+   "expires_at": "2026-12-12T19:40:00+07:00",
+   "credited_at": "2026-12-12T19:47:00+07:00",
+   "qr_text": null,
+   "pay_code": null,
+   "checkout_url": null,
+   "is_over": false,
+   "credited_idr": 40000
+  }
+ ]
+}

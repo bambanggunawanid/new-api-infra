@@ -12,8 +12,10 @@
 //!   [`SignedOut`] has no session; [`Anybody`] is whoever holds the browser.
 //! * [`Shell`] shows a template with the frame around it. [`Front::go`], [`Front::done`] and [`Front::sorry`] send
 //!   somebody on, with one message.
+//! * [`Pages::post_once`] is for forms whose answer shows something that exists once.
 //! * [`Broken`] keeps a page alive when one of its regions cannot be read, [`Shell::need`] when all of it cannot.
 
+mod again;
 mod answer;
 mod flash;
 mod form;
@@ -21,6 +23,7 @@ mod front;
 mod limits;
 mod named;
 mod pages;
+mod revealed;
 mod shell;
 mod web;
 mod who;

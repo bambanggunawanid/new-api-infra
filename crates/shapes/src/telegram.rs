@@ -53,8 +53,11 @@ pub struct LinkOffer {
 pub struct LinkClaim {
     pub code: String,
     pub telegram_user_id: i64,
-    /// Shown once on the website, then forgotten.
+    /// First and last name, without the user name. Shown once on the website, then forgotten.
     pub name: String,
+    /// The user name without the @. It stands apart, because anybody can write "(@somebody)" into a first name.
+    #[serde(default)]
+    pub username: Option<String>,
     pub language: String,
 }
 

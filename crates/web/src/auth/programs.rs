@@ -5,9 +5,7 @@ use axum::http::StatusCode;
 use blance_accounts::programs::{Allow, Authorize, AuthorizeProblem, CodeAsk, CodeProblem};
 use blance_accounts::{KeyError, countries};
 use blance_common::Ms;
-use blance_money::Micros;
-use blance_money::text::{parse_rupiah, rupiah};
-use blance_shapes::{CapPeriod, Scope};
+use blance_shapes::Scope;
 use blance_store::names::ClientProgram;
 use blance_ui::headers::Kind;
 use serde::{Deserialize, Serialize};
@@ -15,7 +13,8 @@ use serde::{Deserialize, Serialize};
 use super::say::{Act, Say};
 use super::second::{CodePage, Says};
 use super::side::Side;
-use crate::base::{Console, F, Outcome, Proof, Sent, Who as _, amount, ticked};
+use crate::base::{Console, F, Outcome, Proof, Sent, Who as _, ticked};
+use crate::spend::{Spend, SpendField, may};
 
 /// How young the confirmation has to be: a program gets a key.
 const MINUTES: u64 = 15;
@@ -24,10 +23,8 @@ const MINUTES: u64 = 15;
 #[derive(Clone, Default, Deserialize)]
 #[serde(default)]
 struct Chosen {
-    /// Whole rupiah, or `own`.
-    cap: String,
-    own: String,
-    period: String,
+    #[serde(flatten)]
+    spend: Spend,
     /// `allow` or `deny`
     answer: String,
     #[serde(deserialize_with = "ticked")]
@@ -79,10 +76,8 @@ struct AllowPage {
     keys_write: F<bool>,
     elsewhere: Option<Elsewhere>,
     same_person: F<bool>,
-    presets: Vec<Amount>,
-    own: Own,
-    own_amount: Option<Drawn>,
-    period: &'static str,
+    #[serde(flatten)]
+    spend: SpendField,
     proof: Option<Proof>,
 }
 
@@ -92,83 +87,22 @@ struct Elsewhere {
     here: &'static str,
 }
 
-#[derive(Serialize)]
-struct Amount {
-    value: i64,
-    name: String,
-    note: &'static str,
-    chosen: bool,
-}
-
-#[derive(Default, Serialize)]
-struct Own {
-    value: String,
-    error: Option<String>,
-    chosen: bool,
-}
-
-/// The amount that was typed, once it can be drawn beside the form.
-#[derive(Serialize)]
-struct Drawn {
-    value: i64,
-    name: String,
-}
-
-/// The part of the approval page that belongs to the money.
-struct Money {
-    presets: Vec<Amount>,
-    own: Own,
-    own_amount: Option<Drawn>,
-    period: CapPeriod,
-}
-
 impl Chosen {
-    fn period(&self) -> CapPeriod {
-        // Programs of people spend as people do: by the month.
-        CapPeriod::ALL.into_iter().find(|period| period.as_str() == self.period).unwrap_or(CapPeriod::Month)
-    }
-
     fn allow(&self) -> Result<Allow, &'static str> {
-        let cap = amount(if self.cap == "own" { &self.own } else { &self.cap })?;
+        let (cap, period) = self.spend.read()?;
         let (keys_write, same_person) = (self.keys_write, self.same_person);
-        Ok(Allow { cap, period: self.period(), keys_write, same_person })
+        Ok(Allow { cap, period, keys_write, same_person })
     }
 
-    fn money(&self, who: &Console) -> Money {
-        let settings = who.web().store.settings();
-        let usual = settings.device.cap_idr;
-        let mut amounts: Vec<i64> = settings.keys.presets_idr.iter().copied().filter(|a| *a != usual).take(3).collect();
-        amounts.push(usual);
-        amounts.sort_unstable();
-        let wish = parse_rupiah(&self.cap).ok();
-        let is_own = self.cap == "own";
-        let is_known = wish.is_some_and(|wish| amounts.iter().any(|a| Micros::rupiah(*a) == wish));
-        let presets = amounts.into_iter().map(|value| Amount {
-            value,
-            name: rupiah(Micros::rupiah(value)),
-            note: "",
-            chosen: !is_own && if is_known { wish == Some(Micros::rupiah(value)) } else { value == usual },
-        });
-        let typed = is_own.then(|| amount(&self.own));
-        let own_amount = typed.and_then(Result::ok).map(|cap| Drawn { value: cap.whole_rupiah(), name: rupiah(cap) });
-        let error = typed.and_then(Result::err).map(str::to_owned);
-        let own = Own { value: self.own.clone(), error, chosen: is_own };
-        Money { presets: presets.collect(), own, own_amount, period: self.period() }
+    fn money(&self, who: &Console) -> SpendField {
+        self.spend.show(who, who.web().store.settings().device.cap_idr)
     }
 }
 
-const fn program(client: ClientProgram) -> &'static str {
+pub(crate) const fn program(client: ClientProgram) -> &'static str {
     match client {
         ClientProgram::Cli => "command line",
         ClientProgram::Desktop => "desktop app",
-    }
-}
-
-const fn may(scope: Scope) -> &'static str {
-    match scope {
-        Scope::AccountRead => "See your balance, your usage and your requests",
-        Scope::KeysRead => "See the list of your keys, but never a key itself",
-        Scope::KeysWrite => "Make keys within the amount below, and pause or delete any of your keys",
     }
 }
 
@@ -215,7 +149,7 @@ async fn show_ask(who: Console, ask: Authorize, chosen: &Chosen, wrong: Option<S
             return Ok(say.show(page.status(StatusCode::BAD_REQUEST)).await);
         }
     };
-    let Money { presets, own, own_amount, period } = chosen.money(&who);
+    let spend = chosen.money(&who);
     let hidden = vec![
         ("client_id", ask.client_id),
         ("redirect_uri", ask.redirect_uri),
@@ -242,10 +176,7 @@ async fn show_ask(who: Console, ask: Authorize, chosen: &Chosen, wrong: Option<S
         keys_write: F::default(),
         elsewhere: None,
         same_person: F::default(),
-        presets,
-        own,
-        own_amount,
-        period: period.as_str(),
+        spend,
         proof: who.proof_if_older(MINUTES).await?,
     };
     let template = "web/auth/allow.html";
@@ -313,7 +244,7 @@ async fn show_check(who: Console, code: String, chosen: &Chosen, says: Option<St
         }
         (_, ticked) => F::new(ticked),
     };
-    let Money { presets, own, own_amount, period } = chosen.money(&who);
+    let spend = chosen.money(&who);
     let shown = AllowPage {
         door: "out",
         action: "/device/done",
@@ -330,10 +261,7 @@ async fn show_check(who: Console, code: String, chosen: &Chosen, says: Option<St
         keys_write: F::new(chosen.keys_write),
         elsewhere,
         same_person,
-        presets,
-        own,
-        own_amount,
-        period: period.as_str(),
+        spend,
         proof,
     };
     let page = who.page("Sign in a program").step();

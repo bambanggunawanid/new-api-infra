@@ -11,7 +11,9 @@
   "credited_at": null,
   "qr_text": null,
   "pay_code": "8808 1234 5678 9012",
-  "checkout_url": "https://pay.example/TU-20261223-8QK4MZ"
+  "checkout_url": "https://pay.example/TU-20261223-8QK4MZ",
+  "is_over": false,
+  "credited_idr": 0
  },
  "steps": [
   "Open your bank app, or go to an ATM, and choose virtual account.",
@@ -61,5 +63,6 @@
   },
   "keys_stopped": 1,
   "live": "/app/live?view=payment"
- }
+ },
+ "receipt": null
 }

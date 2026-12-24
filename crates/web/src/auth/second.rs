@@ -11,7 +11,7 @@ use crate::base::{Anybody, F, Outcome, Proof, Sent, SignedOut, Who as _};
 
 /// The data of `code.html`: one code to type, for every page that asks for one.
 #[derive(Default, Serialize)]
-pub(super) struct CodePage {
+pub(crate) struct CodePage {
     pub door: &'static str,
     pub side: Side,
     pub head: String,
@@ -37,20 +37,20 @@ pub(super) struct CodePage {
 }
 
 #[derive(Default, Serialize)]
-pub(super) struct Says {
+pub(crate) struct Says {
     pub words: String,
     /// The address on a line of its own, in the pieces between which it may break.
     pub to: Vec<String>,
 }
 
 #[derive(Serialize)]
-pub(super) struct Repair {
+pub(crate) struct Repair {
     /// `None`: a new code.
     pub act: Option<Act>,
 }
 
 #[derive(Serialize)]
-pub(super) struct Resend {
+pub(crate) struct Resend {
     pub action: &'static str,
     /// `14:01 WIB`: nothing can be sent before.
     pub from: Option<String>,

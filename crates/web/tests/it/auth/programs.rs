@@ -30,6 +30,27 @@ async fn agent(stage: &Stage) -> Agent {
     stage.agent_of("rina").await
 }
 
+/// The program comes for its token with what the browser brought it.
+async fn fetch(stage: &Stage, to: &str) {
+    let code = to.split(['=', '&']).nth(1).unwrap().to_owned();
+    let form = TokenForm {
+        grant_type: "authorization_code".to_owned(),
+        client_id: "blance-cli".to_owned(),
+        code,
+        code_verifier: VERIFIER.to_owned(),
+        redirect_uri: "http://127.0.0.1:49152/callback".to_owned(),
+        ..TokenForm::default()
+    };
+    stage.accounts.exchange(form).await.unwrap();
+}
+
+/// The command line on a computer with this name, signed in.
+pub async fn signed_in(stage: &Stage, agent: &mut Agent, name: &str) {
+    agent.get(&authorize(name)).await;
+    let got = agent.send("/authorize", &[("answer", "allow")]).await;
+    fetch(stage, got.leads_to()).await;
+}
+
 /// E36, the browser half.
 #[tokio::test]
 async fn e36_the_command_line_signs_in_through_the_browser_with_a_cap() {
@@ -48,16 +69,7 @@ async fn e36_the_command_line_signs_in_through_the_browser_with_a_cap() {
     let got = agent.send("/authorize", &[("own", "75.000"), ("period", "day"), ("answer", "allow")]).await;
     let to = got.leads_to().to_owned();
     assert!(to.starts_with("http://127.0.0.1:49152/callback?code=") && to.ends_with("&state=abc"), "{to}");
-    let code = to.split(['=', '&']).nth(1).unwrap().to_owned();
-    let form = TokenForm {
-        grant_type: "authorization_code".to_owned(),
-        client_id: "blance-cli".to_owned(),
-        code,
-        code_verifier: VERIFIER.to_owned(),
-        redirect_uri: "http://127.0.0.1:49152/callback".to_owned(),
-        ..TokenForm::default()
-    };
-    stage.accounts.exchange(form).await.unwrap();
+    fetch(&stage, &to).await;
     let cap: i64 = stage.db.one("SELECT cap FROM api_keys WHERE kind = 'device'").await;
     let period: String = stage.db.one("SELECT cap_period FROM api_keys WHERE kind = 'device'").await;
     assert_eq!((cap, period.as_str()), (75_000_000_000, "day"));

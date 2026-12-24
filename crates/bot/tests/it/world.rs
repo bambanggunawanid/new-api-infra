@@ -235,8 +235,9 @@ impl World {
     /// Goes through all steps of the server's side, as if it had happened long ago.
     pub async fn link_in(&self, person: i64, language: &str) -> Id<Tgl> {
         let (id, code) = self.offer().await;
-        let (name, language) = ("Rina (@rina)".to_owned(), language.to_owned());
-        self.accounts.claim_telegram(LinkClaim { code, telegram_user_id: person, name, language }).await.unwrap();
+        let (name, username, language) = ("Rina".to_owned(), Some("rina".to_owned()), language.to_owned());
+        let claim = LinkClaim { code, telegram_user_id: person, name, username, language };
+        self.accounts.claim_telegram(claim).await.unwrap();
         self.accounts.allow_telegram(&self.visit(), id).await.unwrap();
         self.telegram.knows(person);
         id

@@ -1,0 +1,40 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% import "web/account/parts.html" as account %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("account.css") }}">
+{% endblock %}
+{% block main %}
+<div class="halves">
+<div class="halves-form account">
+  {{ account.back() }}
+  {{ part.title("Close this account?", "Everything stops at once.") }}
+  <p class="lead account-whose">You are signed in as {{ username }}.</p>
+  <div class="account-task">
+    <ul class="slabs account-ends">
+      <li>All keys stop. Whatever runs with them gets errors from now on.</li>
+      <li>Every browser, program and Telegram account is signed out.</li>
+      <li>After 7 days your name, address, password and requests are erased. Until then you can sign in and the account opens again.</li>
+      <li>Payments stay in our books for 10 years, without your name. The law asks for it.</li>
+    </ul>
+    <p class="hint">You may want <a href="/app/account/export">a copy of your data</a> first.</p>
+    {{ account.problem(problem) }}
+    <form class="form" method="post" action="/app/account/close">
+      {{ form.hidden() }}
+{% if balance_idr_micro %}
+      <fieldset class="field"><legend>{{ balance_idr_micro|rupiah }} of credit is left.</legend>
+        {{ form.choices("credit", [{"value": "give", "name": "Give it up", "note": "It is gone with the account", "chosen": credit.value == "give"}, {"value": "keep", "name": "Talk to us first", "note": "Nothing is erased before we have talked", "chosen": credit.value == "keep"}], label="What happens to your credit") }}
+        {{ form.error_line("credit", credit.error) }}
+      </fieldset>
+{% endif %}
+      {{ form.proof(proof) }}
+      <p class="actions"><a href="/app/account">Keep the account</a><button class="button is-danger">Close the account</button></p>
+    </form>
+  </div>
+</div>
+{{ account.half(courses, "What stops") }}
+</div>
+{% endblock %}

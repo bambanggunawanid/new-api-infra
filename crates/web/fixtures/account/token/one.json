@@ -1,0 +1,124 @@
+{
+ "page": {
+  "title": "Personal tokens",
+  "section": "account",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1,
+  "live": null
+ },
+ "live": [
+  {
+   "id": "dev_mont",
+   "name": "monthly report",
+   "what": "blc_pt_…x7Qa",
+   "since": "2026-12-01T10:12:00+07:00",
+   "used_at": null,
+   "ends_at": "2026-12-31T10:12:00+07:00",
+   "ended_at": null,
+   "by_time": false,
+   "may": [
+    "See your balance, your usage and your requests",
+    "See the list of your keys, but never a key itself"
+   ],
+   "allowance_idr_micro": 0,
+   "allowance_period": "month",
+   "keys": [],
+   "working": 0
+  }
+ ],
+ "ended": [],
+ "name": {
+  "value": "",
+  "error": null
+ },
+ "scopes": [
+  {
+   "value": "account:read",
+   "words": "See your balance, your usage and your requests",
+   "chosen": true
+  },
+  {
+   "value": "keys:read",
+   "words": "See the list of your keys, but never a key itself",
+   "chosen": true
+  },
+  {
+   "value": "keys:write",
+   "words": "Make keys within the amount below, and pause or delete any of your keys",
+   "chosen": false
+  }
+ ],
+ "scopes_error": null,
+ "presets": [
+  {
+   "value": 25000,
+   "name": "Rp 25.000",
+   "note": "",
+   "chosen": false
+  },
+  {
+   "value": 50000,
+   "name": "Rp 50.000",
+   "note": "",
+   "chosen": true
+  },
+  {
+   "value": 100000,
+   "name": "Rp 100.000",
+   "note": "",
+   "chosen": false
+  }
+ ],
+ "period": "month",
+ "days": "90",
+ "all_days": [
+  {
+   "value": "30",
+   "name": "30 days"
+  },
+  {
+   "value": "90",
+   "name": "90 days"
+  }
+ ],
+ "problem": null,
+ "proof": {
+  "with": "password",
+  "error": null
+ },
+ "made": null,
+ "own": {
+  "value": "",
+  "error": null,
+  "chosen": false
+ },
+ "own_amount": null
+}

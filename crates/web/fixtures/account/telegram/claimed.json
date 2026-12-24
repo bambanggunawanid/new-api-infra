@@ -1,0 +1,15 @@
+{
+ "$from": "none.json",
+ "claimed": {
+  "id": "tgl_1",
+  "name": "Rina Putri",
+  "cap_idr_micro": "Rp 25.000",
+  "cap_period": "month",
+  "key": null,
+  "linked_at": null,
+  "is_blocked": false,
+  "username": "rina_k",
+  "key_name": "Telegram",
+  "tile": null
+ }
+}

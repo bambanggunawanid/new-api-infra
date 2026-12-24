@@ -59,7 +59,7 @@ async fn a_list_finds_an_order_whose_answer_was_lost() {
     let shop = Shop::new().await;
     let budi = shop.customer("budi").await;
     let begin = shop.store.now();
-    shop.pay.channels(100_000).await.unwrap();
+    shop.pay.channels(100_000, MINUTE).await.unwrap();
     shop.tills.tripay.fault(Operation::Create, Fault::LoseAnswer);
     assert!(shop.start(&budi, bank(100_000)).await.is_err());
     let id: String = shop.one("SELECT id FROM orders").await;

@@ -42,15 +42,24 @@ pub struct Person {
 }
 
 impl Person {
-    /// `Rina Putri (@rina)`: shown once on the website, so that the customer sees who wants in.
+    /// `Rina Putri`. The website shows it apart from the user name, because anybody can write "(@rina)" into a first name.
+    pub fn name(&self) -> String {
+        short(&format!("{} {}", self.first_name, self.last_name))
+    }
+
+    /// `Rina Putri (@rina)`, for the operators.
     pub fn full_name(&self) -> String {
         let mut name = format!("{} {}", self.first_name, self.last_name).trim().to_owned();
         if !self.username.is_empty() {
             name.push_str(&format!(" (@{})", self.username));
         }
-        let name = blance_client::one_line(&name);
-        name.chars().take(64).collect()
+        short(&name)
     }
+}
+
+/// One line of at most 64 characters.
+fn short(name: &str) -> String {
+    blance_client::one_line(name.trim()).chars().take(64).collect()
 }
 
 /// A message to the bot, or one of its own under a button.
@@ -197,7 +206,7 @@ mod tests {
             username: "rina".into(),
             ..Person::default()
         };
-        assert_eq!(person.full_name(), "Rina Putri (@rina)");
+        assert_eq!((person.name().as_str(), person.full_name().as_str()), ("Rina Putri", "Rina Putri (@rina)"));
         assert_eq!(Person { first_name: "x".repeat(200), ..Person::default() }.full_name().len(), 64);
     }
 }

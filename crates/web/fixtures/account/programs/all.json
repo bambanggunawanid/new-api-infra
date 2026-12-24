@@ -1,0 +1,62 @@
+{
+  "$from": "two.json",
+  "ended": [
+    {
+      "id": "dev_old-",
+      "name": "old-server",
+      "what": "The command line, signed in with a code",
+      "since": "2026-12-01T10:12:00+07:00",
+      "used_at": "2026-12-23T12:30:00+07:00",
+      "ends_at": "2026-12-31T10:12:00+07:00",
+      "ended_at": "2026-12-10T10:12:00+07:00",
+      "by_time": true,
+      "may": [
+        "See your balance, your usage and your requests",
+        "See the list of your keys, but never a key itself"
+      ],
+      "allowance_idr_micro": "Rp 50.000",
+      "allowance_period": "month",
+      "keys": [
+        {
+          "id": "key_a",
+          "name": "old-server",
+          "word": ""
+        }
+      ],
+      "working": 1
+    },
+    {
+      "id": "dev_lost",
+      "name": "lost",
+      "what": "The command line, signed in with a code",
+      "since": "2026-12-01T10:12:00+07:00",
+      "used_at": "2026-12-23T12:30:00+07:00",
+      "ends_at": "2026-12-31T10:12:00+07:00",
+      "ended_at": "2026-12-10T10:12:00+07:00",
+      "by_time": false,
+      "may": [
+        "See your balance, your usage and your requests",
+        "See the list of your keys, but never a key itself"
+      ],
+      "allowance_idr_micro": "Rp 50.000",
+      "allowance_period": "month",
+      "keys": [
+        {
+          "id": "key_b",
+          "name": "lost",
+          "word": "paused"
+        }
+      ],
+      "working": 0
+    }
+  ],
+  "waiting": [
+    {
+      "id": "devr_1",
+      "name": "new-server",
+      "what": "The command line, signed in with a code",
+      "place": "Indonesia, network 203.0.113.0/24",
+      "expires_at": "2026-12-23T17:04:00+07:00"
+    }
+  ]
+}

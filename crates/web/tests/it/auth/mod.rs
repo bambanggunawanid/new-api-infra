@@ -4,7 +4,7 @@ mod first;
 mod look;
 mod mails;
 mod password;
-mod programs;
+pub mod programs;
 mod sign_in;
 mod sign_up;
 mod states;

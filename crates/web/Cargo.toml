@@ -33,9 +33,11 @@ url.workspace = true
 
 [dev-dependencies]
 blance-ui = { workspace = true, features = ["check"] }
+blance-relay = { workspace = true, features = ["testing"] }
 blance-testkit = { workspace = true, features = ["browser"] }
 argon2.workspace = true
 http-body-util.workspace = true
+futures-util.workspace = true
 insta.workspace = true
 rusqlite.workspace = true
 scraper.workspace = true

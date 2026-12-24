@@ -1,6 +1,8 @@
 /* Plain elements. */
 *, ::before, ::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: var(--s5); }
+/* The bar at the foot of a phone never lies over what has the focus. */
+@media (width < 900px) { html { scroll-padding-bottom: 80px; } }
 body {
   display: flex;
   flex-direction: column;

@@ -152,24 +152,27 @@
  "held_idr_micro": "Rp 2.880",
  "lasts_until": "2026-12-30",
  "pace_idr_micro": "Rp 26.886",
- "waiting": null,
- "waiting_unit": "Rp 1.000",
+ "waiting": [],
  "amounts": [
   {
    "idr": 50000,
-   "chosen": false
+   "chosen": false,
+   "buys": "about 330 answers"
   },
   {
    "idr": 100000,
-   "chosen": false
+   "chosen": false,
+   "buys": "about 660 answers"
   },
   {
    "idr": 250000,
-   "chosen": false
+   "chosen": false,
+   "buys": "about 1.660 answers"
   },
   {
    "idr": 500000,
-   "chosen": false
+   "chosen": false,
+   "buys": "about 3.330 answers"
   }
  ],
  "own_amount": null,
@@ -181,7 +184,7 @@
   "least": 20000,
   "most": 5000000
  },
- "room_idr": 5000000,
+ "room_idr": 10000000,
  "methods": [
   {
    "name": "Scan a code",
@@ -313,7 +316,9 @@
    "credited_at": "2026-12-17T08:02:00+07:00",
    "qr_text": null,
    "pay_code": null,
-   "checkout_url": null
+   "checkout_url": null,
+   "is_over": false,
+   "credited_idr": 250000
   },
   {
    "id": "TU-20261212-JM93PA",
@@ -327,7 +332,9 @@
    "credited_at": "2026-12-12T19:47:00+07:00",
    "qr_text": null,
    "pay_code": null,
-   "checkout_url": null
+   "checkout_url": null,
+   "is_over": false,
+   "credited_idr": 100000
   },
   {
    "id": "TU-20261202-V5TN8E",
@@ -341,7 +348,9 @@
    "credited_at": null,
    "qr_text": null,
    "pay_code": null,
-   "checkout_url": null
+   "checkout_url": null,
+   "is_over": false,
+   "credited_idr": 0
   }
  ],
  "payments_more": "/app/money?cursor=2",
@@ -357,16 +366,15 @@
   "largest": "Rp 56.549",
   "lines": [
    {
-    "day": "Thu 17 Dec",
     "what": "QRIS payment",
     "href": "/app/money/TU-20261217-R7XW2C",
     "amount_idr_micro": "Rp 250.000",
     "balance_idr_micro": "Rp 390.472",
     "parts": null,
-    "requests": 0
+    "requests": 0,
+    "at": "2026-12-17T08:00:00+07:00"
    },
    {
-    "day": "Thu 17 Dec",
     "what": "",
     "href": "/app/requests?day=2026-12-17",
     "amount_idr_micro": "- Rp 19.241",
@@ -385,10 +393,10 @@
       "Rp 1.741"
      ]
     ],
-    "requests": 372
+    "requests": 372,
+    "at": "2026-12-17T08:00:00+07:00"
    },
    {
-    "day": "Fri 18 Dec",
     "what": "",
     "href": "/app/requests?day=2026-12-18",
     "amount_idr_micro": "- Rp 31.103",
@@ -407,10 +415,10 @@
       "Rp 2.400"
      ]
     ],
-    "requests": 641
+    "requests": 641,
+    "at": "2026-12-18T08:00:00+07:00"
    },
    {
-    "day": "Sat 19 Dec",
     "what": "",
     "href": "/app/requests?day=2026-12-19",
     "amount_idr_micro": "- Rp 6.900",
@@ -421,10 +429,10 @@
       "Rp 6.900"
      ]
     ],
-    "requests": 118
+    "requests": 118,
+    "at": "2026-12-19T08:00:00+07:00"
    },
    {
-    "day": "Sun 20 Dec",
     "what": "",
     "href": "/app/requests?day=2026-12-20",
     "amount_idr_micro": "- Rp 4.120",
@@ -435,10 +443,10 @@
       "Rp 4.120"
      ]
     ],
-    "requests": 96
+    "requests": 96,
+    "at": "2026-12-20T08:00:00+07:00"
    },
    {
-    "day": "Mon 21 Dec",
     "what": "",
     "href": "/app/requests?day=2026-12-21",
     "amount_idr_micro": "- Rp 56.549",
@@ -457,10 +465,10 @@
       "Rp 3.400"
      ]
     ],
-    "requests": 1322
+    "requests": 1322,
+    "at": "2026-12-21T08:00:00+07:00"
    },
    {
-    "day": "Tue 22 Dec",
     "what": "",
     "href": "/app/requests?day=2026-12-22",
     "amount_idr_micro": "- Rp 49.600",
@@ -479,10 +487,10 @@
       "Rp 1.849"
      ]
     ],
-    "requests": 1207
+    "requests": 1207,
+    "at": "2026-12-22T08:00:00+07:00"
    },
    {
-    "day": "Today",
     "what": "",
     "href": "/app/requests?day=2026-12-23",
     "amount_idr_micro": "- Rp 20.691",
@@ -497,7 +505,8 @@
       "Rp 2.491"
      ]
     ],
-    "requests": 646
+    "requests": 646,
+    "at": "2026-12-23T00:00:00+07:00"
    }
   ]
  },
@@ -534,5 +543,18 @@
    ]
   },
   "keys_stopped": 1
- }
+ },
+ "amount_error": null,
+ "shut": null,
+ "problem": null,
+ "daily_idr": 10000000,
+ "email": null,
+ "username": "rina",
+ "is_older": false,
+ "broken": {},
+ "waiting_idr": 0,
+ "checked": null,
+ "own_buys": "",
+ "buys_model": "claude-haiku-5-5",
+ "methods_missing": false
 }

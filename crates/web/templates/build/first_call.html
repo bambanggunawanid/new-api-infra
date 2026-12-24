@@ -1,17 +1,38 @@
-{# The proof that the code works. The live message sends the same part again: waiting, running, worked. #}
-<div class="first-call" id="first-call" role="status">
-{% if first %}
+{# The proof that the code works. The script fetches this part again when a request begins or ends. #}
+{% import "ui/parts/state.html" as show %}
+<div class="first-call" id="first-call" role="status" data-follow="{{ here }}">
+{% if call.is == "worked" %}
   {{ tile(key.tile, 120) }}
-  <div><h2>It worked: {{ first.cost_idr_micro|rupiah }}, {{ first.total_ms|seconds }}.</h2>
-  <p>{{ first.model }} answered with {{ first.output_tokens|count }} tokens. {{ first.held_idr_micro|rupiah }} was held while it ran, {{ (first.held_idr_micro - first.cost_idr_micro)|rupiah }} came back.</p>
-  <p class="actions"><a class="button" href="/app/requests/{{ first.id }}">See the request</a><a href="/app">Home</a></p></div>
-{% elif running %}
+  <div><h2>{{ "It worked" if call.state == "ok" else "It ended early" }}: {{ call.cost_idr_micro|rupiah }}, {{ call.total_ms|seconds }}.</h2>
+  <p>{{ call.model }} answered with {{ call.output_tokens|count }} tokens. {{ call.held_idr_micro|rupiah }} was held while it ran, {{ (call.held_idr_micro - call.cost_idr_micro)|rupiah }} came back.</p>
+  <p class="actions"><a class="button" href="/app/requests/{{ call.id }}">See the request</a><a href="/app">Home</a></p></div>
+{% elif call.is == "running" %}
   {{ tile("held", 120) }}
-  <div><h2>A request from {{ key.name }} is running</h2>
-  <p>{{ running.model }} is {{ "writing, " ~ running.output_tokens|count ~ " tokens so far" if running.output_tokens else "thinking about the first token" }}. {{ running.held_idr_micro|rupiah }} is held until it ends.</p></div>
+  <div><h2>A request from {{ key.name }} is running.</h2>
+  <p>{{ call.model }} is answering. {{ call.held_idr_micro|rupiah }} is held until it ends.</p></div>
+{% elif call.is == "refused" %}
+  {{ tile("stopped", 120) }}
+  <div><h2>It arrived, but was not answered: {{ show.cause(call.code, call.left_idr_micro)|lower_first }}.</h2>
+  <p>{% if call.times > 1 %}{{ call.times|count }} times this hour. {% endif %}Nothing was charged.</p>
+  <p class="actions">{{ show.repair(call.code, key.id, call.left_idr_micro) }}<a href="/app/requests/{{ call.id }}">See the request</a></p></div>
+{% elif call.is == "resting" %}
+  {{ tile("empty", 120) }}
+  <div><h2>{{ key.name }} takes no requests now.</h2>
+  <p>{{ show.key_state(key.state) }}. Whatever it sends is refused and costs nothing.</p>
+  <p class="actions"><a class="button" href="/app/keys/{{ key.id }}">Open the key</a></p></div>
+{% elif call.is == "no_credit" %}
+  {{ tile("empty", 120) }}
+  <div><h2>Your credit is used up.</h2>
+  <p>The next request would be refused, and cost nothing.</p>
+  <p class="actions"><a class="button" href="/app/money">{{ "Add credit" if page.buy == "online" else "Contact us to buy credit" }}</a></p></div>
+{% elif call.is == "no_key" %}
+  {{ tile("empty", 120) }}
+  <div><h2>First a key, then the first request.</h2>
+  <p>A key has a cap, so a mistake in your code can never cost more than you allow.</p>
+  <p class="actions"><a class="button" href="/app/keys/new">Create your first key</a></p></div>
 {% else %}
   {{ tile("empty", 120) }}
-  <div><h2>Waiting for {{ "the first request" if key.state == "unused" else "a request" }} from {{ key.name }}</h2>
-  <p>Run the code. The request appears here while it runs, with its time and its cost, and lays the first tile.</p></div>
+  <div><h2>Waiting for {{ "the first request" if key.state == "unused" else "a request" }} from {{ key.name }}…</h2>
+  <p>Run the code. The request appears here while it runs, with its time and its cost{{ ", and lays the first tile" if key.state == "unused" }}.</p></div>
 {% endif %}
 </div>

@@ -1,0 +1,15 @@
+{
+  "$from": "three.json",
+  "sessions": [
+    {
+      "id": "a",
+      "browser": "Firefox on Windows",
+      "place": "",
+      "how": "with the password",
+      "since": "2026-12-20T10:12:00+07:00",
+      "seen_at": "2026-12-23T09:14:00+07:00",
+      "is_this": true
+    }
+  ],
+  "events": []
+}

@@ -9,25 +9,30 @@ expression: "check::reading(&check::html(&TEMPLATES, slug).unwrap())"
 [Connect](/app/build) [Try](/app/build/try) [Prices](/app/build/prices)
 # Connect your code.
 Change the base URL and the key. The rest of your code stays as it is.
-## Which key?
-[analytics-worker Rp 163.000 left, not used yet](/app/build?key=key_pGKcu3TIzIjwOyqn&lang=python&model=claude-sonnet-5-6)
-[production-backend Rp 109.536 left](/app/build?key=key_AQe1j5hefCAaEsYJ&lang=python&model=claude-sonnet-5-6)
-[staging Rp 3.749 left, near its cap](/app/build?key=key_OvV5KPIkpsd2su4N&lang=python&model=claude-sonnet-5-6)
-[my-app Rp 16.170 left](/app/build?key=key_OWTCYys9F6vBqK3q&lang=python&model=claude-sonnet-5-6)
-[New key](/app/keys/new) batch-import is at its cap and mobile-app-test is paused, so they are not listed.
 Which model?
 [choice of 6: claude-sonnet-5-6]
 Rp 48.900 per 1M tokens in, Rp 244.500 out. This request holds up to Rp 50 while it runs.
 <Show>
+## Which key?
+[analytics-worker Rp 163.000 left of its cap, not used yet](/app/build?key=key_pGKcu3TIzIjwOyqn&lang=python&model=claude-sonnet-5-6)
+[production-backend Rp 109.536 left of its cap](/app/build?key=key_AQe1j5hefCAaEsYJ&lang=python&model=claude-sonnet-5-6)
+[staging Rp 3.749 left of its cap, near its cap](/app/build?key=key_OvV5KPIkpsd2su4N&lang=python&model=claude-sonnet-5-6)
+[my-app Rp 16.170 left of its cap](/app/build?key=key_OWTCYys9F6vBqK3q&lang=python&model=claude-sonnet-5-6)
+[New key](/app/keys/new) batch-import is at its cap and mobile-app-test is paused, so they are not listed.
 [Python](/app/build?key=key_pGKcu3TIzIjwOyqn&lang=python&model=claude-sonnet-5-6) [Node.js](/app/build?key=key_pGKcu3TIzIjwOyqn&lang=node&model=claude-sonnet-5-6) [curl](/app/build?key=key_pGKcu3TIzIjwOyqn&lang=curl&model=claude-sonnet-5-6) [Anthropic SDK](/app/build?key=key_pGKcu3TIzIjwOyqn&lang=anthropic&model=claude-sonnet-5-6)
-<Copy>
-from openai import OpenAI client = OpenAI( base_url= "https://api.blance.example/v1", api_key= "sk-blc-YgBT…s9oM",) answer = client.chat.completions.create( model= "claude-sonnet-5-6", max_tokens=200, messages=[{ "role": "user", "content": "Say hello" }],) print(answer.choices[0].message.content)
-The marked lines are the change. The key is shown in short; reveal it on its page and put it in. [Reveal the key](/app/keys/key_pGKcu3TIzIjwOyqn#secret)
+<Reveal the key>
+<Copy without the key>
+from openai import OpenAI client = OpenAI( base_url= "https://api.blance.example/v1", api_key= "YOUR_KEY",) answer = client.chat.completions.create( model= "claude-sonnet-5-6", max_tokens=200, messages=[{ "role": "user", "content": "Say hello" }],) print(answer.choices[0].message.content)
+The marked lines are the change. Reveal the key and it stands where YOUR_KEY is now.
+## Waiting for the first request from analytics-worker…
+Run the code. The request appears here while it runs, with its time and its cost, and lays the first tile.
 ## Or once for every tool
 Most SDKs and coding tools read these. <Copy all four>
-OPENAI_BASE_URL=https://api.blance.example/v1 OPENAI_API_KEY=sk-blc-YgBT…s9oM ANTHROPIC_BASE_URL=https://api.blance.example ANTHROPIC_API_KEY=sk-blc-YgBT…s9oM
-## Waiting for the first request from analytics-worker
-Run the code. The request appears here while it runs, with its time and its cost, and lays the first tile.
+OPENAI_BASE_URL=https://api.blance.example/v1 OPENAI_API_KEY=YOUR_KEY ANTHROPIC_BASE_URL=https://api.blance.example ANTHROPIC_API_KEY=YOUR_KEY
+## Or let the command line set up your tools
+It writes the settings of Claude Code, Codex, OpenCode, Zed and Continue, and takes them back with --undo. <Copy>
+blance setup claude-code
+[Install the command line](/apps) [Every coding tool](/docs/coding-tools)
 ## If it does not work
 [All errors](/docs/errors)
 401
@@ -54,6 +59,7 @@ Wait as long as the header retry-after says.
 The model’s maker did not answer
 Sending it again is safe, and nothing was charged.
 [See the request](/app/requests?state=failed)
+Every answer names its request in the header x-request-id. A request may be 32 MB large. Send stream: true to read the answer while it is written. [Quickstart](/docs/quickstart)
 [Home](/app)
 [Docs](/docs/) [Support](mailto:support@blance.example) [Account](/app/account)
 <Sign out>

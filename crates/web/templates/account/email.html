@@ -1,0 +1,73 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% import "web/account/parts.html" as account %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("account.css") }}">
+{% endblock %}
+{% block scripts %}
+{% if waits and waits.refresh %}
+<meta http-equiv="refresh" content="{{ waits.refresh }}">
+{% endif %}
+{% endblock %}
+{% block main %}
+<div class="halves">
+<div class="halves-form account">
+  {{ account.back() }}
+{% if waits %}
+  {{ part.title(waits.head ~ ".", "Then the new address counts.") }}
+  <div class="account-task">
+    <p class="lead" role="status">{{ waits.says.words }}</p>
+    <p class="mailbox">{% for piece in waits.says.to %}{{ piece }}<wbr>{% endfor %}</p>
+{% if waits.repair and waits.repair.act %}
+    <p class="actions"><a class="button" href="{{ waits.repair.act.href }}">{{ waits.repair.act.words }}</a></p>
+{% else %}
+{% if not waits.repair %}
+    <form class="form" method="post" action="/app/account/email/code">
+      {{ form.hidden() }}
+      {{ form.field("code", "Code from the mail", waits.code, inputmode="numeric", autocomplete="one-time-code", maxlength=12, focus=true) }}
+      {{ form.proof(proof) }}
+      <p class="actions"><button class="button">Change the address</button></p>
+    </form>
+{% endif %}
+{% if waits.resend %}
+    <form class="account-again" method="post" action="/app/account/email">{{ form.hidden() }}<input type="hidden" name="email" value="{{ waits.email }}">
+{% if waits.resend.hint %}
+      <p class="hint">{{ waits.resend.hint }}</p>
+{% endif %}
+{% if waits.resend.from %}
+      <p class="hint">You can send a new code from {{ waits.resend.from }}.<noscript> Load the page again then.</noscript></p><button class="link" data-after="{{ waits.resend.after }}" hidden>Send a new code</button>
+{% else %}
+      <button class="{{ "button" if waits.repair else "link" }}">Send a new code</button>
+{% endif %}
+    </form>
+{% endif %}
+{% if waits.other %}
+    <p><a href="{{ waits.other.href }}">{{ waits.other.words }}</a></p>
+{% endif %}
+{% endif %}
+  </div>
+{% else %}
+  {{ part.title("Change your address." if now else "Your account has no address.", "Receipts, warnings and password links go there.") }}
+  <div class="account-task">
+    {{ account.problem(problem) }}
+{% if mail_on %}
+    <form class="form" method="post" action="/app/account/email">
+      {{ form.hidden() }}
+      {{ form.field("email", "New address", email, type="email", inputmode="email", autocomplete="email", maxlength=254, hint="We send a code there. Until you enter it the old address counts.") }}
+      {{ form.proof(proof) }}
+      <p class="actions"><button class="button">Send the code</button></p>
+    </form>
+    <p class="hint">The old address gets a mail with a link that brings it back, good for 7 days.</p>
+{% else %}
+    <p class="lead">We cannot send mail at the moment, so an address cannot be changed here. Write to <a href="mailto:{{ site.support_email }}">{{ site.support_email }}</a>.</p>
+{% endif %}
+  </div>
+{% endif %}
+</div>
+{% set items = [{"tile": 2, "how": "laid", "words": now or "No address yet", "note": "counts now" if now else "nobody can warn you"}, {"tile": 2, "how": "now" if waits else "bare", "words": waits.email if waits else "The new address", "note": "waits for its code" if waits else "counts after its code"}] if now else [{"tile": 2, "how": "now" if waits else "bare", "words": waits.email if waits else "Your address", "note": "waits for its code" if waits else "there is none yet"}] %}
+{{ account.half(items, "Which address counts") }}
+</div>
+{% endblock %}

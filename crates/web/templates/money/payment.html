@@ -10,11 +10,11 @@
 {% set o = order %}
 <div class="page payment" id="payment" data-state="{{ o.state }}">
   <a class="back" href="/app/money">Money</a>
-{% if o.state in ["created", "pending"] %}
-  <div class="pay-now">
+{% if o.state in ["created", "pending"] and not o.is_over %}
+  <div class="{{ classes("pay-now", "is-elsewhere" if o.checkout_url and not o.qr_text and not o.pay_code else "") }}">
     <div>
       <h1>Pay {{ o.amount_idr|idr }} with {{ o.short_method }}.</h1>
-      <p class="pay-time"><b data-until="{{ o.expires_at|iso }}">{{ o.expires_at|left_until }}</b> left, to {{ o.expires_at|time }}</p>
+      <p class="pay-time"><b data-until="{{ o.expires_at|iso }}">{{ o.expires_at|left_until }}</b> left, until {{ o.expires_at|time }}</p>
     </div>
     <section class="pay-picture" aria-label="How to pay">
 {% if o.qr_text %}
@@ -22,6 +22,10 @@
 {% elif o.pay_code %}
       <div class="slab pay-code"><h2>{{ o.method }}</h2><p class="pay-number" id="pay-number">{{ o.pay_code }}</p>{{ part.copy(from="pay-number", words="Copy the number", class="button is-line") }}
         <h2>Amount</h2><p class="pay-number">{{ o.amount_idr|idr }}</p>{{ part.copy(text=o.amount_idr, words="Copy the amount", class="button is-line") }}</div>
+{% elif o.checkout_url %}
+      <div class="slab pay-door"><p><a class="button is-wide" href="{{ o.checkout_url }}" rel="noreferrer">Open the payment page</a></p><p>The payment company shows on its own page how to pay with {{ o.method }}. Come back here afterwards.</p>{{ gold(o.amount_idr * 1000000, unit, 5, loose=true) }}<p class="unit">One tile is {{ unit|rupiah }}.</p></div>
+{% else %}
+      <div class="slab pay-door">{{ gold(o.amount_idr * 1000000, unit, 5, loose=true) }}<h2>One moment</h2><p>The payment is being set up with the payment company. Load this page again in a few seconds.</p></div>
 {% endif %}
     </section>
     <section aria-label="Steps">
@@ -30,8 +34,8 @@
         <li><b>{{ loop.index }}</b><p>{{ s }}</p></li>
 {% endfor %}
       </ol>
-      <p class="pay-watch" role="status" id="pay-watch">{{ gold(o.amount_idr * 1000000, unit, 2, loose=true) }}<span>This page watches for the money. These tiles are laid when it arrives, also when you pay late.</span></p>
-      <div class="actions"><a class="button is-line" href="/app/money/{{ o.id }}">Check again</a>{% if o.checkout_url %}<a href="{{ o.checkout_url }}" rel="noreferrer">Open the payment page</a>{% endif %}<form method="post" action="/app/money/{{ o.id }}/cancel">{{ form.hidden() }}<button class="link">Cancel this payment</button></form></div>
+      <p class="pay-watch" role="status" id="pay-watch">{% if o.qr_text or o.pay_code %}{{ gold(o.amount_idr * 1000000, unit, 2, loose=true) }}{% endif %}<span>This page watches for the money. {{ "These" if o.qr_text or o.pay_code else "The" }} tiles are laid when it arrives, also when you pay late.{% if o.qr_text or o.pay_code %} One tile is {{ unit|rupiah }}.{% endif %}</span></p>
+      <div class="actions"><a class="button is-line" href="/app/money/{{ o.id }}">Check again</a>{% if o.checkout_url and (o.qr_text or o.pay_code) %}<a href="{{ o.checkout_url }}" rel="noreferrer">Open the payment page</a>{% endif %}<form method="post" action="/app/money/{{ o.id }}/cancel">{{ form.hidden() }}<button class="link">Cancel this payment</button></form></div>
     </section>
   </div>
 {% else %}
@@ -40,14 +44,27 @@
       <h1>{{ words.head }}</h1>
       <p class="lead pay-says">{{ words.says }}</p>
       <p class="actions">
-{% if o.state == "credited" %}<a class="button" href="/app">See it on Home</a><a href="/app/money">All payments</a>
+{% if o.state == "credited" %}<a class="button" href="/app">See it on Home</a><a href="/app/money">All payments</a>{% if receipt %}<button class="link" type="button" data-print hidden>Print the receipt</button>{% endif %}
+{% elif o.is_over %}<a class="button" href="/app/money/{{ o.id }}">Check again</a><a href="{{ with_query("/app/money", amount=o.amount_idr) }}">Pay {{ o.amount_idr|idr }} again</a>
 {% elif o.state in ["expired", "cancelled", "failed"] %}<a class="button" href="{{ with_query("/app/money", amount=o.amount_idr) }}">Pay {{ o.amount_idr|idr }} again</a><a href="/app/money/{{ o.id }}">Check again</a>
 {% elif o.state == "needs_review" %}<a class="button is-line" href="mailto:{{ site.support_email }}?subject={{ o.id }}">Contact support</a>
-{% else %}<a class="button is-line" href="/app/money">All payments</a>{% endif %}</p>
+{% else %}<a class="button is-line" href="/app/money">All payments</a>{% if o.state == "closed" %}<a href="mailto:{{ site.support_email }}?subject={{ o.id }}">Contact support</a>{% endif %}{% if receipt %}<button class="link" type="button" data-print hidden>Print the receipt</button>{% endif %}{% endif %}</p>
+{% if receipt %}
+      <h2 class="print-only">Receipt</h2>
+{% endif %}
       <dl class="slabs facts pay-facts">
-        <div><dt>State</dt><dd>{{ show.order_state(o.state, o.partly) }}</dd></div>
+{% if receipt %}
+{% if receipt.seller %}
+        <div class="print-only"><dt>From</dt><dd>{{ receipt.seller }}{% if receipt.seller_address %}, {{ receipt.seller_address }}{% endif %}{% if receipt.registration %}, {{ receipt.registration }}{% endif %}</dd></div>
+{% endif %}
+        <div class="print-only"><dt>To</dt><dd>{{ receipt.buyer }}{% if receipt.buyer_email %}, {{ receipt.buyer_email }}{% endif %}</dd></div>
+        <div class="print-only"><dt>For</dt><dd>Prepaid credit for AI model requests</dd></div>
+{% endif %}
+        <div><dt>State</dt><dd>{{ show.order_state("over" if o.is_over else o.state, o.partly) }}</dd></div>
         <div><dt>Payment</dt><dd><code>{{ o.id }}</code></dd></div>
-        <div><dt>You paid</dt><dd>{{ paid_idr|idr if paid_idr else "nothing yet" }}</dd></div>
+{% if paid_idr or o.state != "closed" %}
+        <div><dt>You paid</dt><dd>{% if paid_idr %}{{ paid_idr|idr }}{% elif o.state == "needs_review" or o.is_over %}we are checking it{% else %}nothing that we know of{% endif %}</dd></div>
+{% endif %}
         <div><dt>Credit added</dt><dd>{{ credited_idr|idr if credited_idr else "none" }}{% if taken_idr %}, {{ taken_idr|idr }} taken back{% endif %}</dd></div>
         <div><dt>With</dt><dd>{{ o.method }}</dd></div>
         <div><dt>Started</dt><dd>{{ o.started_at|date }}, {{ o.started_at|time }}</dd></div>

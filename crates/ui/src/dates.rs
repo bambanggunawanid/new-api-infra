@@ -197,6 +197,7 @@ impl Here {
         let day = match self.days_ago(at)? {
             0 => "today".to_owned(),
             1 => "yesterday".to_owned(),
+            -1 => "tomorrow".to_owned(),
             _ => {
                 let month = month_name(t.month).get(..3).unwrap_or_default();
                 let year =

@@ -1,0 +1,13 @@
+{
+ "$from": "waiting.json",
+ "all_keys": [
+  {
+   "value": "key_pGKcu3TIzIjwOyqn",
+   "name": "analytics-worker"
+  },
+  {
+   "value": "key_2",
+   "name": "another"
+  }
+ ]
+}

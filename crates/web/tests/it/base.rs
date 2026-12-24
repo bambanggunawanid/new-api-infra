@@ -113,11 +113,11 @@ async fn a_page_has_the_balance_the_label_for_buying_and_the_count_of_stopped_ke
     assert_eq!(page.text("#balance"), "Rp\u{a0}202.268");
     assert_eq!(page.text("#keys-stopped"), "1 stopped");
     assert_eq!(page.count("svg.tile-line, .credit-line svg"), 1);
-    assert!(page.attr("a.credit", "aria-label").unwrap().ends_with("Add credit"));
+    assert_eq!(page.text("a.credit"), "Balance Rp\u{a0}202.268 Add credit");
     let without = Plan { pages: own_pages, payments: false, ..Plan::default() }.open().await;
     without.customer("rina").await;
     let page = without.agent_of("rina").await.get("/app/test").await;
-    assert!(page.attr("a.credit", "aria-label").unwrap().ends_with("Contact us to buy credit"));
+    assert!(page.text("a.credit").contains("Contact us to buy credit"), "{}", page.text("a.credit"));
 }
 
 #[tokio::test]

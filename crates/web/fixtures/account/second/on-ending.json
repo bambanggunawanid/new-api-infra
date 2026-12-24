@@ -1,0 +1,10 @@
+{
+  "$from": "off.json",
+  "is": "on",
+  "left": 8,
+  "ends_at": "2026-12-26T10:12:00+07:00",
+  "proof": {
+    "with": "code",
+    "error": null
+  }
+}

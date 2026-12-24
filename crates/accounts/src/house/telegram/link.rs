@@ -1,6 +1,6 @@
 use blance_common::{Id, KeyId, Ms, Tgl, UserId, random_base62};
 use blance_money::Micros;
-use blance_shapes::{CapPeriod, KeyKind, LinkClaim, LinkOffer, Notice, TelegramUser};
+use blance_shapes::{CapPeriod, KeyKind, LinkClaim, LinkOffer, Live, Notice, TelegramUser};
 use blance_store::names::{Language, LinkState, Word};
 use blance_store::outbox::{self, To};
 use blance_store::{Conn, StoreError, Tx, places, settings};
@@ -37,6 +37,8 @@ pub struct LinkView {
     pub state: LinkState,
     /// Who wants to connect. Only while the state is `claimed`.
     pub name: Option<String>,
+    /// The same person's user name, without the @. `None` in a claimed link: they have none.
+    pub username: Option<String>,
     pub cap: Micros,
     pub cap_period: CapPeriod,
     pub key: Option<Id<blance_common::Key>>,
@@ -192,18 +194,22 @@ impl Accounts {
                 }
                 if !offer.is_claimed {
                     let name = one_line(&claim.name, 64);
+                    let username = claim.username.as_deref().and_then(username);
                     let language = Language::parse(&claim.language).unwrap_or_default();
                     tx.prepare_cached(
                         "UPDATE telegram_links SET state = 'claimed', telegram_user_id = ?2, claimed_name = ?3,
-                                language = ?4, code_expires_at = ?5 WHERE id = ?1",
+                                claimed_username = ?4, language = ?5, code_expires_at = ?6 WHERE id = ?1",
                     )?
                     .execute((
                         offer.row,
                         claim.telegram_user_id,
                         name,
+                        username,
                         language,
                         tx.now().plus(PATIENCE),
                     ))?;
+                    // The page Telegram is open and waits for this: it loads itself again and shows Allow and Refuse.
+                    tx.emit(offer.user, Live::Resync);
                 }
                 let user = guest::describe(tx, claim.telegram_user_id, Some(offer.row))?;
                 Ok(user.ok_or(StoreError::NotFound("the link"))?)
@@ -217,7 +223,7 @@ impl Accounts {
         self.store()
             .read(move |c| {
                 let sql = "SELECT l.public_id, l.state, l.claimed_name, l.cap, l.cap_period, k.public_id, l.linked_at,
-                                  l.blocked_at IS NOT NULL
+                                  l.blocked_at IS NOT NULL, l.claimed_username
                            FROM telegram_links l
                            LEFT JOIN api_keys k ON k.id = l.api_key_id AND k.state <> 'deleted'
                            WHERE l.user_id = ?1 AND (l.state = 'linked'
@@ -234,6 +240,7 @@ impl Accounts {
                         key: r.get(5)?,
                         linked_at: r.get(6)?,
                         is_blocked: r.get(7)?,
+                        username: r.get(8)?,
                     })
                 })?;
                 Ok(rows.collect::<Result<_, _>>()?)
@@ -254,13 +261,25 @@ impl Accounts {
                     end(tx, &old, "linked_again", None)?;
                 }
                 room(tx, user)?;
-                let recipe = Recipe::new(user, KeyKind::Telegram, "Telegram".to_owned(), cap, period);
+                let recipe = Recipe::new(user, KeyKind::Telegram, key_name(tx, user)?, cap, period);
                 let (key, _) = make(tx, recipe, Id::random())?;
                 link(tx, row, key, &visit)?;
                 event(tx, user, kind::TELEGRAM_LINKED, Some(&visit.network), &json!({"id": id}))?;
                 let notice = Notice::TelegramLinked { at: tx.now(), cap_idr_micro: cap, cap_period: period };
                 outbox::push(tx, To::Customer(user), &notice, &format!("telegram:{id}"))?;
                 Ok(())
+            })
+            .await
+    }
+
+    /// Whether this link was ever one of this account. A page tells "that was too late" only then; for everybody else there
+    /// is no such link.
+    pub async fn had_telegram(&self, who: &Customer, id: Id<Tgl>) -> Result<bool, StoreError> {
+        let user = who.user;
+        self.store()
+            .read(move |c| {
+                let sql = "SELECT EXISTS (SELECT 1 FROM telegram_links WHERE public_id = ?1 AND user_id = ?2)";
+                Ok(c.prepare_cached(sql)?.query_row((id, user), |r| r.get(0))?)
             })
             .await
     }
@@ -281,6 +300,22 @@ impl Accounts {
     }
 }
 
+/// A user name as Telegram has them: letters, digits and underscores. Anything else is no user name and is not shown as one.
+fn username(typed: &str) -> Option<String> {
+    let name = typed.trim().trim_start_matches('@');
+    let is_one = (1..=32).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
+    is_one.then(|| name.to_owned())
+}
+
+/// `Telegram`, then `Telegram 2`: the Telegram name is forgotten after Allow, so the keys tell the links apart.
+fn key_name(tx: &Tx, user: UserId) -> Result<String, StoreError> {
+    let sql = "SELECT name FROM api_keys WHERE user_id = ?1 AND kind = 'telegram' AND state <> 'deleted'";
+    let mut statement = tx.prepare_cached(sql)?;
+    let taken = statement.query_map([user], |r| r.get(0))?.collect::<Result<Vec<String>, _>>()?;
+    let name = |n: usize| if n == 1 { "Telegram".to_owned() } else { format!("Telegram {n}") };
+    Ok((1..=taken.len() + 1).map(name).find(|name| !taken.contains(name)).unwrap_or_else(|| name(1)))
+}
+
 fn claimed(tx: &Tx, user: UserId, id: Id<Tgl>) -> Result<(i64, i64, Micros, CapPeriod), KeyError> {
     let sql = "SELECT id, telegram_user_id, cap, cap_period FROM telegram_links
                WHERE public_id = ?1 AND user_id = ?2 AND state = 'claimed' AND code_expires_at > ?3";
@@ -291,7 +326,7 @@ fn claimed(tx: &Tx, user: UserId, id: Id<Tgl>) -> Result<(i64, i64, Micros, CapP
 fn link(tx: &Tx, row: i64, key: KeyId, visit: &Visit) -> Result<(), StoreError> {
     tx.prepare_cached(
         "UPDATE telegram_links SET state = 'linked', api_key_id = ?2, linked_at = ?3, country = ?4, claimed_name = NULL,
-                code_hash = NULL, code_expires_at = NULL WHERE id = ?1",
+                claimed_username = NULL, code_hash = NULL, code_expires_at = NULL WHERE id = ?1",
     )?
     .execute((row, key, tx.now(), visit.network.country))?;
     Ok(())
@@ -299,7 +334,8 @@ fn link(tx: &Tx, row: i64, key: KeyId, visit: &Visit) -> Result<(), StoreError> 
 
 fn withdraw(tx: &Tx, row: i64) -> Result<(), StoreError> {
     tx.prepare_cached(
-        "UPDATE telegram_links SET state = 'ended', ended_at = ?2, code_hash = NULL, claimed_name = NULL WHERE id = ?1",
+        "UPDATE telegram_links SET state = 'ended', ended_at = ?2, code_hash = NULL, claimed_name = NULL,
+                claimed_username = NULL WHERE id = ?1",
     )?
     .execute((row, tx.now()))?;
     Ok(())
@@ -324,5 +360,13 @@ mod tests {
         assert_eq!(masked("budi"), "b***i");
         assert_eq!(masked("bo"), "b***o");
         assert_eq!((masked("b"), masked("")), ("***".to_owned(), "***".to_owned()));
+    }
+
+    #[test]
+    fn only_a_user_name_of_telegram_is_one() {
+        assert_eq!((username("@rina_k"), username("rina")), (Some("rina_k".to_owned()), Some("rina".to_owned())));
+        for odd in ["", "@", "a b", "rina)", "r\u{2800}", &"x".repeat(33)] {
+            assert_eq!(username(odd), None, "{odd:?}");
+        }
     }
 }

@@ -96,6 +96,11 @@ impl Inner {
         self.cookies.lock().unwrap_or_else(PoisonError::into_inner).push(value);
     }
 
+    /// The cookies that the answer will carry, as far as it is made.
+    pub(super) fn cookies_so_far(&self) -> Vec<HeaderValue> {
+        self.cookies.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
     /// Cookies that the answer must carry, whatever the answer is.
     pub fn set_cookies(&self, cookies: &[SetCookie]) {
         let mut headers = HeaderMap::new();

@@ -2,10 +2,10 @@
 
 use std::time::Duration;
 
-/// Marks that nobody sees, and marks that turn the text around them: a name could look like another one with them, on the
+/// Marks and letters that nobody sees, and marks that turn the text around them: a name could look like another one with them, on the
 /// very page that asks whether to let it in.
 const fn is_steering(c: char) -> bool {
-    matches!(c, '\u{ad}' | '\u{61c}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}'
+    matches!(c, '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}' | '\u{180b}'..='\u{180f}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{2800}' | '\u{3164}' | '\u{feff}' | '\u{ffa0}'
         | '\u{e0000}'..='\u{e0fff}')
 }
 
@@ -15,10 +15,10 @@ pub(crate) fn plain(text: &str) -> String {
     text.trim().to_owned()
 }
 
-/// One line of at most `most` characters: also without control characters, and cut.
+/// One line of at most `most` characters: also without control characters and rows of spaces, and cut.
 pub(crate) fn one_line(text: &str, most: usize) -> String {
     let text: String = plain(text).chars().filter(|c| !c.is_control()).collect();
-    let text: String = text.trim().chars().take(most).collect();
+    let text: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(most).collect();
     text.trim_end().to_owned()
 }
 

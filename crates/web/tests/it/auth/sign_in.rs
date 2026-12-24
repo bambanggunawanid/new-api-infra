@@ -9,7 +9,7 @@ use super::{link, mail_with};
 use crate::stage::{Agent, PASSWORD, Plan, Stage};
 
 /// Switches the second factor on and gives its secret and the recovery codes.
-pub async fn second_factor(stage: &Stage, agent: &mut Agent) -> (String, Vec<String>) {
+async fn second_factor(stage: &Stage, agent: &mut Agent) -> (String, Vec<String>) {
     let headers = agent.cookie_header();
     let visit = stage.accounts.visit(&headers, &Network::local()).await.unwrap().unwrap();
     let setup = stage.accounts.start_codes(&visit).await.unwrap();

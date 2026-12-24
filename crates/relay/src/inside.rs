@@ -41,14 +41,14 @@ enum Content {
 }
 
 impl Relay {
-    /// Asks a model for the page "Try". `body` is a request in Anthropic's Messages format, text only. The answer has the
-    /// event `blance_receipt` at the end. It is paid by the customer's key of kind `playground`, which is made at the first
+    /// Asks a model for the page "Try". `body` is a request in OpenAI's Chat Completions format, the one that every model
+    /// for conversations answers, whoever makes it; text only. The answer has the event `blance_receipt` at the end. It is paid by the customer's key of kind `playground`, which is made at the first
     /// use and has a cap a month (PAR-099).
     pub async fn playground(self: &Arc<Self>, visit: &PageVisit, body: Bytes) -> Response<Body> {
         let (user, network) = (visit.customer.user, visit.network.clone());
         let cap = self.store.settings().playground.cap_idr;
         let key = self.store.write(move |tx| playground_key(tx, user, Micros::rupiah(cap))).await;
-        self.ask_inside(key, network, body, Content::Text).await
+        self.ask_inside(key, network, Endpoint::Chat, body, Content::Text).await
     }
 
     /// Asks a model for a linked Telegram user, with pictures and a PDF where the model reads them. The key and its cap were
@@ -67,19 +67,21 @@ impl Relay {
             Err(error) => (Err(error), None),
         };
         let network = Network { country, user_agent: "blance-bot".to_owned(), ..Network::local() };
-        self.ask_inside(key, network, body, Content::WithFiles).await
+        self.ask_inside(key, network, Endpoint::Messages, body, Content::WithFiles).await
     }
 
     async fn ask_inside(
         self: &Arc<Self>,
         key: Result<KeyId, StoreError>,
         network: Network,
+        endpoint: Endpoint,
         body: Bytes,
         content: Content,
     ) -> Response<Body> {
-        let (id, dialect) = (Id::random(), Dialect::Messages);
+        let dialect = if endpoint == Endpoint::Chat { Dialect::Chat } else { Dialect::Messages };
+        let id = Id::random();
         let allowed = match key {
-            Ok(key) => is_conversation(&body, content).map(|()| key),
+            Ok(key) => is_conversation(endpoint, &body, content).map(|()| key),
             Err(StoreError::NotFound(_)) => Err(Deny::plain(Code::NotFound)),
             Err(error) => Err(Deny::internal(&error)),
         };
@@ -87,7 +89,7 @@ impl Relay {
             Ok(key) => {
                 let visit = Visit {
                     id,
-                    endpoint: Endpoint::Messages,
+                    endpoint,
                     dialect,
                     began: self.timer.now(),
                     login: Login::Known(Known::Row(key)),
@@ -106,13 +108,13 @@ impl Relay {
 }
 
 /// Tools are for programs.
-fn is_conversation(body: &[u8], content: Content) -> Result<(), Deny> {
+fn is_conversation(endpoint: Endpoint, body: &[u8], content: Content) -> Result<(), Deny> {
     let with_files = content == Content::WithFiles;
     if body.len() > if with_files { LARGEST_WITH_FILES } else { LARGEST } {
         let says = if with_files { "The conversation is too long." } else { "The conversation is longer than 256 KB." };
         return Err(Deny::with(Code::RequestTooLarge, format!("{says} Start a new one.")));
     }
-    let scan = scan(Endpoint::Messages, body)?;
+    let scan = scan(endpoint, body)?;
     let has_files = scan.media.images > 0 || scan.media.files > 0;
     if scan.tools > 0 || scan.media.images_by_address > 0 || (has_files && !with_files) {
         let what = if with_files { "text, and pictures and files that are sent along," } else { "text" };

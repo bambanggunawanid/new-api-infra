@@ -24,6 +24,11 @@ threads-required = "num-cpus"
 filter = 'package(blance-views) & test(large::)'
 slow-timeout = { period = "60s", terminate-after = 4 }
 
+# Each looks at a page in four sizes, light and dark, with and without scripts, while other browsers do the same.
+[[profile.default.overrides]]
+filter = 'package(blance-web) & test(/look::|fit|by_itself/)'
+slow-timeout = { period = "30s", terminate-after = 6 }
+
 # Reads 130.000 of the smallest pieces that a provider can send. The other tests of this file are quick.
 [[profile.default.overrides]]
 filter = 'package(blance-relay) & test(/others::security_3_customers_who_stop_reading_.*/)'

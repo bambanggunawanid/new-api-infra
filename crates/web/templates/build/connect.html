@@ -3,59 +3,94 @@
 {% import "ui/parts/form.html" as form %}
 {% import "ui/parts/key.html" as keys %}
 {% import "ui/parts/page.html" as part %}
-{% import "ui/parts/state.html" as show %}
 {% block styles %}
 <link rel="stylesheet" href="{{ asset("work.css") }}">
 <link rel="stylesheet" href="{{ asset("build.css") }}">
 {% endblock %}
+{# Puts the whole key into the code. Older than 15 minutes, the sign-in is confirmed first, in the same form. #}
+{% macro reveal(proof=none) %}
+<form method="post" action="/app/build/reveal">{{ form.hidden() }}<input type="hidden" name="key" value="{{ key.id }}"><input type="hidden" name="model" value="{{ model }}"><input type="hidden" name="lang" value="{{ lang }}">{{ form.proof(proof) }}<button class="button">Reveal the key</button></form>
+{%- endmacro %}
 {% block main %}
+{% set own = "/app/keys/" ~ key.id if key else "/app/keys" %}
 <div class="connect">
   <section class="connect-side">
     {% include "web/build/tabs.html" %}
     <h1>Connect your code.</h1>
     <p class="lead quiet">Change the base URL and the key. The rest of your code stays as it is.</p>
+{% if price %}
+    <form class="connect-form" method="get" action="/app/build">
+      <input type="hidden" name="lang" value="{{ lang }}">{% if key %}<input type="hidden" name="key" value="{{ key.id }}">{% endif %}
+      {{ form.select("model", "Which model?", model_options, model, submit=true) }}
+      <p class="hint">{% if price.per_request_idr_micro is defined %}{{ price.per_request_idr_micro|price }} for each request.{% else %}{{ price.input_idr_per_mtok|rate }} per 1M tokens in, {{ price.output_idr_per_mtok|rate }} out.{% endif %} This request holds up to {{ hold_idr_micro|rupiah }} while it runs.</p>
+      <button class="button is-line" data-hide>Show</button>
+    </form>
+{% else %}
+    <div class="slab"><p>{{ "This key may use no model that is on sale now." if key else "No models are enabled for your account yet." }}{% if key %} <a href="{{ own }}">Change its models</a>{% endif %}</p></div>
+{% endif %}
     <h2 class="label">Which key?</h2>
+{% if broken.secret is defined %}
+    {{ part.broken("The whole key", broken.secret, here) }}
+{% endif %}
 {% if usable %}
     <ul class="slabs pick">
 {% for k in usable %}
-      <li><a class="key-name" href="{{ with_query("/app/build", key=k.id, model=model, lang=lang) }}"{% if k.id == key.id %} aria-current="true"{% endif %}>{{ tile(k.tile, 40) }}<span><b title="{{ k.name }}">{{ k.name }}</b><span>{{ k.left_idr_micro|rupiah }} left{% if k.state == "unused" %}, not used yet{% elif k.state == "near_cap" %}, near its cap{% endif %}</span></span></a></li>
+      <li><a class="key-name" href="{{ with_query("/app/build", key=k.id, model=model, lang=lang) }}"{% if k.id == key.id %} aria-current="true"{% endif %}>{{ tile(k.tile, 40) }}<span><b title="{{ k.name }}">{{ k.name }}</b><span>{{ k.left_idr_micro|rupiah }} left of its cap{{ {"unused": ", not used yet", "near_cap": ", near its cap", "at_cap": ", at its cap", "paused": ", paused", "expired": ", expired", "blocked": ", stopped by us"}[k.state] if k.state != "working" }}</span></span></a></li>
 {% endfor %}
     </ul>
     <p class="actions small"><a href="/app/keys/new">New key</a>{% if hidden_words %}<span class="quiet">{{ hidden_words }}</span>{% endif %}</p>
 {% else %}
     <p class="actions"><a class="button" href="/app/keys/new">Create your first key</a></p>
+{% if hidden_words %}
+    <p class="quiet small">{{ hidden_words }}</p>
 {% endif %}
+{% endif %}
+{% if all_keys %}
     <form class="connect-form" method="get" action="/app/build">
-      <input type="hidden" name="key" value="{{ key.id }}"><input type="hidden" name="lang" value="{{ lang }}">
-      {{ form.select("model", "Which model?", model_options, model, submit=true) }}
-      <p class="hint">{{ price.input_idr_per_mtok|rate }} per 1M tokens in, {{ price.output_idr_per_mtok|rate }} out. This request holds up to {{ hold_idr_micro|rupiah }} while it runs.</p>
+      <input type="hidden" name="lang" value="{{ lang }}"><input type="hidden" name="model" value="{{ model }}">
+      {{ form.select("key", "Another key", all_keys, key.id, submit=true) }}
       <button class="button is-line" data-hide>Show</button>
     </form>
+{% endif %}
   </section>
   <section class="code connect-code" aria-label="The code">
-    <div class="code-bar"><nav aria-label="Language">{% for l in langs %}<a href="{{ with_query("/app/build", key=key.id, model=model, lang=l.id) }}"{% if l.id == lang %} aria-current="true"{% endif %}>{{ l.name }}</a>{% endfor %}</nav>{{ part.copy(from="sample", words="Copy", class="button") }}</div>
+{% if price %}
+    <div class="code-bar"><nav aria-label="Language">{% for l in langs %}<a href="{{ with_query("/app/build", key=key.id if key else "", model=model, lang=l.id) }}"{% if l.id == lang %} aria-current="true"{% endif %}>{{ l.name }}</a>{% endfor %}</nav><div class="code-acts">{% if key and not key_shown %}{% if not proof %}{{ reveal() }}{% endif %}{{ part.copy(from="sample", words="Copy without the key", class="button is-line") }}{% else %}{{ part.copy(from="sample", words="Copy", class="button") }}{% endif %}</div></div>
+{% if proof %}
+    <div class="code-proof">{{ reveal(proof) }}</div>
+{% endif %}
     {{ code.block(sample, "sample") }}
-    <p class="code-note">The marked lines are the change. {{ "The key is shown in short; reveal it on its page and put it in." if not key_shown else "The key is complete." }} <a href="/app/keys/{{ key.id }}#secret">Reveal the key</a></p>
+    <p class="code-note">The marked lines are the change. {% if key_shown %}The key of {{ key.name }} is complete.{% elif key %}Reveal the key and it stands where YOUR_KEY is now.{% else %}Your key comes where YOUR_KEY stands.{% endif %}</p>
+    {% include "web/build/first_call.html" %}
     <div class="connect-env">
       <h2>Or once for every tool</h2>
       <p>Most SDKs and coding tools read these. {{ part.copy(from="env", words="Copy all four") }}</p>
       {{ code.block(env, "env") }}
     </div>
+    <div class="connect-env">
+      <h2>Or let the command line set up your tools</h2>
+      <p>It writes the settings of Claude Code, Codex, OpenCode, Zed and Continue, and takes them back with <code>--undo</code>. {{ part.copy(from="setup", words="Copy") }}</p>
+      {{ code.block([{"text": "blance setup claude-code", "new": false}], "setup") }}
+      <p class="actions"><a href="/apps">Install the command line</a><a href="/docs/coding-tools">Every coding tool</a></p>
+    </div>
+{% else %}
     {% include "web/build/first_call.html" %}
+{% endif %}
   </section>
 </div>
 <section class="page connect-wrong" aria-labelledby="wrong-head">
   {{ part.head("If it does not work", id="wrong-head", href="/docs/errors", link="All errors") }}
   <ul class="slabs wrong">
 {% for w in [
-  ["401", "The key is wrong, deleted or expired", "Copy it again from its page.", "/app/keys/" ~ key.id ~ "#secret", "Reveal the key"],
-  ["402", "The key is at its cap, or the credit is used up", "The message says which one, and how much was needed.", "/app/keys/" ~ key.id ~ "/raise", "Raise the cap"],
-  ["403", "The key is paused or may not use this model", "Its page says what it may do.", "/app/keys/" ~ key.id, "Open the key"],
+  ["401", "The key is wrong, deleted or expired", "Copy it again from its page.", own ~ ("#secret" if key else ""), "Reveal the key"],
+  ["402", "The key is at its cap, or the credit is used up", "The message says which one, and how much was needed.", own ~ ("/raise" if key else ""), "Raise the cap"],
+  ["403", "The key is paused or may not use this model", "Its page says what it may do.", own, "Open the key" if key else "Open your keys"],
   ["404", "The model ID or the path does not exist", "The address ends in /v1 for OpenAI’s SDK, without it for Anthropic’s.", "/app/build/prices", "See the model IDs"],
   ["429", "Too many requests at once", "Wait as long as the header retry-after says.", "/docs/limits", "See the limits"],
   ["503", "The model’s maker did not answer", "Sending it again is safe, and nothing was charged.", "/app/requests?state=failed", "See the request"]] %}
     <li><code>{{ w[0] }}</code><div><b>{{ w[1] }}</b><p>{{ w[2] }}</p></div><a href="{{ w[3] }}">{{ w[4] }}</a></li>
 {% endfor %}
   </ul>
+  <p class="unit connect-more">Every answer names its request in the header <code>x-request-id</code>. A request may be 32 MB large. Send <code>stream: true</code> to read the answer while it is written. <a href="/docs/quickstart">Quickstart</a></p>
 </section>
 {% endblock %}

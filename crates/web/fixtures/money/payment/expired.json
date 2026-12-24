@@ -11,7 +11,9 @@
   "credited_at": null,
   "qr_text": null,
   "pay_code": null,
-  "checkout_url": null
+  "checkout_url": null,
+  "is_over": false,
+  "credited_idr": 0
  },
  "steps": [],
  "unit": "Rp 1.000",
@@ -56,5 +58,6 @@
    ]
   },
   "keys_stopped": 1
- }
+ },
+ "receipt": null
 }

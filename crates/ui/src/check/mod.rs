@@ -18,7 +18,7 @@ use serde_json::Value;
 pub use reading::reading;
 pub use rules::{fragment, page};
 
-use crate::{Assets, Engine, Page, RenderError, Site, Source, TemplateSet};
+use crate::{Assets, Engine, Page, RenderError, Site, Source, StaticFile, TemplateSet};
 
 /// One state of one page.
 #[derive(Clone, Debug)]
@@ -68,8 +68,19 @@ pub fn site() -> Site {
 
 /// An engine that reads the templates from disk, with the sample installation.
 pub fn engine(sets: &[&'static TemplateSet]) -> Result<(Engine, Arc<Assets>), RenderError> {
-    let assets = Arc::new(Assets::new(&[], Source::Disk));
+    let own: Vec<StaticFile> = sets.iter().flat_map(|set| scripts(set)).collect();
+    let assets = Arc::new(Assets::new(&own, Source::Disk));
     Ok((Engine::new(sets, Arc::clone(&assets), &site(), Source::Disk)?, assets))
+}
+
+/// The scripts of a crate lie in `static`, beside `templates`. Tests are the only ones that read them this way.
+fn scripts(set: &TemplateSet) -> Vec<StaticFile> {
+    let files = files_below(&Path::new(set.folder).with_file_name("static"));
+    let file = |path: &PathBuf| {
+        let name = path.file_name()?.to_str().filter(|name| name.ends_with(".js"))?.to_owned();
+        Some(StaticFile { name: name.leak(), bytes: std::fs::read(path).ok()?.leak() })
+    };
+    files.iter().filter_map(file).collect()
 }
 
 /// Every sample of a set, sorted by name. The folder `fixtures` lies beside `templates`.

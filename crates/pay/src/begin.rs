@@ -149,6 +149,26 @@ pub(crate) fn used_today(c: &Conn, user: UserId) -> Result<i64, StoreError> {
     Ok(c.prepare_cached(sql)?.query_row((user, now.minus(DAY), now.minus(LATE)), |r| r.get(0))?)
 }
 
+/// When the amounts that count today have fallen to `most`, if nothing new begins. An order counts for a day, or until a
+/// payment page that was given up can no longer be paid.
+pub(crate) fn falls_to(c: &Conn, user: UserId, most: i64) -> Result<Option<Ms>, StoreError> {
+    let sql = "SELECT rupiah, iif(state IN ('cancelled', 'expired', 'failed'), min(created_at + ?2, expires_at + ?3),
+                                  created_at + ?2) AS until
+               FROM orders WHERE user_id = ?1 AND created_at > ?4 AND
+               (state IN ('created', 'pending', 'credited', 'needs_review', 'reversed') OR
+                (state IN ('cancelled', 'expired', 'failed') AND provider_ref IS NOT NULL AND expires_at > ?5))
+               ORDER BY until";
+    let (now, long) = (c.now(), |time: Duration| i64::try_from(time.as_millis()).unwrap_or(i64::MAX));
+    let mut statement = c.prepare_cached(sql)?;
+    let values = (user, long(DAY), long(LATE), now.minus(DAY), now.minus(LATE));
+    let all = statement.query_map(values, |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<Vec<(i64, Ms)>, _>>()?;
+    let mut left: i64 = all.iter().map(|(rupiah, _)| rupiah).sum();
+    Ok(all.into_iter().find_map(|(rupiah, until)| {
+        left -= rupiah;
+        (left <= most).then_some(until)
+    }))
+}
+
 /// The provider made a page. Whatever happened to the order in the meantime, its number and its page are kept.
 pub(crate) fn store_checkout(tx: &Tx, id: OrderId, checkout: &Checkout) -> Result<Option<Order>, PayError> {
     let mut order = Order::need(tx, id)?;

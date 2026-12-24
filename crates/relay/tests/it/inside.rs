@@ -52,11 +52,11 @@ async fn par_099_the_page_try_pays_with_a_key_of_its_own() {
     let (status, told) = text(relay.playground(&visit, bytes(&body)).await).await;
     assert_eq!(status, 403, "{told}");
     // Programs have the API for these.
-    let picture = json!([{"type": "image", "source": {"type": "url", "url": "https://x.example/a.png"}}]);
+    let picture = json!([{"type": "image_url", "image_url": {"url": "https://x.example/a.png"}}]);
     let mut with_picture = message("m-1", "x");
     with_picture["messages"][0]["content"] = picture;
     let mut with_tool = message("m-1", "x");
-    with_tool["tools"] = json!([{"name": "a", "input_schema": {}}]);
+    with_tool["tools"] = json!([{"type": "function", "function": {"name": "a", "parameters": {}}}]);
     for (body, status) in
         [(with_picture, 400), (with_tool, 400), (message("m-1", &"x".repeat(300_000)), 413), (json!({}), 400)]
     {
@@ -69,6 +69,18 @@ async fn par_099_the_page_try_pays_with_a_key_of_its_own() {
     let (status, text) = text(relay.playground(&visit, bytes(&body)).await).await;
     assert_eq!(status, 403, "{text}");
     shop.world.is_clean().await;
+}
+
+/// PAR-098: any model for conversations, also one whose maker speaks nothing but OpenAI's chat format.
+#[tokio::test]
+async fn par_098_the_page_try_reaches_a_model_that_only_knows_chat() {
+    let shop = Shop::openai().await;
+    shop.world.db.sql("UPDATE providers SET options = '{\"endpoints\":[\"chat\"]}'").await;
+    let visit = shop.world.db.visit(&shop.buyer);
+    let (status, text) =
+        text(shop.world.relay.playground(&visit, bytes(&streamed(message("m-1", "halo")))).await).await;
+    assert_eq!(status, 200, "{text}");
+    assert_eq!(events(&text).pop().unwrap().0, "blance_receipt");
 }
 
 #[tokio::test]

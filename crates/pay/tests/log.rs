@@ -117,7 +117,7 @@ async fn par_243_an_error_that_repeats_the_phone_and_the_address_is_kept_without
     {
         let budi = shop.customer(&format!("c{n}")).await;
         let echo = json!({"success": false, "message": format!("The data {phone} / {email} was not accepted")});
-        shop.pay.channels(100_000).await.unwrap();
+        shop.pay.channels(100_000, std::time::Duration::from_secs(60)).await.unwrap();
         shop.tills.tripay.fault(Operation::Create, Fault::Status(400, echo.to_string()));
         let new = NewOrder { phone: Some(phone.to_owned()), email: Some(email.to_owned()), ..bank(100_000) };
         assert!(shop.start(&budi, new).await.is_err());

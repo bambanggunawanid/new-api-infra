@@ -479,7 +479,13 @@ async fn the_bot_asks_for_a_telegram_user() {
     new.on("GET /internal/telegram/outbox", move |_| json(200, &list));
     let check = LinkCheck { code: "c".into(), telegram_user_id: 77 };
     assert_eq!(active.check_link(&check).await.unwrap(), offer);
-    let claim = LinkClaim { code: "c".into(), telegram_user_id: 77, name: "Budi".into(), language: "id".into() };
+    let claim = LinkClaim {
+        code: "c".into(),
+        telegram_user_id: 77,
+        name: "Budi".into(),
+        username: None,
+        language: "id".into(),
+    };
     assert_eq!(active.claim_link(&claim).await.unwrap(), user);
     assert_eq!(active.user(77).await.unwrap(), user);
     let query =

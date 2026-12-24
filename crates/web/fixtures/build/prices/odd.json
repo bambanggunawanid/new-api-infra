@@ -1,0 +1,99 @@
+{
+ "$from": "page.json",
+ "q": "e",
+ "estimate": {
+  "requests": {
+   "value": "many",
+   "error": "Enter a whole number."
+  },
+  "is": null,
+  "is_beyond": false
+ },
+ "groups": [
+  {
+   "name": "",
+   "unit": 100,
+   "unit_words": "100 answers",
+   "most": 5140,
+   "models": [
+    {
+     "id": "claude-haiku-5-5",
+     "maker": "Anthropic",
+     "available": true,
+     "answers": 660,
+     "price": {
+      "input_idr_per_mtok": 16300,
+      "cache_read_idr_per_mtok": 1630,
+      "output_idr_per_mtok": 81500,
+      "cache_write_5m_idr_per_mtok": 20375,
+      "cache_write_1h_idr_per_mtok": 32600
+     },
+     "word": "answers",
+     "can_talk": true,
+     "retires_at": null
+    },
+    {
+     "id": "gemini-3-pro",
+     "maker": "Google",
+     "available": true,
+     "answers": 1490,
+     "price": {
+      "input_idr_per_mtok": 4890,
+      "cache_read_idr_per_mtok": 489,
+      "output_idr_per_mtok": 40750,
+      "cache_write_5m_idr_per_mtok": 0,
+      "cache_write_1h_idr_per_mtok": 0,
+      "long_over_tokens": 200000,
+      "long_input_idr_per_mtok": 9780,
+      "long_output_idr_per_mtok": 61000
+     },
+     "word": "answers",
+     "can_talk": true,
+     "retires_at": "2027-01-31T00:00:00+07:00"
+    },
+    {
+     "id": "image-maker",
+     "maker": "OpenAI",
+     "available": true,
+     "answers": 5140,
+     "price": {
+      "input_idr_per_mtok": 2445,
+      "cache_read_idr_per_mtok": 245,
+      "output_idr_per_mtok": 9780,
+      "cache_write_5m_idr_per_mtok": 0,
+      "cache_write_1h_idr_per_mtok": 0,
+      "per_request_idr_micro": "Rp 150"
+     },
+     "word": "answers",
+     "can_talk": true,
+     "retires_at": null
+    }
+   ]
+  },
+  {
+   "name": "Models that turn text into numbers",
+   "unit": 5000,
+   "unit_words": "5000 requests",
+   "most": 5140,
+   "models": [
+    {
+     "id": "text-embedding-3-large",
+     "maker": "OpenAI",
+     "available": true,
+     "answers": 5140,
+     "price": {
+      "input_idr_per_mtok": 2445,
+      "cache_read_idr_per_mtok": 245,
+      "output_idr_per_mtok": 9780,
+      "cache_write_5m_idr_per_mtok": 0,
+      "cache_write_1h_idr_per_mtok": 0
+     },
+     "word": "requests",
+     "can_talk": false,
+     "retires_at": null
+    }
+   ]
+  }
+ ],
+ "found": 4
+}

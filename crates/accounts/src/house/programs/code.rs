@@ -19,7 +19,7 @@ use super::end::{end, holders};
 use super::{OAuthRefusal, client_program, device_name, read_scopes, wanted_scopes, write_scopes};
 use crate::house::KeyError;
 use crate::house::standing::account_state;
-use crate::{Accounts, TokenKind, Visit, new_token};
+use crate::{Accounts, Customer, TokenKind, Visit, new_token};
 
 /// RFC 8628 6.1: no vowels, so no words; nothing that looks like something else.
 const LETTERS: &[u8; 20] = b"BCDFGHJKLMNPQRSTVWXZ";
@@ -184,6 +184,17 @@ impl Accounts {
                 )?
                 .execute((&id, allow.cap, Word(allow.period), write_scopes(&scopes)))?;
                 Ok(())
+            })
+            .await
+    }
+
+    /// Whether this program was ever tied to this account. A page tells "it is not waiting any more" only then.
+    pub async fn had_program(&self, who: &Customer, id: String) -> Result<bool, StoreError> {
+        let user = who.user;
+        self.store()
+            .read(move |c| {
+                let sql = "SELECT EXISTS (SELECT 1 FROM device_requests WHERE id = ?1 AND user_id = ?2)";
+                Ok(c.prepare_cached(sql)?.query_row((id, user), |r| r.get(0))?)
             })
             .await
     }

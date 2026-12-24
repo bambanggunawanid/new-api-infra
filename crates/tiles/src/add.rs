@@ -23,7 +23,8 @@ pub struct Adding {
     pub along: u32,
     /// What is there now, laid.
     pub now: Area,
-    /// What is added, loose. As long as a round unit allows it, tiles × unit is exactly the amount.
+    /// What is added, loose. As long as a round unit allows it, tiles × unit is exactly the amount. Empty for less than one
+    /// tile.
     pub added: Area,
     pub bare: Area,
     /// The days the money covers. Today comes first and counts as a whole day, as it does in the forecast: so the front
@@ -51,7 +52,8 @@ impl Adding {
         let count = |amount: Micros| {
             u32::try_from((amount.get() + unit.get() / 2) / unit.get()).unwrap_or(MOST_TILES).min(MOST_TILES)
         };
-        let (now, added) = (count(balance), count(amount).max(1));
+        // Less than one tile is no tile: the words say it then.
+        let (now, added) = (count(balance), if amount < unit { 0 } else { count(amount) });
         let tiles = now + added;
         let along = (tiles.div_ceil(across * 2) * 2).max(place.min_along.min(MOST_TILES / across).next_multiple_of(2));
         let forecast = Forecast::new(whole, account.pace, account.today);
@@ -174,7 +176,8 @@ mod tests {
             let adding = Adding::lay(&account, amount, &place).unwrap();
             prop_assert!(adding.now.tiles + adding.added.tiles <= place.max_tiles);
             let drawn = i64::from(adding.added.tiles) * adding.unit.get();
-            prop_assert!((drawn - amount.get()).abs() * 2 <= adding.unit.get() || adding.added.tiles == 1);
+            let is_less_than_one = adding.added.tiles == 0 && amount < adding.unit;
+            prop_assert!((drawn - amount.get()).abs() * 2 <= adding.unit.get() || is_less_than_one);
             prop_assert_eq!(adding.now.start + adding.now.tiles, adding.added.start);
             prop_assert_eq!(adding.bare.tiles + adding.now.tiles + adding.added.tiles, adding.along * adding.across);
         }

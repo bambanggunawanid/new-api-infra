@@ -1,0 +1,32 @@
+{
+ "$from": "address.json",
+ "proof": null,
+ "waits": {
+  "head": "Enter the code",
+  "email": "new@example.com",
+  "says": {
+   "words": "We sent a 6-digit code. It works until 17:20 WIB.",
+   "to": [
+    "new",
+    "@example.",
+    "com"
+   ]
+  },
+  "code": {
+   "value": "",
+   "error": null
+  },
+  "repair": null,
+  "resend": {
+   "action": "/app/account/email",
+   "from": null,
+   "after": 1000,
+   "hint": "Nothing there? Look into your spam folder. The newest code counts."
+  },
+  "other": {
+   "href": "/app/account/email?another",
+   "words": "Use another address"
+  },
+  "refresh": null
+ }
+}

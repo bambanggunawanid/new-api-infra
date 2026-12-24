@@ -337,6 +337,7 @@ CREATE TABLE telegram_links (
     cap              INTEGER CHECK (cap > 0),
     cap_period       TEXT CHECK (cap_period IN ('total', 'day', 'week', 'month')),
     claimed_name     TEXT CHECK (length(claimed_name) <= 64),   -- shown once for Allow or Refuse, then emptied
+    claimed_username TEXT CHECK (length(claimed_username) <= 32),   -- without the @; emptied together with the name
     country          TEXT CHECK (country IS NULL OR length(country) = 2),   -- from the browser that pressed Allow, good for 90 days
     language         TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en', 'id')),
     model            TEXT,

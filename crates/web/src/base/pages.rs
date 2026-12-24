@@ -5,9 +5,10 @@ use std::sync::Arc;
 use axum::Router;
 use axum::handler::Handler;
 use axum::http::Method;
-use axum::middleware::from_fn_with_state;
+use axum::middleware::{from_fn, from_fn_with_state};
 use axum::routing::{get, post};
 
+use super::again::the_first_answer;
 use super::form::TakesForm;
 use super::front::around;
 use super::web::Web;
@@ -59,6 +60,18 @@ impl Pages {
     {
         self.list.push((Method::POST, path));
         Self { router: self.router.route(path, post(handler)), ..self }
+    }
+
+    /// The same for a form whose answer shows something that exists once. For ten minutes the same form gets that answer
+    /// again.
+    #[must_use]
+    pub fn post_once<H, T>(mut self, path: &'static str, handler: H) -> Self
+    where
+        H: Handler<T, Arc<Web>>,
+        T: TakesForm + 'static,
+    {
+        self.list.push((Method::POST, path));
+        Self { router: self.router.route(path, post(handler).layer(from_fn(the_first_answer))), ..self }
     }
 
     /// Both lists in one.

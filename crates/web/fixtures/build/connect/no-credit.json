@@ -1,0 +1,6 @@
+{
+ "$from": "waiting.json",
+ "call": {
+  "is": "no_credit"
+ }
+}

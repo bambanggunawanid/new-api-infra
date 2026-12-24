@@ -1,0 +1,7 @@
+{
+  "$from": "setup.json",
+  "code": {
+    "value": "123456",
+    "error": "That code is not right. Wait for the next one."
+  }
+}

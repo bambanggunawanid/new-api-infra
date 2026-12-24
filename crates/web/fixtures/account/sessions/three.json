@@ -1,0 +1,86 @@
+{
+  "page": {
+    "title": "Browsers",
+    "section": "account",
+    "csrf": "c5rfT0kenOfThisSession",
+    "once": "7KQ2MX9VT4BRNW8A3CDE22",
+    "now": "2026-12-23T16:54:30+07:00",
+    "zone": "Asia/Jakarta",
+    "person": {
+      "name": "Rina"
+    },
+    "money": {
+      "balance_idr_micro": "Rp 202.268",
+      "held_idr_micro": "Rp 2.880",
+      "spent": [
+        {
+          "tile": 0,
+          "amount_idr_micro": "Rp 119.920"
+        },
+        {
+          "tile": 2,
+          "amount_idr_micro": "Rp 15.243"
+        },
+        {
+          "tile": 3,
+          "amount_idr_micro": "Rp 4.141"
+        },
+        {
+          "tile": 1,
+          "amount_idr_micro": "Rp 48.900"
+        }
+      ]
+    },
+    "keys_stopped": 1,
+    "live": null
+  },
+  "sessions": [
+    {
+      "id": "a",
+      "browser": "Firefox on Windows",
+      "place": "Indonesia, 203.0.113.7",
+      "how": "with the password",
+      "since": "2026-12-20T10:12:00+07:00",
+      "seen_at": "2026-12-23T09:14:00+07:00",
+      "is_this": true
+    },
+    {
+      "id": "b",
+      "browser": "Safari on iPhone",
+      "place": "Indonesia, 203.0.113.9",
+      "how": "with password and code",
+      "since": "2026-12-20T10:12:00+07:00",
+      "seen_at": "2026-12-23T09:14:00+07:00",
+      "is_this": false
+    },
+    {
+      "id": "c",
+      "browser": "Chrome on Android",
+      "place": "Singapore, 2001:db8:1234:5678:9abc:def0:1234:5678",
+      "how": "with the password",
+      "since": "2026-12-20T10:12:00+07:00",
+      "seen_at": "2026-12-23T09:14:00+07:00",
+      "is_this": false
+    }
+  ],
+  "events": [
+    {
+      "at": "2026-12-23T09:14:00+07:00",
+      "words": "Signed in",
+      "browser": "Firefox on Windows",
+      "place": "Indonesia, 203.0.113.7"
+    },
+    {
+      "at": "2026-12-23T09:14:00+07:00",
+      "words": "Password changed",
+      "browser": "Firefox on Windows",
+      "place": "Indonesia, 203.0.113.7"
+    },
+    {
+      "at": "2026-12-23T09:14:00+07:00",
+      "words": "API key revealed",
+      "browser": "Firefox on Windows",
+      "place": "Indonesia, 203.0.113.7"
+    }
+  ]
+}

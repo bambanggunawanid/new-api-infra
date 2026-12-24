@@ -66,7 +66,8 @@ fn is_linked(tx: &Tx, row: i64) -> Result<bool, StoreError> {
 /// Ends a link and deletes the bot's key.
 fn end(tx: &Tx, link: &Linked, why: &str, from: Option<&Network>) -> Result<(), StoreError> {
     tx.prepare_cached(
-        "UPDATE telegram_links SET state = 'ended', ended_at = ?2, code_hash = NULL, claimed_name = NULL, country = NULL
+        "UPDATE telegram_links SET state = 'ended', ended_at = ?2, code_hash = NULL, claimed_name = NULL,
+                claimed_username = NULL, country = NULL
          WHERE id = ?1",
     )?
     .execute((link.row, tx.now()))?;
@@ -102,7 +103,8 @@ pub(crate) fn end_for_everybody(tx: &Tx, why: &str) -> Result<usize, StoreError>
 /// The job: offers and claims that nobody answered, and people who have blocked the bot for 30 days.
 pub(crate) fn tidy(tx: &Tx) -> Result<(), StoreError> {
     tx.prepare_cached(
-        "UPDATE telegram_links SET state = 'ended', ended_at = ?1, code_hash = NULL, claimed_name = NULL
+        "UPDATE telegram_links SET state = 'ended', ended_at = ?1, code_hash = NULL, claimed_name = NULL,
+                claimed_username = NULL
          WHERE state IN ('offered', 'claimed') AND code_expires_at <= ?1",
     )?
     .execute([tx.now()])?;

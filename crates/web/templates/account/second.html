@@ -1,0 +1,78 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% import "web/account/parts.html" as account %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("account.css") }}">
+{% endblock %}
+{% block main %}
+{% if is == "off" %}
+<div class="halves">
+<div class="halves-form account">
+  {{ account.back() }}
+  {{ part.title("Your password alone opens this account.", "A second factor stops whoever finds it out.") }}
+  <div class="account-task">
+    <p class="lead">When you sign in, an app on your phone shows a code that changes every 30 seconds. You also get ten recovery codes for the day the phone is gone.</p>
+    <form class="form" method="post" action="/app/account/2fa/start">
+      {{ form.hidden() }}
+      {{ form.proof(proof) }}
+      <p class="actions"><button class="button">Set up two-factor sign-in</button></p>
+    </form>
+    <p class="hint">The command line, the desktop app and your API keys work as before.</p>
+  </div>
+</div>
+{{ account.half([{"tile": 1, "how": "laid", "words": "Your password", "note": "is asked for"}, {"tile": 0, "how": "bare", "words": "A code from your phone", "note": "is not asked for yet"}], "What opens this account") }}
+</div>
+{% else %}
+<div class="page account">
+  {{ account.back() }}
+{% if is == "setup" %}
+  <div class="account-pair">
+    <div class="account-qr">{{ qr(setup.address) }}</div>
+    <div class="account-steps">
+      <h1>Scan this with your authenticator app.</h1>
+      <ol class="slabs steps">
+        <li><b>1</b><p>Open the app on your phone: Google Authenticator, Aegis, 1Password or another one.</p></li>
+        <li><b>2</b><div><p>Scan the code. No camera? Type this instead:</p><p><code id="secret">{{ setup.secret }}</code> {{ part.copy(from="secret") }}</p></div></li>
+        <li><b>3</b><p>Enter the six digits that the app shows now.</p></li>
+      </ol>
+      <form class="form" method="post" action="/app/account/2fa/finish">
+        {{ form.hidden() }}
+        {{ form.field("code", "Code from the app", code, inputmode="numeric", autocomplete="one-time-code", maxlength=12, focus=true) }}
+        {{ form.proof(proof) }}
+        <p class="actions"><button class="button">Turn it on</button><a href="/app/account">Not now</a></p>
+      </form>
+    </div>
+  </div>
+{% elif is == "on" %}
+  {{ part.title("Two-factor sign-in is on.", left|plural("recovery code is", "recovery codes are") ~ " left.") }}
+{% if ends_at %}
+  {{ part.notice("Support was asked to turn it off, and does so on " ~ ends_at|date ~ ". If that was not you, change your password and write to " ~ site.support_email ~ ".", kind="stopped") }}
+{% elif left <= 3 %}
+  {{ part.notice("Without your phone and without recovery codes only support can let you in, and that takes three days. Make new codes now.") }}
+{% endif %}
+{% if proof %}
+  <div class="account-task">
+    <p class="lead">Make new recovery codes, or turn it off. Both want a code from your app first.</p>
+    <p class="actions"><a class="button" href="/confirm?next=/app/account/2fa">Confirm that it is you</a></p>
+  </div>
+{% else %}
+  <div class="split is-even">
+    <section class="account-task" aria-labelledby="codes-head">
+      {{ part.head("New recovery codes", id="codes-head") }}
+      <p>Ten new codes for the day you lose your phone. The old ones stop working.</p>
+      <form method="post" action="/app/account/2fa/codes">{{ form.hidden() }}<button class="{{ classes("button", "" if left <= 3 else "is-line") }}">Make ten new codes</button></form>
+    </section>
+    <section class="account-task" aria-labelledby="off-head">
+      {{ part.head("Turn it off", id="off-head") }}
+      <p>Then the password alone opens this account. Other browsers are signed out.</p>
+      <form method="post" action="/app/account/2fa/stop">{{ form.hidden() }}<button class="button is-danger">Turn it off</button></form>
+    </section>
+  </div>
+{% endif %}
+{% endif %}
+</div>
+{% endif %}
+{% endblock %}

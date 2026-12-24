@@ -23,7 +23,7 @@ use blance_common::{Env, Network, Origin, Secret, Stop, UserId};
 use blance_pay::Pay;
 use blance_relay::Relay;
 use blance_store::settings;
-use blance_testkit::{Buyer, MockSmtp, MockTurnstile, Sample, TestDb};
+use blance_testkit::{Buyer, MockOxapay, MockSmtp, MockTripay, MockTurnstile, Sample, TestDb};
 use blance_ui::{Assets, Source};
 use blance_web::base::Pages;
 use blance_web::{Deps, Web};
@@ -48,7 +48,7 @@ pub struct Plan {
     pub turnstile: bool,
     /// The addresses. A test can add its own to [`blance_web::pages`].
     pub pages: fn() -> Pages,
-    /// Payment by bank and QRIS. Without it credit is bought by writing to us.
+    /// Payment by bank and QRIS, and with crypto where that is allowed. Without it credit is bought by writing to us.
     pub payments: bool,
 }
 
@@ -65,6 +65,8 @@ pub struct Stage {
     pub web: Arc<Web>,
     pub smtp: MockSmtp,
     pub turnstile: MockTurnstile,
+    pub tripay: MockTripay,
+    pub oxapay: MockOxapay,
     /// Filled by [`Plan::sample`].
     pub sample: Option<Sample>,
     /// `http://localhost:<port>`
@@ -178,24 +180,31 @@ impl Plan {
         let accounts = Accounts::new(db.store.clone(), config);
 
         let stop = Stop::new();
+        let (tripay, oxapay) = (MockTripay::start().await, MockOxapay::start().await);
+        tripay.use_clock(Arc::new(db.clock.clone()));
+        oxapay.use_clock(Arc::new(db.clock.clone()));
+        let tills = json!({ "tripay": tripay.base_url(), "oxapay": oxapay.base_url() }).to_string();
         let mut env = vec![("SITE_URL", url.as_str())];
         if self.payments {
             env.extend([
                 ("PAY_PROVIDER", "tripay"),
                 ("TRIPAY_MODE", "sandbox"),
-                ("TRIPAY_MERCHANT_CODE", "T1"),
-                ("TRIPAY_API_KEY", "a"),
-                ("TRIPAY_PRIVATE_KEY", "p"),
+                ("TRIPAY_MERCHANT_CODE", tripay.merchant_code()),
+                ("TRIPAY_API_KEY", tripay.api_key()),
+                ("TRIPAY_PRIVATE_KEY", tripay.private_key()),
+                ("CRYPTO_ENABLED", "true"),
+                ("OXAPAY_MERCHANT_KEY", oxapay.merchant_key()),
+                ("PAY_TEST_BASE_URLS", &tills),
             ]);
         }
         let config = blance_pay::Config::from_env(&Env::from_pairs(env)).unwrap_or_else(|p| panic!("{p:?}"));
         let pay = Pay::new(blance_pay::Deps { store: db.store.clone(), config, stop: stop.clone() }).unwrap();
-        let relay = Relay::new(blance_relay::Config::default(), db.store.clone()).unwrap();
+        let relay = Relay::new(blance_relay::Config::default().trusting_this_machine(), db.store.clone()).unwrap();
         let assets = Arc::new(Assets::new(blance_web::STATIC, Source::Disk));
         let web = Web::new(Deps {
             store: db.store.clone(),
             accounts: Arc::clone(&accounts),
-            pay,
+            pay: Arc::clone(&pay),
             relay,
             assets: Arc::clone(&assets),
             config: blance_web::Config { site, api },
@@ -207,16 +216,14 @@ impl Plan {
             // Browsers ask for it by themselves.
             .route("/favicon.svg", get(|| async { StatusCode::NO_CONTENT }));
         let pages = (self.pages)();
-        // Until every area is there, whoever is sent to Home arrives at this.
-        let has_home = pages.list().iter().any(|(_, path)| *path == "/app");
-        let own = if has_home { own } else { own.route("/app", get(|| async { "Home" })) };
+        let own = own.merge(blance_pay::routes(pay));
         let router = pages.into_router(Arc::clone(&web)).merge(own).layer(axum::middleware::from_fn(edge));
         let (serving, end) = (router.clone(), stop.clone());
         stop.spawn(async move {
             let stopped = async move { end.stopping().await };
             axum::serve(listener, serving).with_graceful_shutdown(stopped).await.unwrap();
         });
-        let stage = Stage { db, accounts, web, smtp, turnstile, sample, url, router, stop };
+        let stage = Stage { db, accounts, web, smtp, turnstile, tripay, oxapay, sample, url, router, stop };
         if let Some(sample) = &stage.sample {
             stage.give_password(sample.rina.user).await;
             stage.accept_terms(sample.rina.user).await;

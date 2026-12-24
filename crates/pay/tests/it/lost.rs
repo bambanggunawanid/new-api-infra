@@ -10,7 +10,7 @@ use crate::common::{HOUR, MINUTE, Shop, bank, code};
 
 /// The provider made the page, but its answer never came.
 async fn lost_creation(shop: &Shop, budi: &Buyer) -> OrderId {
-    shop.pay.channels(100_000).await.unwrap();
+    shop.pay.channels(100_000, MINUTE).await.unwrap();
     shop.tills.tripay.fault(Operation::Create, Fault::LoseAnswer);
     shop.tills.duitku.fault(Operation::Create, Fault::LoseAnswer);
     assert_eq!(code(shop.start(budi, bank(100_000)).await), Code::PaymentUnavailable);
@@ -122,7 +122,7 @@ async fn told_in_vain(shop: &Shop, id: OrderId) {
 async fn a_signed_paid_for_a_lost_creation_is_asked_about_until_the_provider_answers() {
     let shop = Shop::new().await;
     let budi = shop.customer("budi").await;
-    shop.pay.channels(100_000).await.unwrap();
+    shop.pay.channels(100_000, MINUTE).await.unwrap();
     shop.tills.tripay.fault(Operation::Create, Fault::LoseAnswer);
     assert!(shop.start(&budi, bank(100_000)).await.is_err());
     let id: OrderId = shop.one::<String>("SELECT id FROM orders").await.parse().unwrap();

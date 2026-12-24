@@ -33,7 +33,7 @@ const load = (address, then) => {
 
 // What needs the script appears, what replaces it goes away.
 const start = part => {
-  for (const button of all("[data-copy],[data-show]", part)) button.hidden = false;
+  for (const button of all("[data-copy],[data-show],[data-print]", part)) button.hidden = false;
   for (const button of all("[data-hide]", part)) button.hidden = true;
   for (const floor of all("[data-floor]", part)) floor.tabIndex = 0;
   for (const late of all("[data-after]", part)) setTimeout(() => { late.hidden = false; late.previousElementSibling.remove(); }, late.dataset.after);
@@ -72,7 +72,10 @@ const begun = field => field.type === "radio" || field.type === "checkbox" ? fie
 // The page again, with everything that changed. What somebody has begun is never taken away: then a line says that there is
 // something new, and the person decides. Otherwise the focus and what was opened are as before.
 const renew = later(400, now => load(location.href, page => {
-  const waits = !now && all("main form :is(input,select,textarea)").some(begun);
+  // A part that keeps itself, such as a conversation, stays whatever happens elsewhere. What exists only in this answer
+  // stays as long as the new page still has what it names.
+  const only = one("main [data-holds]"), keeps = !!one("main [data-keep]") || !!only && !!one(only.dataset.holds, page);
+  const waits = keeps || !now && all("main form :is(input,select,textarea)").some(begun);
   const places = [".top .places", ".top .credit", ".credit-line", ".side .places"];
   if (!waits) { places.push("main"); if (by("newer")) by("newer").remove(); }
   const at = document.activeElement, link = at && at.closest("main") && at.getAttribute("href");
@@ -85,7 +88,7 @@ const renew = later(400, now => load(location.href, page => {
   for (const defs of all(".tile-defs", page)) body.append(defs);
   start(body);
   if (waits) {
-    if (by("newer")) return;
+    if (keeps || by("newer")) return;
     const line = document.createElement("p"), button = document.createElement("button");
     line.id = "newer";
     line.className = "flash";
@@ -101,10 +104,22 @@ const renew = later(400, now => load(location.href, page => {
 }));
 on("click", "[data-newer]", () => renew(true));
 
+// A part that follows the requests of one key has its own address: it is fetched again when a request begins or ends.
+const follow = later(300, () => {
+  const part = one("[data-follow]");
+  if (part) load(part.dataset.follow, page => {
+    const fresh = page.getElementById(part.id);
+    if (!fresh || fresh.textContent === part.textContent) return;
+    part.replaceWith(fresh);
+    body.append(...all(".tile-defs", page));
+    say(one("h2", fresh).textContent);
+  });
+});
+
 const live = body.dataset.live;
 if (live && window.EventSource) {
   const state = by("live-state");
-  let source, last = Date.now(), paused = false;
+  let source, last, began, paused = false;
   const hear = (names, act) => names.split(" ").forEach(name => source.addEventListener(name, message => {
     last = Date.now();
     if (paused) { paused = false; state.textContent = ""; renew(); }
@@ -112,21 +127,37 @@ if (live && window.EventSource) {
   }));
   const open = () => {
     source = new EventSource(live);
+    began = Date.now();
+    last = last || began;
     hear("beat", () => {});
-    hear("status admitted first_byte progress settled refused balance", put);
+    hear("status admitted first_byte progress settled refused balance", html => { put(html); follow(); });
     hear("key_state key_deleted payment_state resync", words => { say(words); renew(); });
   };
   open();
+  // A page that was left lies in the memory of the browser for the button Back. Its stream would count as one of ours.
+  addEventListener("pagehide", () => source.close());
+  addEventListener("pageshow", e => { if (e.persisted) { open(); renew(); } });
   setInterval(() => {
-    // A lost connection comes back by itself. After an answer such as 502, while a server starts, the browser gives up.
-    if (source.readyState === 2) open();
+    // A lost connection comes back by itself. After a refusal, or while a server starts, the browser gives up.
+    if (source.readyState === 2 && Date.now() - began > 15000) open();
     if (paused || Date.now() - last < 30000) return;
     paused = true;
     state.textContent = "Live updates paused at " + new Date(last).toTimeString().slice(0, 5) + ".";
   }, 5000);
 }
 
+// A form is sent once. The second click of a double click would only show its answer in place of the first one.
+document.addEventListener("submit", e => {
+  const form = e.target;
+  if (e.defaultPrevented || form.getAttribute("method") !== "post") return;
+  if (form.dataset.sent) return e.preventDefault();
+  form.dataset.sent = "yes";
+  setTimeout(() => { delete form.dataset.sent; }, 8000);
+});
+addEventListener("pageshow", () => { for (const form of all("[data-sent]")) delete form.dataset.sent; });
+
 // Times that pass: counted from the clock of the server.
+const over = new Set();
 const ahead = Date.parse(body.dataset.now) - Date.now();
 const lasts = s => {
   const pair = (a, b, c, d) => (a | 0) + space + b + (c | 0 ? space + (c | 0) + space + d : "");
@@ -137,7 +168,7 @@ setInterval(() => {
   for (const time of all("[data-until]")) {
     const left = Math.floor((Date.parse(time.dataset.until) - now) / 1000);
     time.textContent = lasts(left < 300 ? left : left - left % 60);
-    if (left < 0 && !time.dataset.over) { time.dataset.over = "yes"; renew(); }
+    if (left < 0 && !over.has(time.dataset.until)) { over.add(time.dataset.until); renew(); }
   }
   for (const time of all("[data-ago]")) {
     const past = Math.floor((now - Date.parse(time.dataset.ago)) / 1000);
@@ -154,6 +185,7 @@ on("click", "[data-copy]", async button => {
   say(done);
   setTimeout(() => { button.textContent = button.dataset.words; }, 1600);
 });
+on("click", "[data-print]", () => print());
 on("click", "[data-show]", button => {
   const field = by(button.dataset.show), hide = field.type === "text";
   field.type = hide ? "password" : "text";
@@ -182,14 +214,20 @@ on("input", "[data-amount]", field => {
   for (let n = behind; n && at; ) if (field.value[--at] !== ".") n--;
   field.setSelectionRange(at, at);
   if (field.dataset.own === undefined) return;
-  one(".pick-5", field.form).checked = true;
-  for (const words of all("[data-own-words]", field.form)) {
-    const whole = Math.round((words.dataset.plus || 0) / 1e6) + Number(digits);
-    words.textContent = digits ? "Rp" + space + dots(String(whole)) : "this amount";
+  const form = field.form, amount = Number(digits), { least = 1, most = Infinity } = field.dataset, fits = amount >= least && amount <= most;
+  one(".pick-5", form).checked = true;
+  // Nothing is promised for an amount that cannot be paid.
+  form.classList.toggle("is-open-amount", !fits);
+  if (by("own-error")) by("own-error").remove();
+  field.removeAttribute("aria-invalid");
+  for (const words of all("[data-own-words]", form)) {
+    words.textContent = fits ? "Rp" + space + dots(String(Math.round((words.dataset.plus || 0) / 1e6) + amount)) : field.dataset.most ? "" : "this amount";
   }
   if (field.dataset.preview && digits) preview(field);
 });
-on("focusin", "[data-own]", field => { one(".pick-5", field.form).checked = true; });
+// Tab passes the field without choosing it. A typed amount counts no more when another one is chosen.
+on("click", "[data-own]", field => { one(".pick-5", field.form).checked = true; });
+on("change", "[name=amount]", choice => { const own = one("[data-own]", choice.form); if (own && choice.value !== "own") own.value = ""; });
 
 // One window for finding and for questions. Its content is a page of ours; styles come with it.
 const pane = document.createElement("dialog");
@@ -197,6 +235,8 @@ const show = (address, what) => load(address, page => {
   for (const style of all("link[rel=stylesheet]", page)) if (!one('link[href="' + style.getAttribute("href") + '"]')) document.head.append(style);
   pane.replaceChildren(...all(what, page));
   pane.setAttribute("aria-label", page.title.split(" \u00b7 ")[0]);
+  // The patterns of its tiles, which this page may not have yet.
+  body.append(...all(".tile-defs", page));
   if (!pane.isConnected) body.append(pane);
   if (!pane.open) pane.showModal();
   start(pane);

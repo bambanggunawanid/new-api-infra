@@ -49,6 +49,7 @@ const FILES: &[(&str, &[u8])] = files!(
     "css/shell.css",
     "css/parts.css",
     "css/work.css",
+    "css/pages/account.css",
     "css/pages/auth.css",
     "css/pages/build.css",
     "css/pages/docs.css",
@@ -69,6 +70,7 @@ const FILES: &[(&str, &[u8])] = files!(
 const SHEETS: &[(&str, &[&str])] = &[
     ("ui.css", &["css/tokens.css", "tiles", "css/base.css", "css/shell.css", "css/parts.css"]),
     ("work.css", &["css/work.css"]),
+    ("account.css", &["css/pages/account.css"]),
     ("auth.css", &["css/pages/auth.css"]),
     ("build.css", &["css/pages/build.css"]),
     ("docs.css", &["css/pages/docs.css"]),

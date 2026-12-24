@@ -5,7 +5,7 @@ use serde::Serialize;
 /// The example key belongs to the pages where people arrive. Every other page shows what it is about.
 #[derive(Default, Serialize)]
 #[serde(tag = "is", rename_all = "lowercase")]
-pub(super) enum Side {
+pub(crate) enum Side {
     /// A key with its cap, for people who have none yet.
     #[default]
     Example,
@@ -20,14 +20,14 @@ pub(super) enum Side {
 }
 
 #[derive(Serialize)]
-pub(super) struct Step {
+pub(crate) struct Step {
     words: &'static str,
     how: How,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
-pub(super) enum How {
+pub(crate) enum How {
     Laid,
     Now,
     Bare,

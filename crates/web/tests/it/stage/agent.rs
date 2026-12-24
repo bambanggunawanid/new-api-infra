@@ -140,9 +140,7 @@ impl Agent {
         }
         // A live stream has no end: its first words are enough here.
         let mut body = response.into_body();
-        let is_stream =
-            headers.get(header::CONTENT_TYPE).is_some_and(|kind| kind.as_bytes().starts_with(b"text/event"));
-        let body = if is_stream {
+        let body = if path.starts_with("/app/live") {
             body.frame().await.and_then(|frame| frame.unwrap().into_data().ok()).unwrap_or_default()
         } else {
             body.collect().await.unwrap().to_bytes()
@@ -252,6 +250,15 @@ impl Got {
 
     pub fn count(&self, selector: &str) -> usize {
         Html::parse_document(&self.body).select(&Selector::parse(selector).unwrap()).count()
+    }
+
+    /// Ends the test when the page breaks a rule that every page has to keep.
+    #[track_caller]
+    pub fn keeps_the_rules(&self) {
+        // The stand-in of the payment company has no https.
+        let mut wrong = blance_ui::check::page(&self.body);
+        wrong.retain(|says| !says.contains("leads to \"http://127.0.0.1:"));
+        assert!(wrong.is_empty(), "{}: {wrong:#?}", self.path);
     }
 
     /// The sentence at a field that is wrong.

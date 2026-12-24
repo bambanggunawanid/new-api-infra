@@ -1,5 +1,5 @@
 {
- "tab": "connect",
+ "$from": "waiting.json",
  "usable": [
   {
    "id": "key_pGKcu3TIzIjwOyqn",
@@ -113,57 +113,6 @@
   "version": 3
  },
  "hidden_words": "batch-import is at its cap and mobile-app-test is paused, so they are not listed.",
- "model": "claude-sonnet-5-6",
- "model_options": [
-  {
-   "value": "claude-sonnet-5-6",
-   "name": "claude-sonnet-5-6"
-  },
-  {
-   "value": "claude-haiku-5-5",
-   "name": "claude-haiku-5-5"
-  },
-  {
-   "value": "claude-opus-5-6",
-   "name": "claude-opus-5-6"
-  },
-  {
-   "value": "deepseek-chat",
-   "name": "deepseek-chat"
-  },
-  {
-   "value": "gemini-2.5-flash",
-   "name": "gemini-2.5-flash"
-  },
-  {
-   "value": "gpt-5-mini",
-   "name": "gpt-5-mini"
-  }
- ],
- "price": {
-  "input_idr_per_mtok": 48900,
-  "output_idr_per_mtok": 244500
- },
- "hold_idr_micro": "Rp 50",
- "lang": "python",
- "langs": [
-  {
-   "id": "python",
-   "name": "Python"
-  },
-  {
-   "id": "node",
-   "name": "Node.js"
-  },
-  {
-   "id": "curl",
-   "name": "curl"
-  },
-  {
-   "id": "anthropic",
-   "name": "Anthropic SDK"
-  }
- ],
  "sample": [
   {
    "text": "from openai import OpenAI",
@@ -182,7 +131,7 @@
    "new": true
   },
   {
-   "text": "    api_key=\"sk-blc-YgBT…s9oM\",",
+   "text": "    api_key=\"YOUR_KEY\",",
    "new": true
   },
   {
@@ -218,14 +167,13 @@
    "new": false
   }
  ],
- "key_shown": false,
  "env": [
   {
    "text": "OPENAI_BASE_URL=https://api.blance.example/v1",
    "new": false
   },
   {
-   "text": "OPENAI_API_KEY=sk-blc-YgBT…s9oM",
+   "text": "OPENAI_API_KEY=YOUR_KEY",
    "new": false
   },
   {
@@ -233,12 +181,37 @@
    "new": false
   },
   {
-   "text": "ANTHROPIC_API_KEY=sk-blc-YgBT…s9oM",
+   "text": "ANTHROPIC_API_KEY=YOUR_KEY",
    "new": false
   }
  ],
- "first": null,
- "running": null,
+ "model": "claude-sonnet-5-6",
+ "model_options": [
+  {
+   "value": "claude-sonnet-5-6",
+   "name": "claude-sonnet-5-6"
+  },
+  {
+   "value": "claude-haiku-5-5",
+   "name": "claude-haiku-5-5"
+  },
+  {
+   "value": "claude-opus-5-6",
+   "name": "claude-opus-5-6"
+  },
+  {
+   "value": "deepseek-chat",
+   "name": "deepseek-chat"
+  },
+  {
+   "value": "gemini-2.5-flash",
+   "name": "gemini-2.5-flash"
+  },
+  {
+   "value": "gpt-5-mini",
+   "name": "gpt-5-mini"
+  }
+ ],
  "page": {
   "title": "Connect",
   "section": "build",

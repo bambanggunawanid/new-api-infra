@@ -15,7 +15,7 @@ use super::front::Front;
 use super::who::Who;
 
 /// No form of ours comes near this.
-const MOST: usize = 64 * 1024;
+pub(super) const MOST: usize = 64 * 1024;
 /// Text that a script sends: a talk in the Playground.
 const MOST_BY_SCRIPT: usize = 256 * 1024;
 /// Fields of one form. The longest list is that of the models a key may use.

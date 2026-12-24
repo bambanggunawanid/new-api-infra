@@ -10,7 +10,9 @@ use blance_relay::Relay;
 use blance_store::Store;
 use blance_ui::{Assets, Engine, RenderError, Site, Source, ThemeChoice};
 
+use super::again::Again;
 use super::limits::Limits;
+use super::revealed::Revealed;
 use crate::TEMPLATES;
 use crate::live::Seats;
 
@@ -54,6 +56,8 @@ pub struct Web {
     assets: Arc<Assets>,
     engine: Mutex<Option<(Site, Arc<Engine>)>>,
     pub(super) limits: Limits,
+    pub(super) again: Again,
+    pub(crate) revealed: Revealed,
     pub(crate) live: Seats,
     /// Customers of whom we know everything the console asks for. That never changes back.
     complete: Mutex<HashSet<UserId>>,
@@ -74,6 +78,8 @@ impl Web {
             assets,
             engine: Mutex::default(),
             limits: Limits::default(),
+            again: Again::default(),
+            revealed: Revealed::default(),
             live: Seats::default(),
             complete: Mutex::default(),
         })

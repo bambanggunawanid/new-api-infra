@@ -47,7 +47,8 @@ impl Bot {
         let claim = LinkClaim {
             code: code.to_owned(),
             telegram_user_id: reader.id,
-            name: person.full_name(),
+            name: person.name(),
+            username: Some(person.username.clone()).filter(|name| !name.is_empty()),
             language: reader.lang.as_str().to_owned(),
         };
         let claim = &claim;

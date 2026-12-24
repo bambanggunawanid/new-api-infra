@@ -1,0 +1,10 @@
+{
+ "$from": "waiting.json",
+ "call": {
+  "is": "refused",
+  "id": "req_WBSCaZ0PFk2yRIII",
+  "code": "model_not_allowed",
+  "left_idr_micro": "Rp 0",
+  "times": 4
+ }
+}

@@ -1,0 +1,161 @@
+/* Account: a page that says how things stand, and small pages with one task each. */
+.account { padding-top: var(--s6); }
+.account-lists, .account-side { display: grid; align-content: start; gap: var(--s7); }
+/* What it is, how it stands, what can be done: three columns that stand under each other in every list. */
+.account-line { display: grid; grid-template-columns: 13em minmax(0, 1fr) auto; align-items: baseline; gap: 0 var(--s4); min-height: 56px; align-content: center; }
+.account-line h3 { font-size: var(--text-3); letter-spacing: 0; }
+.account-line p { overflow-wrap: anywhere; }
+.account-line a { font-weight: 600; }
+.account-task { display: grid; justify-items: start; gap: var(--s5); max-width: 620px; }
+.account-task > :is(form, section, ul, ol, dl, .slab) { justify-self: stretch; }
+.account-task .head { padding: 0; }
+.account .split > .account-task { align-content: start; margin-top: 0; }
+.account legend + * { margin-top: var(--s2); }
+.account > section + section, .account-task + .account-task, .account-offered + .account-task, .programs + .account-task { margin-top: var(--s7); }
+.programs + .actions { margin-top: var(--s4); }
+.theme-choice .actions { margin-top: var(--s3); }
+.account > .notice { margin-bottom: var(--s6); }
+.account-problem { display: flex; gap: var(--s3); font-weight: 600; }
+.account-problem svg { flex: none; margin: 6px 0 0; fill: currentColor; }
+.hint { color: var(--ink-2); font-size: var(--text-2); }
+
+/* What protects the account, from edge to edge: laid when it is there, bare floor when it is missing. */
+.guards-top { padding-bottom: 0; }
+.guards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 4px solid var(--band); background: var(--slab); }
+.guards > li { display: grid; grid-template-rows: auto 1fr auto; gap: var(--s3); min-width: 0; padding-bottom: var(--s5); }
+.guards > li + li { border-left: 4px solid var(--band); }
+.guard-floor { position: relative; overflow: hidden; height: 184px; border-bottom: 4px solid var(--band); }
+.guard-floor .tile-strip, .half .tile-strip { display: block; width: 100%; height: 100%; }
+.guard-floor h2, .half li > p { position: absolute; bottom: 0; left: 0; max-width: 100%; padding: var(--s2) var(--s5) var(--s2) var(--s4); background: var(--slab); font-size: var(--text-4); font-weight: 600; letter-spacing: -.01em; }
+.guard-floor h2 { display: flex; align-items: center; gap: var(--s3); }
+.guard-floor svg:not(.tile-strip) { flex: none; fill: currentColor; }
+.guards .is-bare h2 { background: var(--near); color: var(--slab); }
+.guards > li > p { padding-inline: var(--s4); overflow-wrap: anywhere; }
+.guards > li:first-child > p { padding-left: var(--page); }
+.guards > li:first-child h2 { padding-left: var(--page); }
+.guards .actions a { font-weight: 600; }
+.guards + .account { padding-top: var(--s7); }
+
+/* A form, and beside it what it changes. */
+.halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 640px; }
+.halves-form { padding: var(--s6) var(--s7) var(--s8) var(--page); }
+.halves-form .title h1 { font-size: calc((var(--text-6) + var(--text-7)) / 2); }
+.halves.is-below { min-height: 0; border-top: 4px solid var(--band); }
+.half { display: grid; grid-auto-rows: minmax(116px, 1fr); border-left: 4px solid var(--band); }
+.half > li { position: relative; overflow: hidden; }
+.half > li + li { border-top: 4px solid var(--band); }
+.half li .tile-strip { position: absolute; inset: 0; }
+.half li > p b { overflow-wrap: anywhere; }
+.half li > p span { color: var(--ink-2); font-weight: 400; }
+.half .is-now > p { background: var(--band); color: var(--on-band); }
+.half .is-now > p span { color: var(--on-band-2); }
+/* A sample of a letter lies on a floor that is nearly bare. */
+.half.has-letter { position: relative; display: block; overflow: hidden; padding: 220px var(--s7) var(--s7); }
+.letter-floor { position: absolute; inset: 0; }
+.half .letter-floor .tile-strip { height: auto; min-height: 100%; }
+.half.has-letter > .slab { position: relative; display: grid; gap: var(--s3); margin: 0; border: 4px solid var(--band); }
+.half.has-letter h2 { font-size: var(--text-5); }
+.account-whose { overflow-wrap: anywhere; margin-bottom: var(--s5); color: var(--ink-2); }
+.mailbox { font-size: var(--text-4); font-weight: 600; }
+
+/* A drawing to scan, with what to do beside it. */
+.account-pair { display: grid; gap: var(--s6) var(--gap); }
+.account-pair > * { min-width: 0; }
+.account-qr .qr { width: 100%; max-width: 480px; height: auto; }
+.qr-ground { fill: #fff; }
+.qr-dark { fill: #111c3d; }
+.account-steps { display: grid; align-content: start; gap: var(--s5); }
+.account-steps h1 { font-size: var(--text-6); line-height: 1.05; }
+.steps li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--s3); }
+.steps p + p { margin-top: var(--s2); }
+.steps code { font-size: var(--text-3); font-weight: 600; overflow-wrap: anywhere; }
+.pay-time b { font-size: var(--money-1); letter-spacing: -.03em; }
+@media (width >= 1080px) { .account-pair { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
+
+.recovery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3) var(--s5); list-style: none; }
+.recovery code { font-size: var(--text-4); font-weight: 600; white-space: nowrap; }
+
+.session { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 100px; align-items: center; gap: 0 var(--s5); min-height: 76px; }
+.session h2 { font-size: var(--text-4); }
+/* The column of the button is there in every row, so that all stand under each other. */
+.session form { justify-self: end; }
+.session p { font-size: var(--text-2); }
+.session div p { color: var(--ink-2); }
+.account-others { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s6); margin-top: var(--s5); }
+.account-events { margin-top: var(--s7); }
+
+/* A program or a token: name, facts, what it may do, one action. */
+.program { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) auto; gap: var(--s2) var(--s5); align-items: start; }
+.slabs > .program { padding-block: var(--s4); }
+.program-name .tile-icon { float: left; margin-right: var(--s3); }
+.program-name b { font-size: var(--text-4); letter-spacing: -.015em; overflow-wrap: anywhere; }
+.program-name p { color: var(--ink-2); font-size: var(--text-2); overflow-wrap: anywhere; }
+.program-facts > div { display: grid; grid-template-columns: 6em minmax(0, 1fr); gap: 0 var(--s3); font-size: var(--text-2); }
+.program-facts dt { color: var(--ink-2); }
+.program-facts dd { overflow-wrap: anywhere; }
+.program-may { grid-column: 1 / 3; grid-row: 2; font-size: var(--text-2); }
+.program-may summary { width: fit-content; text-decoration: underline; text-underline-offset: .2em; }
+.program-may ul { display: grid; gap: var(--s1); padding-top: var(--s2); }
+.program-may li { display: flex; align-items: flex-start; gap: var(--s3); }
+.program-may svg { margin-top: 5px; fill: currentColor; }
+.program-acts { grid-column: 3; grid-row: 1; }
+.program.is-over .program-name b { font-weight: 600; }
+.token-made { display: grid; gap: var(--s4); }
+.token-made code { font-size: var(--text-4); font-weight: 600; overflow-wrap: anywhere; }
+/* Without the right to make keys there is no amount to choose. */
+.for-write { display: none; }
+form:has(.wants-write:checked) .for-write { display: grid; }
+.wants-write:not(:checked) { border-color: var(--edge); }
+
+.account-notices { max-width: 860px; }
+.notices th span { display: block; color: var(--ink-2); font-weight: 400; }
+.notices thead th:not(:first-child), .notices td { width: 96px; text-align: center; }
+.notices .box { display: inline-grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+.notices .box input { width: 20px; height: 20px; }
+.account-always { max-width: 46em; margin-top: var(--s6); }
+.account-ends li { padding-block: var(--s3); }
+.account-offered { display: grid; gap: var(--s4); margin-bottom: var(--s6); }
+.asked h3 { font-size: var(--text-3); letter-spacing: 0; }
+
+@container rows (width < 640px) {
+  .account-line { grid-template-columns: minmax(0, 1fr) auto; }
+  .account-line h3 { grid-column: 1 / -1; }
+  .session form { justify-self: start; }
+  .session { grid-template-columns: minmax(0, 1fr); padding-block: var(--s4); gap: var(--s2); }
+  .program { grid-template-columns: minmax(0, 1fr); }
+  .program > * { grid-area: auto; }
+}
+@media (width < 1080px) {
+  .guards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guards > li:nth-child(3) { border-left: 0; }
+  .guards > li:nth-child(n + 3) { border-top: 4px solid var(--band); }
+  .guards > li:nth-child(3) > p, .guards > li:nth-child(3) h2 { padding-left: var(--page); }
+  .halves-form { padding-right: var(--s6); }
+}
+@media (width < 900px) {
+  .halves { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .halves-form { padding: var(--s6) var(--page) var(--s7); }
+  .half { grid-auto-rows: 116px; border-width: 4px 0 0; }
+  .half.has-letter { padding: 120px var(--page) var(--s6); }
+  .half:not(.has-letter) li > p { font-size: var(--text-3); }
+}
+/* On a phone the words come first: one row for each, with its tiles at the left. */
+@media (width < 600px) {
+  .guards { grid-template-columns: minmax(0, 1fr); }
+  .guards > li + li { border-left: 0; }
+  .guards > li:nth-child(2) { border-top: 4px solid var(--band); }
+  .guards > li { gap: var(--s2); padding-bottom: var(--s4); }
+  .guard-floor { height: 88px; }
+  .guards > li > p { padding-inline: var(--page) !important; }
+  .guard-floor h2, .guards > li:first-child h2 { padding-left: var(--page); }
+}
+@media (width < 900px) {
+  .recovery code { font-size: min(var(--text-3), 3.9vw); }
+  .recovery { gap: var(--s3); }
+  .account-pair .qr { max-width: 300px; }
+  .account-line a { padding-block: 11px; }
+}
+@media print {
+  .no-print, .account .actions { display: none; }
+  .recovery code { color: #000; }
+}

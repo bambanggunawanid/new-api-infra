@@ -71,8 +71,10 @@ async fn a_customer_sees_and_ends_only_own_sessions() {
     assert_eq!((sessions[1].browser.as_str(), sessions[1].ip.as_deref()), ("Firefox on Linux", Some("198.51.100.7")));
     let her_visit = shop.visit(&mut hers).await;
     let her_id = shop.accounts.sessions(&her_visit).await.unwrap()[0].id.clone();
-    assert!(!shop.accounts.end_session(&visit, &her_id).await.unwrap(), "somebody else's session is not there");
+    let not_there = shop.accounts.end_session(&visit, &her_id).await;
+    assert!(matches!(not_there, Err(blance_store::StoreError::NotFound(_))), "somebody else's session is not there");
     assert!(shop.accounts.end_session(&visit, &sessions[1].id).await.unwrap());
+    assert!(!shop.accounts.end_session(&visit, &sessions[1].id).await.unwrap(), "it was signed out already");
     assert!(shop.try_visit(&mut phone).await.is_err());
     shop.visit(&mut hers).await;
     for _ in 0..3 {

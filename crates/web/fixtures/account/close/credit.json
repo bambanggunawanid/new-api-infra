@@ -1,0 +1,74 @@
+{
+ "page": {
+  "title": "Close the account",
+  "section": "account",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1,
+  "live": null
+ },
+ "username": "rina",
+ "balance_idr_micro": "Rp 202.268",
+ "credit": {
+  "value": "",
+  "error": null
+ },
+ "problem": null,
+ "proof": {
+  "with": "password",
+  "error": null
+ },
+ "courses": [
+  {
+   "tile": 0,
+   "how": "laid",
+   "words": "production-backend",
+   "note": "stops"
+  },
+  {
+   "tile": 1,
+   "how": "laid",
+   "words": "my-app",
+   "note": "stops"
+  },
+  {
+   "tile": 2,
+   "how": "laid",
+   "words": "staging",
+   "note": "stops"
+  },
+  {
+   "tile": "gold",
+   "how": "laid",
+   "words": "Rp 202.268",
+   "note": "of credit"
+  }
+ ]
+}

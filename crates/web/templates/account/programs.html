@@ -1,0 +1,50 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% import "web/account/parts.html" as account %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("account.css") }}">
+{% endblock %}
+{% block main %}
+<div class="page account">
+  {{ account.back() }}
+  {{ part.title(live|length|plural("program is", "programs are") ~ " signed in." if live else "No program is signed in.", "Each one spends with a key of its own.") }}
+{% if waiting %}
+  <section aria-labelledby="waiting-head">
+    {{ part.head("Allowed, but not signed in yet", id="waiting-head") }}
+    <ul class="slabs programs">
+{% for w in waiting %}
+      <li class="program"><div class="program-name"><b>{{ w.name }}</b><p>{{ w.what }}</p></div>
+        <dl class="program-facts"><div><dt>From</dt><dd>{{ w.place }}</dd></div><div><dt>Can come until</dt><dd>{{ w.expires_at|time }}</dd></div></dl>
+        <div class="program-acts"><form method="post" action="/app/account/devices/{{ w.id }}/deny">{{ form.hidden() }}<button class="button is-line">Do not let it in</button></form></div></li>
+{% endfor %}
+    </ul>
+  </section>
+{% endif %}
+{% if live %}
+  <ul class="slabs programs">
+{% for p in live %}
+    {{ account.program(p, "/app/account/devices", "Sign out") }}
+{% endfor %}
+  </ul>
+{% else %}
+  <div class="account-task">
+    <p class="lead">Install the command line or the desktop app, then sign in there. It opens this website and asks you how much it may spend.</p>
+    <p><code>blance login</code></p>
+    <p class="actions"><a class="button" href="/apps">Get the apps</a><a href="/docs/command-line">How the command line works</a></p>
+  </div>
+{% endif %}
+{% if ended %}
+  <section class="account-events" aria-labelledby="ended-head">
+    {{ part.head("Ended", id="ended-head", note="In the last 90 days") }}
+    <ul class="slabs programs">
+{% for p in ended %}
+      {{ account.program(p, "/app/account/devices", "") }}
+{% endfor %}
+    </ul>
+  </section>
+{% endif %}
+</div>
+{% endblock %}

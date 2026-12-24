@@ -298,14 +298,18 @@ impl Accounts {
             .await
     }
 
-    /// Signs one other browser out. `false`: there is no such session in this account.
+    /// Signs one other browser out. `false`: it was signed out already. A session of somebody else is not found.
     pub async fn end_session(&self, visit: &Visit, id: &str) -> Result<bool, StoreError> {
         let (user, id) = (visit.customer.user, id.to_owned());
         self.store
             .write(move |tx| {
-                let sql = "SELECT EXISTS (SELECT 1 FROM sessions WHERE id = ?1 AND user_id = ?2 AND ended_at IS NULL)";
+                let sql = "SELECT EXISTS (SELECT 1 FROM sessions WHERE id = ?1 AND user_id = ?2)";
                 let is_own: bool = tx.prepare_cached(sql)?.query_row((&id, user), |r| r.get(0))?;
-                Ok(is_own && session::end(tx, &id, EndReason::SignedOut)?)
+                if is_own {
+                    session::end(tx, &id, EndReason::SignedOut)
+                } else {
+                    Err(StoreError::NotFound("the session"))
+                }
             })
             .await
     }

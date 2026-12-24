@@ -9,18 +9,23 @@ use std::sync::Arc;
 use axum::Router;
 use blance_ui::TemplateSet;
 
+mod account;
 pub mod auth;
 pub mod base;
+mod build;
 mod find;
 mod home;
 mod keys;
 pub mod live;
+mod money;
 mod requests;
+mod spend;
 
 pub use base::{Config, Deps, Web};
 
 /// The scripts of this crate, for [`blance_ui::Assets::new`].
-pub const STATIC: &[blance_ui::StaticFile] = &[];
+pub const STATIC: &[blance_ui::StaticFile] =
+    &[blance_ui::StaticFile { name: "try.js", bytes: include_bytes!("../static/try.js").as_slice() }];
 
 /// Every address of the customer's website, as one list.
 pub fn pages() -> base::Pages {
@@ -31,6 +36,9 @@ pub fn pages() -> base::Pages {
         .join(requests::pages())
         .join(find::pages())
         .join(live::pages())
+        .join(money::pages())
+        .join(build::pages())
+        .join(account::pages())
 }
 
 /// The router of the customer's pages. It has no fallback and no `/assets`.
@@ -40,6 +48,20 @@ pub fn routes(web: Arc<Web>) -> Router {
 
 /// Every template of this crate. A file that is missing here fails the test in `tests/pages.rs`.
 pub static TEMPLATES: TemplateSet = blance_ui::templates!("web":
+    "account/close.html",
+    "account/codes.html",
+    "account/data.html",
+    "account/email.html",
+    "account/notices.html",
+    "account/page.html",
+    "account/parts.html",
+    "account/password.html",
+    "account/programs.html",
+    "account/remove.html",
+    "account/second.html",
+    "account/sessions.html",
+    "account/telegram.html",
+    "account/token.html",
     "auth/about.html",
     "auth/address.html",
     "auth/allow.html",

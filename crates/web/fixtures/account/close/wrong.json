@@ -1,0 +1,11 @@
+{
+  "$from": "credit.json",
+  "credit": {
+    "value": "",
+    "error": "Say what happens to your credit."
+  },
+  "proof": {
+    "with": "password",
+    "error": "That password is wrong."
+  }
+}

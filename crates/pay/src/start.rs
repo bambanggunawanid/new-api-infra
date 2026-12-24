@@ -19,6 +19,11 @@ use crate::order::Order;
 use crate::state::By;
 use crate::{Pay, PayError};
 
+/// Starting a payment waits this long for the first list of channels; the provider's own limit is shorter.
+const FOR_THE_LIST: Duration = Duration::from_secs(20);
+/// While a customer looks, the provider is asked again after so long (PAR-235).
+const ASK_AGAIN: Duration = Duration::from_secs(15);
+
 /// What the customer chose.
 #[derive(Clone)]
 pub struct NewOrder {
@@ -110,7 +115,13 @@ impl Pay {
     }
 
     /// Everything that can be said without counting this customer's other orders.
-    async fn check(&self, who: &Customer, new: &NewOrder, from: &Network, form: String) -> Result<Checked, PayError> {
+    async fn check(
+        self: &Arc<Self>,
+        who: &Customer,
+        new: &NewOrder,
+        from: &Network,
+        form: String,
+    ) -> Result<Checked, PayError> {
         if new.rupiah <= 0 {
             return Err(Code::AmountInvalid.into());
         }
@@ -168,10 +179,10 @@ impl Pay {
         Ok(Contact { name: who.username.clone(), email, phone })
     }
 
-    async fn channel(&self, new: &NewOrder, contact: &Contact) -> Result<String, PayError> {
+    async fn channel(self: &Arc<Self>, new: &NewOrder, contact: &Contact) -> Result<String, PayError> {
         let code = new.channel.as_deref().map(|c| c.trim().to_ascii_uppercase()).filter(|c| !c.is_empty());
         let code = code.ok_or(Code::ChannelRequired)?;
-        let channels = self.channels(new.rupiah).await?;
+        let channels = self.channels(new.rupiah, FOR_THE_LIST).await?;
         let channel = channels.into_iter().find(|c| c.code == code).ok_or(Code::ChannelInvalid)?;
         if channel.needs_phone && contact.phone.is_none() {
             return Err(Code::PhoneRequired.into());
@@ -226,7 +237,7 @@ impl Pay {
         let (user, now) = (who.user, self.store.now());
         self.looks.count(&who.id.to_string(), now).map_err(PayError::RateLimited)?;
         let order = self.store.read(move |c| Order::own(c, user, id)).await?;
-        let is_old = order.checked_at.is_none_or(|at| now.since(at) >= Duration::from_secs(15));
+        let is_old = order.checked_at.is_none_or(|at| now.since(at) >= ASK_AGAIN);
         if !refresh || order.state != OrderState::Pending || !is_old {
             return Ok(order);
         }
@@ -235,6 +246,32 @@ impl Pay {
         if let Err(error) = self.refresh(id, "customer", Patience::None, None).await {
             tracing::warn!(order = %id, %error, "a look at a payment could not ask");
         }
+        self.store.read(move |c| Order::own(c, user, id)).await
+    }
+
+    /// The same for the customer's own page: what is known, without waiting for a provider that hangs. The provider is asked
+    /// when nobody has for 15 seconds, and not about a payment that began only now. What it says is in the answer when it
+    /// comes within `patience`; later it is told as a live event.
+    pub async fn look(self: &Arc<Self>, who: &Customer, id: OrderId, patience: Duration) -> Result<Order, PayError> {
+        let order = self.view(who, id, false).await?;
+        let known_at = order.checked_at.unwrap_or(order.created_at);
+        if order.state != OrderState::Pending || self.store.now().since(known_at) < ASK_AGAIN {
+            return Ok(order);
+        }
+        let (done, asked) = oneshot::channel();
+        let pay = Arc::clone(self);
+        self.stop.spawn(async move {
+            // More looks than questions at once: the rounds of the server ask then.
+            let Ok(_permit) = pay.questions.try_acquire() else { return };
+            if let Err(error) = pay.refresh(id, "customer", Patience::None, None).await {
+                tracing::warn!(order = %id, %error, "a look at a payment could not ask");
+            }
+            let _ = done.send(());
+        });
+        if !matches!(tokio::time::timeout(patience, asked).await, Ok(Ok(()))) {
+            return Ok(order);
+        }
+        let user = who.user;
         self.store.read(move |c| Order::own(c, user, id)).await
     }
 }

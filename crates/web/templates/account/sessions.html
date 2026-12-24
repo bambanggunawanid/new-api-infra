@@ -1,0 +1,42 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% import "web/account/parts.html" as account %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("account.css") }}">
+{% endblock %}
+{% block main %}
+<div class="page account">
+  {{ account.back() }}
+  {{ part.title(sessions|length|plural("browser is", "browsers are") ~ " signed in.", "Sign out what you do not know.") }}
+  <ul class="slabs">
+{% for s in sessions %}
+    <li class="session"><div><h2>{{ s.browser }}</h2><p>{{ s.place or "place unknown" }}</p></div>
+      <p>{% if s.is_this %}<span class="state">{{ show.shape("done") }}This browser</span>{% else %}Last used {{ s.seen_at|at }}{% endif %}<br><span class="quiet">Signed in {{ s.how }} {{ s.since|at }}</span></p>
+      {% if not s.is_this %}<form method="post" action="/app/account/sessions/{{ s.id }}/end">{{ form.hidden() }}<button class="button is-line" aria-label="Sign out {{ s.browser }}">Sign out</button></form>{% endif %}</li>
+{% endfor %}
+  </ul>
+  <form class="account-others" method="post" action="/app/account/sessions/others">
+    {{ form.hidden() }}
+    {{ form.check("programs", "Also the command line and the desktop app", {"value": false, "error": none}) }}
+    <button class="button">Sign out everything else</button>
+  </form>
+  <section class="account-events" aria-labelledby="events-head">
+    {{ part.head("What happened lately", id="events-head", note="Sign-ins and changes, for 90 days") }}
+{% if events %}
+    <div class="slabs-table"><table class="data-table is-list">
+      <thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">With</th><th scope="col">From</th></tr></thead>
+      <tbody>
+{% for e in events %}
+        <tr><th scope="row">{{ e.at|when }}</th><td>{{ e.words }}</td><td>{{ e.browser }}</td><td>{{ e.place }}</td></tr>
+{% endfor %}
+      </tbody>
+    </table></div>
+{% else %}
+    <div class="slab"><p>Nothing yet.</p></div>
+{% endif %}
+  </section>
+</div>
+{% endblock %}

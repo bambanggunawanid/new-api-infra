@@ -1,44 +1,72 @@
 {% extends "ui/layouts/console.html" %}
 {% import "ui/parts/form.html" as form %}
+{% import "ui/parts/key.html" as keys %}
 {% import "ui/parts/page.html" as part %}
 {% import "ui/parts/state.html" as show %}
 {% block styles %}
 <link rel="stylesheet" href="{{ asset("work.css") }}">
 <link rel="stylesheet" href="{{ asset("build.css") }}">
 {% endblock %}
+{% block scripts %}
+<script src="{{ asset("try.js") }}" defer></script>
+{% endblock %}
 {% block main %}
-<div class="page try">
-  <div class="try-head">{% include "web/build/tabs.html" %}</div>
+{# data-keep: a conversation is never taken away when something changes elsewhere. #}
+<div class="page try" data-keep>
+  <div class="try-head">{% include "web/build/tabs.html" %}
+{% if not model_options %}
+    <h1>No models yet.</h1><p class="lead">No models are enabled for your account yet. <a href="mailto:{{ site.support_email }}">Contact support</a></p></div>
+{% else %}
+    <h1 id="try-title">Ask <b>{{ model }}.</b> <span>A question costs {{ "" if question_idr_micro < 1000000 else "about " }}{{ question_idr_micro|rupiah }}.</span></h1></div>
+  <div class="try-model">{{ form.select("model", "Model", model_options, model) }}</div>
   <section class="try-talk" aria-label="Conversation">
-    <h1 class="for-readers">Try a model</h1>
     <noscript><p class="slab">This page needs JavaScript, because the answer is written while you watch. <a href="/app/build">Connect your code</a> works without it.</p></noscript>
-    {# The script says in #said when an answer begins and when it is done: "claude-sonnet-5-6 is writing", "118 tokens, Rp 31". The
-       pieces in between are not read aloud, so the list is no live region. #}
+    {# The script says in #said when an answer begins and when it is done. The pieces in between are not read aloud, so the
+       list is no live region. #}
     <ol class="talk" id="talk">
 {% for m in talk %}
       <li class="{{ "is-you" if m.role == "user" else "is-model" }}"{% if m.role != "user" and m.running %} aria-busy="true"{% endif %}>
         <p class="talk-who">{{ "You" if m.role == "user" else m.model }}</p>
         <div class="talk-text">{% for p in m.text %}<p>{{ p }}</p>{% endfor %}</div>
 {% if m.role != "user" %}
-        <p class="talk-cost">{% if m.running %}<span class="state">{{ show.shape("running") }}Writing, {{ m.held_idr_micro|rupiah }} held</span>{% elif m.error %}<span class="state is-stop">{{ show.shape("stopped") }}{{ m.error }}</span> <button class="link" type="button" data-again>Send it again</button>{% else %}<b>{{ m.cost_idr_micro|rupiah }}</b> <span class="quiet">{{ m.output_tokens|count }} tokens in {{ m.total_ms|duration }}</span> <a href="/app/requests/{{ m.request_id }}">See the request</a>{% endif %}</p>
+        <p class="talk-cost">
+{%- if m.running %}<span class="state">{{ show.shape("running") }}Writing, {{ m.held_idr_micro|rupiah }} held</span>
+{%- elif m.error %}<span class="state is-stop">{{ show.shape("stopped") }}{{ m.error }}</span> <button class="link" type="button" data-again>Send it again</button> <a href="/app/requests/{{ m.request_id }}">See the request</a>
+{%- else %}<b>{{ m.cost_idr_micro|rupiah }}</b> <span class="quiet">{{ m.input_tokens|plural("token", "tokens") }} in, {{ m.output_tokens|count }} out, {{ m.total_ms|duration }}</span>{% if m.ended in ["left", "stopped"] %} <span class="state">{{ show.shape("ended") }}Stopped by you</span>{% elif m.ended %} {{ show.request_end({"state": m.ended}) }}{% endif %} <a href="/app/requests/{{ m.request_id }}">See the request</a>{% endif %}</p>
 {% endif %}
       </li>
 {% else %}
-      <li class="try-empty"><p class="lead">Ask anything. Under every answer stands what it cost.</p></li>
+      <li class="try-empty" id="try-empty"><p class="label">For example</p>
+        <div class="try-questions">{% for q in questions %}<button class="button is-line" type="button" data-ask>{{ q }}</button>{% endfor %}</div></li>
 {% endfor %}
     </ol>
-    <form class="try-form" id="try" method="post" action="/app/build/try/stream">
+    <form class="try-form" id="try" method="post" action="/app/build/try/stream" data-page="/app/build/try" hidden>
       {{ form.hidden(once=false) }}
       <label class="for-readers" for="ask">Your message</label>
       <textarea class="input" id="ask" name="text" rows="3" placeholder="Your message" required></textarea>
-      <p class="actions"><button class="button">Send</button><button class="link" type="button" data-clear>Clear the conversation</button><span class="quiet small wide-only">Enter sends, Shift and Enter begins a new line.</span></p>
+      <p class="actions"><button class="button" id="send">Send</button><button class="link" type="button" id="clear">Clear the conversation</button><span class="quiet small wide-only">Enter sends, Shift and Enter begins a new line.</span></p>
+      <p class="quiet small">The conversation stays in this window. We keep no question and no answer.</p>
     </form>
   </section>
-  <aside class="try-side form" aria-label="Settings">
-    {{ form.select("model", "Model", model_options, model) }}
-    <div class="field"><label for="system">Instructions</label><textarea class="input" id="system" name="system" form="try" rows="4" placeholder="How the model should answer">{{ system }}</textarea></div>
-    {{ form.field("limit", "Longest answer", {"value": limit, "error": none}, inputmode="numeric", hint="In tokens. One answer holds up to " ~ hold_idr_micro|rupiah ~ ".") }}
-    <div class="slab try-key">{{ tile(key.tile, 40) }}<p><b>Paid by the key {{ key.name }}</b><br><span class="quiet small">{{ key.left_idr_micro|rupiah }} left of {{ key.cap_idr_micro|rupiah }} a month. <a href="/app/keys/{{ key.id }}">Change its cap</a></span></p></div>
+  <aside class="try-side" aria-label="Settings and cost">
+    {# What pays, and what the conversation has cost: laid with the pattern of its key. #}
+    <div class="slab try-key" id="payer"{% if key.key %} data-key="/app/keys/{{ key.key.id }}" data-name="{{ key.key.name }}"{% endif %}>
+{% if key.key %}
+      {{ tile(key.key.tile, 40) }}<p><b>Paid by the key {{ key.key.name }}</b>{% if key.key.state not in ["working", "unused"] %}<br>{{ show.key_state(key.key.state) }}{% endif %}<br><span class="quiet small">{{ key.key.left_idr_micro|rupiah }} left of {{ key.cap_idr_micro|rupiah }}{{ keys.period(key.cap_period) }}. <a href="/app/keys/{{ key.key.id }}/raise">Change its cap</a></span></p>
+{% if spent %}
+      <div class="try-spent"><p><b>{{ spent.amount_idr_micro|rupiah }}</b> for this conversation</p>{{ share_strip([[key.key.tile, spent.amount_idr_micro]], spent.unit_idr_micro * 40, 20) }}<p class="quiet small">One tile is {{ spent.unit_idr_micro|rupiah }}.</p></div>
+{% endif %}
+{% else %}
+      {{ tile("empty", 40) }}<p><b>Paid by a key of its own</b><br><span class="quiet small">Your first message makes the key Playground, with a cap of {{ key.cap_idr_micro|rupiah }}{{ keys.period(key.cap_period) }}. You can change it.</span></p>
+{% endif %}
+    </div>
+    <details class="try-more" open><summary>Instructions and length</summary>
+      <div class="form">
+        <div class="field"><label for="system">Instructions</label><textarea class="input" id="system" name="system" form="try" rows="4" placeholder="How the model should answer">{{ system }}</textarea></div>
+        {{ form.field("limit", "Longest answer", {"value": limit, "error": none}, inputmode="numeric", hint="In tokens. A short question holds up to about " ~ hold_idr_micro|rupiah ~ " while the answer is written.") }}
+      </div>
+    </details>
   </aside>
+{% endif %}
 </div>
 {% endblock %}

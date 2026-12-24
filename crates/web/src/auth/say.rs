@@ -8,7 +8,7 @@ use crate::base::{Answer, Front, Shell};
 
 /// The data of `say.html`.
 #[derive(Default, Serialize)]
-pub(super) struct Say {
+pub(crate) struct Say {
     pub door: &'static str,
     pub head: &'static str,
     pub side: Side,
@@ -20,7 +20,7 @@ pub(super) struct Say {
 
 /// A button that does something.
 #[derive(Serialize)]
-pub(super) struct Post {
+pub(crate) struct Post {
     pub action: &'static str,
     pub words: &'static str,
     /// Names the link from the mail that the form belongs to.
@@ -29,7 +29,7 @@ pub(super) struct Post {
 
 /// A link.
 #[derive(Serialize)]
-pub(super) struct Act {
+pub(crate) struct Act {
     pub href: String,
     pub words: &'static str,
 }

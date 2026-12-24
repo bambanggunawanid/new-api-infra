@@ -1,0 +1,75 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% import "web/account/parts.html" as account %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("account.css") }}">
+{% endblock %}
+{% block main %}
+{% macro line(what, says, href, act) %}
+<li class="account-line"><h3>{{ what }}</h3><p>{{ says }}</p>{% if href %}<a href="{{ href }}" aria-label="{{ act }}: {{ what|lower_first }}">{{ act }}</a>{% endif %}</li>
+{% endmacro %}
+{# One thing that keeps strangers out: laid when it is there, bare with its repair when it is missing. #}
+{% macro guard(name, slot, is_laid, says, href, act) %}
+<li class="{{ "is-laid" if is_laid else "is-bare" }}">
+  <div class="guard-floor">{{ course(slot if is_laid else "empty", "laid" if is_laid else "bare") }}<h2>{{ show.shape("done" if is_laid else "near") }}{{ name }}</h2></div>
+  <p>{{ says }}</p>
+  <p class="actions"><a{% if not is_laid %} class="button"{% endif %} href="{{ href }}"{% if act in ["Change", "Manage", "See them"] %} aria-label="{{ act }}: {{ name|lower_first }}"{% endif %}>{{ act }}</a></p>
+</li>
+{% endmacro %}
+{% set codes_fine = two_steps and recovery_codes_left > 3 %}
+{% set few_browsers = sessions <= 5 %}
+{% set missing = [not email, not two_steps, two_steps and not codes_fine, not few_browsers]|select|list|length %}
+<div class="page account guards-top">
+  {{ part.title((4 - missing)|count ~ " of 4 protections are in place." if missing else "All four protections are in place.", "Without an address nobody can warn you." if not email else ("Your password alone opens this account." if not two_steps else ("Without recovery codes a lost phone locks you out." if not codes_fine else ("Sign out the browsers you do not know." if not few_browsers else ""))) if missing else "") }}
+{% if codes_end_at %}
+  {{ part.notice("Support was asked to turn off two-factor sign-in for this account, and does so on " ~ codes_end_at|date ~ ". If that was not you, change your password and write to " ~ site.support_email ~ ".", kind="stopped") }}
+{% endif %}
+</div>
+<ol class="guards" aria-label="What protects this account">
+{{ guard("Password", 1, true, "Changed " ~ password_changed_at|on ~ "." if password_changed_at else "Never changed since you made it.", "/app/account/password", "Change") }}
+{{ guard("Second factor", 0, codes_fine, (recovery_codes_left|plural("recovery code is", "recovery codes are") ~ " left.") if two_steps else "Off. Whoever finds out the password is in.", "/app/account/2fa", "Manage" if codes_fine else ("Make new codes" if two_steps else "Set up two-factor sign-in")) }}
+{{ guard("E-mail address", 2, email, email or "There is none, so a lost password stays lost.", "/app/account/email", "Change" if email else "Add your address") }}
+{{ guard("Browsers", 3, few_browsers, sessions|plural("browser is", "browsers are") ~ " signed in.", "/app/account/sessions", "See them") }}
+</ol>
+<div class="page account">
+  <div class="split is-list-first">
+    <div class="account-lists">
+      <section aria-labelledby="with-head">
+        {{ part.head("What is connected", id="with-head") }}
+        <ul class="slabs">
+          {{ line("Command line and desktop app", devices|count ~ " signed in" if devices else "none", "/app/account/devices", "See them") }}
+          {{ line("Personal tokens", tokens|count if tokens else "none", "/app/account/tokens", "See them" if tokens else "Make one") }}
+          {{ line("Telegram", telegram|plural("account", "accounts") ~ " connected" if telegram else "not connected", "/app/account/telegram", "Manage" if telegram else "Connect") }}
+        </ul>
+      </section>
+      <section aria-labelledby="data-head">
+        {{ part.head("Notices and data", id="data-head") }}
+        <ul class="slabs">
+          {{ line("Notices", "when the balance is below " ~ low_below_idr_micro|rupiah if low_below_idr_micro else "no level for the balance", "/app/account/notices", "Choose") }}
+          {{ line("Your data", "everything we store, as one file", "/app/account/export", "Export") }}
+          {{ line("This account", username ~ ", opened " ~ joined_at|on ~ (" in " ~ country_name if country_name else ""), "/app/account/close", "Close it") }}
+        </ul>
+      </section>
+    </div>
+    <div class="account-side">
+      <section aria-labelledby="look-head">
+        {{ part.head("How it is shown", id="look-head") }}
+        <form class="form" method="post" action="/app/account">
+          {{ form.hidden(once=false) }}
+          {{ form.field("display_name", "Name", name, autocomplete="name", required=false, maxlength=60, hint="Shown to you and in mails. Empty: your user name, " ~ username ~ ", which cannot be changed.") }}
+          {{ form.select("zone", "Time zone", zones, zone, error=zone_error, hint="Days on every page begin at midnight there. Caps always start again at 00:00 WIB.") }}
+          {{ form.select("language", "Language of our mails", languages, chosen_language) }}
+          <p class="actions"><button class="button">Save</button></p>
+        </form>
+      </section>
+      <section aria-labelledby="theme-head">
+        {{ part.head("Theme", id="theme-head") }}
+        {{ form.theme_choice("/app/account/theme", page.theme) }}
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

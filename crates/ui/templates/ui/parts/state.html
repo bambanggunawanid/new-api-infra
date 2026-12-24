@@ -11,6 +11,7 @@
   "unused": "M0 0h12v12H0zM2 2v8h8V2z",
   "expired": "M0 0h12L8 6l4 6H0l4-6z",
   "blocked": "M0 0h12v12H0zM2 4.5v3h8v-3z",
+  "ended": "M0 0h12v12H0zM3.5 2 2 3.5 4.5 6 2 8.5 3.5 10 6 7.5 8.5 10 10 8.5 7.5 6 10 3.5 8.5 2 6 4.5z",
   "running": "M0 0h12v12H0zM3 3v6h6V3z",
 }[name] %}
 <svg width="12" height="12" viewBox="0 0 12 12" fill-rule="evenodd" aria-hidden="true"><path d="{{ d }}"/></svg>
@@ -31,13 +32,15 @@
 <span class="{{ classes("state", s[2]) }}">{{ shape(s[0]) }}{{ s[1] }}</span>
 {%- endmacro %}
 
-{# order.state -> shape, word, class. "reversed" is whole or part, see order_state(). #}
+{# order.state -> shape, word, class. "reversed" is whole or part, see order_state(). "over": the time to pay has run out, and
+   nobody has looked for the last time. #}
 {% set order_states = {
   "created": ["unused", "Waiting for payment", ""],
   "pending": ["unused", "Waiting for payment", ""],
+  "over": ["expired", "Time is over", ""],
   "credited": ["done", "Credit added", ""],
   "expired": ["expired", "Expired", ""],
-  "cancelled": ["paused", "Cancelled", ""],
+  "cancelled": ["ended", "Cancelled", ""],
   "failed": ["stopped", "Failed", "is-stop"],
   "needs_review": ["near", "Being checked", "is-near"],
   "closed": ["blocked", "Closed", ""],
@@ -115,9 +118,9 @@
 {%- elif r.state == "cut" %}
 <span class="state is-near">{{ shape("near") }}Cut off by the model’s maker</span>
 {%- elif r.state == "left" %}
-<span class="state">{{ shape("paused") }}You disconnected</span>
+<span class="state">{{ shape("ended") }}You disconnected</span>
 {%- elif r.state == "stopped" %}
-<span class="state">{{ shape("paused") }}Stopped</span>
+<span class="state">{{ shape("ended") }}Stopped</span>
 {%- elif r.state == "running" %}
 <span class="state">{{ shape("running") }}Running</span>
 {%- elif r.state == "lost" %}

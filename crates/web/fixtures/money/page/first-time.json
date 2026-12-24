@@ -25,24 +25,27 @@
  "held_idr_micro": 0,
  "lasts_until": null,
  "pace_idr_micro": 0,
- "waiting": null,
- "waiting_unit": "Rp 1.000",
+ "waiting": [],
  "amounts": [
   {
    "idr": 50000,
-   "chosen": false
+   "chosen": false,
+   "buys": "about 330 answers"
   },
   {
    "idr": 100000,
-   "chosen": true
+   "chosen": true,
+   "buys": "about 660 answers"
   },
   {
    "idr": 250000,
-   "chosen": false
+   "chosen": false,
+   "buys": "about 1.660 answers"
   },
   {
    "idr": 500000,
-   "chosen": false
+   "chosen": false,
+   "buys": "about 3.330 answers"
   }
  ],
  "own_amount": null,
@@ -54,7 +57,7 @@
   "least": 20000,
   "most": 5000000
  },
- "room_idr": 5000000,
+ "room_idr": 10000000,
  "methods": [
   {
    "name": "Scan a code",
@@ -203,5 +206,18 @@
    "spent": []
   },
   "keys_stopped": 0
- }
+ },
+ "amount_error": null,
+ "shut": null,
+ "problem": null,
+ "daily_idr": 10000000,
+ "email": null,
+ "username": "rina",
+ "is_older": false,
+ "broken": {},
+ "waiting_idr": 0,
+ "checked": null,
+ "own_buys": "",
+ "buys_model": "claude-haiku-5-5",
+ "methods_missing": false
 }

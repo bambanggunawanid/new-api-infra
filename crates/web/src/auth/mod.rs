@@ -6,13 +6,13 @@
 
 mod confirm;
 mod first;
-mod letter;
+pub(crate) mod letter;
 mod login;
 mod password;
-mod programs;
-mod say;
-mod second;
-mod side;
+pub(crate) mod programs;
+pub(crate) mod say;
+pub(crate) mod second;
+pub(crate) mod side;
 mod signup;
 
 use std::time::Duration;

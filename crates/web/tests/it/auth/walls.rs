@@ -54,7 +54,8 @@ async fn every_answer_has_its_headers() {
     let stage = Stage::open().await;
     stage.customer("rina").await;
     let mut bad = Vec::new();
-    for name in [None, Some("rina")] {
+    let (nobody, rina) = (stage.agent(), stage.agent_of("rina").await);
+    for visitor in [nobody, rina] {
         for (method, path) in blance_web::pages().list() {
             for (asked, tail) in [
                 (method.clone(), ""),
@@ -63,10 +64,7 @@ async fn every_answer_has_its_headers() {
                 (Method::GET, "?return_to=a&return_to=b&t=a&t=b&next=a&next=b&client_id=1&client_id=2"),
                 (Method::GET, "?t=%ff%0d%0aSet-Cookie:x=1&return_to=%0d%0aX:1&next=%0d%0aX:1&code=%0d%0a"),
             ] {
-                let mut agent = match name {
-                    None => stage.agent(),
-                    Some(n) => stage.agent_of(n).await,
-                };
+                let mut agent = visitor.clone();
                 let got = agent.ask(asked.clone(), &format!("{path}{tail}"), &[], None).await;
                 let at = format!("{asked} {path}{} -> {}", if tail.is_empty() { "" } else { "?.." }, got.status);
                 assert!(!got.headers.contains_key("x"), "{at}");

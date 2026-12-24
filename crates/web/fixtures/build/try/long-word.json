@@ -20,7 +20,9 @@
    "text": [
     "Selamat pagi Bapak/Ibu, kami ingin mengingatkan bahwa faktur nomor 2026-118 jatuh tempo tiga hari yang lalu.",
     "Mohon informasinya bila pembayaran sudah dilakukan. Terima kasih atas perhatiannya."
-   ]
+   ],
+   "ended": null,
+   "input_tokens": 64
   },
   {
    "role": "user",
@@ -40,7 +42,9 @@
    "held_idr_micro": "Rp 620",
    "text": [
     "Halo, faktur 2026-118 sudah lewat tiga hari. Boleh"
-   ]
+   ],
+   "ended": null,
+   "input_tokens": 64
   }
  ],
  "model": "claude-sonnet-5-6",
@@ -74,26 +78,30 @@
  "limit": "2.000",
  "hold_idr_micro": "Rp 620",
  "key": {
-  "id": "key_s0nQ7QMV60tqMert",
-  "name": "playground",
-  "kind": "playground",
-  "tile": 9,
-  "prefix": "sk-blc-8kqB",
-  "last4": "kpnd",
-  "state": "working",
+  "key": {
+   "id": "key_s0nQ7QMV60tqMert",
+   "name": "playground",
+   "kind": "playground",
+   "tile": 9,
+   "prefix": "sk-blc-8kqB",
+   "last4": "kpnd",
+   "state": "working",
+   "cap_idr_micro": "Rp 25.000",
+   "cap_period": "month",
+   "spent_idr_micro": "Rp 6.120",
+   "held_idr_micro": "Rp 0",
+   "left_idr_micro": "Rp 18.880",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": "2026-12-23T11:15:00+07:00",
+   "created_at": "2026-12-04T10:12:00+07:00",
+   "version": 3
+  },
   "cap_idr_micro": "Rp 25.000",
-  "cap_period": "month",
-  "spent_idr_micro": "Rp 6.120",
-  "held_idr_micro": "Rp 0",
-  "left_idr_micro": "Rp 18.880",
-  "period_started_at": "2026-12-04T10:12:00+07:00",
-  "period_ends_at": null,
-  "models": null,
-  "addresses": null,
-  "expires_at": null,
-  "last_used_at": "2026-12-23T11:15:00+07:00",
-  "created_at": "2026-12-04T10:12:00+07:00",
-  "version": 3
+  "cap_period": "month"
  },
  "page": {
   "title": "Try",
@@ -127,6 +135,14 @@
     }
    ]
   },
-  "keys_stopped": 1
- }
+  "keys_stopped": 1,
+  "live": "/app/live"
+ },
+ "questions": [
+  "Write a polite reply to a customer whose parcel is two days late.",
+  "Explain in three sentences what an API is.",
+  "Suggest five names for a coffee shop in Bandung, as a list."
+ ],
+ "question_idr_micro": "Rp 93",
+ "spent": null
 }

@@ -67,6 +67,19 @@ pub fn words(kind: &str) -> String {
     text
 }
 
+/// The same with the name of the key, the program or the token: "Program rina-laptop signed in".
+fn words_about(kind: &str, name: &str) -> String {
+    let words = words(kind);
+    if let Some((first, rest)) = words.split_once(' ').filter(|(first, _)| ["Key", "Program", "Token"].contains(first))
+    {
+        return format!("{first} {name} {rest}");
+    }
+    match words.strip_suffix("a key") {
+        Some(start) => format!("{start}the key {name}"),
+        None => words,
+    }
+}
+
 /// Writes an event in the transaction that causes it. `net` is where the person was; `None` for operators and jobs. `detail` holds ids, amounts and words, never a secret or an address.
 pub(crate) fn event(
     tx: &Tx,
@@ -108,6 +121,8 @@ pub struct SecurityEvent {
     pub ip: Option<String>,
     pub country: Option<Country>,
     pub browser: String,
+    /// The program that did it, when no browser was there.
+    pub by: Option<String>,
 }
 
 impl Accounts {
@@ -120,18 +135,20 @@ impl Accounts {
 
 fn newest(c: &Conn, user: UserId, most: u32) -> Result<Vec<SecurityEvent>, StoreError> {
     let mut statement = c.prepare_cached(
-        "SELECT at, kind, ip, country, user_agent FROM security_events WHERE user_id = ?1 ORDER BY at DESC, id DESC LIMIT ?2",
+        "SELECT at, kind, ip, country, user_agent, coalesce(detail ->> 'name', detail ->> 'key_name'), detail ->> 'by'
+         FROM security_events WHERE user_id = ?1 ORDER BY at DESC, id DESC LIMIT ?2",
     )?;
     let read = |r: &rusqlite::Row<'_>| {
         let kind: String = r.get(1)?;
-        let agent: Option<String> = r.get(4)?;
+        let (agent, name): (Option<String>, Option<String>) = (r.get(4)?, r.get(5)?);
         Ok(SecurityEvent {
             at: r.get(0)?,
-            words: words(&kind),
+            words: name.filter(|name| !name.is_empty()).map_or_else(|| words(&kind), |name| words_about(&kind, &name)),
             kind,
             ip: r.get(2)?,
             country: r.get(3)?,
             browser: browser::name(&agent.unwrap_or_default()),
+            by: r.get(6)?,
         })
     };
     let events = statement.query_map((user, most), read)?.collect::<Result<_, _>>()?;
@@ -147,5 +164,12 @@ mod tests {
         assert_eq!((words("signed_in"), words("key_made")), ("Signed in".to_owned(), "Key created".to_owned()));
         assert_eq!(words("key_cap_raised"), "Key cap raised");
         assert_eq!(words(""), "");
+    }
+
+    #[test]
+    fn an_event_names_what_it_is_about() {
+        assert_eq!(words_about("device_added", "rina-laptop"), "Program rina-laptop signed in");
+        assert_eq!(words_about("key_wider", "my-app"), "More allowed for the key my-app");
+        assert_eq!(words_about("signed_in", "x"), "Signed in");
     }
 }

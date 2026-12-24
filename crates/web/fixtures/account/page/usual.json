@@ -1,0 +1,93 @@
+{
+  "page": {
+    "title": "Account",
+    "section": "account",
+    "csrf": "c5rfT0kenOfThisSession",
+    "once": "7KQ2MX9VT4BRNW8A3CDE22",
+    "now": "2026-12-23T16:54:30+07:00",
+    "zone": "Asia/Jakarta",
+    "person": {
+      "name": "Rina"
+    },
+    "money": {
+      "balance_idr_micro": "Rp 202.268",
+      "held_idr_micro": "Rp 2.880",
+      "spent": [
+        {
+          "tile": 0,
+          "amount_idr_micro": "Rp 119.920"
+        },
+        {
+          "tile": 2,
+          "amount_idr_micro": "Rp 15.243"
+        },
+        {
+          "tile": 3,
+          "amount_idr_micro": "Rp 4.141"
+        },
+        {
+          "tile": 1,
+          "amount_idr_micro": "Rp 48.900"
+        }
+      ]
+    },
+    "keys_stopped": 1,
+    "live": null
+  },
+  "id": "usr_pGKcu3TIzIjwOyqn",
+  "username": "rina",
+  "display_name": "Rina",
+  "email": "rina@example.com",
+  "email_confirmed": true,
+  "country": "ID",
+  "country_name": "Indonesia",
+  "time_zone": "Asia/Jakarta",
+  "language": "en",
+  "theme": "system",
+  "state": "active",
+  "joined_at": "2026-11-02T10:12:00+07:00",
+  "closes_at": null,
+  "password_changed_at": "2026-12-03T10:12:00+07:00",
+  "has_password": true,
+  "two_steps": false,
+  "recovery_codes_left": 0,
+  "sessions": 3,
+  "devices": 2,
+  "tokens": 1,
+  "telegram": 0,
+  "notices": {},
+  "low_below_idr_micro": "Rp 20.000",
+  "terms_version": "v1",
+  "codes_end_at": null,
+  "name": {
+    "value": "Rina",
+    "error": null
+  },
+  "zone": "Asia/Jakarta",
+  "zone_error": null,
+  "zones": [
+    {
+      "value": "Asia/Jakarta",
+      "name": "WIB, Jakarta"
+    },
+    {
+      "value": "Asia/Makassar",
+      "name": "WITA, Makassar"
+    },
+    {
+      "value": "Europe/Berlin",
+      "name": "Europe/Berlin"
+    }
+  ],
+  "languages": [
+    {
+      "value": "en",
+      "name": "English"
+    },
+    {
+      "value": "id",
+      "name": "Bahasa Indonesia"
+    }
+  ],
+  "chosen_language": "en"
+}

@@ -1,0 +1,29 @@
+{
+ "$from": "address.json",
+ "proof": null,
+ "waits": {
+  "head": "This address takes no mail",
+  "email": "new@example.com",
+  "says": {
+   "words": "The mail server there refused our mail.",
+   "to": [
+    "new",
+    "@example.",
+    "com"
+   ]
+  },
+  "code": {
+   "value": "",
+   "error": null
+  },
+  "repair": {
+   "act": {
+    "href": "/app/account/email?another",
+    "words": "Use another address"
+   }
+  },
+  "resend": null,
+  "other": null,
+  "refresh": null
+ }
+}

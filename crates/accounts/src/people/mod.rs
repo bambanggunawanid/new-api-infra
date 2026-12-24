@@ -50,8 +50,9 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use blance_common::{Ms, Stop};
+use tokio::sync::oneshot;
 
-use crate::Config;
+use crate::{Accounts, Config};
 
 pub use account::{AccountPage, Notices, Profile, ProfileError, Questions, SessionView, Ways};
 pub use address::{EmailError, EmailWaiting};
@@ -93,6 +94,14 @@ pub(crate) struct People {
 /// So many pieces of work may go on after their answers. With more, the answer waits for its own.
 const MOST_AFTER: usize = 256;
 
+impl Accounts {
+    /// Runs a form to its end although the browser has gone away, because its answer is kept for the browser that comes
+    /// again. `None`: it broke. [`Accounts::finish`] waits for it.
+    pub async fn to_the_end<T: Send + 'static>(&self, work: impl Future<Output = T> + Send + 'static) -> Option<T> {
+        self.people.to_the_end(work).await
+    }
+}
+
 impl People {
     pub(crate) fn new(config: &Config) -> Self {
         let local = config.testing.may_be_local;
@@ -113,6 +122,18 @@ impl People {
     /// Does something after the answer, so that nobody can measure whether it had to be done.
     async fn after<F: Future<Output = ()> + Send + 'static>(&self, work: F) {
         if self.after.running() < MOST_AFTER { self.after.spawn_to_the_end(work) } else { work.await }
+    }
+
+    /// Runs this to its end also when nobody waits for the result any more.
+    async fn to_the_end<T: Send + 'static>(&self, work: impl Future<Output = T> + Send + 'static) -> Option<T> {
+        if self.after.running() >= MOST_AFTER {
+            return Some(work.await);
+        }
+        let (done, result) = oneshot::channel();
+        self.after.spawn_to_the_end(async move {
+            let _ = done.send(work.await);
+        });
+        result.await.ok()
     }
 
     /// Waits for what still goes on after answers.

@@ -8,7 +8,7 @@ expression: "check::reading(&check::html(&TEMPLATES, slug).unwrap())"
 [Find or do](/app/find) [Balance Rp 202.268](/app/money) [Account of Rina](/app/account)
 [Money](/app/money)
 # Pay Rp 50.000 with BNI.
-41 min left, to 17:35
+41 min left, until 17:35
 ## BNI virtual account
 8808 1234 5678 9012
 <Copy the number>
@@ -21,7 +21,7 @@ Open your bank app, or go to an ATM, and choose virtual account.
 Enter the number and check that the name is BlanceAI.
 3
 Pay exactly Rp 50.000.
-This page watches for the money. These tiles are laid when it arrives, also when you pay late.
+This page watches for the money. These tiles are laid when it arrives, also when you pay late. One tile is Rp 1.000.
 [Check again](/app/money/TU-20261223-8QK4MZ) [Open the payment page](https://pay.example/TU-20261223-8QK4MZ)
 <Cancel this payment>
 [Home](/app)

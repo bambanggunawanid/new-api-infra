@@ -11,7 +11,9 @@
   "credited_at": null,
   "qr_text": "00020101021226670016COM.NOBUBANK.WWW01189360050300000879140214505711234512340303UMI51440014ID.CO.QRIS.WWW0215ID20243219876540303UMI5204541153033605405500005802ID5911CONTOHTOKO6013JAKARTA BARAT61051164062070703A016304B2F1",
   "pay_code": null,
-  "checkout_url": null
+  "checkout_url": null,
+  "is_over": false,
+  "credited_idr": 0
  },
  "steps": [
   "Open your bank or e-wallet app and choose QRIS.",
@@ -61,5 +63,6 @@
   },
   "keys_stopped": 1,
   "live": "/app/live?view=payment"
- }
+ },
+ "receipt": null
 }

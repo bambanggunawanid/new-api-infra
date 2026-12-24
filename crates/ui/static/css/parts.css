@@ -227,7 +227,7 @@ form:has(.pick-4:checked) .for-4, form:has(.pick-5:checked) .for-5 { display: re
 @media (forced-colors: active) {
   input[type="radio"], input[type="checkbox"] { appearance: auto; opacity: 1 !important; }
   .choice:has(:checked), .amount:has(:checked) { outline: 3px solid Highlight; outline-offset: -3px; }
-  :is(.places, .segments, .tabs, .code-bar, .pick) a[aria-current] { text-decoration: underline; text-decoration-thickness: 3px; }
+  .places a[aria-current] { text-decoration: underline; text-decoration-thickness: 3px; }
   .switch span { border: 2px solid ButtonText; }
 }
 
@@ -247,7 +247,6 @@ form:has(.pick-4:checked) .for-4, form:has(.pick-5:checked) .for-5 { display: re
 }
 
 /* On paper there is only the page itself. */
-@media not print { .print-only { display: none !important; } }
 @media print {
   :is(.top, .credit-line, .foot, .flash, .banner, .skip, .tabs) { display: none; }
 }

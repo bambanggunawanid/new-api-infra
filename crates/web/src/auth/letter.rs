@@ -10,7 +10,7 @@ use crate::base::Front;
 
 /// Where such a code stands.
 #[derive(Clone, Copy)]
-pub(super) struct MailCode {
+pub(crate) struct MailCode {
     pub letter: LetterState,
     pub tries_left: u32,
     pub until: Ms,
@@ -19,7 +19,7 @@ pub(super) struct MailCode {
 }
 
 /// What both pages with such a code say.
-pub(super) struct Letter<'a> {
+pub(crate) struct Letter<'a> {
     pub to: &'a Secret<String>,
     pub state: MailCode,
     /// Where a new code is asked for.

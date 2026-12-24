@@ -199,7 +199,8 @@ impl Shell {
             buy: Buy::Online,
             banner: None,
             flash: None,
-            live: self.live.clone(),
+            // Loading a page again would take away what is wrong with a form.
+            live: self.live.clone().filter(|_| self.status.is_success()),
             shortcuts: true,
             ops_counts: Default::default(),
         }

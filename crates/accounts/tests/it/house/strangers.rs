@@ -22,7 +22,8 @@ use super::market::{grant, market, new_token, wish};
 async fn linked(shop: &Shop, visit: &blance_accounts::Visit, person: i64) -> Id<Tgl> {
     let offer = shop.accounts.offer_telegram(visit, Micros::rupiah(25_000), CapPeriod::Month).await.unwrap();
     let code = offer.address.0.split_once("start=").unwrap().1.to_owned();
-    let claim = LinkClaim { code, telegram_user_id: person, name: "x".to_owned(), language: "en".to_owned() };
+    let claim =
+        LinkClaim { code, telegram_user_id: person, name: "x".to_owned(), username: None, language: "en".to_owned() };
     shop.accounts.claim_telegram(claim).await.unwrap();
     shop.accounts.allow_telegram(visit, offer.id).await.unwrap();
     offer.id

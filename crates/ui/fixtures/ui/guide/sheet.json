@@ -446,7 +446,9 @@
     "amount_idr": 50000,
     "method": "BNI virtual account",
     "started_at": "2026-12-23T16:35:00+07:00",
-    "expires_at": "2026-12-23T17:35:30+07:00"
+    "expires_at": "2026-12-23T17:35:30+07:00",
+    "is_over": false,
+    "credited_idr": 0
    }
   },
   {
@@ -461,7 +463,9 @@
    "amount_idr": 50000,
    "method": "QRIS",
    "started_at": "2026-12-23T16:35:00+07:00",
-   "expires_at": "2026-12-23T17:35:30+07:00"
+   "expires_at": "2026-12-23T17:35:30+07:00",
+   "is_over": false,
+   "credited_idr": 0
   },
   {
    "id": "TU-20261223-BBBBBB",
@@ -470,7 +474,9 @@
    "amount_idr": 100000,
    "method": "QRIS",
    "started_at": "2026-12-23T16:35:00+07:00",
-   "expires_at": "2026-12-23T17:35:30+07:00"
+   "expires_at": "2026-12-23T17:35:30+07:00",
+   "is_over": false,
+   "credited_idr": 100000
   }
  ],
  "offers": [
@@ -488,13 +494,13 @@
   "largest": "Rp 56.549",
   "lines": [
    {
-    "day": "Thu 17 Dec",
     "parts": null,
     "requests": 0,
     "what": "QRIS payment",
     "href": "/app/money/TU-20261217-R7XW2C",
     "amount_idr_micro": "Rp 250.000",
-    "balance_idr_micro": "Rp 390.472"
+    "balance_idr_micro": "Rp 390.472",
+    "at": "2026-12-17T08:00:00+07:00"
    }
   ]
  },

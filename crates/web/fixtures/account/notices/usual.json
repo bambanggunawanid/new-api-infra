@@ -1,0 +1,74 @@
+{
+ "page": {
+  "title": "Notices",
+  "section": "account",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1,
+  "live": null
+ },
+ "rows": [
+  {
+   "kind": "low_balance",
+   "name": "The balance is low",
+   "note": "Once, when it falls below your level.",
+   "mail": true,
+   "telegram": true
+  },
+  {
+   "kind": "key_near_cap",
+   "name": "A key is near its cap",
+   "note": "When four fifths of the cap are spent.",
+   "mail": true,
+   "telegram": false
+  },
+  {
+   "kind": "key_at_cap",
+   "name": "A key has reached its cap",
+   "note": "Its requests are refused from then on.",
+   "mail": true,
+   "telegram": true
+  },
+  {
+   "kind": "payment_credited",
+   "name": "A payment became credit",
+   "note": "With the amount and the new balance.",
+   "mail": false,
+   "telegram": true
+  }
+ ],
+ "level": {
+  "value": "20.000",
+  "error": null
+ },
+ "has_telegram": true,
+ "has_email": true,
+ "sample_idr": 18400
+}

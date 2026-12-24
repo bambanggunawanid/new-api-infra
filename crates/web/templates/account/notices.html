@@ -1,0 +1,44 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% import "web/account/parts.html" as account %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("account.css") }}">
+{% endblock %}
+{% block main %}
+<div class="halves">
+<div class="halves-form account">
+  {{ account.back() }}
+  {{ part.title("What we tell you.", "And where.") }}
+  <form class="form account-notices" method="post" action="/app/account/notices">
+    {{ form.hidden(once=false) }}
+    <div class="slabs-table"><table class="data-table notices">
+      <thead><tr><th scope="col">When</th><th scope="col">Mail</th><th scope="col">Telegram</th></tr></thead>
+      <tbody>
+{% for r in rows %}
+        <tr><th scope="row"><b>{{ r.name }}</b><span>{{ r.note }}</span></th>
+          <td><label class="box"><input type="checkbox" name="mail" value="{{ r.kind }}"{% if r.mail %} checked{% endif %}><span class="for-readers">{{ r.name }}, by mail</span></label></td>
+          <td><label class="box"><input type="checkbox" name="telegram" value="{{ r.kind }}"{% if r.telegram %} checked{% endif %}><span class="for-readers">{{ r.name }}, by Telegram</span></label></td></tr>
+{% endfor %}
+      </tbody>
+    </table></div>
+{% if not has_telegram %}
+    <p class="hint">Telegram is not connected, so nothing goes there yet. <a href="/app/account/telegram">Connect it</a></p>
+{% endif %}
+{% if not has_email %}
+    <p class="hint">Your account has no e-mail address. <a href="/app/account/email">Add one</a></p>
+{% endif %}
+    <div class="account-task">{{ form.amount("level", "The balance is low below", level, hint="Empty or 0: we never tell you. Nothing is sent between 22:00 and 07:00 by Telegram.") }}</div>
+    <p class="actions"><button class="button">Save</button></p>
+  </form>
+  <p class="hint account-always">We always write by mail when somebody signs in from a new place, when the password, the address or the second factor changes, when a program or Telegram is connected, and when a payment has a problem.</p>
+</div>
+<aside class="half has-letter" aria-label="A sample">
+  {# Little gold on a bare floor: what the mail is about. #}
+  <div class="letter-floor" aria-hidden="true">{{ arrived([12, 160], 1, 16) }}</div>
+  <div class="slab"><p class="unit">Example of a mail</p><h2>Your balance is {{ sample_idr|idr }}</h2><p>Requests that cost more than your balance are refused until you add credit. A refused request costs nothing.</p></div>
+</aside>
+</div>
+{% endblock %}
