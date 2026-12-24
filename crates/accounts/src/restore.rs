@@ -8,7 +8,7 @@ use blance_common::{Id, Key, KeyId, Ms, UserId, Usr};
 use blance_store::journal::{Closed, ClosedKind};
 use blance_store::names::{AccountState, KeyStatus, Scope, StateBy};
 use blance_store::switches::{self, NewSwitch, Target};
-use blance_store::{StoreError, Tx};
+use blance_store::{StoreError, Tx, leases};
 use rusqlite::OptionalExtension as _;
 use serde_json::json;
 
@@ -76,6 +76,7 @@ impl Accounts {
                     }
                 }
                 payments(tx, &codes)?;
+                leases::forget_others(tx)?;
                 let reason = format!("restored from {}", backup_at.rfc3339());
                 stop(tx, Target::All, reason)?;
                 let mut entry = Entry::new(Actor::Host("after-restore"), "service.restored", ("service", "database"));

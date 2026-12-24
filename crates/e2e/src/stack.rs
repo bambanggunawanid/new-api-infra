@@ -128,6 +128,12 @@ impl Stack {
         self.start_with(slot, &[]).await;
     }
 
+    /// Starts a server in the place of one that has ended, and sends everybody there.
+    pub async fn start_again(&self, slot: Slot) {
+        self.start_in(slot).await;
+        self.point_to(slot);
+    }
+
     /// The same on another folder with a database, for example a copy that came back.
     pub async fn start_on(&self, slot: Slot, data: &Path) {
         self.start_with(slot, &[("BLANCE_DATA", data)]).await;

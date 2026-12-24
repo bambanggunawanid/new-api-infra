@@ -78,7 +78,10 @@ impl Visitor {
     pub fn form(&self, action: &str, fields: &[(&str, &str)]) -> String {
         let page = Html::parse_document(&self.page);
         let forms = Selector::parse("form").unwrap();
-        let form = page.select(&forms).find(|form| form.attr("action") == Some(action));
+        let form = page.select(&forms).find(|form| {
+            // A form may lead back to a part of its page.
+            form.attr("action").and_then(|own| own.split('#').next()) == Some(action)
+        });
         let form = form.unwrap_or_else(|| {
             panic!("there is no form to {action} on this page: {}", page.root_element().text().collect::<String>())
         });

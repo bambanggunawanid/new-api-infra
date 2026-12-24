@@ -98,6 +98,32 @@ async fn security_10_a_deleted_key_answers_401_after_an_older_copy_was_restored(
     assert_eq!((all.reason, all.until), (format!("restored from {}", at.rfc3339()), None));
 }
 
+#[tokio::test]
+async fn payments_15_the_first_server_after_a_restore_does_not_wait_for_the_one_that_is_gone() {
+    let (shop, lines) = shop();
+    shop.boss("ayu", Role::Owner).await;
+    let budi = shop.buyer("budi").await.0;
+    shop.db.credit(budi.user, blance_money::Micros::rupiah(50_000)).await;
+    let provider = shop.db.provider("maker", "https://maker.example.com", "secret-key-1").await;
+    let model = shop.db.model("m-1", provider).await;
+    shop.db.hold(&shop.db.key(&budi).await, &model, 5_000).await;
+    let own = shop.db.store.instance().to_owned();
+    let row = |name: &str| format!("('{name}', '{own}', {})", shop.db.store.now().get() + 30_000);
+    let rows = format!(
+        "INSERT INTO leases (name, holder, until) VALUES {}, {}",
+        row(&format!("instance:{own}")),
+        row("active")
+    );
+    shop.db.sql(rows).await;
+    let (path, at) = copy(&shop).await;
+
+    let copy = Copy::open(&shop, &path);
+    copy.restore(at, &lines).await;
+    assert_eq!(copy.one::<i64>("SELECT count(*) FROM leases").await, 0);
+    assert_eq!(copy.store.release_lost().await.unwrap(), 1, "what it had reserved comes back at once");
+    assert_eq!(copy.one::<String>("SELECT state FROM requests").await, "lost");
+}
+
 /// One line of every kind, each for something that the copy knows as open.
 #[tokio::test]
 async fn every_line_of_the_journal_closes_its_thing_again_and_a_second_time_changes_nothing() {

@@ -76,8 +76,12 @@ impl From<&Fault> for Failed {
             Fault::Ops(error @ OpsError::Changed) => refused(StatusCode::CONFLICT, error),
             Fault::Ops(error) => refused(StatusCode::UNPROCESSABLE_ENTITY, error),
             Fault::Pay(error) => {
-                let is_owners = matches!(error.code(), Code::OwnerRequired);
-                refused(if is_owners { StatusCode::FORBIDDEN } else { StatusCode::UNPROCESSABLE_ENTITY }, error)
+                let status = match error.code() {
+                    Code::OwnerRequired => StatusCode::FORBIDDEN,
+                    Code::OrderChanged => StatusCode::CONFLICT,
+                    _ => StatusCode::UNPROCESSABLE_ENTITY,
+                };
+                refused(status, error)
             }
         }
     }

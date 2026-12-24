@@ -67,6 +67,13 @@ pub fn renew(tx: &Tx) -> Result<bool, StoreError> {
     Ok(renew.execute((tx.now().plus(VALID), format!("{INSTANCE}{}", tx.instance())))? == 1)
 }
 
+/// Removes the rows of all servers but this one: they wrote them into the original of a copy that came back, and none of them
+/// runs on the copy. Without this the first server would wait until they are dead before it does the jobs and gives back
+/// what they had reserved.
+pub fn forget_others(tx: &Tx) -> Result<usize, StoreError> {
+    Ok(tx.prepare_cached("DELETE FROM leases WHERE holder <> ?1")?.execute([tx.instance()])?)
+}
+
 /// Removes the row of this server, so nobody has to wait for it to be dead. The last thing a stopping server does.
 pub(crate) fn leave(tx: &Tx) -> Result<(), StoreError> {
     give_active(tx)?;

@@ -53,12 +53,16 @@ impl Stack {
 
     /// A personal token that may read the account, as the page for it makes one.
     pub async fn personal_token(&self, person: &Person) -> String {
+        self.token_that_may(person, vec![Scope::AccountRead]).await
+    }
+
+    /// A personal token with these rights.
+    pub async fn token_that_may(&self, person: &Person, scopes: Vec<Scope>) -> String {
         self.db.clock.set(self.now());
         let door = |text: &str| Origin::parse(text).unwrap();
         let config = blance_accounts::Config::new(door(&self.site), door(&self.api), door(&self.ops));
         let accounts = Accounts::new(self.db.store.clone(), config);
-        let new =
-            NewToken { name: "laptop".to_owned(), scopes: vec![Scope::AccountRead], days: 30, ..NewToken::default() };
+        let new = NewToken { name: "laptop".to_owned(), scopes, days: 30, ..NewToken::default() };
         let made = accounts.create_token(&self.db.visit(&person.buyer), new, None).await.unwrap();
         made.secret.expose().clone()
     }

@@ -54,3 +54,8 @@ slow-timeout = { period = "30s", terminate-after = 4 }
 [[profile.default.overrides]]
 filter = 'package(blance-ops) & test(/^(eyes|look)::/)'
 slow-timeout = { period = "30s", terminate-after = 6 }
+
+# With E06_SECONDS=600 it puts two servers under load for ten minutes.
+[[profile.e2e.overrides]]
+filter = 'package(blance-e2e) & test(/servers::e06_/)'
+slow-timeout = { period = "120s", terminate-after = 8 }

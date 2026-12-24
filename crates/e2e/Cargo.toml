@@ -30,6 +30,9 @@ url.workspace = true
 [dev-dependencies]
 blance-client.workspace = true
 blance-web.workspace = true
+bytes.workspace = true
+flate2.workspace = true
+rusqlite.workspace = true
 
 [lints]
 workspace = true

@@ -26,6 +26,7 @@ use axum::response::Response;
 use blance_accounts::operators::By;
 use blance_accounts::{Field, OpsError};
 use blance_pay::PayError;
+use blance_shapes::Code as Reason;
 use blance_store::StoreError;
 use http::StatusCode;
 use serde::Serialize;
@@ -89,6 +90,8 @@ impl From<PayError> for No {
             (PayError::NotFound | PayError::Busy | PayError::Internal, _) => Self::Fault(error.into()),
             (_, Some("step_up")) => Self::Code(says),
             (_, Some(field)) => Self::Fields(vec![Field::new(field, says)]),
+            // Somebody else was faster, after this page had looked and before the change was written.
+            _ if error.code() == Reason::OrderChanged => Self::Says(StatusCode::CONFLICT, says),
             _ => Self::Says(StatusCode::UNPROCESSABLE_ENTITY, says),
         }
     }
@@ -320,4 +323,19 @@ pub(crate) fn note(form: &Fields, wrong: &mut Vec<Field>) -> String {
 /// `Ok` when nothing is wrong.
 pub(crate) fn checked<T>(value: T, wrong: Vec<Field>) -> Result<T, Vec<Field>> {
     if wrong.is_empty() { Ok(value) } else { Err(wrong) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn payments_5_whoever_was_too_late_hears_409_on_every_way() {
+        let late = || PayError::from(Reason::OrderChanged);
+        assert!(matches!(No::from(late()), No::Says(StatusCode::CONFLICT, says) if says == late().to_string()));
+        assert_eq!(axum::response::IntoResponse::into_response(Fault::from(late())).status(), StatusCode::CONFLICT);
+        // Any other refusal is about what was typed or about the payment as it was on the page.
+        let other = No::from(PayError::from(Reason::NotReversible));
+        assert!(matches!(other, No::Says(StatusCode::UNPROCESSABLE_ENTITY, _)));
+    }
 }
