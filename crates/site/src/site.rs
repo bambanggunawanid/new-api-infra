@@ -101,7 +101,7 @@ impl Site {
     /// # Errors
     /// It cannot be loaded, or is not one of ours. The list that is already known stays.
     pub async fn read_downloads(&self) -> Result<(), crate::ReleaseError> {
-        self.downloads.renew().await
+        self.downloads.renew(&self.store).await
     }
 
     /// What the owner still has to do before every page can be published, in words.

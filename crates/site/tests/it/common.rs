@@ -96,7 +96,11 @@ impl Plan {
     }
 
     pub async fn open(self) -> Service {
-        let db = TestDb::new();
+        self.open_on(TestDb::new()).await
+    }
+
+    /// The same on a database that another server has used.
+    pub async fn open_on(self, db: TestDb) -> Service {
         let mut words =
             vec![("brand.support_email", json!("support@blance.example")), ("telegram.cap_idr", json!(25_000))];
         if self.operator {
@@ -230,8 +234,11 @@ impl Service {
 
 /// A folder with a release of version 1.4.0, signed with a new key: its server, its address and the key.
 pub async fn downloads(version: &str) -> (blance_testkit::Server, String, String) {
-    let pair = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
-    let (list, signature) = signed(version, &pair);
+    downloads_signed_by(version, &minisign::KeyPair::generate_unencrypted_keypair().unwrap()).await
+}
+
+pub async fn downloads_signed_by(version: &str, pair: &minisign::KeyPair) -> (blance_testkit::Server, String, String) {
+    let (list, signature) = signed(version, pair);
     let router = Router::new()
         .route("/files/stable.json", axum::routing::get(move || async move { list }))
         .route("/files/stable.json.minisig", axum::routing::get(move || async move { signature }));

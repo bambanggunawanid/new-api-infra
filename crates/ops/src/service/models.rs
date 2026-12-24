@@ -19,6 +19,8 @@ use crate::fields::address;
 use crate::words;
 
 const PER_PAGE: usize = 50;
+/// A number typed into the address is not multiplied with everything it can be.
+const MOST_PAGES: usize = 1_000;
 
 /// The two numbers that a list has room for, or the price of a request.
 pub(super) fn short(price: Option<&Price>) -> Value {
@@ -34,7 +36,7 @@ pub(super) fn short(price: Option<&Price>) -> Value {
 pub(super) async fn list(desk: Desk) -> Answer {
     let query = desk.query().clone();
     let (view, q) = (query.get("view"), query.get("q").to_lowercase());
-    let page: usize = query.get("page").parse().unwrap_or(1).max(1);
+    let page: usize = query.get("page").parse().unwrap_or(1).clamp(1, MOST_PAGES);
     let (catalogue, now) = (desk.ops.store().catalogue(), desk.now());
     let is_served = |m: &Model| m.state != ModelState::Off;
     let has_price = |m: &Model| m.price_at(now).is_some();

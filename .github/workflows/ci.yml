@@ -46,6 +46,8 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       # Licences, known holes, forbidden packages.
       - run: cargo deny check
+      # The desktop app has a list of packages of its own.
+      - run: cargo deny --manifest-path crates/desktop/Cargo.toml --config deny.toml check
       # One name for one thing.
       - run: cargo xtask names
       # Every behaviour that was promised has a test.

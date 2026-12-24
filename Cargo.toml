@@ -104,7 +104,7 @@ minijinja = { version = "3.1", features = ["serde", "json", "macros", "multi_tem
 pulldown-cmark = { version = "0.13", default-features = false }     # Markdown
 qrcode = { version = "0.15", default-features = false, features = ["svg"] } # payment QR codes, set-up of the second factor
 lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "aws-lc-rs", "webpki-roots", "pool", "hostname"] } # mail
-zip = { version = "7", default-features = false, features = ["deflate"] } # customer export
+zip = { version = "9", default-features = false, features = ["deflate"] } # customer export
 csv = "1"
 
 # Command line, desktop, host tool

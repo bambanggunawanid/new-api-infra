@@ -112,6 +112,9 @@ async fn show(who: &Console, typed: Typed, wrong: Option<KeyError>, made: Option
             fields.iter().find(|field| !matches!(field.name, "name" | "scopes")).map(|field| field.says.clone())
         }
         None | Some(KeyError::ConfirmFirst) => None,
+        Some(KeyError::IdempotencyConflict) => Some(
+            "This form has made a token already. Look at the list, or send it again to make another one.".to_owned(),
+        ),
         Some(error) => Some(error.to_string()),
     };
     let was_sent = wrong.is_some();

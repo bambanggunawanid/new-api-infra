@@ -17,6 +17,7 @@ smallvec.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+serde.workspace = true
 proptest.workspace = true
 
 [lints]

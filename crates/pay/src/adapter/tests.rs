@@ -192,3 +192,102 @@ fn words_of_the_providers_that_nobody_knows_change_nothing() {
     assert_eq!((fee(&"-1".into()), fee(&Value::Null)), (None, None));
     assert_eq!((seconds(&1_797_750_000.into()), seconds(&5.into())), (Some(Ms::new(1_797_750_000_000)), None));
 }
+
+mod any {
+    use proptest::prelude::*;
+
+    use super::*;
+
+    /// Values as somebody could write them into a field that we read.
+    fn odd() -> impl Strategy<Value = Value> {
+        let leaf = prop_oneof![
+            Just(Value::Null),
+            any::<bool>().prop_map(Value::from),
+            any::<i64>().prop_map(Value::from),
+            any::<f64>().prop_map(Value::from),
+            "[0-9.eE+-]{0,40}".prop_map(Value::from),
+            ".{0,20}".prop_map(Value::from),
+            prop::sample::select(vec![
+                "PAID",
+                "Paid",
+                "paid",
+                "invoice",
+                "IDR",
+                "USDT",
+                "1e999",
+                "99999999999999999999"
+            ])
+            .prop_map(Value::from),
+        ];
+        leaf.prop_recursive(3, 12, 4, |inner| {
+            prop_oneof![
+                prop::collection::vec(inner.clone(), 0..4).prop_map(Value::from),
+                prop::collection::vec(("[a-z_]{1,12}", inner), 0..4)
+                    .prop_map(|all| Value::Object(all.into_iter().collect())),
+            ]
+        })
+    }
+
+    const NAMES: [&str; 14] = [
+        "merchant_ref",
+        "reference",
+        "status",
+        "total_amount",
+        "fee_customer",
+        "is_closed_payment",
+        "track_id",
+        "order_id",
+        "amount",
+        "currency",
+        "type",
+        "txs",
+        "value",
+        "sent_value",
+    ];
+
+    proptest! {
+        #[test]
+        fn a_callback_with_any_other_byte_is_refused(at in any::<prop::sample::Index>(), other in any::<u8>()) {
+            let all = adapters(&[]);
+            for (adapter, body, header) in
+                [(&all[0], TRIPAY_BODY, ("x-callback-signature", TRIPAY_SIGNATURE)), (&all[2], OXAPAY_BODY, ("hmac", OXAPAY_SIGNATURE))]
+            {
+                let mut changed = body.to_vec();
+                let at = at.index(changed.len());
+                changed[at] = other;
+                prop_assert_eq!(adapter.verify(&headers(&[header]), &changed, &|_| None).is_ok(), changed == body);
+                changed.truncate(at);
+                prop_assert!(adapter.verify(&headers(&[header]), &changed, &|_| None).is_err());
+            }
+            // Duitku signs some fields only. What is read of the others decides nothing: the provider is asked again.
+            let signed = format!("{DUITKU_BODY}{DUITKU_V2}");
+            let mut changed = signed.clone().into_bytes();
+            let at = at.index(changed.len());
+            changed[at] = other;
+            if let (Ok(now), Ok(was)) = (
+                all[1].verify(&HeaderMap::new(), &changed, &|_| Some(2)),
+                all[1].verify(&HeaderMap::new(), signed.as_bytes(), &|_| Some(2)),
+            ) {
+                prop_assert_eq!((now.order, now.reference, now.amount, now.word), (was.order, was.reference, was.amount, was.word));
+            }
+        }
+
+        /// Even a provider that signs nonsense gets an answer, and no amount appears from nowhere.
+        #[test]
+        fn a_signed_message_of_any_content_is_read_without_harm(values in prop::collection::vec(odd(), NAMES.len()), raw in prop::collection::vec(any::<u8>(), 0..200)) {
+            let all = adapters(&[]);
+            let body = Value::Object(NAMES.iter().map(|name| (*name).to_owned()).zip(values).collect()).to_string();
+            for body in [body.as_bytes(), &raw] {
+                let tripay = sign::hmac_sha256("EXAMPLEonlyPrivateKey0123456789", &[body]);
+                let oxapay = sign::hmac_sha512("TEST-MERCHANT-KEY-000000", body);
+                let signed = headers(&[("x-callback-signature", &tripay), ("x-callback-event", "payment_status"), ("hmac", &oxapay)]);
+                for adapter in &all {
+                    if let Ok(callback) = adapter.verify(&signed, body, &|_| None) {
+                        prop_assert!(callback.amount.is_none_or(|amount| amount >= 0), "{:?} of {}", callback.amount, callback.word);
+                    }
+                }
+                let _ = all[1].claimed_order(&Bytes::copy_from_slice(body));
+            }
+        }
+    }
+}

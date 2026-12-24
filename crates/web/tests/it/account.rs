@@ -233,6 +233,9 @@ async fn a_token_is_shown_once_and_says_what_it_may_spend() {
     let token = made.text("#token");
     assert!(made.status == 200 && token.starts_with("blc_pt_"), "{}", made.words());
     assert_eq!(agent.post("/app/account/tokens", &body).await.text("#token"), token, "a double click");
+    // The page was still open, and another name was typed into it.
+    let other = agent.post("/app/account/tokens", &body.replace("monthly", "weekly")).await;
+    assert!(other.status == 422 && other.words().contains("This form has made a token already."), "{}", other.words());
     let page = agent.get("/app/account/tokens").await;
     page.keeps_the_rules();
     assert_eq!((page.count(".program"), page.words().contains(&token)), (1, false));

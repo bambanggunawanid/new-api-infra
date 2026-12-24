@@ -46,6 +46,8 @@ pub struct AnswerConverter {
     source: Source,
     target: Target,
     too_large: bool,
+    /// The last event of the answer has come. Whatever follows is not read.
+    over: bool,
 }
 
 enum Source {
@@ -85,7 +87,7 @@ impl AnswerConverter {
     fn new(endpoint: Endpoint, source: Source, target: Target) -> Self {
         let tap = Tap::new(endpoint, true);
         let tap = if matches!(target, Target::Chat(_) | Target::Messages(_)) { tap.collected() } else { tap };
-        Self { reader: Reader::new(LARGEST_EVENT), tap, source, target, too_large: false }
+        Self { reader: Reader::new(LARGEST_EVENT), tap, source, target, too_large: false, over: false }
     }
 
     /// Takes the next piece from the provider and gives the bytes for the client, which are often none.
@@ -138,6 +140,9 @@ impl AnswerConverter {
         if self.too_large {
             return Err(TooLarge);
         }
+        if self.over {
+            return Ok(());
+        }
         let last = matches!(event.name.as_str(), "response.completed" | "response.incomplete");
         if event.too_large && !last {
             self.too_large = true;
@@ -148,6 +153,11 @@ impl AnswerConverter {
             return Ok(());
         }
         let seen = self.tap.seen();
+        let kind = node.map(|node| node.text("type")).filter(|kind| !kind.is_empty());
+        self.over = matches!(
+            kind.as_deref().unwrap_or(&event.name),
+            "message_stop" | "response.completed" | "response.incomplete"
+        );
         match &mut self.target {
             Target::ChatFrames(out) => self.source.read(event, node, seen, usage, out),
             Target::Chat(out) => self.source.read(event, node, seen, usage, out),

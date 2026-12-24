@@ -63,6 +63,26 @@ impl Resolve for PublicOnly {
 /// A client for one outside service. `None` when it cannot be made, which only a broken build does: the caller then acts as
 /// if the service did not answer.
 pub fn client(timeout: Duration, may_be_local: bool) -> Option<reqwest::Client> {
+    client_with(Policy::none(), timeout, may_be_local)
+}
+
+/// A client for public files whose contents are checked by a signature: places for downloads send on to another host. It
+/// follows at most four times, and never into our own network.
+pub fn client_for_files(timeout: Duration, may_be_local: bool) -> Option<reqwest::Client> {
+    let policy = Policy::custom(move |attempt| {
+        let is_open = attempt.url().scheme() == "https" && !is_a_private_number(attempt.url());
+        if attempt.previous().len() <= 4 && (is_open || may_be_local) { attempt.follow() } else { attempt.stop() }
+    });
+    client_with(policy, timeout, may_be_local)
+}
+
+/// An address with a number instead of a name is never looked up, so it has to be checked by itself.
+fn is_a_private_number(url: &reqwest::Url) -> bool {
+    let host = url.host_str().unwrap_or_default();
+    host.trim_matches(['[', ']']).parse::<IpAddr>().is_ok_and(|ip| !is_public(ip))
+}
+
+fn client_with(policy: Policy, timeout: Duration, may_be_local: bool) -> Option<reqwest::Client> {
     let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
     let tls = rustls::ClientConfig::builder_with_provider(provider)
@@ -72,7 +92,7 @@ pub fn client(timeout: Duration, may_be_local: bool) -> Option<reqwest::Client> 
         reqwest::Client::builder()
             .tls_backend_preconfigured(tls)
             .dns_resolver(Arc::new(PublicOnly { may_be_local }))
-            .redirect(Policy::none())
+            .redirect(policy)
             .no_proxy()
             .https_only(!may_be_local)
             .connect_timeout(timeout)
@@ -133,6 +153,58 @@ mod tests {
             ["1.1.1.1", "8.8.8.8", "100.63.0.1", "100.128.0.1", "172.32.0.1", "2606:4700::1111", "64:ff9b::808:808"]
         {
             assert!(is_public(outside.parse().unwrap()), "{outside}");
+        }
+    }
+
+    #[test]
+    fn security_1_an_address_made_of_numbers_is_checked_too() {
+        for (url, is_private) in [
+            ("https://169.254.169.254/x", true),
+            ("https://[::1]/x", true),
+            ("https://[::ffff:10.0.0.1]/x", true),
+            ("https://2130706433/x", true),
+            ("https://1.1.1.1/x", false),
+            ("https://files.example.com/x", false),
+        ] {
+            assert_eq!(is_a_private_number(&url.parse().unwrap()), is_private, "{url}");
+        }
+    }
+
+    /// Answers every request by sending it on to `/further`. Gives its address, and the lines of the requests in the end.
+    async fn sends_on() -> (String, tokio::task::JoinHandle<Vec<String>>) {
+        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let work = tokio::spawn(async move {
+            let mut seen = Vec::new();
+            loop {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut head = vec![0; 4_096];
+                let count = stream.read(&mut head).await.unwrap();
+                let line = String::from_utf8_lossy(&head[..count]).lines().next().unwrap_or_default().to_owned();
+                if line.contains("/end") {
+                    return seen;
+                }
+                seen.push(line);
+                let answer =
+                    "HTTP/1.1 302 Found\r\nlocation: /further\r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
+                stream.write_all(answer.as_bytes()).await.unwrap();
+            }
+        });
+        (address, work)
+    }
+
+    #[tokio::test]
+    async fn security_1_a_service_that_sends_us_on_is_not_followed_and_files_at_most_four_times() {
+        for (client, wanted) in
+            [(client(Duration::from_secs(5), true), 1), (client_for_files(Duration::from_secs(5), true), 5)]
+        {
+            let client = client.unwrap();
+            let (address, work) = sends_on().await;
+            let request = client.get(format!("{address}/first")).header("authorization", "Bearer a-secret");
+            assert_eq!(request.send().await.unwrap().status(), 302);
+            let _ = client.get(format!("{address}/end")).send().await;
+            assert_eq!(work.await.unwrap().len(), wanted);
         }
     }
 

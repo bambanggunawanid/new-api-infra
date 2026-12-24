@@ -8,7 +8,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use arc_swap::ArcSwapOption;
+use blance_accounts::outgoing;
 use blance_common::{Job, Ms, Schedule};
+use blance_store::{Conn, Store, StoreError, Tx, settings};
 use futures_util::StreamExt as _;
 use minisign_verify::{PublicKey, Signature};
 use semver::Version;
@@ -26,6 +28,9 @@ const MOST_SIGNATURE: usize = 4 * 1024;
 const MOST_TIME: Duration = Duration::from_secs(20);
 const MOST_FILES: usize = 100;
 
+/// Where the newest version that this service has offered is kept, also over a restart.
+const NEWEST: &str = "site.newest_release";
+
 /// Why there is no new list. The one that is known stays.
 #[derive(Debug, thiserror::Error)]
 pub enum ReleaseError {
@@ -37,6 +42,8 @@ pub enum ReleaseError {
     List(&'static str),
     #[error("version {offered} is older than {known}")]
     Older { offered: Version, known: Version },
+    #[error("the newest version that was offered is not known: {0}")]
+    Store(#[from] StoreError),
 }
 
 /// A release whose signature and letters are right.
@@ -175,12 +182,7 @@ pub(crate) struct Downloads {
 impl Downloads {
     pub fn new(config: &Config) -> Self {
         // Some places for files send on to another host. The signature decides, not the place.
-        let policy = reqwest::redirect::Policy::custom(|attempt| {
-            let good = attempt.previous().len() <= 4 && (attempt.url().scheme() == "https" || is_near(attempt.url()));
-            if good { attempt.follow() } else { attempt.stop() }
-        });
-        let http = reqwest::Client::builder().redirect(policy).timeout(MOST_TIME).build();
-        let http = http.inspect_err(|error| tracing::error!(%error, "downloads cannot be asked for")).ok();
+        let http = outgoing::client_for_files(MOST_TIME, config.downloads.as_ref().is_some_and(is_near));
         Self {
             folder: config.downloads.clone(),
             key: config.release_key.clone(),
@@ -201,27 +203,44 @@ impl Downloads {
     pub fn job(&self, site: Arc<Site>) -> Job {
         Job::everywhere("downloads", Schedule::Every(Duration::from_secs(600)), move |_| {
             let site = Arc::clone(&site);
-            async move { site.downloads.renew().await.map_err(|error| error.to_string()) }
+            async move { site.downloads.renew(&site.store).await.map_err(|error| error.to_string()) }
         })
     }
 
-    pub async fn renew(&self) -> Result<(), ReleaseError> {
+    pub async fn renew(&self, store: &Store) -> Result<(), ReleaseError> {
         let (Some(folder), Some(key), Some(http)) = (&self.folder, &self.key, &self.http) else { return Ok(()) };
         let list = load(http, &beside(folder, "stable.json")?, MOST_LIST).await?;
         let signature = load(http, &beside(folder, "stable.json.minisig")?, MOST_SIGNATURE).await?;
         let signature = String::from_utf8(signature).map_err(|_| ReleaseError::Signature)?;
         let release = Release::read(&list, &signature, key)?;
-        // An old release is signed too. Whoever holds the folder must not be able to bring it back.
-        if let Some(known) = self.release() {
-            let read = |text: &str| Version::parse(text).map_err(|_| ReleaseError::List("the version is odd"));
-            let (offered, known) = (read(&release.version)?, read(&known.version)?);
-            if offered < known {
-                return Err(ReleaseError::Older { offered, known });
-            }
+        // An old release is signed too. Whoever holds the folder must not be able to bring it back, also not to a server
+        // that has just started.
+        let read = |text: &str| Version::parse(text).map_err(|_| ReleaseError::List("the version is odd"));
+        let offered = read(&release.version)?;
+        let known = store.read(newest).await?;
+        if let Some(known) = known.clone().filter(|known| offered < *known) {
+            return Err(ReleaseError::Older { offered, known });
+        }
+        if known.as_ref() != Some(&offered) {
+            store.write(move |tx| keep(tx, &offered)).await?;
         }
         self.release.store(Some(Arc::new(release)));
         Ok(())
     }
+}
+
+fn newest(c: &Conn) -> Result<Option<Version>, StoreError> {
+    let kept = settings::recall(c, NEWEST)?;
+    Ok(kept.as_ref().and_then(serde_json::Value::as_str).and_then(|text| Version::parse(text).ok()))
+}
+
+/// Another server may have seen a newer one in the meantime.
+fn keep(tx: &Tx, offered: &Version) -> Result<(), StoreError> {
+    if newest(tx)?.is_some_and(|known| known >= *offered) {
+        return Ok(());
+    }
+    let kept = settings::remember(tx, NEWEST, &offered.to_string().into());
+    kept.map_err(|error| StoreError::Unreadable(error.to_string()))
 }
 
 fn is_near(url: &Url) -> bool {

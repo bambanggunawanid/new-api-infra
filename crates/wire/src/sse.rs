@@ -7,12 +7,16 @@ use std::collections::VecDeque;
 
 /// Is told the parts of an event as they arrive.
 pub(crate) trait Sink {
+    /// An `event:` line begins. The last one of an event counts.
+    fn name_begins(&mut self) {}
     /// A part of the value of an `event:` line.
     fn name(&mut self, _part: &[u8]) {}
     /// A part of the value of a `data:` line.
     fn data(&mut self, part: &[u8]);
     /// The `data:` line is over.
     fn data_end(&mut self);
+    /// A `retry:` line begins. The last one of an event counts.
+    fn retry_begins(&mut self) {}
     /// A part of the value of a `retry:` line.
     fn retry(&mut self, _part: &[u8]) {}
     /// The blank line: the event is complete.
@@ -136,8 +140,7 @@ impl Splitter {
                 }
             }
             (_, b':') => {
-                self.field = self.known();
-                self.open |= self.field != Field::Other;
+                self.field_begins(sink);
                 self.at = At::Colon;
             }
             _ => {
@@ -147,6 +150,16 @@ impl Splitter {
                 }
                 self.word_len = (self.word_len + 1).min(self.word.len() + 1);
             }
+        }
+    }
+
+    fn field_begins<S: Sink>(&mut self, sink: &mut S) {
+        self.field = self.known();
+        self.open |= self.field != Field::Other;
+        match self.field {
+            Field::Name => sink.name_begins(),
+            Field::Retry => sink.retry_begins(),
+            Field::Data | Field::Other => {}
         }
     }
 
@@ -180,8 +193,7 @@ impl Splitter {
             }
             // A line without a colon is a field without a value.
             At::Field => {
-                self.field = self.known();
-                self.open |= self.field != Field::Other;
+                self.field_begins(sink);
                 if self.field == Field::Data {
                     sink.data_end();
                 }
@@ -228,6 +240,7 @@ struct Building {
 
 /// Longer event names do not exist in any format.
 const LONGEST_NAME: usize = 256;
+const LONGEST_RETRY: usize = 21;
 
 impl Reader {
     /// A reader for events of at most `limit` bytes of data.
@@ -280,6 +293,10 @@ impl Building {
 }
 
 impl Sink for Building {
+    fn name_begins(&mut self) {
+        self.name.clear();
+    }
+
     fn name(&mut self, part: &[u8]) {
         let room = LONGEST_NAME.saturating_sub(self.name.len());
         self.name.extend_from_slice(&part[..part.len().min(room)]);
@@ -310,15 +327,20 @@ impl Sink for Building {
         }
     }
 
+    fn retry_begins(&mut self) {
+        self.digits.clear();
+    }
+
     fn retry(&mut self, part: &[u8]) {
-        if self.digits.len() + part.len() <= 20 {
-            self.digits.extend_from_slice(part);
-        }
+        // One digit more than the largest number has, so that a longer one is none, however it is cut.
+        let room = LONGEST_RETRY.saturating_sub(self.digits.len());
+        self.digits.extend_from_slice(&part[..part.len().min(room)]);
     }
 
     fn end(&mut self) {
         if !self.digits.is_empty() {
-            self.retry = crate::json::plain_integer(&self.digits).or(self.retry);
+            let digits = Some(&*self.digits).filter(|digits| digits.len() < LONGEST_RETRY);
+            self.retry = digits.and_then(crate::json::plain_integer).or(self.retry);
             self.digits.clear();
         }
         let mut data = std::mem::take(&mut self.data);
@@ -356,6 +378,20 @@ mod tests {
 
     fn event(name: &str, data: &str) -> Event {
         Event { name: name.into(), data: data.into(), too_large: false }
+    }
+
+    /// Found by fuzz/run.sh events.
+    #[test]
+    fn of_two_names_and_two_waits_the_last_one_counts_however_the_bytes_are_cut() {
+        let text =
+            b"event: one\nretry: 15\nevent: two\nretry: 30\ndata: x\n\nretry: 000000000000000000030\ndata: y\n\n";
+        for step in [1, 2, 3, 7, 20, text.len()] {
+            let mut reader = Reader::new(100);
+            text.chunks(step).for_each(|piece| reader.push(piece));
+            assert_eq!(reader.next(), Some(event("two", "x")), "{step}");
+            assert_eq!(reader.next(), Some(event("", "y")), "{step}");
+            assert_eq!(reader.retry(), Some(30), "a wait of 21 digits is none: {step}");
+        }
     }
 
     #[test]

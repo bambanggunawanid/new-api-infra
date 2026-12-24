@@ -34,9 +34,10 @@ impl Micros {
         Self(micros)
     }
 
-    /// Whole rupiah as an amount, for numbers this program chose itself. Use [`Micros::from_rupiah`] for input.
+    /// Whole rupiah as an amount, for numbers this program chose itself and to show what somebody typed. Use
+    /// [`Micros::from_rupiah`] for input. What no amount can hold becomes the largest one, which every check refuses.
     pub const fn rupiah(rupiah: i64) -> Self {
-        Self(rupiah * MICROS_PER_RUPIAH)
+        Self(rupiah.saturating_mul(MICROS_PER_RUPIAH))
     }
 
     /// Whole rupiah typed by a person or sent by a payment provider: must be above zero and within [`MAX_AMOUNT`].
@@ -73,7 +74,7 @@ impl Micros {
 
     #[must_use]
     pub const fn abs(self) -> Self {
-        Self(self.0.abs())
+        Self(self.0.saturating_abs())
     }
 
     /// `self − other`, but never below zero.
@@ -175,6 +176,9 @@ mod tests {
         assert_eq!(Micros::rupiah(100_000).get(), 100_000_000_000);
         assert_eq!(Micros::new(1_999_999).whole_rupiah(), 1);
         assert_eq!(Micros::new(-1_999_999).whole_rupiah(), -1);
+        // Typed by somebody and shown back to them.
+        assert_eq!((Micros::rupiah(i64::MAX).get(), Micros::rupiah(i64::MIN).get()), (i64::MAX, i64::MIN));
+        assert_eq!(Micros::new(i64::MIN).abs().get(), i64::MAX);
     }
 
     #[test]

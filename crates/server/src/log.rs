@@ -179,6 +179,23 @@ mod tests {
     }
 
     #[test]
+    fn e44_a_mistake_in_the_program_is_told_with_its_place_and_never_with_its_words() {
+        let out = Slow::default();
+        let held = out.clone();
+        let lines = tracing_subscriber::fmt().json().with_writer(move || held.clone()).finish();
+        tracing::subscriber::with_default(lines, || {
+            std::panic::set_hook(Box::new(say));
+            let key = "sk-blc-zq-somebodys-key";
+            let broken = std::panic::catch_unwind(|| panic!("no room for {key}"));
+            let _ = std::panic::take_hook();
+            assert!(broken.is_err());
+        });
+        let text = String::from_utf8(out.0.lock().unwrap().clone()).unwrap();
+        assert!(text.contains("the program found a mistake in itself") && text.contains("log.rs:"), "{text}");
+        assert!(!text.contains("no room for") && !text.contains("somebodys-key"), "{text}");
+    }
+
+    #[test]
     fn standards_15_1_nobody_waits_for_a_log_that_is_not_read_and_the_gap_is_told() {
         let out = Slow::default();
         let mut lines = Lines::to(out.clone()).unwrap();

@@ -28,11 +28,13 @@ tokio.workspace = true
 url.workspace = true
 
 [dev-dependencies]
+blance-api.workspace = true
 blance-client.workspace = true
 blance-web.workspace = true
 bytes.workspace = true
 flate2.workspace = true
 rusqlite.workspace = true
+zip.workspace = true
 
 [lints]
 workspace = true

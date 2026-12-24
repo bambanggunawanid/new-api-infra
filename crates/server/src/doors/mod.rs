@@ -9,6 +9,7 @@
 
 mod gate;
 mod internal;
+mod lent;
 mod ops;
 mod ready;
 
@@ -67,15 +68,17 @@ impl Peers {
 
 /// Whether the request was sent to this host. Browsers and programs write a name in any case.
 fn is_for(headers: &HeaderMap, host: &str) -> bool {
-    headers
-        .get(header::HOST)
-        .and_then(|value| value.to_str().ok())
-        .is_some_and(|value| value.eq_ignore_ascii_case(host))
+    // Of two hosts the proxy may have read the other one.
+    let mut named = headers.get_all(header::HOST).iter();
+    let (Some(value), None) = (named.next(), named.next()) else { return false };
+    value.as_bytes().eq_ignore_ascii_case(host.as_bytes())
 }
 
 /// Lets a router answer. A mistake in a page ends this one request with a 500 and nothing else.
 async fn answer(router: &Router, request: Request) -> Response {
+    let (request, rest) = lent::lend(request);
     let answer = AssertUnwindSafe(router.clone().oneshot(request)).catch_unwind().await;
+    rest.throw_away().await;
     match answer {
         Ok(Ok(response)) => response,
         // The panic hook has written down where.

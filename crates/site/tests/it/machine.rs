@@ -1,8 +1,9 @@
 //! Files for programs.
 
 use blance_shapes::SiteInfo;
+use blance_testkit::TestDb;
 
-use crate::common::{Plan, downloads, set};
+use crate::common::{Plan, downloads, downloads_signed_by, set};
 
 #[tokio::test]
 async fn par_181_robots_and_the_map_of_the_site() {
@@ -91,6 +92,28 @@ async fn security_12_the_install_scripts_carry_the_signed_checksums() {
     let apps = service.get("/apps").await.text();
     assert!(apps.contains("https://dl.blance.example/v1.4.0/blance-desktop-1.4.0-macos-universal.dmg"));
     assert!(apps.contains("not signed” means"));
+}
+
+/// Whoever holds the folder has every list that we ever signed. The newest one that was offered is known after a restart too.
+#[tokio::test]
+async fn security_12_an_older_release_is_not_offered_again_even_after_a_restart() {
+    let pair = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
+    let offers = async |version: &str, db: TestDb| {
+        let (server, folder, key) = downloads_signed_by(version, &pair).await;
+        let service = Plan { downloads: Some((folder, key)), models: false, ..Plan::default() }.open_on(db).await;
+        let read = service.site.read_downloads().await.map_err(|error| error.to_string());
+        drop(server);
+        (read, service.get("/install.sh").await.text(), service.db)
+    };
+    let (read, script, db) = offers("1.10.0", TestDb::new()).await;
+    assert!(read.is_ok() && script.contains("version='1.10.0'"), "{read:?}");
+    let (read, script, db) = offers("1.9.7", db).await;
+    assert_eq!(read, Err("version 1.9.7 is older than 1.10.0".to_owned()));
+    assert!(script.contains("There is no download yet"), "{script}");
+    let (read, _, db) = offers("1.10.0", db).await;
+    assert!(read.is_ok(), "the same one is offered again: {read:?}");
+    let (read, script, _db) = offers("1.10.1", db).await;
+    assert!(read.is_ok() && script.contains("version='1.10.1'"), "{read:?}");
 }
 
 /// The script runs in a real shell: it finds its file, and it stops when that is not there.

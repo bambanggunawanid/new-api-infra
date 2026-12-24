@@ -216,6 +216,8 @@ async fn a_price_is_compared_checked_and_never_overwritten() {
 async fn a_model_is_added_from_a_preset_changed_and_given_another_way() {
     let console = Console::open().await;
     let ayu = console.owner().await;
+    // A number that nobody means, typed into the address, is a page without lines.
+    assert_eq!(ayu.get("/service/models?page=18446744073709551615").await.status, 200);
     let page = ayu.page("/service/models/new").await;
     let href = page.attribute(".presets a[href*='preset=']", "href").unwrap();
     let page = ayu.page(&href).await;

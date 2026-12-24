@@ -502,3 +502,19 @@ proptest! {
         }
     }
 }
+
+/// Found by fuzz/run.sh answers.
+#[test]
+fn an_answer_ends_once_whatever_the_provider_sends_after_its_end() {
+    let responses = "data: {\"type\":\"response.completed\",\"response\":{\"usage\":{\"input_tokens\":6}}}\n\n";
+    let messages =
+        "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_1\"}}\n\ndata: {\"type\":\"message_stop\"}\n\n";
+    for step in [7, 10_000] {
+        let once = run(&mut to_messages(true), responses.as_bytes(), step);
+        assert_eq!(once.matches("event: message_stop").count(), 1);
+        assert_eq!(run(&mut to_messages(true), responses.repeat(2).as_bytes(), step), once);
+        let once = run(&mut to_chat(true), messages.as_bytes(), step);
+        assert_eq!(once.matches("[DONE]").count(), 1);
+        assert_eq!(run(&mut to_chat(true), messages.repeat(2).as_bytes(), step), once);
+    }
+}
