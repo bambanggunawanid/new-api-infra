@@ -575,3 +575,73 @@ async fn rule_1_a_lock_that_stays_taken_is_told_to_those_in_front_of_the_queue_s
     let slowest = refused_while_locked(1_500).await;
     assert!(slowest < Duration::from_secs(12), "the last one waited {slowest:?}");
 }
+
+fn insert_whenever(store: &Store, n: i64) -> tokio::task::JoinHandle<Result<(), StoreError>> {
+    tokio::spawn(store.write_whenever(move |tx| {
+        tx.execute("INSERT INTO t VALUES (?1)", [n])?;
+        Ok(())
+    }))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rule_4_what_is_not_urgent_shares_the_commit_of_the_next_one() {
+    let db = Db::empty();
+    setup(&db.store).await;
+    // On a busy machine the others can come too late, so that it has its own commit already.
+    for round in 1..=50 {
+        let patient = insert_whenever(&db.store, round);
+        // Long enough for a commit of its own, if it were urgent.
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        let other = Connection::open(&db.path).unwrap();
+        let urgent = db.store.write(move |tx| {
+            let inside: i64 = tx.query_row("SELECT count(*) FROM t", (), |r| r.get(0))?;
+            let outside: i64 = other.query_row("SELECT count(*) FROM t", (), |r| r.get(0))?;
+            Ok::<_, StoreError>((inside, outside))
+        });
+        let (inside, outside) = urgent.await.unwrap();
+        patient.await.unwrap().unwrap();
+        if (inside, outside) == (round, round - 1) {
+            return;
+        }
+    }
+    panic!("it never waited for the next commit");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rule_4_what_is_not_urgent_gets_its_own_commit_when_nobody_comes() {
+    let db = Db::empty();
+    setup(&db.store).await;
+    for round in 1..=5 {
+        let begun = Instant::now();
+        insert_whenever(&db.store, round).await.unwrap().unwrap();
+        let took = begun.elapsed();
+        assert_eq!(outside(&db).last(), Some(&round));
+        // It has waited for others; a machine that is busy only makes it longer.
+        assert!(took >= Duration::from_millis(50) && took < Duration::from_secs(5), "{took:?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lock_that_stays_taken_is_told_to_what_was_not_urgent_too() {
+    let db = Db::empty();
+    setup(&db.store).await;
+    let lock = Connection::open(&db.path).unwrap();
+    lock.execute_batch("BEGIN IMMEDIATE").unwrap();
+    assert!(insert_whenever(&db.store, 1).await.unwrap().is_err());
+    assert!(outside(&db).is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn closing_stores_what_was_not_urgent() {
+    let db = Db::empty();
+    setup(&db.store).await;
+    let mut patient = Box::pin(db.store.write_whenever(|tx| {
+        tx.execute("INSERT INTO t VALUES (2)", ())?;
+        Ok::<_, StoreError>(())
+    }));
+    // The first look puts it into the queue, so it is there before the store closes.
+    std::future::poll_fn(|cx| std::task::Poll::Ready(patient.as_mut().poll(cx).is_pending())).await;
+    db.store.close().await.unwrap();
+    patient.await.unwrap();
+    assert_eq!(outside(&db), [2]);
+}

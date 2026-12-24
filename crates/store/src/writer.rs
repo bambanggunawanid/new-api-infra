@@ -3,13 +3,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-use tokio::sync::watch;
+use tokio::sync::{OwnedSemaphorePermit, watch};
 
 use crate::conn::ended_early;
 use crate::connect::BUSY;
 use crate::journal::{self, Closed};
 use crate::leases::{self, About};
-use crate::queue::{Alert, Answer, Job, Sure, guarded};
+use crate::queue::{Alert, Answer, Job, Once, Sure, guarded};
 use crate::trouble::{Trouble, tell};
 use crate::{StoreError, Tx, signals};
 
@@ -35,6 +35,8 @@ const READERS: Duration = Duration::from_millis(10);
 const MOST_TURNED_AWAY: usize = 2_048;
 /// Rows that the journal has are deleted together with the next work, at the latest after this time.
 const TIDY: Duration = Duration::from_millis(100);
+/// How long something that is not urgent waits for others to share their commit with it.
+const WHENEVER: Duration = Duration::from_millis(50);
 /// How long settlements are still tried when every handle was dropped without [`Store::close`](crate::Store::close).
 const ORPHANED: Duration = Duration::from_secs(20);
 /// Pauses before a settlement, or the lease, is tried again.
@@ -54,6 +56,10 @@ pub(crate) struct Writer {
     pub length: Arc<AtomicUsize>,
     /// Settlements that have to be tried again, oldest first.
     again: Vec<Again>,
+    /// What is not urgent and waits for a commit, oldest first.
+    whenever: Vec<(Box<dyn Once>, Option<OwnedSemaphorePermit>)>,
+    /// When it gets a commit of its own.
+    whenever_at: Instant,
     beat: Option<Beat>,
     /// Commits that fail one after the other.
     trouble: Trouble,
@@ -112,6 +118,8 @@ impl Writer {
             jobs,
             length,
             again: Vec::new(),
+            whenever: Vec::new(),
+            whenever_at: now,
             beat: None,
             trouble: Trouble::default(),
             journal_trouble: Trouble::default(),
@@ -197,6 +205,8 @@ impl Writer {
         self.beat.as_ref().is_some_and(|beat| beat.at <= now)
             || self.again.iter().any(|again| again.at <= now)
             || self.is_untidy(now)
+            || (!self.whenever.is_empty()
+                && (self.whenever_at <= now || self.stop.is_some() || self.orphaned.is_some()))
     }
 
     fn is_untidy(&self, now: Instant) -> bool {
@@ -206,7 +216,8 @@ impl Writer {
     fn patience(&self, now: Instant) -> Duration {
         let beat = self.beat.iter().map(|beat| beat.at);
         let tidy = (!self.handed.is_empty()).then_some(self.tidy_at);
-        let next = self.again.iter().map(|again| again.at).chain(beat).chain(tidy).min();
+        let whenever = (!self.whenever.is_empty()).then_some(self.whenever_at);
+        let next = self.again.iter().map(|again| again.at).chain(beat).chain(tidy).chain(whenever).min();
         next.map_or(Duration::from_secs(3_600), |at| at.saturating_duration_since(now))
     }
 
@@ -230,6 +241,13 @@ impl Writer {
                 self.hand_over_left(until);
                 return;
             }
+            Some(Job::Whenever(once, permit)) if self.length.load(Ordering::Relaxed) == 0 => {
+                if self.whenever.is_empty() {
+                    self.whenever_at = Instant::now() + WHENEVER;
+                }
+                self.whenever.push((once, permit));
+                return;
+            }
             other => other,
         };
         if let Err(error) = self.begin() {
@@ -240,6 +258,7 @@ impl Writer {
         let mut batch = Batch::default();
         self.run_beat(&mut batch, started);
         self.run_again(&mut batch, started);
+        self.run_whenever(&mut batch);
         self.run_tidy(&mut batch, started);
         let mut later = None;
         let mut next = first.or_else(|| if batch.broken.is_none() { self.waiting() } else { None });
@@ -250,7 +269,7 @@ impl Writer {
                 break;
             }
             match job {
-                Job::Once(once, permit) => {
+                Job::Once(once, permit) | Job::Whenever(once, permit) => {
                     drop(permit);
                     self.run_once(once, &mut batch);
                 }
@@ -285,7 +304,7 @@ impl Writer {
     /// There is no transaction for this job. Its caller is told; what must be stored stays. Gives back what is neither.
     fn turn_away(&mut self, job: Job, error: &StoreError) -> Option<Job> {
         match job {
-            Job::Once(once, _) => {
+            Job::Once(once, _) | Job::Whenever(once, _) => {
                 guarded(|| once.refuse(error.clone()));
                 None
             }
@@ -543,6 +562,17 @@ impl Writer {
         }
     }
 
+    /// What was not urgent has found a commit.
+    fn run_whenever(&mut self, batch: &mut Batch) {
+        for (once, permit) in std::mem::take(&mut self.whenever) {
+            drop(permit);
+            match batch.broken.clone() {
+                Some(error) => _ = guarded(|| once.refuse(error)),
+                None => self.run_once(once, batch),
+            }
+        }
+    }
+
     /// Deletes the rows of lines that the journal has.
     fn run_tidy(&mut self, batch: &mut Batch, now: Instant) {
         if batch.broken.is_some() || !self.is_untidy(now) {
@@ -617,6 +647,9 @@ impl Writer {
     /// be stored stays.
     fn could_not_begin(&mut self, first: Option<Job>, error: &StoreError) {
         self.has_failed("a write transaction could not begin", error, 0);
+        for (once, _) in std::mem::take(&mut self.whenever) {
+            guarded(|| once.refuse(error.clone()));
+        }
         let mut other = None;
         let mut next = first;
         for _ in 0..MOST_TURNED_AWAY {

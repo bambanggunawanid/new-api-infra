@@ -3,8 +3,8 @@
 use blance_common::{Id, Ms, Req};
 use blance_money::{Micros, Price, Usage};
 use blance_shapes::{Code, Live};
-use blance_store::StoreError;
 use blance_store::ledger::{self, Bill, Ending as Closing, Resized, Settle, is_worth_resizing};
+use blance_store::{StoreError, Tx};
 
 use super::{Broken, Exchange};
 use crate::words::usual;
@@ -110,13 +110,16 @@ impl Exchange {
             return;
         }
         self.relay.tasks.spawn_to_the_end(async move {
-            let lowered = store.write(move |tx| {
+            let is_watched = store.live().is_wanted(user);
+            let lower = move |tx: &Tx| {
                 if let Resized::Done { hold } | Resized::Kept { hold } = ledger::resize(tx, request, amount)? {
                     tx.emit(user, first_byte(id, tx.now(), input_tokens, hold));
                 }
                 Ok::<_, StoreError>(())
-            });
-            if let Err(error) = lowered.await {
+            };
+            // Without somebody who watches there is no hurry, and a commit of its own would keep the next customer waiting.
+            let lowered = if is_watched { store.write(lower).await } else { store.write_whenever(lower).await };
+            if let Err(error) = lowered {
                 tracing::warn!(%error, request = %id, "a hold could not be lowered");
             }
         });

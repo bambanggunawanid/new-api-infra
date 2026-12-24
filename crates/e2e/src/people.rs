@@ -90,12 +90,12 @@ impl Stack {
 
     /// Somebody without a browser who has never been here.
     pub fn visitor(&self) -> Visitor {
-        Visitor::new(&self.site)
+        Visitor::at(&self.site)
     }
 
     /// The same at the operators' door.
     pub fn ops_visitor(&self) -> Visitor {
-        Visitor::new(&self.ops)
+        Visitor::at(&self.ops)
     }
 
     /// An owner who has come with an invitation from the machine: chooses a password, sets up the second factor and is signed

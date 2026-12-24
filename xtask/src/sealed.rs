@@ -9,7 +9,7 @@ use crate::Outcome;
 
 /// Texts that stand in test builds and in no other. `TEST_BASE_URLS` is missing, because it is also the end of the name of a
 /// real setting for the sandboxes of the payment providers.
-const FORBIDDEN: &[&str] = &["TEST_CLOCK_FILE", "TEST_LOOPBACK_PROVIDERS", "ready-file"];
+const FORBIDDEN: &[&str] = &["TEST_CLOCK_FILE", "TEST_LOOPBACK_PROVIDERS", "TEST_PROVIDER_CA", "ready-file"];
 
 pub fn run(programs: &[&str]) -> anyhow::Result<Outcome> {
     let mut outcome = Outcome::Fine;

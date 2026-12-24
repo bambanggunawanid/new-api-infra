@@ -45,7 +45,9 @@ pub fn keep_open(root: &Path) -> anyhow::Result<Outcome> {
 /// `filter` goes to the test runner: names of tests, or `-E <expression>`.
 pub fn run(root: &Path, filter: &[&str]) -> anyhow::Result<Outcome> {
     let mut tests = with_programs(root)?;
-    tests.args(["nextest", "run", "--package", "blance-e2e", "--profile", "e2e"]).args(filter);
+    tests
+        .args(["nextest", "run", "--package", "blance-e2e", "--package", "blance-bench", "--profile", "e2e"])
+        .args(filter);
     let is_good = tests.status().context("cargo nextest did not start")?.success();
     Ok(if is_good { Outcome::Fine } else { Outcome::Found })
 }

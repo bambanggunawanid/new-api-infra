@@ -10,6 +10,7 @@ desktop app, a Telegram bot, and a tool that runs it all on one small machine.
 |---|---|
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | the owner: from an empty machine to the first paid request, every day, and when something breaks |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | the programmer: how it is built, and why |
+| [docs/MEASUREMENTS.md](docs/MEASUREMENTS.md) | both: how fast it is, how much memory it takes, and how that was measured |
 | [.env.example](.env.example) | every setting of the machine |
 
 ## Try it here
@@ -31,6 +32,7 @@ cargo nextest run --workspace                       # everything but the end-to-
 cargo xtask e2e                                     # the finished programs together
 cargo xtask e2e -E 'test(/^e29/)'                   # some of them
 cargo xtask live -E 'test(e40)'                     # deploys on a whole machine with Docker of its own
+crates/bench/compare.sh                             # speed against the old gateway; docs/MEASUREMENTS.md
 make check                                          # what a pull request is checked for
 ```
 

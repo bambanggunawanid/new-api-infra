@@ -173,6 +173,23 @@ impl Store {
         }
     }
 
+    /// The same for something that is not urgent: it goes with the next commit that somebody waits for, and gets one of its
+    /// own only when there is none within a twentieth of a second. A commit waits for the disk, and everybody waits for it.
+    #[track_caller]
+    pub fn write_whenever<F, T, E>(&self, closure: F) -> impl Future<Output = Result<T, E>> + Send + use<F, T, E>
+    where
+        F: FnOnce(&Tx) -> Result<T, E> + Send + 'static,
+        T: Send + 'static,
+        E: From<StoreError> + Send + 'static,
+    {
+        let (queue, from) = (self.inner.queue.clone(), Location::caller());
+        async move {
+            let (answer, result) = oneshot::channel();
+            queue.call_whenever(Box::new(Call { closure, answer, from })).await?;
+            result.await.unwrap_or_else(|_| Err(StoreError::Closed.into()))
+        }
+    }
+
     /// Reads something, on the blocking pool, with one of eight connections that cannot write. Everything the closure
     /// reads belongs to one moment.
     ///

@@ -128,6 +128,9 @@ async fn e10_raise_lower_and_pause_count_from_the_next_request_on_and_only_a_sto
         answer
     };
     let answer = begin(&gate).await;
+    // The maker has counted the question, and the hold follows a moment later.
+    let held = "SELECT max(amount) FROM holds";
+    eventually(PATIENCE, || async { stack.db.one::<i64>(held).await < RP(170).get() }).await;
     visitor.get(&format!("{page}/edit")).await;
     visitor.send(&format!("{page}/edit"), &[("cap", "200")]).await.leads_to();
     assert_eq!(ask().await.status, 402, "at once");

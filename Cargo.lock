@@ -700,10 +700,24 @@ dependencies = [
 name = "blance-bench"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "blance-client",
  "blance-common",
+ "blance-e2e",
  "blance-money",
  "blance-shapes",
+ "blance-testkit",
+ "bytes",
+ "http",
+ "http-body",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "reqwest",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
 ]
 
 [[package]]

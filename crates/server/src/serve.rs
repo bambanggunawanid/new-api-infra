@@ -105,8 +105,12 @@ impl Running {
         #[cfg(feature = "testing")]
         let clock: SharedClock = {
             let clock = crate::testing::MovedClock::from_env(&env)?;
-            let moved = clock.clone();
-            settings.relay = settings.relay.clone().with_skew(move || moved.moved());
+            // Whoever waits looks at a clock that a test can move every 5 ms. Without such a clock a test build waits as the
+            // real one does, so that it can be measured.
+            if env.reader().maybe::<String>("TEST_CLOCK_FILE").is_some() {
+                let moved = clock.clone();
+                settings.relay = settings.relay.clone().with_skew(move || moved.moved());
+            }
             Arc::new(clock)
         };
 

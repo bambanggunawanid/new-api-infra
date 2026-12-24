@@ -34,6 +34,7 @@ blance-ops = { path = "crates/ops" }
 blance-api = { path = "crates/api" }
 blance-client = { path = "crates/client" }
 blance-testkit = { path = "crates/testkit" }
+blance-e2e = { path = "crates/e2e" }
 
 # Everywhere
 serde = { version = "1", features = ["derive"] }                    # typed JSON
@@ -77,8 +78,10 @@ smallvec = "1"
 # Watching the program
 metrics = "0.25"
 metrics-exporter-prometheus = { version = "0.19", default-features = false } # text for /metrics on the operator door
-tikv-jemallocator = { version = "0.8", features = ["background_threads"] }    # lowest memory after load in our measurements …
-tikv-jemalloc-ctl = { version = "0.8", features = ["stats"] }                 # … and it can say how many bytes are alive: the leak test asks
+# Lowest memory after load in our measurements. Also for SQLite and the other C code: with the allocator of the system their
+# memory grew from 70 to 210 MB in 300.000 requests, although all of it had been given back.
+tikv-jemallocator = { version = "0.8", features = ["background_threads", "unprefixed_malloc_on_supported_platforms"] }
+tikv-jemalloc-ctl = { version = "0.8", features = ["stats"] }                 # it says how many bytes are alive: the leak test asks
 
 # Database. SQLite is compiled in: at least 3.51.3, older versions can lose data when two programs share a file.
 rusqlite = { version = "0.44", features = ["bundled", "backup", "blob", "functions", "limits", "hooks"] }

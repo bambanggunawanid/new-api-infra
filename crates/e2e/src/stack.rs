@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use blance_common::{Clock, Ms, SystemClock};
 use blance_store::settings;
-use blance_testkit::{TestDb, TestModel, TestProvider, eventually};
+use blance_testkit::{TestCa, TestDb, TestModel, TestProvider, eventually};
 use blance_vault::Masters;
 use rustix::process::{Pid, Signal, kill_process};
 use serde_json::{Value, json};
@@ -45,6 +45,11 @@ pub struct Plan {
     pub mail: bool,
     /// The check against robots at sign-up.
     pub turnstile: bool,
+    /// The database on the real disk, for measurements. Otherwise in memory where that is possible.
+    pub on_disk: bool,
+    /// Whether [`Stack::advance`] can move the time. For that the server looks at its clock every few milliseconds, which
+    /// measurements must not see.
+    pub moves_time: bool,
     /// The facts about the operator, without which nobody can sign up, and a model on sale.
     pub is_ready_for_customers: bool,
     /// More lines for `core.env`, or other values for those that are there.
@@ -58,6 +63,8 @@ impl Default for Plan {
             crypto: true,
             mail: true,
             turnstile: false,
+            on_disk: false,
+            moves_time: true,
             is_ready_for_customers: true,
             settings: Vec::new(),
         }
@@ -101,6 +108,7 @@ pub struct Stack {
     servers: Mutex<BTreeMap<Slot, Process>>,
     /// Milliseconds between the real time and the time of the service.
     clock: ServiceClock,
+    moves_time: bool,
     starts: Mutex<u32>,
 }
 
@@ -182,9 +190,13 @@ impl Stack {
             .env("BLANCE_JOURNAL", self.file("journal"))
             .env("BLANCE_TRUSTED_PROXY", "127.0.0.1")
             .env("BLANCE_OPS_PROXY", "127.0.0.1")
-            .env("TEST_CLOCK_FILE", self.file("clock"))
             .env("TEST_LOOPBACK_PROVIDERS", "1")
+            // A stand-in for a model may speak TLS, as the real ones do: `MockModel::builder().tls()`.
+            .env("TEST_PROVIDER_CA", self.file("provider-ca.pem"))
             .env("TEST_BASE_URLS", self.base_urls());
+        if self.moves_time {
+            command.env("TEST_CLOCK_FILE", self.file("clock"));
+        }
     }
 
     fn base_urls(&self) -> String {
@@ -305,6 +317,7 @@ impl Stack {
 
     /// Lets time pass: for the server, for the database of the test and for whoever waits.
     pub async fn advance(&self, time: Duration) {
+        assert!(self.moves_time, "the plan of this test leaves the time alone");
         let millis = i64::try_from(time.as_millis()).unwrap();
         self.clock.0.fetch_add(millis, Ordering::SeqCst);
         self.write_clock();
@@ -361,9 +374,10 @@ impl Plan {
 
     /// Everything but the server.
     pub async fn prepare(self) -> Stack {
-        let db = TestDb::new();
+        let db = if self.on_disk { TestDb::on_disk() } else { TestDb::new() };
         let (edge, ops_edge, outside) = (Edge::start(false).await, Edge::start(true).await, Outside::start().await);
-        let clock = ServiceClock(Arc::new(AtomicI64::new(db.clock.now().get() - SystemClock.now().get())));
+        let moved = if self.moves_time { db.clock.now().get() - SystemClock.now().get() } else { 0 };
+        let clock = ServiceClock(Arc::new(AtomicI64::new(moved)));
         for till in [&*outside.tripay, &*outside.duitku, &*outside.oxapay] {
             till.use_clock(Arc::new(clock.clone()));
         }
@@ -378,10 +392,12 @@ impl Plan {
             ops_edge,
             servers: Mutex::default(),
             clock,
+            moves_time: self.moves_time,
             starts: Mutex::default(),
         };
         stack.write_clock();
         std::fs::create_dir_all(stack.file("journal")).unwrap();
+        std::fs::write(stack.file("provider-ca.pem"), TestCa::shared().pem()).unwrap();
         let lines: Vec<String> = self.lines(&stack).iter().map(|(name, value)| format!("{name}='{value}'\n")).collect();
         std::fs::write(stack.file("core.env"), lines.concat()).unwrap();
         if self.is_ready_for_customers {

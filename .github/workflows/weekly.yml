@@ -99,6 +99,19 @@ jobs:
           tool: cargo-nextest@0.9.154
       - run: cargo xtask e2e -E 'test(e06_)'
 
+  leaks:
+    name: An hour of requests of all kinds, and nothing stays
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - run: crates/bench/soak.sh 300000 60
+      - if: always()
+        run: cat target/bench/soak.md >>"$GITHUB_STEP_SUMMARY" || true
+
   # The SDKs and coding tools of others, in the releases of this week, against our finished server. Their makers change them
   # without asking, and customers update at once: this says so before the customers do. When it is red,
   # `crates/e2e/clients/run.sh --newest` shows the same on a computer. When it is green and versions have changed, write them

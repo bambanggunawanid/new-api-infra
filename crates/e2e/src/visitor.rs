@@ -28,7 +28,8 @@ pub struct Got {
 }
 
 impl Visitor {
-    pub(crate) fn new(origin: &str) -> Self {
+    /// Somebody at this address of a website, for example that of one server without the edge.
+    pub fn at(origin: &str) -> Self {
         let client = Client::builder().tls_certs_only([]).no_proxy().redirect(reqwest::redirect::Policy::none());
         Self::with(client.build().unwrap(), origin)
     }

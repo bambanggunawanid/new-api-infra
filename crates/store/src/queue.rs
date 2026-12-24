@@ -71,6 +71,8 @@ impl Sure for Alert {
 pub(crate) enum Job {
     /// The permit is given back when the closure begins.
     Once(Box<dyn Once>, Option<OwnedSemaphorePermit>),
+    /// The same for something that is not urgent: it goes with the next commit that is made anyway.
+    Whenever(Box<dyn Once>, Option<OwnedSemaphorePermit>),
     Sure(Box<dyn Sure>),
     /// Renew the row of this server from now on.
     Beat(About, oneshot::Sender<Result<(), StoreError>>),
@@ -124,11 +126,24 @@ impl Queue {
 
     /// Queues a closure, after waiting for room.
     pub async fn call(&self, once: Box<dyn Once>) -> Result<(), StoreError> {
+        self.queue(once, Job::Once).await
+    }
+
+    /// The same for something that is not urgent.
+    pub async fn call_whenever(&self, once: Box<dyn Once>) -> Result<(), StoreError> {
+        self.queue(once, Job::Whenever).await
+    }
+
+    async fn queue(
+        &self,
+        once: Box<dyn Once>,
+        job: impl FnOnce(Box<dyn Once>, Option<OwnedSemaphorePermit>) -> Job,
+    ) -> Result<(), StoreError> {
         if self.is_closing.load(Ordering::Acquire) {
             return Err(StoreError::Closed);
         }
         let permit = self.room.clone().acquire_owned().await.map_err(|_| StoreError::Closed)?;
-        self.send(Job::Once(once, Some(permit))).map_err(|_| StoreError::Closed)
+        self.send(job(once, Some(permit))).map_err(|_| StoreError::Closed)
     }
 
     /// A place for one settlement. `None`: all are taken.

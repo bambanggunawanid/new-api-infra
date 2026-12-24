@@ -63,7 +63,7 @@ impl TestCa {
     }
 
     /// Accepts TLS connections for `localhost` and 127.0.0.1.
-    pub(crate) fn acceptor(&self, protocols: &[&str]) -> TlsAcceptor {
+    pub fn acceptor(&self, protocols: &[&str]) -> TlsAcceptor {
         let names = vec!["localhost".to_owned(), "127.0.0.1".to_owned()];
         let key = KeyPair::generate().expect("a key can be made");
         let certificate = CertificateParams::new(names)

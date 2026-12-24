@@ -24,7 +24,8 @@ impl Default for Config {
 }
 
 impl Config {
-    /// Reads the settings. A test build (feature `testing`) also knows `TEST_LOOPBACK_PROVIDERS=1`.
+    /// Reads the settings. A test build (feature `testing`) also knows `TEST_LOOPBACK_PROVIDERS=1`, and `TEST_PROVIDER_CA`:
+    /// a file with the certificate that providers on this machine show instead of one of the public web.
     pub fn from_env(env: &Env) -> Result<Self, Vec<Problem>> {
         let read = env.reader();
         #[cfg(feature = "testing")]
@@ -32,6 +33,12 @@ impl Config {
         #[cfg(feature = "testing")]
         {
             config.trust_this_machine = read.or("TEST_LOOPBACK_PROVIDERS", false);
+            if let Some(file) = read.maybe::<std::path::PathBuf>("TEST_PROVIDER_CA") {
+                match only(&file) {
+                    Some(roots) => config.roots = roots,
+                    None => read.problem("TEST_PROVIDER_CA", "name a file with a certificate in PEM"),
+                }
+            }
         }
         #[cfg(not(feature = "testing"))]
         let config = Self::default();
@@ -41,6 +48,15 @@ impl Config {
     pub(crate) fn timer(&self) -> Timer {
         Timer::new(self.skew.clone())
     }
+}
+
+/// The one certificate of this file.
+#[cfg(feature = "testing")]
+fn only(file: &std::path::Path) -> Option<RootCertStore> {
+    use rustls::pki_types::{CertificateDer, pem::PemObject as _};
+    let mut roots = RootCertStore::empty();
+    roots.add(CertificateDer::from_pem_file(file).ok()?).ok()?;
+    Some(roots)
 }
 
 #[cfg(feature = "testing")]
@@ -87,5 +103,6 @@ mod tests {
         assert!(read(&[("TEST_LOOPBACK_PROVIDERS", "1")]).unwrap().trust_this_machine);
         assert_eq!(read(&[("TEST_LOOPBACK_PROVIDERS", "perhaps")]).unwrap_err().len(), 1);
         assert!(format!("{usual:?}").contains("trust_this_machine: false"));
+        assert_eq!(read(&[("TEST_PROVIDER_CA", "/nowhere.pem")]).unwrap_err().len(), 1);
     }
 }

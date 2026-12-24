@@ -73,9 +73,18 @@ pub struct HttpBuilder {
     limits: Limits,
     clock: SharedClock,
     pause: Arc<dyn Pause>,
+    idle: usize,
 }
 
 impl HttpBuilder {
+    /// How many connections to one server stay open while nothing is asked. A person needs few of them; the load generator is
+    /// hundreds of customers at once.
+    #[must_use]
+    pub fn most_idle(mut self, connections: usize) -> Self {
+        self.idle = connections;
+        self
+    }
+
     #[must_use]
     pub fn limits(mut self, limits: Limits) -> Self {
         self.limits = limits;
@@ -110,7 +119,7 @@ impl HttpBuilder {
                 .tcp_nodelay(true)
                 .connect_timeout(self.limits.connect)
                 .pool_idle_timeout(Duration::from_secs(60))
-                .pool_max_idle_per_host(4);
+                .pool_max_idle_per_host(self.idle);
             if near {
                 builder = builder.no_proxy();
             }
@@ -137,6 +146,7 @@ impl Http {
             limits: Limits::default(),
             clock: Arc::new(SystemClock),
             pause: Arc::new(RealPause),
+            idle: 4,
         }
     }
 
