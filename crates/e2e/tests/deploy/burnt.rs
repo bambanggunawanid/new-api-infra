@@ -90,9 +90,9 @@ fn e42_a_new_machine_from_the_second_place_and_the_paper_and_e27_a_newer_payment
     let paper = machine.run(&format!("cat {KEY}; rm {KEY}")).good().text;
     let right = machine.run("sed -n 's/^CORE_MASTER_KEYS=//p' /opt/blance/.env").good().text;
     machine.set("CORE_MASTER_KEYS", &format!("1:{}", data_encoding::BASE64.encode(&[9; 32])));
-    for name in ["VERIFY_API_KEY", "VERIFY_MODEL"] {
-        machine.set(name, "");
-    }
+    // The settings come from the password manager, so they name a test key that this empty database does not know.
+    machine.set("VERIFY_API_KEY", &machine.key);
+    machine.set("VERIFY_MODEL", "small-1");
     machine.first_deploy();
     machine.no_timers();
 
@@ -180,8 +180,6 @@ fn e42_a_new_machine_from_the_second_place_and_the_paper_and_e27_a_newer_payment
         machine.ctl(&format!("deploy {} --watch 5", machine.good_release())).good();
         machine.whole_real();
         // And with the look from outside: what is red then waits for the owner, not for the machine.
-        machine.set("VERIFY_API_KEY", &machine.key);
-        machine.set("VERIFY_MODEL", "small-1");
         machine.ctl("deploy --same --watch 5").good();
         let said = machine.ctl("verify");
         eprintln!("{}", said.text);
