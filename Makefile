@@ -2,7 +2,8 @@
 #
 # On the server every target hands its work to blancectl, which also works without make: sudo blancectl help
 # Usual days:   make status   make logs   make verify
-# Changes:      push to main. The image workflow builds and signs, then the server deploys by itself.
+# Changes:      push to main. The image workflow builds, signs and shows a digest: make deploy DIGEST=sha256:...
+#               The server can also do that by itself (runbook, section 9.1).
 
 SHELL := /usr/bin/env bash
 .SHELLFLAGS := -euo pipefail -c
@@ -21,7 +22,7 @@ endif
 SERVICE ?=
 # make deploy DIGEST=sha256:...         as the image workflow prints it
 DIGEST ?=
-# make restore FILE=/opt/blance/backup/<file>
+# make restore FILE=/opt/blance/backup/<day>/<file>, as `make restore` alone lists them
 FILE ?=
 # make server ARGS="operator invite sari"
 ARGS ?=
@@ -143,6 +144,7 @@ lint: ## Compiler warnings as errors, names, licences
 	cargo clippy --workspace --all-targets --locked -- -D warnings
 	cargo deny check
 	cargo xtask names
+	cargo xtask parity
 
 test: ## All tests of the code
 	cargo nextest run --workspace --locked
@@ -160,7 +162,7 @@ e2e: ## Finished programs against stand-ins of all providers
 live: ## Whole machines with real Docker: deploys, bad releases, restore, who reaches whom. About an hour
 	cargo xtask live
 
-check: ## Everything a pull request is checked for, without the end-to-end tests
+check: ## The quick part of what a pull request is checked for; e2e and live are the rest
 	cargo fmt --all --check
 	$(MAKE) --no-print-directory lint test check-deploy
 
