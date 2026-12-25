@@ -739,8 +739,9 @@ The nightly copies still hold people who were erased, for at most 30 days. After
 2. Once: the GitHub variable `SITE_URL=https://<domain>`, and a public bucket for the files (the names are at the top of `.github/workflows/clients.yml`). In `/opt/blance/.env`: `DOWNLOADS_URL`.
    The desktop app is built only with the variable `DESKTOP=true`. Certificates of Apple and Windows, if you have them, belong into an environment `client-sign` that also allows only tags
    `client-v*`, never into the secrets of the whole repository.
-3. Each time: raise the version in `Cargo.toml`, with `DESKTOP=true` also the one in `crates/desktop/Cargo.toml` to the same number, merge, then `git tag client-v<version>` and `git push origin client-v<version>`.
-4. The desktop app alone: raise the version in `crates/desktop/Cargo.toml`, merge, then `git tag desktop-v<version>` and `git push origin desktop-v<version>`. `.github/workflows/desktop.yml` builds it and puts the files
+3. Each time: raise the version in `Cargo.toml`, with `DESKTOP=true` also the one in `crates/desktop/Cargo.toml` to the same number. The version also stands in both lock files, so write
+   `cargo update --workspace` and `cargo update --workspace --manifest-path crates/desktop/Cargo.toml`, or every check refuses the change. Merge, then `git tag client-v<version>` and `git push origin client-v<version>`.
+4. The desktop app alone: raise the version in `crates/desktop/Cargo.toml`, write the second of these commands, merge, then `git tag desktop-v<version>` and `git push origin desktop-v<version>`. `.github/workflows/desktop.yml` builds it and puts the files
    with `SHA256SUMS` into a GitHub release. The environment `client-sign` has to allow the tags `desktop-v*` too. The start program of the
    AppImage comes from another project and is taken only with the checksum in `deploy/dist/desktop/appimage-runtime.sums`; the file says how to change it.
 
