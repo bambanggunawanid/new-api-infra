@@ -1126,6 +1126,7 @@ dependencies = [
  "http",
  "hyper-util",
  "reqwest",
+ "rusqlite",
  "rustix",
  "scraper",
  "serde_json",
