@@ -24,7 +24,18 @@ on:
   push:
     tags: ["desktop-v*"]
   pull_request:
-    paths: ["crates/desktop/**", "crates/client/**", "crates/tiles/**", ".github/workflows/desktop.yml"]
+    # The app, every crate that it is built from (its Cargo.toml), and the stand-ins of its tests. deploy/check.sh compares.
+    paths:
+      - .github/workflows/desktop.yml
+      - crates/desktop/**
+      - crates/client/**
+      - crates/common/**
+      - crates/markdown/**
+      - crates/money/**
+      - crates/shapes/**
+      - crates/tiles/**
+      - crates/e2e/src/**
+      - crates/testkit/src/**
   workflow_dispatch:
   workflow_call:
     secrets:
