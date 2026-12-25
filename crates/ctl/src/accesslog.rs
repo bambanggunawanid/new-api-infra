@@ -24,6 +24,8 @@ const ENOUGH: u64 = 3;
 /// Fewer than `ENOUGH` failed calls of the old server are weighed as if at least so many people had come. A bad moment at
 /// night excuses nobody.
 const FEW: u64 = 20;
+/// Among strangers so many must be turned away before it counts. One program that loops is one of them, or a few.
+const STRANGERS: u64 = 10;
 /// How many customers of the old server are remembered. `state.json` is read by people.
 const CUSTOMERS: usize = 2000;
 
@@ -138,7 +140,7 @@ pub struct Fate {
     pub left: u64,
     /// As calls.
     pub calls: u64,
-    /// The server says that the customer is wrong, or had an error. Only for programs: people mistype their password.
+    /// The server says that the customer is wrong, or had an error.
     pub refused: u64,
 }
 
@@ -147,10 +149,19 @@ impl Fate {
         (self.busy + self.left, self.good + self.busy + self.left)
     }
 
-    /// Nothing good comes any more, or at least half is in vain, and that was not so before.
-    const fn is_lost(self, before: Self) -> bool {
+    /// The same with everything that was refused or ended in an error.
+    const fn failed(self) -> (u64, u64) {
         let (vain, all) = self.vain();
-        self.good == 0 || (vain * 2 >= all && has_grown((vain, all), before.vain()))
+        (vain + self.refused, all + self.refused)
+    }
+
+    /// Nothing good comes any more, or at least half fails, and that was not so before. A limit that is much too low, or
+    /// questions of one kind that are not understood any more, leave some good answers.
+    const fn is_lost(self, before: Self) -> bool {
+        let ((vain, all), (failed, of)) = (self.vain(), self.failed());
+        self.good == 0
+            || (vain * 2 >= all && has_grown((vain, all), before.vain()))
+            || (failed >= ENOUGH && failed * 2 >= of && has_grown((failed, of), before.failed()))
     }
 }
 
@@ -190,7 +201,8 @@ impl Rates {
         parts.sort_by_key(|(_, rate)| std::cmp::Reverse(rate.requests));
         parts.truncate(PARTS);
         let mut customers: Vec<_> = self.customers.into_iter().filter(|(_, fate)| fate.good > 0).collect();
-        customers.sort_by_key(|(_, fate)| std::cmp::Reverse(fate.good));
+        // Hundreds of visitors who look at pages must not push out those who pay.
+        customers.sort_by_key(|(who, fate)| (!who.starts_with("/v1/"), std::cmp::Reverse(fate.good)));
         customers.truncate(CUSTOMERS);
         Self { parts: parts.into_iter().collect(), customers: customers.into_iter().collect(), ..self }
     }
@@ -225,57 +237,95 @@ impl Rates {
             let part = parts.entry(who.split(' ').next().unwrap_or_default()).or_default();
             part.people += 1;
             part.requests += then.good;
-            if now.is_lost(*then) {
-                part.lost += 1;
-                part.busy |= now.busy > 0;
-                part.silent |= now.left > 0;
-                if now.vain().0 >= now.refused {
-                    part.calls += now.calls;
-                    part.lost_requests += then.good;
-                }
+            for (sum, fate) in [(&mut part.now, now), (&mut part.then, then)] {
+                *sum = (sum.0 + fate.vain().0, sum.1 + fate.vain().1);
+            }
+            part.calls_then += then.calls;
+            if now.is_lost(*then) && now.vain().0 < now.refused {
+                part.refused += 1;
+            } else if now.is_lost(*then) {
+                part.waiting += 1;
+                part.silent += u64::from(now.left > now.busy);
+                part.calls += now.calls;
+                part.lost_requests += then.good;
             }
         }
-        parts.into_iter().find_map(|(part, losses)| losses.judge(part))
+        let known = parts.into_iter().find_map(|(part, losses)| losses.judge(part));
+        known.or_else(|| if outside { None } else { self.strangers(before) })
+    }
+
+    /// Programs that run somewhere in a cloud come from another address each time, and nobody of them is known. Then most of
+    /// all who ask must be turned away in a part of the service that was open before.
+    fn strangers(&self, before: &Self) -> Option<Bad> {
+        self.parts.iter().find_map(|(part, now)| {
+            let then = before.parts.get(part)?;
+            let (why, how) = match () {
+                () if now.is_closed() => (Why::Busy, "turned away"),
+                () if now.is_silent() => (Why::Silent, "left without an answer"),
+                () => return None,
+            };
+            let text =
+                || format!("{} of {} people who ask for {part} are {how} by the new server.", now.lost, now.people);
+            let vain = |rate: &Rate| (rate.busy + rate.left, rate.asked());
+            (now.lost >= STRANGERS && then.asked() > 0 && has_grown(vain(now), vain(then)))
+                .then(|| Bad { why, text: text() })
+        })
     }
 }
 
+/// Customers of one part of the service whom the old server served.
 #[derive(Default)]
 struct Losses {
     people: u64,
-    lost: u64,
     /// What they asked before.
     requests: u64,
-    /// The same of those who are turned away now, and in how many calls that was.
-    lost_requests: u64,
+    /// The lost ones: most of what they get is a refusal or an error.
+    refused: u64,
+    /// Or they are turned away or left without an answer. How many of them the second, in how many calls, and what they
+    /// asked before.
+    waiting: u64,
+    silent: u64,
     calls: u64,
-    busy: bool,
-    silent: bool,
+    lost_requests: u64,
+    /// How much was in vain for everybody, now and before, and in how many calls before.
+    now: (u64, u64),
+    then: (u64, u64),
+    calls_then: u64,
 }
 
 impl Losses {
-    fn judge(self, part: &str) -> Option<Bad> {
-        let Self { people, lost, .. } = self;
+    fn judge(mut self, part: &str) -> Option<Bad> {
+        // A maker has had too much to do since before the switch. Then some always have bad luck, with both servers.
+        if self.calls_then >= ENOUGH && !has_grown(self.now, self.then) {
+            self.people -= self.waiting;
+            self.waiting = 0;
+        }
+        let Self { people, refused, waiting, silent, .. } = self;
+        let lost = refused + waiting;
         let many = lost >= ENOUGH && lost * 2 >= people;
-        if !many && (self.calls < ENOUGH || self.lost_requests * 2 < self.requests) {
+        if !many && (waiting == 0 || self.calls < ENOUGH || self.lost_requests * 2 < self.requests) {
             return None;
         }
-        let (why, how) = match self {
-            Self { busy: true, .. } => (Why::Busy, "are turned away"),
-            Self { silent: true, .. } => (Why::Silent, "get no answer"),
-            _ => (Why::Refused, "are refused"),
-        };
+        let (kind, words) =
+            if silent * 2 > waiting { (Why::Silent, "get no answer from") } else { (Why::Busy, "are turned away by") };
+        let why = if waiting > 0 { kind } else { Why::Refused };
+        let how = if refused > waiting { "are refused by" } else { words };
         let most = if many { "" } else { " They made most of the requests." };
-        let text = format!(
-            "{lost} of {people} customers of {part} {how} by the new server. The one before served them.{most}"
-        );
+        let text =
+            format!("{lost} of {people} customers of {part} {how} the new server. The one before served them.{most}");
         Some(Bad { why, text })
     }
 }
 
 /// `/v1/chat` of `/v1/chat/completions`, `/api/v1/keys` of `/api/v1/keys/7`.
 fn part(path: &str) -> String {
-    let words = if path.starts_with("/api/") { 3 } else { 2 };
+    // Tools count before they ask, and that may go on when no question gets an answer.
+    let words = if path.starts_with("/api/") || path.ends_with("/count_tokens") { 3 } else { 2 };
     path.split('/').skip(1).take(words).fold(String::new(), |all, word| all + "/" + word)
+}
+
+fn is_api(path: &str) -> bool {
+    path.starts_with("/v1/") || path.starts_with("/api/")
 }
 
 /// Counts the requests between two moments. With `address`: only those that went to this server.
@@ -303,10 +353,8 @@ pub fn counts(files: &dyn Files, layout: &Layout, from: Ms, to: Ms, address: Opt
     }
     let mut customers = BTreeMap::new();
     for (part, tally) in &parts {
-        let is_api = part.starts_with("/v1/") || part.starts_with("/api/");
-        for (ip, mut fate) in tally.fates() {
-            fate.refused = if is_api { fate.refused } else { 0 };
-            if fate.vain().1 + fate.refused > 0 {
+        for (ip, fate) in tally.fates() {
+            if fate.failed().1 > 0 {
                 customers.insert(format!("{part} {ip}"), fate);
             }
         }
@@ -338,6 +386,8 @@ impl Tally {
                 [&mut rate.errors, &mut fate.refused]
             }
             503 | 529 => [&mut rate.busy, &mut fate.busy],
+            // People mistype their password, and the form comes back.
+            422 if !is_api(&line.path) => return rate.refused += 1,
             400..=499 => [&mut rate.refused, &mut fate.refused],
             _ if gave_up => [&mut rate.left, &mut fate.left],
             // A browser asks with OPTIONS before it shows its key. That gets an answer from every server.
@@ -557,6 +607,13 @@ pub mod tests {
         assert_eq!(why(&[("a", busy(0, 3)), ("b", good(5)), ("c", good(5))], false), Some(Why::Busy));
         assert_eq!(why(&[("a", good(9)), ("b", busy(0, 9)), ("c", good(5))], false), None);
         assert_eq!(why(&[("a", busy(0, 2))], false), None);
+        // A maker has turned away eight of ten since before the switch.
+        let poor = customers(&[("a", busy(2, 8)), ("b", busy(1, 9)), ("c", busy(3, 7))]);
+        let now = customers(&[("a", busy(0, 4)), ("b", busy(0, 5)), ("c", busy(0, 3))]);
+        assert_eq!(now.losses(&poor, false), None);
+        // One of those who are refused now had a 503 as well. That excuses nothing.
+        let now = customers(&[("a", refused(4)), ("b", Fate { busy: 1, ..refused(5) }), ("c", refused(3))]);
+        assert_eq!(now.losses(&poor, false).map(|bad| bad.why), Some(Why::Refused));
         // An empty balance looks like this.
         assert_eq!(why(&[("a", refused(99))], false), None);
         // The reason is outside: then only those count who have nothing to do with it.
@@ -568,12 +625,29 @@ pub mod tests {
     }
 
     #[test]
+    fn strangers_count_when_they_are_many_and_the_door_was_open() {
+        let part = |people, lost| {
+            let rate = Rate { people, lost, ..of(people, 0, lost) };
+            Rates { parts: BTreeMap::from([("/v1/messages".to_owned(), rate)]), ..Rates::default() }
+        };
+        let is_bad =
+            |now: (u64, u64), then: (u64, u64)| part(now.0, now.1).losses(&part(then.0, then.1), false).is_some();
+        assert!(is_bad((10, 10), (30, 0)) && is_bad((100, 60), (100, 10)));
+        assert!(!is_bad((9, 9), (30, 0)), "too few");
+        assert!(!is_bad((100, 60), (100, 30)) && !is_bad((100, 49), (100, 0)), "not much worse, or most are served");
+        assert_eq!(part(50, 50).losses(&Rates::default(), false), None, "nobody asked for it before");
+        assert_eq!(part(50, 50).losses(&part(50, 0), true), None, "the reason is outside");
+    }
+
+    #[test]
     fn a_customer_is_compared_with_himself() {
         // One in ten was turned away before, and half of all now.
         assert!(busy(5, 5).is_lost(busy(9, 1)));
         assert!(!busy(6, 4).is_lost(good(9)), "most are served");
         assert!(!busy(3, 7).is_lost(busy(5, 5)), "it was not much better before");
-        assert!(refused(1).is_lost(good(1)) && !Fate { good: 1, refused: 9, ..Fate::default() }.is_lost(good(1)));
+        let mixed = |good, refused| Fate { good, refused, ..Fate::default() };
+        assert!(refused(1).is_lost(good(1)) && !mixed(1, 2).is_lost(good(1)) && mixed(1, 9).is_lost(good(1)));
+        assert!(!mixed(1, 9).is_lost(mixed(1, 9)), "this one runs against a limit all the time");
     }
 
     #[test]

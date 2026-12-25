@@ -3,6 +3,8 @@
 pub mod check;
 pub mod drive;
 pub mod kit;
+#[cfg(test)]
+mod loss_tests;
 pub mod machine;
 #[cfg(test)]
 mod machine_tests;

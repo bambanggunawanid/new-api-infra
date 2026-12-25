@@ -138,8 +138,14 @@ pub fn real_answer(ctl: &Ctl, slot: Slot, other: Option<Slot>) -> Result<()> {
         ctl.line(format!("  Warning: {problem}. The old server has the same trouble ({same}), so this goes on."));
         return Ok(());
     }
-    // One bad moment of a model maker is no fault of the new server either.
-    let Some((_, problem)) = ask(slot) else { return Ok(()) };
+    // One bad moment of a model maker is no fault of the new server either, and the old one may just have had luck.
+    let mut problem = problem;
+    for _ in 1..ASKS {
+        match ask(slot) {
+            Some((_, again)) => problem = again,
+            None => return Ok(()),
+        }
+    }
     Err(Trouble::new(format!("With the new server {}.", problem.trim_end_matches('.'))))
 }
 

@@ -583,6 +583,22 @@ fn a_release_that_calls_every_customer_wrong_goes_back() {
     assert_eq!(live, Slot::Blue, "{said}");
 }
 
+/// Programs that run somewhere in a cloud have another address for each request, so the old server knew none of them.
+#[test]
+fn a_closed_door_is_seen_also_when_nobody_is_known() {
+    for (status, seconds) in [(503, 0), (499, 40)] {
+        let (live, said) = with_log(|sim| {
+            let ask = |n: i64, address: &str, status: u16, seconds: u32| {
+                let who = format!("2001:db8::{:x}", n + 1000);
+                asked(at(sim, n), "/v1/messages", status, seconds, address).replace("203.0.113.9", &who)
+            };
+            let before: String = (-300..0).map(|n| ask(n, BLUE, 200, 4)).collect();
+            before + &(0..300).map(|n| ask(n, GREEN, status, seconds)).collect::<String>()
+        });
+        assert_eq!(live, Slot::Blue, "{status}: {said}");
+    }
+}
+
 /// Coding tools ask for `/api/hello` first and browsers with OPTIONS. Both get their answer without a key.
 #[test]
 fn answers_without_a_key_do_not_hide_that_all_keys_are_refused() {

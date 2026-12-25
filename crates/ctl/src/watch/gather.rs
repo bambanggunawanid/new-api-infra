@@ -141,9 +141,9 @@ fn errors(ctl: &Ctl, now: Ms) -> Option<Alarm> {
     }
     if rate.is_closed() {
         let text = format!(
-            "{} of {requests} requests of the last 5 minutes were turned away with 503. Is everything stopped on purpose? \
-             blancectl server switch list",
-            rate.busy
+            "{} of {requests} requests of the last 5 minutes were turned away with 503, from {} of {} customers. Is everything \
+             stopped on purpose? blancectl server switch list",
+            rate.busy, rate.lost, rate.people
         );
         return Some(Alarm::new("closed", text).after(2));
     }

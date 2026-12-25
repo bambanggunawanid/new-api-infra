@@ -495,11 +495,11 @@ What happens: signature, backup, start beside the old one, test questions, switc
 - customers whom the version before still served are lost: turned away (503), left without an answer, or refused. It takes three of them and half of all who come back, or whoever made most of the requests and is turned away again and again;
 - it crashes, or the sign-in page or the test question at the end fails.
 
-Tries of one customer within a minute count as one call. Strangers count for nothing: scanners, wrong keys, somebody who has asked for a paused model all day.
+Tries of one customer within a minute count as one call. Strangers count only when at least ten of them, and most of all who come, are turned away where the door was open before. Scanners, wrong keys, or somebody who has asked for a paused model all day count for nothing.
 
 *When a 503 does not count:* while you have stopped **All model requests**, or when the version before cannot answer the test question either, because the maker is down. For that, `VERIFY_API_KEY` and `VERIFY_MODEL` must be filled in (2.10). The test question knows only the maker of that one model.
 
-*What it cannot see:* an answer that breaks off in the middle, because nginx logs it like a whole one, a server that lets every request hang, and one single customer who is refused, because an empty balance looks the same. The first two show in the test question.
+*What it cannot see:* an answer that breaks off in the middle, because nginx logs it like a whole one, a server that lets every request hang, and one or two customers who are refused, because an empty balance looks the same. The first two show in the test question.
 
 *It went back, but the version is good,* because a maker went down in these minutes for example: nothing is lost. `sudo blancectl deploy sha256:<digest>` tries it again. `blancectl agent` does not do that by itself.
 

@@ -91,8 +91,8 @@ pub fn watch(ctl: &Ctl, state: &State, slot: Slot, until: Ms) -> Result<()> {
                 None if over => LAST.min(whole),
                 None => Duration::ZERO,
             };
-            if bad.is_none() && !outside && since >= FIRST {
-                bad = count(since)?.losses(&before.rates, false);
+            if bad.is_none() && since >= FIRST {
+                bad = count(since)?.losses(&before.rates, outside);
             }
             Ok(bad)
         };

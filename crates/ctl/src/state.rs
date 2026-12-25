@@ -150,7 +150,8 @@ impl State {
     pub fn save(&self, files: &dyn Files, layout: &Layout) -> Result<()> {
         let mut text = serde_json::to_vec_pretty(self).map_err(|error| Trouble::new(error.to_string()))?;
         text.push(b'\n');
-        files.write(&layout.state(), &text, Own::PLAIN)
+        // While a new server is watched, addresses of customers stand in it.
+        files.write(&layout.state(), &text, Own::new(0, 0, 0o600))
     }
 }
 

@@ -21,6 +21,11 @@ filter = 'package(blance-ctl) and binary(docker)'
 test-group = 'docker'
 slow-timeout = { period = "60s", terminate-after = 5 }
 
+# Hundreds of deploys on a simulated machine, each with its five minutes of watching a log.
+[[profile.default.overrides]]
+filter = 'package(blance-ctl) and test(/^deploy::(perform|watch|noise|loss)_tests::/)'
+slow-timeout = { period = "30s", terminate-after = 6 }
+
 [profile.live]
 default-filter = '(package(blance-ctl) and binary(live)) or (package(blance-e2e) and binary(deploy))'
 test-threads = 1
