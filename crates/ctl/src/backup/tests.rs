@@ -254,6 +254,16 @@ fn a_restore_that_cannot_work_changes_nothing() {
     untouched(&sim);
 }
 
+/// The program was killed while it packed a copy. What it had written so far is of no use to anybody.
+#[test]
+fn half_a_copy_goes_with_the_next_one() {
+    let (sim, copy) = with_a_copy();
+    let half = std::path::PathBuf::from(&copy).with_file_name("blance-20261223T020000.db.zst.part");
+    std::fs::write(&half, "half").unwrap();
+    now(&sim.ctl()).unwrap();
+    assert!(!half.exists() && std::path::Path::new(&copy).exists());
+}
+
 /// Killed or failing at any operation: afterwards the whole old database or the whole new one, never a mixture.
 #[test]
 fn a_restore_ends_with_one_database_whatever_happens() {
