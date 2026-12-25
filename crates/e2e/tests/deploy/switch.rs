@@ -42,7 +42,9 @@ fn e40_releases_change_under_load_and_nobody_notices() {
         }
     }
     // Somebody who goes back at once is in a hurry: then the server before the last one gets only 30 s for its last answers.
-    machine.until("the end of the last drain", 120, || machine.state()["draining"].is_null());
+    // The connection of an answer that ends may bring one more to the old server, so that is two answers. Only once a minute
+    // the machine looks whether the server may go, and once more whether it is gone.
+    machine.until("the end of the last drain", 240, || machine.state()["draining"].is_null());
     let said = machine.ctl("rollback --watch 10").good();
     eprintln!("   rollback took {:.1} s", said.took.as_secs_f32());
     machine.whole_real();

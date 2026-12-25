@@ -1,9 +1,10 @@
 use std::time::Duration;
 
 use blance_common::Ms;
+use serde::{Deserialize, Serialize};
 
 use super::smoke;
-use crate::accesslog::{Rates, counts};
+use crate::accesslog::{Rates, Why, counts};
 use crate::ctl::Ctl;
 use crate::layout::Slot;
 use crate::state::State;
@@ -14,6 +15,15 @@ const EVERY: Duration = Duration::from_secs(5);
 const PATIENCE: u32 = 3;
 /// The pages are asked for at every so many looks: each question starts a program in the container.
 const PAGES: u32 = 4;
+
+/// The old server, just before customers were sent to the new one.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Before {
+    pub rates: Rates,
+    /// An operator had stopped all model requests.
+    pub stopped: bool,
+}
 
 /// Looks at the new server until the time is over. `Err` as soon as it is not good enough.
 pub fn watch(ctl: &Ctl, state: &State, slot: Slot, until: Ms) -> Result<()> {
@@ -27,6 +37,11 @@ pub fn watch(ctl: &Ctl, state: &State, slot: Slot, until: Ms) -> Result<()> {
     let most = Duration::from_secs(run.map_or(0, |run| run.watch_seconds));
     let left = until.since(begin).min(most);
     let (mut unwell, mut looks, mut blind) = (0, 0, false);
+    // Whoever is turned away because of a stop by an operator says nothing about this server. `stop`: until when there was
+    // one, in time that has passed.
+    let (mut stopped, mut stop) = (before.stopped, None);
+    // The model makers do not answer, and the old server could not help its customers either.
+    let mut outside = false;
     ctl.line(format!("  until {}; blancectl rollback turns it round", crate::time::shown(until)));
     loop {
         // One look at least, and the first one after a pause: nginx needs a moment to hand over.
@@ -50,27 +65,49 @@ pub fn watch(ctl: &Ctl, state: &State, slot: Slot, until: Ms) -> Result<()> {
                 }
             }
         }
+        if stopped {
+            stopped = is_stopped(ctl, slot);
+            // Lifted since the last look, and the server hears of it a moment later.
+            stop = Some(if stopped { passed } else { passed + EVERY });
+        }
         let now = ctl.time.now();
-        let from = now.minus(customers_for + passed);
-        match counts(&*ctl.files, &ctl.layout, from, now, Some(&ctl.layout.app_address(slot))) {
-            Ok(rates) => {
-                let trouble = rates.trouble(&before);
-                // Whoever stops everything on purpose, perhaps for this repair, must not lose the repair by it.
-                let trouble = if trouble.is_some() && is_stopped(ctl, slot) {
-                    rates.without_busy().trouble(&before)
-                } else {
-                    trouble
-                };
-                if let Some(trouble) = trouble {
-                    return Err(Trouble::new(trouble));
+        let count = |time: Duration| {
+            counts(&*ctl.files, &ctl.layout, now.minus(time), now, Some(&ctl.layout.app_address(slot)))
+        };
+        let bad = loop {
+            let judged = count(customers_for + passed).and_then(|all| match stop {
+                _ if outside => Ok(all.only_errors().trouble(&before.rates)),
+                None => Ok(all.trouble(&before.rates)),
+                Some(until) => match all.without_busy().trouble(&before.rates) {
+                    None => Ok(count(passed.saturating_sub(until))?.trouble(&before.rates)),
+                    bad => Ok(bad),
+                },
+            });
+            match judged {
+                Ok(Some(bad)) if bad.why == Why::Busy => {
+                    if !stopped && is_stopped(ctl, slot) {
+                        // Whoever stops everything, perhaps for this repair, must not lose the repair by it.
+                        (stopped, stop) = (true, Some(passed));
+                    } else if old.is_some_and(|old| smoke::is_turned_away(ctl, old)) {
+                        ctl.line(format!("  Warning: {} The old server does the same, so this goes on.", bad.text));
+                        outside = true;
+                    } else {
+                        break Some(bad);
+                    }
+                }
+                Ok(bad) => break bad,
+                Err(error) => {
+                    // It says nothing about the server, but somebody should know that half of the watch is missing.
+                    if !blind {
+                        ctl.line(format!("  Warning: the errors of customers cannot be counted: {}", error.what));
+                    }
+                    blind = true;
+                    break None;
                 }
             }
-            // It says nothing about the server, but somebody should know that half of the watch is missing.
-            Err(error) if !blind => {
-                blind = true;
-                ctl.line(format!("  Warning: the errors of customers cannot be counted: {}", error.what));
-            }
-            Err(_) => {}
+        };
+        if let Some(bad) = bad {
+            return Err(Trouble::new(bad.text));
         }
         if over && unwell == 0 {
             smoke::real_answer(ctl, slot, old)?;
@@ -104,12 +141,13 @@ fn opened(ctl: &Ctl, state: &State, slot: Slot) -> Ms {
 
 /// How the old server did in the ten minutes before customers were sent to `new`. Its slot may have had another release in
 /// that time, perhaps one that was sent back because it failed everybody: its errors would excuse those of the new server.
-pub fn before(ctl: &Ctl, state: &State, new: Slot) -> Rates {
-    let Some(old) = state.run.as_ref().and_then(|run| run.from) else { return Rates::default() };
+pub fn before(ctl: &Ctl, state: &State, new: Slot) -> Before {
+    let Some(old) = state.run.as_ref().and_then(|run| run.from) else { return Before::default() };
     let switch = state.since.slot(new).unwrap_or_else(|| ctl.time.now());
     let start = switch.minus(Duration::from_mins(10)).max(opened(ctl, state, old));
     let address = ctl.layout.app_address(old);
-    counts(&*ctl.files, &ctl.layout, start, switch, Some(&address)).unwrap_or_default().short()
+    let rates = counts(&*ctl.files, &ctl.layout, start, switch, Some(&address)).unwrap_or_default().short();
+    Before { rates, stopped: is_stopped(ctl, old) }
 }
 
 enum Look {

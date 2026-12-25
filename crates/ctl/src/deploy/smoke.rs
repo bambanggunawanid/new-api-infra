@@ -143,6 +143,13 @@ pub fn real_answer(ctl: &Ctl, slot: Slot, other: Option<Slot>) -> Result<()> {
     Err(Trouble::new(format!("With the new server {}.", problem.trim_end_matches('.'))))
 }
 
+/// Whether this server turns the test question away because the maker of the model does not answer, or somebody paused it.
+pub fn is_turned_away(ctl: &Ctl, slot: Slot) -> bool {
+    let Ok(settings) = ctl.settings_or_good() else { return false };
+    let (Some(key), Some(model)) = (&settings.host.verify_key, &settings.host.verify_model) else { return false };
+    stream(ctl, slot, key.expose(), model).is_ok_and(|stream| matches!(stream.status, 503 | 529))
+}
+
 pub fn first_line(text: &str) -> String {
     text.lines().next().unwrap_or_default().chars().take(200).collect()
 }

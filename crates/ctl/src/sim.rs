@@ -65,6 +65,8 @@ pub struct World {
     pub back_at_last: bool,
     /// An operator has stopped all model requests.
     pub stopped: bool,
+    /// The makers of the models do not answer, whichever server asks.
+    pub makers_down: bool,
     /// Nobody has made the test key in this database.
     pub no_test_key: bool,
     /// The ends that the audit log has had, the newest one last.
@@ -255,10 +257,11 @@ impl Sim {
                 }
                 let flaky = live && world.flaky > 0;
                 world.flaky -= u32::from(flaky);
-                let status = match (world.no_test_key, flaky || late || world.broken_answers.contains(digest)) {
-                    (true, _) => 401,
-                    (_, true) => 500,
-                    _ => 200,
+                let status = match () {
+                    () if world.no_test_key => 401,
+                    () if flaky || late || world.broken_answers.contains(digest) => 500,
+                    () if world.makers_down => 503,
+                    () => 200,
                 };
                 ok(&format!("{{\"status\":{status},\"events\":5,\"ended\":true}}"))
             }

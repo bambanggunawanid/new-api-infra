@@ -61,6 +61,18 @@ fn a_single_error_of_the_old_server_excuses_nobody() {
     assert_eq!(live, Slot::Blue, "{said}");
 }
 
+/// One call of one program, which tries three times by itself, was all that failed on the old server at night.
+#[test]
+fn one_call_with_its_repeats_excuses_nobody() {
+    for bad in [500, 503] {
+        let (live, said) = with_log(|sim| {
+            let one = |n: i64| asked(at(sim, n - 60), "/v1/messages", if n < 3 { bad } else { 200 }, 1, BLUE);
+            (0..4).map(one).collect::<String>() + &lines(sim, 0, 60, GREEN, |_| bad)
+        });
+        assert_eq!(live, Slot::Blue, "{bad}: {said}");
+    }
+}
+
 /// Two of five failed before, and now all of them do.
 #[test]
 fn a_poor_server_is_not_replaced_by_one_that_fails_everybody() {
@@ -90,6 +102,44 @@ fn a_single_error_does_not_send_a_good_release_back() {
         before + &lines(sim, 0, 200, GREEN, |n| if n == 20 { 500 } else { 200 })
     });
     assert_eq!(live, Slot::Green, "{said}");
+}
+
+/// One call and its two repeats fail in a part that few use, among hundreds that are served.
+#[test]
+fn one_call_with_its_repeats_does_not_send_a_good_release_back() {
+    for bad in [500, 503] {
+        let (live, said) = with_log(|sim| {
+            let few = |from: i64, count: i64, address: &str, status: u16| -> String {
+                (0..count).map(|n| asked(at(sim, from + n), "/v1/chat/completions", status, 1, address)).collect()
+            };
+            lines(sim, -300, 280, BLUE, |_| 200)
+                + &few(-200, 5, BLUE, 200)
+                + &lines(sim, 0, 280, GREEN, |_| 200)
+                + &few(200, 3, GREEN, bad)
+        });
+        assert_eq!(live, Slot::Green, "{bad}: {said}");
+    }
+}
+
+/// What a scanner looks for is not there, and it asks quickly.
+fn scan(sim: &Sim) -> String {
+    (0..400).map(|n| asked(at(sim, n / 4), &format!("/old/backup{n}"), 404, 0, GREEN)).collect()
+}
+
+/// Neither a scanner nor a program whose key is at its cap says anything about a release, and none of them hides anything.
+#[test]
+fn who_is_refused_decides_nothing() {
+    let cap =
+        |sim: &Sim| -> String { (0..300).map(|n| asked(at(sim, n / 4), "/v1/messages", 402, 0, GREEN)).collect() };
+    let noises: [&dyn Fn(&Sim) -> String; 2] = [&scan, &cap];
+    for noise in noises {
+        for (status, live) in [(200, Slot::Green), (500, Slot::Blue), (503, Slot::Blue)] {
+            let (is, said) = with_log(|sim| {
+                lines(sim, -300, 100, BLUE, |_| 200) + &lines(sim, 0, 40, GREEN, |_| status) + &noise(sim)
+            });
+            assert_eq!(is, live, "{status}: {said}");
+        }
+    }
 }
 
 /// Between the switch and the watch the background jobs and the bot move, which can take a minute.
@@ -157,6 +207,9 @@ fn a_release_that_refuses_everybody_goes_back() {
         lines(sim, -300, 100, BLUE, |_| 200) + &lines(sim, 0, 100, GREEN, |n| if n % 5 == 0 { 200 } else { 401 })
     });
     assert_eq!(live, Slot::Green, "{said}");
+    // Thieves who try keys come from many places, at an hour when nobody else is there.
+    let (live, said) = with_log(|sim| lines(sim, -300, 5, BLUE, |_| 200) + &lines(sim, 0, 30, GREEN, |_| 401));
+    assert_eq!(live, Slot::Green, "{said}");
 }
 
 /// Thousands of requests a second: the lines from before the switch are soon out of reach.
@@ -207,6 +260,77 @@ fn a_repair_stays_while_everything_is_stopped_on_purpose() {
     }
 }
 
+/// The operator stopped everything, sees the repair live, and lets the customers in again: before the watch begins, while it
+/// lasts, or not at all. When the repair turns them away also then, it goes back.
+#[test]
+fn a_repair_stays_when_the_stop_is_lifted() {
+    for lifted in [3, 100, 102] {
+        for good in [true, false] {
+            let sim = after(&[1]);
+            sim.clock.advance(Duration::from_hours(1));
+            sim.world.borrow_mut().stopped = true;
+            let log = lines(&sim, -300, 280, BLUE, |_| 200)
+                + &lines(&sim, -20, 20, BLUE, |_| 503)
+                + &lines(&sim, 0, 290, GREEN, |n| if n < lifted || !good { 503 } else { 200 });
+            write_log(&sim, &log);
+            let mut ctl = sim.ctl();
+            ctl.time = Box::new(Lifts { sim: sim.clone(), at: at(&sim, lifted) });
+            let _ = deploy(&ctl, order(2));
+            assert_eq!(at_rest(&sim), if good { Slot::Green } else { Slot::Blue }, "{lifted}: {}", sim.say.text());
+        }
+    }
+}
+
+struct Lifts {
+    sim: Sim,
+    at: Ms,
+}
+
+impl Time for Lifts {
+    fn now(&self) -> Ms {
+        self.sim.clock.now()
+    }
+    fn steady(&self) -> Duration {
+        self.sim.clock.steady()
+    }
+    fn wait(&self, time: Duration) {
+        self.sim.clock.advance(time);
+        if self.sim.clock.now() >= self.at {
+            self.sim.world.borrow_mut().stopped = false;
+        }
+    }
+}
+
+/// The makers of the models break down just after the switch. The old server could not answer either.
+#[test]
+fn an_outage_of_the_makers_does_not_send_a_good_release_back() {
+    for (asks, down, errors, live) in [
+        (true, true, 0, Slot::Green),
+        // The old server gets its answers: this one is broken.
+        (true, false, 0, Slot::Blue),
+        // Without a test key nobody knows.
+        (false, true, 0, Slot::Blue),
+        // An outage excuses no errors of ours.
+        (true, true, 10, Slot::Blue),
+    ] {
+        let sim = killed_at(
+            Step::Watch,
+            |sim| {
+                if asks {
+                    sim.settings(&[("VERIFY_API_KEY", "k"), ("VERIFY_MODEL", "m")]);
+                }
+                write_log(sim, &lines(sim, -300, 200, BLUE, |_| 200));
+            },
+            &order(2),
+        );
+        sim.world.borrow_mut().makers_down = down;
+        write_log(&sim, &lines(&sim, 0, 100, GREEN, |n| if n >= 100 - errors { 500 } else { 503 }));
+        let _ = up(&sim.ctl());
+        assert_eq!(at_rest(&sim), live, "{asks} {down} {errors}: {}", sim.say.text());
+        assert!(sim.say.text().matches("The old server does the same").count() <= 1, "{}", sim.say.text());
+    }
+}
+
 /// The deploy ends well in the second in which somebody asks it to turn round.
 #[test]
 fn a_rollback_that_comes_a_second_late_still_goes_back() {
@@ -246,6 +370,22 @@ fn a_rollback_that_waited_goes_back_only_once() {
     rollback(&ctl, None, 5).unwrap();
     assert_eq!(at_rest(&sim), Slot::Blue, "{}", sim.say.text());
     assert!(!sim.say.text().contains("Going back to"), "{}", sim.say.text());
+}
+
+/// The program was killed on the way back, and somebody types `blancectl rollback`. That is what happens already.
+#[test]
+fn a_rollback_ends_a_way_back_that_was_interrupted() {
+    let bad = |sim: &Sim| write_log(sim, &lines(sim, 0, 60, GREEN, |_| 500));
+    for step in [Step::Back, Step::BackJobs] {
+        let sim = killed_at(step, bad, &order(2));
+        rollback(&sim.ctl(), None, 5).unwrap();
+        assert_eq!(at_rest(&sim), Slot::Blue, "{}", sim.say.text());
+        assert!(!sim.path("go-back").exists());
+        // The next deploy is not turned round by an old question.
+        write_log(&sim, "");
+        deploy(&sim.ctl(), order(3)).unwrap();
+        assert_eq!(at_rest(&sim), Slot::Green, "{}", sim.say.text());
+    }
 }
 
 /// Wherever the program ends, or whatever fails once, on the way there or back: a release that fails everybody is gone in

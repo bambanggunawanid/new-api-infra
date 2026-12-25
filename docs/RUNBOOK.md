@@ -212,7 +212,7 @@ Copy the whole of `/opt/blance/.env` into your password manager.
 
 ```bash
 sudo blancectl init
-sudo blancectl deploy sha256:<the digest>      # about 6 minutes: 5 of them it only watches
+sudo blancectl deploy sha256:<the digest>      # two or three minutes. Later ones take 5 more, in which it watches
 sudo blancectl status
 sudo blancectl server operator invite <your name>
 sudo blancectl ops-url
@@ -280,8 +280,8 @@ When you have reached the server through Tailscale for a day without trouble (`s
       texts appear with a new version: push, then 9.1.
 - [ ] Payments are in production, and you have paid the smallest amount once yourself with each way to pay (6.3).
 - [ ] No payment provider is in the sandbox any more.
-- [ ] A restore was tried on another machine (10.3). First type `sudo blancectl down` on this one: *both would answer at your address*. A second machine costs a few cents an hour. Afterwards
-      delete it, give the reserved address back, repeat points 3 and 4 of 2.5, and type `sudo blancectl up` here.
+- [ ] A restore was tried on another machine (10.3). First type `sudo blancectl down` on this one: *both would answer at your address*. In the `.env` of the other one empty the lines
+      `LITESTREAM_*` and `R2_*`, or it writes into the running copy of this one. A second machine costs a few cents an hour. Afterwards delete it, give the reserved address back, repeat points 3 and 4 of 2.5, and type `sudo blancectl up` here.
 - [ ] The three papers are in two different places.
 - [ ] `sudo reboot` once at a quiet hour: a few minutes later everything runs by itself, and `sudo blancectl verify` is good.
 
@@ -487,8 +487,15 @@ The machine looks at itself every minute and writes when something is wrong, aga
 sudo blancectl deploy sha256:<digest>         # the line that the workflow "image" printed (2.6)
 ```
 
-What happens: signature, backup, start beside the old one, test questions, switch, five minutes of watching, old one off. Customers notice nothing; answers that run are finished. If the new version is bad it goes back by itself: when its errors, or the customers it turns away, refuses or leaves without an answer, are clearly more than with the version before, for all requests together or for one part of the service such as `/v1/chat`. Requests that are turned away do not count while you have stopped **All model requests**. What it cannot see: an answer that breaks off in the middle. nginx logs it like a whole one, and only the test question with `VERIFY_API_KEY` shows it. Keep the
-window open. If the connection breaks all the same, the machine ends the work in a good place within a minute or two: `sudo blancectl status` says which version is live, and when it is the old one, start again.
+What happens: signature, backup, start beside the old one, test questions, switch, five minutes of watching, old one off. Customers notice nothing; answers that run are finished. If the new version is bad it goes back by itself.
+
+*When it goes back:* its errors, the customers it turns away (503) or those who wait in vain are clearly more than with the version before, for all requests together or for one part of the service such as `/v1/chat`; or nine of ten customers, at least ten, are told that their key is wrong. It takes at least three failed calls: up to three tries of one customer within a minute count as one. What a customer or a scanner does wrong (404, 402, 429) counts neither way. When customers are turned away, the old version gets the test question too: if it also answers 503, the maker of the model is down, and the new one stays. While you have stopped **All model requests**, nobody who is turned away counts; a stop of one model or one provider is not known here.
+
+*What it cannot see:* an answer that breaks off in the middle. nginx logs it like a whole one, and only the test question with `VERIFY_API_KEY` shows it. So fill in that line and `VERIFY_MODEL`.
+
+*It went back, but the version is good,* because a maker went down in these minutes for example: nothing is lost. `sudo blancectl deploy sha256:<digest>` tries it again. `blancectl agent` does not do that by itself.
+
+Keep the window open. If the connection breaks all the same, the machine ends the work in a good place within a minute or two: `sudo blancectl status` says which version is live, and when it is the old one, start again.
 
 After a change in `.env`: `sudo blancectl deploy --same`. After a change of a `*_PIN` line: `sudo blancectl deploy --infra`, at a quiet hour, because it cuts long answers and gives about 10 seconds without service.
 
@@ -515,15 +522,21 @@ They keep their user names, passwords, API keys and credit. Providers come too, 
 Stop the old gateway first, or somebody spends credit there that you have already taken over. You need its database, the file `one-api.db` in its data folder, and the rupiah for one dollar
 that it counted with. If you had its payment service, bring `billing.db` too: then you hear of payments that still wait.
 
+*Look beside `one-api.db` first.* If `one-api.db-wal` lies there and is not empty, the last changes are only in that file, and a copy of `one-api.db` alone has old balances. Then, with the old gateway stopped:
+`sqlite3 one-api.db 'PRAGMA wal_checkpoint(TRUNCATE)'` (the program comes with `sudo apt install sqlite3`). The same for `billing.db`.
+
 ```bash
 sudo install -m 0600 -o blance -g blance <the file one-api.db> /opt/blance/data/old.db
 sudo blancectl server import --from /data/old.db --rate 16300             # only shows the sums. 16300: your rupiah for one dollar
 sudo blancectl server import --from /data/old.db --rate 16300 --commit    # takes everything over
-sudo rm /opt/blance/data/old.db
 ```
 
 You should see "same" behind customers, keys and credit, and a remark for everything that was not simply copied. For the payments: install `billing.db` in the same way as `/opt/blance/data/old-pay.db`,
-and add `--billing /data/old-pay.db`. It works once; a second time is refused. Then tell the customers: at the next sign-in they confirm their address and answer some questions, and before
+and add `--billing /data/old-pay.db`. It works once; a second time is refused.
+
+*Then destroy the old files.* They hold every key of your customers in clear text: `sudo rm -f /opt/blance/data/old.db /opt/blance/data/old-pay.db`, and also `one-api.db` itself with all its copies and backups. Whatever you must keep, encrypt.
+
+Then tell the customers: at the next sign-in they confirm their address and answer some questions, and before
 that a maker with a list of countries does not serve them.
 
 ## 10. Backup and restore
@@ -560,7 +573,7 @@ You should see that a copy was opened and that its sums agree. Nothing of the li
 
 ### 10.3 A new machine
 
-The aim is half an hour. In a rehearsal with a small database the commands from the fourth line on took about 2 minutes together, without the five minutes for which a deploy watches. The rest is
+The aim is half an hour. In a rehearsal with a small database the commands from the fourth line on took about 2 minutes together. The rest is
 waiting for Oracle and for Ubuntu's packages, and nobody has measured that on a real machine yet: do it once before you have customers (2.13), and write your own times here.
 
 You need: the reserved address, `.env` and `rclone.conf` from the password manager, the paper with the backup key, access to Oracle, Tailscale and GitHub, and the digest: the last run of the
@@ -574,7 +587,7 @@ workflow `image` shows it.
 | 7 | `sudo RELEASE=sha256:<the digest> bash ~/kit/deploy/host/bootstrap.sh`. It finds your settings and asks for no keys, only whether it may add the firewall rules. It stops once for `sudo docker login ghcr.io`, as in 2.7 |
 | 1 | Tailscale: points 3 and 4 of 2.5 again. The new machine has a new address there, and *with the old one in the rules you do not reach the console* |
 | 1 | `sudo install -m 0600 <your copy of rclone.conf> /opt/blance/rclone/rclone.conf` |
-| 7 | `sudo blancectl init`, then `sudo blancectl deploy sha256:<the digest>`. It starts empty. If you see now that a wrong master key was in `.env`: correct that line and go on, the restore brings the right one into force |
+| 2 | `sudo blancectl init`, then `sudo blancectl deploy sha256:<the digest>`. It starts empty. If you see now that a wrong master key was in `.env`: correct that line and go on, the restore brings the right one into force |
 | 2 | `sudo blancectl restore` lists the copies, those of the second place too. `sudo blancectl restore <name> --operator <your name>`, then the key from the paper, and the word `restore` when it asks |
 | 3 | After the restore: the list below. On another day close port 22 again (2.12) |
 

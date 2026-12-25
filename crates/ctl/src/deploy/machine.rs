@@ -14,7 +14,7 @@ use std::time::Duration;
 use blance_common::Ms;
 use serde::{Deserialize, Serialize};
 
-use crate::accesslog::Rates;
+use super::observe::Before;
 use crate::layout::Slot;
 use crate::release::Release;
 use crate::state::{Draining, Outcome, State};
@@ -98,7 +98,7 @@ pub struct Run {
     pub tries: u32,
     /// How the old server did before the switch. Counted once: a busy log soon has no line left from that time.
     #[serde(default)]
-    pub before: Option<Rates>,
+    pub before: Option<Before>,
 }
 
 /// What a person or the agent asked for.

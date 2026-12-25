@@ -1,7 +1,7 @@
 //! What happens to a machine: a full disk, Docker that starts again, a new start of everything, copies that must come back.
 
 use crate::images::Server;
-use crate::machine::{Machine, no_loss};
+use crate::machine::{Change, Machine, no_loss};
 
 const KEY: &str = "/opt/key";
 
@@ -294,6 +294,40 @@ fn verify_sees_what_is_broken() {
         }
         machine.run("docker unpause blance-core-blue-1");
         machine.until("well again", 60, || machine.answers() == "blue");
+    });
+    machine.end();
+}
+
+/// The server is gone, and the release that repairs it is there. Or it goes while customers are at a bad one.
+#[test]
+fn a_dead_server_is_repaired_or_started_again_for_the_way_back() {
+    let Some(machine) = crate::machine("dead", 16, Server::Stand) else { return };
+    machine.first_deploy();
+    machine.no_timers();
+    machine.round("the live server is dead, and a release repairs it", || {
+        let dead = machine.live().0;
+        // Killed by hand, so Docker does not start it again.
+        machine.run(&format!("docker kill blance-core-{dead}-1; rm -rf /opt/blance/backup/*")).good();
+        let release = machine.good_release();
+        let said = machine.ctl(&format!("deploy {release} --watch 6")).good();
+        eprintln!("{}", said.text);
+        machine.whole();
+        assert_eq!(machine.live().1, release);
+        assert!(!machine.run("ls /opt/blance/backup/*/*.age").good().text.is_empty());
+    });
+    machine.round("the old server dies while a bad one is watched", || {
+        let (old, good) = machine.live();
+        let release = machine.release(&Change { mood: "errors", ..Change::default() });
+        let deploy = machine.begin(&format!("blancectl deploy {release} --watch 90"));
+        machine.until("the watch", 300, || machine.state()["run"]["step"] == "watch");
+        machine.run(&format!("docker kill blance-core-{old}-1")).good();
+        let customers = machine.customers(20, 5);
+        let said = deploy.end().bad("not live");
+        let count = customers.stop();
+        eprintln!("   {} good, {} failed\n{}", count["good"], count["bad"], said.text);
+        assert!(said.text.contains("is started again first"), "{}", said.text);
+        machine.whole();
+        assert_eq!(machine.live(), (old, good));
     });
     machine.end();
 }

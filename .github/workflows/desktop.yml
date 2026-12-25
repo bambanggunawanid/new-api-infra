@@ -24,7 +24,8 @@ on:
   push:
     tags: ["desktop-v*"]
   pull_request:
-    # The app, every crate that it is built from (its Cargo.toml), and the stand-ins of its tests. deploy/check.sh compares.
+    # The app, every crate that it is built from, also by way of another one, and the stand-ins of its tests.
+    # deploy/check.sh compares.
     paths:
       - .github/workflows/desktop.yml
       - crates/desktop/**
@@ -34,6 +35,7 @@ on:
       - crates/money/**
       - crates/shapes/**
       - crates/tiles/**
+      - crates/wire/**
       - crates/e2e/src/**
       - crates/testkit/src/**
   workflow_dispatch:

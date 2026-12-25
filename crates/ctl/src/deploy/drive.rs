@@ -190,10 +190,15 @@ pub fn rollback(ctl: &Ctl, to: Option<&str>, watch_seconds: u64) -> Result<()> {
         }
         (Some(holder), None) => return Err(busy(&holder)),
         // The program that watched was killed. Its deploy is ended first, and nobody waits for the rest of the minutes.
-        (None, Some(run)) if matches!(run.step, Step::Switch | Step::Jobs | Step::Watch) && turns(&run) => {
+        (None, Some(run))
+            if matches!(run.step, Step::Switch | Step::Jobs | Step::Watch | Step::Back | Step::BackJobs)
+                && turns(&run) =>
+        {
             let _lock = Lock::take(ctl, "rollback")?;
-            if ctl.state()?.run.is_some() {
-                ask_back(ctl)?;
+            if let Some(run) = ctl.state()?.run {
+                if !matches!(run.step, Step::Back | Step::BackJobs) {
+                    ask_back(ctl)?;
+                }
                 if settle(ctl)?.last.is_some_and(|last| !last.ok) {
                     return Ok(());
                 }

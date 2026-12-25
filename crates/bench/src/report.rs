@@ -223,7 +223,7 @@ impl Report {
             }
         }
         let missed = self.missed();
-        text.push_str("\n**The goal** is at most twice what the prototype added (first word 1.6 / 5.8 / 8.8 ms, later events 0.22 / 0.88 / 3.2 ms), at least half of its requests a second (292 and 1,221), and nowhere more than 10 % worse than the old gateway. ");
+        text.push_str("\n**The goal** is at most twice what the prototype added (first word 1.6 / 5.8 / 8.8 ms, later events 0.22 / 0.88 / 3.2 ms), at least half of its requests a second (292 and 1,221), and in none of these more than 10 % worse than the old gateway. ");
         let _ = if missed.is_empty() {
             writeln!(text, "It was reached everywhere.")
         } else {
