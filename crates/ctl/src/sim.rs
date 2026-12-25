@@ -146,11 +146,16 @@ impl Sim {
         all.retain(|(name, _)| !change.iter().any(|(other, _)| other == name));
         all.extend_from_slice(change);
         let _ = std::fs::remove_file(self.path(".env"));
-        DISK.write(&self.path(".env"), crate::settings::tests::text(&all).as_bytes(), Own::SECRET).unwrap();
+        self.write_settings(&crate::settings::tests::text(&all));
     }
 
     pub fn publish(&self, releases: &[Release]) {
         serve(&self.http, &self.signer, releases);
+    }
+
+    /// `.env` as somebody has changed it. Its mode lets nobody write into it but root, and tests also run without root.
+    pub fn write_settings(&self, text: &str) {
+        DISK.write(&self.path(".env"), text.as_bytes(), Own::SECRET).unwrap();
     }
 
     pub fn path(&self, below: &str) -> PathBuf {
