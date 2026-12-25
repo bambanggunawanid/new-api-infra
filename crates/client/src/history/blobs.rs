@@ -41,15 +41,17 @@ impl Blobs {
     pub fn keep(&self, file: &Attachment, now: Ms) -> Result<FileRef, HistoryError> {
         let path = self.0.join(&file.sha256);
         // The same content again: only its age is made new, so that a clean-up does not take it.
-        let touched = std::fs::File::options().write(true).open(&path).and_then(|f| {
-            if f.metadata()?.len() == file.bytes.len() as u64 {
-                f.set_modified(time(now))
-            } else {
-                Err(std::io::ErrorKind::InvalidData.into())
+        let touch = || {
+            let kept = std::fs::File::options().write(true).open(&path)?;
+            if kept.metadata()?.len() != file.bytes.len() as u64 {
+                return Err(std::io::ErrorKind::InvalidData.into());
             }
-        });
-        if touched.is_err() {
+            kept.set_modified(time(now))
+        };
+        if touch().is_err() {
             write_private(&path, &file.bytes)?;
+            // By the same clock that the clean-up asks.
+            let _ = touch();
         }
         Ok(FileRef {
             name: file.name.clone(),
