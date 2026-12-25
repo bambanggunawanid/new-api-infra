@@ -362,8 +362,14 @@ fn copies(machine: &Machine, ctl: &Ctl) {
     let paper = machine.dir.path().join("paper");
     std::fs::write(&paper, machine.private.expose()).unwrap();
     let file = backup::newest(ctl).unwrap().unwrap().path.display().to_string();
-    let wish =
-        restore::Wish { file, operator: "budi".to_owned(), key_file: Some(paper), yes: true, accept_faults: false };
+    let wish = restore::Wish {
+        file,
+        at: None,
+        operator: "budi".to_owned(),
+        key_file: Some(paper),
+        yes: true,
+        accept_faults: false,
+    };
     restore::restore(ctl, &wish).unwrap_or_else(|error| panic!("{error}\n{}", machine.say.text()));
     assert_eq!(std::fs::read_to_string(&database).unwrap(), "database: monday, cleaned for budi");
 }

@@ -280,8 +280,9 @@ When you have reached the server through Tailscale for a day without trouble (`s
       texts appear with a new version: push, then 9.1.
 - [ ] Payments are in production, and you have paid the smallest amount once yourself with each way to pay (6.3).
 - [ ] No payment provider is in the sandbox any more.
-- [ ] A restore was tried on another machine (10.3). First type `sudo blancectl down` on this one: *both would answer at your address*. In the `.env` of the other one empty the lines
-      `LITESTREAM_*` and `R2_*`, or it writes into the running copy of this one. A second machine costs a few cents an hour. Afterwards delete it, give the reserved address back, repeat points 3 and 4 of 2.5, and type `sudo blancectl up` here.
+- [ ] A restore was tried on another machine (10.3). First type `sudo blancectl down` on this one: *both would answer at your address*. The four lines
+      of the continuous copy (10.1) may stay in the `.env` of the other one: that is how you try it. After its restore the other one writes into the same bucket. So afterwards delete it *first*, then give the reserved address back, repeat points 3 and 4 of 2.5, and type
+      `sudo blancectl up` here: with that the bucket has the state of this machine again. A second machine costs a few cents an hour.
 - [ ] The three papers are in two different places.
 - [ ] `sudo reboot` once at a quiet hour: a few minutes later everything runs by itself, and `sudo blancectl verify` is good.
 
@@ -522,11 +523,20 @@ They keep their user names, passwords, API keys and credit. Providers come too, 
 Stop the old gateway first, or somebody spends credit there that you have already taken over. You need its database, the file `one-api.db` in its data folder, and the rupiah for one dollar
 that it counted with. If you had its payment service, bring `billing.db` too: then you hear of payments that still wait.
 
-*Look beside `one-api.db` first.* If `one-api.db-wal` lies there and is not empty, the last changes are only in that file, and a copy of `one-api.db` alone has old balances. Then, with the old gateway stopped:
-`sqlite3 one-api.db 'PRAGMA wal_checkpoint(TRUNCATE)'` (the program comes with `sudo apt install sqlite3`). The same for `billing.db`.
+*Always type this before you copy anything.* The last changes can lie in a file beside the database. Without these lines old balances are taken over, and nothing warns you:
 
 ```bash
-sudo install -m 0600 -o blance -g blance <the file one-api.db> /opt/blance/data/old.db
+sudo apt install sqlite3
+sudo ls -l /opt/newapi/data/one-api.db /opt/newapi/billing-data/billing.db      # the second one only if you had its payment service
+sudo sqlite3 /opt/newapi/data/one-api.db 'PRAGMA wal_checkpoint(TRUNCATE)'
+sudo sqlite3 /opt/newapi/billing-data/billing.db 'PRAGMA wal_checkpoint(TRUNCATE)'
+```
+
+You should see: an answer that begins with `0` for each. With `1` the old gateway still runs: stop it and type the line again. When `ls` does not find a file, look for it first, and use the path that this prints:
+`sudo find / -xdev '(' -name one-api.db -o -name billing.db ')'`. With a wrong path `sqlite3` makes an empty file and says `0` too.
+
+```bash
+sudo install -m 0600 -o blance -g blance /opt/newapi/data/one-api.db /opt/blance/data/old.db
 sudo blancectl server import --from /data/old.db --rate 16300             # only shows the sums. 16300: your rupiah for one dollar
 sudo blancectl server import --from /data/old.db --rate 16300 --commit    # takes everything over
 ```
@@ -534,7 +544,16 @@ sudo blancectl server import --from /data/old.db --rate 16300 --commit    # take
 You should see "same" behind customers, keys and credit, and a remark for everything that was not simply copied. For the payments: install `billing.db` in the same way as `/opt/blance/data/old-pay.db`,
 and add `--billing /data/old-pay.db`. It works once; a second time is refused.
 
-*Then destroy the old files.* They hold every key of your customers in clear text: `sudo rm -f /opt/blance/data/old.db /opt/blance/data/old-pay.db`, and also `one-api.db` itself with all its copies and backups. Whatever you must keep, encrypt.
+*Then destroy the old files.* They hold every key of your customers in clear text. If you must keep something, encrypt it first (`sudo apt install age`; the recipient is `BACKUP_AGE_RECIPIENT` in `.env`, and your paper opens it), and take the `.age` file off this machine:
+
+```bash
+sudo tar -C /opt/newapi -cz data billing-data | age -r <the recipient> > old-gateway.tar.gz.age     # only if you must keep it
+sudo rm -f /opt/blance/data/old.db /opt/blance/data/old.db-wal /opt/blance/data/old.db-shm
+sudo rm -f /opt/blance/data/old-pay.db /opt/blance/data/old-pay.db-wal /opt/blance/data/old-pay.db-shm
+sudo rm -rf /opt/newapi/data /opt/newapi/billing-data /opt/newapi/backup
+```
+
+Delete the old gateway's backups in its second place too: they were only packed, not encrypted.
 
 Then tell the customers: at the next sign-in they confirm their address and answer some questions, and before
 that a maker with a list of countries does not serve them.
@@ -558,8 +577,10 @@ The first command asks for the two keys of the token and the "endpoint"; Cloudfl
 
 You should see: "Done:" and the name of the copy. If the second place did not take it, that stands there in its place. `sudo blancectl restore` lists what lies in both places and changes nothing. Put a copy of `rclone.conf` into your password manager.
 
-*Never more than seconds lost:* the four lines `LITESTREAM_ACCESS_KEY_ID`, `LITESTREAM_SECRET_ACCESS_KEY`, `R2_ENDPOINT`, `R2_BUCKET` switch on a copy that runs all the time, to a bucket of its own. Without it, up to a day can be lost. This copy is not sealed by your key, so
-its bucket must be private and its token must open nothing else.
+*Never more than seconds lost:* the continuous copy. It runs all the time, to a bucket of its own, and keeps every moment of the last 7 days. Without it, up to a day can be lost. Fill in the four lines `LITESTREAM_ACCESS_KEY_ID`, `LITESTREAM_SECRET_ACCESS_KEY`, `R2_ENDPOINT` and `R2_BUCKET`, then
+`sudo blancectl env check` and `sudo blancectl up`. This copy is not sealed by your key, so its bucket must be private and its token must open nothing else.
+
+*"The continuous copy waits":* the bucket holds the copy of another database, most often that of a lost machine, and it is not overwritten. Bring it back (10.3), or, if you do not want it, `sudo blancectl restart litestream --new-copy`. After any restore it goes on by itself.
 
 ### 10.2 Try it
 
@@ -576,7 +597,7 @@ You should see that a copy was opened and that its sums agree. Nothing of the li
 The aim is half an hour. In a rehearsal with a small database the commands from the fourth line on took about 2 minutes together. The rest is
 waiting for Oracle and for Ubuntu's packages, and nobody has measured that on a real machine yet: do it once before you have customers (2.13), and write your own times here.
 
-You need: the reserved address, `.env` and `rclone.conf` from the password manager, the paper with the backup key, access to Oracle, Tailscale and GitHub, and the digest: the last run of the
+You need: the reserved address, `.env` and `rclone.conf` from the password manager, the paper with the backup key (not for the continuous copy), access to Oracle, Tailscale and GitHub, and the digest: the last run of the
 workflow `image` shows it.
 
 | Minutes | Step |
@@ -587,8 +608,9 @@ workflow `image` shows it.
 | 7 | `sudo RELEASE=sha256:<the digest> bash ~/kit/deploy/host/bootstrap.sh`. It finds your settings and asks for no keys, only whether it may add the firewall rules. It stops once for `sudo docker login ghcr.io`, as in 2.7 |
 | 1 | Tailscale: points 3 and 4 of 2.5 again. The new machine has a new address there, and *with the old one in the rules you do not reach the console* |
 | 1 | `sudo install -m 0600 <your copy of rclone.conf> /opt/blance/rclone/rclone.conf` |
-| 2 | `sudo blancectl init`, then `sudo blancectl deploy sha256:<the digest>`. It starts empty. If you see now that a wrong master key was in `.env`: correct that line and go on, the restore brings the right one into force |
-| 2 | `sudo blancectl restore` lists the copies, those of the second place too. `sudo blancectl restore <name> --operator <your name>`, then the key from the paper, and the word `restore` when it asks |
+| 2 | `sudo blancectl init`, then `sudo blancectl deploy sha256:<the digest>`. It starts empty, and with the four lines of 10.1 it says that the continuous copy waits: that is right. If you see now that a wrong master key was in `.env`: correct that line and go on, the restore brings the right one into force |
+| 2 | *With the continuous copy:* `sudo blancectl restore continuous --operator <your name>`, and the word `restore` when it asks. It brings the last seconds before the loss, without a key |
+| | *Without it, or when that fails:* `sudo blancectl restore` lists the copies, those of the second place too. `sudo blancectl restore <name> --operator <your name>`, then the key from the paper, and the word `restore` when it asks |
 | 3 | After the restore: the list below. On another day close port 22 again (2.12) |
 
 The tunnel needs nothing: the same token connects from the new machine.
@@ -604,11 +626,16 @@ Everybody is signed out, every operator but you is switched off, and nothing is 
 5. **Operators**: invite the others again.
 6. `sudo blancectl verify`
 
-What customers used between copy and loss is gone from the books; you carry it. New keys and new accounts from that time are gone too. Tell your customers on the website.
+What customers used between copy and loss is gone from the books; you carry it. New keys and new accounts from that time are gone too. With the continuous copy these are seconds, with a nightly one up to a day. Tell your customers on the website.
 
 ### 10.5 Back to an older copy on the same machine
 
-Only when the data itself is damaged. A bad version needs `rollback`, not this. `sudo blancectl restore` lists them. `sudo blancectl restore <file> --operator <your name>`, type the key and then the word `restore`, and go on with 10.4. The database of before stays in `/opt/blance/data/before-…` until you delete it.
+Only when the data itself is damaged. A bad version needs `rollback`, not this.
+
+- *With the continuous copy* you name a moment before the damage, at most 7 days ago, in the time of Jakarta: `sudo blancectl restore continuous --at 2026-12-23T14:05 --operator <your name>`. You get the state of that minute, at most half a minute older. Was it the wrong moment? Name another one, also a later one.
+- *With a nightly copy:* `sudo blancectl restore` lists them. `sudo blancectl restore <file> --operator <your name>`, and type the key.
+
+Then the word `restore`, and go on with 10.4. The database of before stays in `/opt/blance/data/before-…` until you delete it.
 
 ## 11. Changing secrets
 

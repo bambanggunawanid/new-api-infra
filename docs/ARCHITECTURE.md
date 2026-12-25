@@ -167,7 +167,8 @@ saved before each step, so an interrupted deploy ends in one of two good places.
 
 `VACUUM INTO` makes a whole copy while the server runs. The server checks the books of the copy, then it is packed and sealed to the
 owner's public key with `age`. The private key is not on the machine. A continuous copy to a bucket (Litestream) is optional and is not
-sealed by us.
+sealed by us. Litestream makes whatever database it finds the newest state of the bucket, so `blancectl` starts it only for an empty bucket,
+or for one that a note on this machine (`litestream/buckets`) names as the copy of this database. A restore writes that note.
 
 A restore signs everybody out, switches off every operator but one, and stops all selling until an owner lifts it. **The journal**
 (`/journal/closed.jsonl`) is a file outside of the database with one line for each key, account, operator, code or stop that was closed.

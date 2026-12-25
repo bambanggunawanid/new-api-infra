@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use super::{Facts, Look, Verdict};
 use crate::accesslog::{Rate, count};
-use crate::backup;
+use crate::backup::{self, continuous};
 use crate::deploy::{route, smoke};
 use crate::layout::Slot;
 use crate::release::is_digest;
@@ -27,7 +27,8 @@ pub fn ready(look: &Look<'_>) -> Verdict {
 pub fn containers(look: &Look<'_>) -> Verdict {
     let mut wanted = vec!["edge-proxy", "ops-proxy", "cloudflared"];
     wanted.extend(look.state.live.map(Slot::service));
-    if look.settings.host.replica {
+    let waits = continuous::waits(look.ctl, look.settings).unwrap_or_else(Some);
+    if look.settings.host.replica && waits.is_none() {
         wanted.push("litestream");
     }
     if look.settings.host.bot {
@@ -45,6 +46,9 @@ pub fn containers(look: &Look<'_>) -> Verdict {
                 }
             }
         }
+    }
+    if let Some(why) = waits.filter(|_| problems.is_empty()) {
+        return Verdict::warn(why.what, why.next.unwrap_or_default());
     }
     Verdict::of(&problems, format!("{} are healthy", wanted.join(", ")), "blancectl up, then blancectl logs <name>")
 }

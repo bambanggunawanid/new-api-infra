@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use super::kit;
 use super::machine::Step;
+use crate::backup::continuous;
 use crate::ctl::{Ctl, Settings};
 use crate::files::Own;
 use crate::layout::{Layout, Slot};
@@ -124,7 +125,7 @@ pub fn others_up(ctl: &Ctl, settings: &Settings, state: &State, slot: Slot, pins
         args.push("--no-recreate");
     }
     args.extend(["edge-proxy", "ops-proxy", "cloudflared"]);
-    if settings.host.replica {
+    if continuous::may_run(ctl, settings)? {
         args.push("litestream");
     }
     ctl.docker.compose(&compose, &args, Duration::from_mins(10)).map(|_| ())

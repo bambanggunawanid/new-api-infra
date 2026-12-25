@@ -250,17 +250,7 @@ impl Machine {
         self.write("/usr/local/sbin/tailscale", include_bytes!("tailscale.sh"));
         self.run("chmod 755 /usr/local/sbin/tailscale; groupadd docker; systemctl enable --now docker").good();
         for image in [NGINX, OTHER_NGINX, REGISTRY, &self.images.release, &self.images.tunnel] {
-            let mut save = Command::new("docker").args(["save", image]).stdout(Stdio::piped()).spawn().unwrap();
-            let load = Command::new("docker")
-                .args(["exec", "-i", &self.name, "docker", "load", "-q"])
-                .stdin(save.stdout.take().unwrap())
-                .output()
-                .unwrap();
-            assert!(
-                save.wait().unwrap().success() && load.status.success(),
-                "{}",
-                String::from_utf8_lossy(&load.stderr)
-            );
+            self.load_image(image);
         }
         self.run(&format!("docker tag {} cloudflare/cloudflared:live", self.images.tunnel)).good();
         self.run(&format!("docker run -d --name registry --restart always -p 127.0.0.1:5000:5000 {REGISTRY}")).good();
@@ -276,6 +266,20 @@ impl Machine {
         }
         let firewall = "chmod 755 /opt/blance/host/*; ln -s /opt/blance/host/blance-firewall /usr/local/sbin/ && blance-firewall apply";
         self.run(firewall).good();
+    }
+
+    /// Gives the machine an image that this computer has, or fetches it here first.
+    pub fn load_image(&self, image: &str) {
+        if !crate::images::here(image) {
+            sh("docker", &["pull", "-q", image]);
+        }
+        let mut save = Command::new("docker").args(["save", image]).stdout(Stdio::piped()).spawn().unwrap();
+        let load = Command::new("docker")
+            .args(["exec", "-i", &self.name, "docker", "load", "-q"])
+            .stdin(save.stdout.take().unwrap())
+            .output()
+            .unwrap();
+        assert!(save.wait().unwrap().success() && load.status.success(), "{}", String::from_utf8_lossy(&load.stderr));
     }
 
     /// Writes `.env`. `more` replaces lines or adds some.

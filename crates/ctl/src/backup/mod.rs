@@ -1,6 +1,9 @@
 //! Copies of the database: every night, before every deploy, and on demand.
 
 pub mod audit;
+pub mod continuous;
+#[cfg(test)]
+mod continuous_tests;
 pub mod drill;
 pub mod keep;
 pub mod key;
@@ -320,6 +323,14 @@ pub fn list(ctl: &Ctl) -> Result<()> {
                 ctl.line(format!("  {}  {}", far.name, size(far.size)));
             }
         }
+    }
+    if settings.host.replica {
+        ctl.line("The continuous copy, and any moment of its last 7 days with --at 2026-12-23T14:05:");
+        ctl.line(match continuous::newest(ctl, &settings) {
+            Ok(Some(at)) => format!("  {}  {}", shown(at), continuous::NAME),
+            Ok(None) => "  none".to_owned(),
+            Err(error) => format!("  {}", error.what),
+        });
     }
     ctl.line("Next: sudo blancectl restore <file or name> --operator <your operator name>");
     Ok(())

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
-use blance_common::{Secret, TestClock};
+use blance_common::{Ms, Secret, TestClock};
 
 use crate::ctl::Ctl;
 use crate::docker::{Compose, Container, Docker, Once};
@@ -83,6 +83,12 @@ pub struct World {
     pub served: bool,
     pub ready: bool,
     pub facts: String,
+    /// Buckets of the continuous copy: every state of a database that came there, with its time.
+    pub buckets: BTreeMap<String, Vec<(Ms, String)>>,
+    /// The bucket does not answer.
+    pub bucket_down: bool,
+    /// The bucket that the running Litestream was started for.
+    pub copies_to: Option<String>,
     /// Answers of `curl` in the container of nginx: port and path to status and body.
     pub pages: BTreeMap<String, (u16, String)>,
 }
@@ -230,6 +236,53 @@ impl Sim {
         assert!(old || !world.served || stopped, "after {during} an old worker of nginx has nowhere to send people");
     }
 
+    pub fn copying(&self) -> bool {
+        self.world.borrow().containers.get("litestream").is_some_and(Container::running)
+    }
+
+    /// Litestream, if it runs, has seen the last change of the database.
+    pub fn copied(&self) {
+        let text = self.read("data/blance.db");
+        let now = self.clock.now();
+        let mut world = self.world.borrow_mut();
+        if world.containers.get("litestream").is_some_and(Container::running) && !text.is_empty() {
+            let bucket = world.copies_to.clone().unwrap();
+            world.buckets.entry(bucket).or_default().push((now, text));
+        }
+    }
+
+    /// The newest state in a bucket.
+    pub fn newest(&self, bucket: &str) -> Option<String> {
+        self.world.borrow().buckets.get(bucket)?.last().map(|(_, text)| text.clone())
+    }
+
+    /// Litestream has the database and its own memory open.
+    fn not_under_litestream(&self, path: &Path) {
+        let its = [self.path("data/blance.db"), self.path("litestream/blance.db")];
+        assert!(!self.copying() || !its.iter().any(|one| one == path), "{} moves under Litestream", path.display());
+    }
+
+    fn litestream(&self, once: &Once) -> Output {
+        let bad = |err: &str| Output { code: 1, err: err.to_owned(), ..Output::default() };
+        let world = self.world.borrow();
+        assert!(once.mounts[0].0.exists() && once.env.len() == 4, "{once:?}");
+        if world.bucket_down {
+            return bad("cannot reach the bucket");
+        }
+        let states = world.buckets.get(&once.env["R2_BUCKET"]).cloned().unwrap_or_default();
+        let after = |name: &str| once.args.iter().skip_while(|arg| *arg != name).nth(1);
+        if once.args[0] == "ltx" {
+            return Output { out: table(&states).into_bytes(), ..Output::default() };
+        }
+        let at = after("-timestamp").map(|text| Ms::parse(text).unwrap());
+        let Some((_, text)) = states.iter().rev().find(|(time, _)| at.is_none_or(|at| *time <= at)) else {
+            return bad("Error: no matching backup files available");
+        };
+        let (out, _, _) = once.mounts.iter().find(|(_, to, _)| to == "/out").unwrap();
+        std::fs::write(out.join("blance.db"), text).unwrap();
+        Output::default()
+    }
+
     fn upstream(&self) -> Option<Slot> {
         let text = self.read("compose/edge/live/upstream.conf");
         [Slot::Blue, Slot::Green].into_iter().find(|slot| text.contains(&Layout::default().app_address(*slot)))
@@ -288,6 +341,12 @@ impl Sim {
             other => panic!("the server has no command {other:?}"),
         }
     }
+}
+
+/// `litestream ltx`
+fn table(states: &[(Ms, String)]) -> String {
+    let line = |(n, (at, _)): (usize, &(Ms, String))| format!("0  {n:016x}  {n:016x}  9  {}\n", at.rfc3339());
+    format!("level  min_txid  max_txid  size  created\n{}", states.iter().enumerate().map(line).collect::<String>())
 }
 
 const GOOD_FACTS: &str = r#"{"active_slot":"ACTIVE","live_servers":1,"pending_migrations":0,"mail":"ok",
@@ -368,7 +427,15 @@ impl Docker for Sim {
                     world.containers.insert((*service).to_owned(), new);
                 }
             }
-            if *service == "edge-proxy" {
+            if service.starts_with("core-") && healthy && !self.path("data/blance.db").exists() {
+                std::fs::write(self.path("data/blance.db"), "empty").unwrap();
+            }
+            if *service == "litestream" {
+                world.copies_to = Some(compose.env["R2_BUCKET"].clone());
+                drop(world);
+                std::fs::create_dir_all(self.path("litestream/blance.db")).unwrap();
+                self.copied();
+            } else if *service == "edge-proxy" {
                 world.old_worker = None;
                 drop(world);
                 let slot = self.upstream();
@@ -402,6 +469,11 @@ impl Docker for Sim {
                 }
                 Output::default()
             }
+            ["litestream", "ltx", ..] => {
+                let world = self.world.borrow();
+                let states = world.copies_to.as_ref().and_then(|bucket| world.buckets.get(bucket));
+                Output { out: table(states.map_or(&[], Vec::as_slice)).into_bytes(), ..Output::default() }
+            }
             ["curl", .., url] => {
                 let key = url.trim_start_matches("http://127.0.0.1:");
                 let world = self.world.borrow();
@@ -421,6 +493,9 @@ impl Docker for Sim {
 
     fn once(&self, once: &Once) -> Result<Output> {
         self.operation("docker run")?;
+        if once.image.starts_with("litestream/") {
+            return Ok(self.litestream(once));
+        }
         let data = || once.mounts.iter().find(|(_, to, _)| to == "/data").unwrap().0.join("blance.db");
         let args: Vec<&str> = once.args.iter().map(String::as_str).collect();
         if let ["doctor", ..] | ["after-restore", ..] = args.as_slice()
@@ -593,10 +668,15 @@ impl Files for Sim {
     }
     fn rename(&self, from: &Path, to: &Path) -> Result<()> {
         self.operation("rename")?;
+        self.not_under_litestream(from);
+        self.not_under_litestream(to);
         DISK.rename(from, to)
     }
     fn remove(&self, path: &Path) -> Result<()> {
         self.operation("remove")?;
+        if path.exists() {
+            self.not_under_litestream(path);
+        }
         DISK.remove(path)
     }
     fn list(&self, folder: &Path) -> Result<Vec<Entry>> {

@@ -27,7 +27,9 @@ pub fn deploy(ctl: &Ctl, order: Order) -> Result<()> {
     } else if state.live.is_some() {
         ctl.line("  Customers notice nothing. The old server stays until the new one has proven itself.");
     }
-    drive(ctl, state, Event::Asked(order))
+    drive(ctl, state, Event::Asked(order))?;
+    crate::backup::continuous::remind(ctl);
+    Ok(())
 }
 
 /// Ends a deploy or a restore that was interrupted. Every command that changes something begins with this.
