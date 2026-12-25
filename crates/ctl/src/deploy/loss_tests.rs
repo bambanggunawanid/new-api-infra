@@ -117,7 +117,7 @@ fn the_short_address_is_gone() {
 /// The pages of the account answer 404 or 403, only the sign-in page is there.
 #[test]
 fn the_pages_of_the_account_are_gone() {
-    goes_back(true, |sim| shop(sim, 20, 10, CHAT, |_, _, _| 200) + &shop(sim, 8, 40, "/app/usage", |_, _, _| 403));
+    goes_back(true, |sim| shop(sim, 20, 10, CHAT, |_, _, _| 200) + &shop(sim, 8, 40, "/app/requests", |_, _, _| 403));
 }
 
 /// The programs of the shop cannot renew their sign-in.
