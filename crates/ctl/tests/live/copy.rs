@@ -127,5 +127,19 @@ fn a_lost_machine_comes_back_from_the_continuous_copy() {
         machine.ctl("restore continuous --operator sari --yes").good();
         assert!(has(&machine, "one") && !has(&machine, "two"), "the newest state is the one of this machine");
     });
+    machine.round("the owner moves the copy to another bucket, and back", || {
+        // After five minutes Litestream deletes its own first pieces. From then on it cannot begin a copy without them.
+        std::thread::sleep(std::time::Duration::from_secs(330));
+        for (bucket, name) in [("fresh", "five"), ("live", "six")] {
+            machine.set("R2_BUCKET", bucket);
+            assert!(machine.ctl("verify --local").text.contains("still goes to the bucket of before"));
+            machine.ctl("up").good();
+            machine.ctl(&format!("server key add {name}")).good();
+            copied(&machine);
+            machine.ctl(&format!("server key add not-{name}")).good();
+            machine.ctl("restore continuous --operator sari --yes").good();
+            assert!(has(&machine, "one") && has(&machine, "five") && has(&machine, name), "{bucket}");
+        }
+    });
     machine.end();
 }

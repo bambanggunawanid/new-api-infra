@@ -3,6 +3,9 @@
 //! Litestream makes whatever database it finds here the newest state of the bucket. On a new machine that is an empty one,
 //! and the copy of the lost machine would lie under it. So it starts only when the bucket is empty, or when a note on this
 //! machine says that the copy in it belongs to the database of this machine.
+//!
+//! It also remembers which pieces are in the bucket already and sends only what is new. With another bucket that would give
+//! a copy with holes, so its memory goes when the bucket changes.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -31,6 +34,11 @@ fn memory(ctl: &Ctl) -> PathBuf {
     ctl.layout.path("litestream/blance.db")
 }
 
+/// Names the bucket that this memory is about.
+fn target(ctl: &Ctl) -> PathBuf {
+    ctl.layout.path("litestream/bucket")
+}
+
 /// Litestream begins a whole new copy without its memory. It must not run meanwhile.
 pub fn forget(ctl: &Ctl) -> Result<()> {
     ctl.files.remove(&memory(ctl))
@@ -47,9 +55,22 @@ fn is_ours(ctl: &Ctl, settings: &Settings) -> Result<bool> {
     Ok(ctl.files.text(&note(ctl))?.unwrap_or_default().lines().any(|line| line == bucket))
 }
 
-/// From now on the copy in the bucket of `.env` is the one of this machine's database.
+fn is_elsewhere(ctl: &Ctl, settings: &Settings) -> Result<bool> {
+    Ok(ctl.files.text(&target(ctl))?.is_some_and(|known| known != bucket(settings)))
+}
+
+/// From now on the copy in the bucket of `.env` is the one of this machine's database. Asked just before Litestream starts.
 pub fn claim(ctl: &Ctl, settings: &Settings) -> Result<()> {
-    if !settings.host.replica || is_ours(ctl, settings)? {
+    if !settings.host.replica {
+        return Ok(());
+    }
+    if is_elsewhere(ctl, settings)? {
+        // The container goes too: Compose would leave it as it is, with the bucket of before.
+        take_away(ctl)?;
+        forget(ctl)?;
+    }
+    ctl.files.write(&target(ctl), bucket(settings).as_bytes(), Own::PLAIN)?;
+    if is_ours(ctl, settings)? {
         return Ok(());
     }
     let text = format!("{}{}\n", ctl.files.text(&note(ctl))?.unwrap_or_default(), bucket(settings));
@@ -88,6 +109,22 @@ pub fn waits(ctl: &Ctl, settings: &Settings) -> Result<Option<Trouble>> {
     })
 }
 
+/// The bucket in `.env` is another one than the one to which the copy goes.
+pub fn elsewhere(ctl: &Ctl, settings: &Settings) -> Result<Option<Trouble>> {
+    Ok((settings.host.replica && is_elsewhere(ctl, settings)?).then(|| {
+        Trouble::new("The continuous copy still goes to the bucket of before, and not to the one in .env.")
+            .next("blancectl up")
+    }))
+}
+
+fn take_away(ctl: &Ctl) -> Result<()> {
+    if let Some(container) = ctl.docker.container("litestream")? {
+        ctl.docker.stop(&container.name, Duration::from_secs(30))?;
+        ctl.docker.remove(&container.name)?;
+    }
+    Ok(())
+}
+
 /// Asked before each start of Litestream. One that runs for the bucket of before is taken away when it may not go on.
 pub fn may_run(ctl: &Ctl, settings: &Settings) -> Result<bool> {
     if !settings.host.replica {
@@ -98,10 +135,7 @@ pub fn may_run(ctl: &Ctl, settings: &Settings) -> Result<bool> {
         claim(ctl, settings)?;
         return Ok(true);
     }
-    if let Some(container) = ctl.docker.container("litestream")? {
-        ctl.docker.stop(&container.name, Duration::from_secs(30))?;
-        ctl.docker.remove(&container.name)?;
-    }
+    take_away(ctl)?;
     Ok(false)
 }
 
@@ -109,7 +143,7 @@ pub fn may_run(ctl: &Ctl, settings: &Settings) -> Result<bool> {
 pub fn remind(ctl: &Ctl) {
     let look = |settings: &Settings| {
         let runs = ctl.docker.container("litestream")?.is_some_and(|container| container.running());
-        Ok(waits(ctl, settings)?.or_else(|| {
+        Ok(waits(ctl, settings)?.or(elsewhere(ctl, settings)?).or_else(|| {
             (settings.host.replica && !runs)
                 .then(|| Trouble::new("The continuous copy does not run.").next("blancectl up"))
         }))
@@ -129,7 +163,18 @@ pub fn before_server(ctl: &Ctl) -> Result<()> {
         ctl.docker.stop(&container.name, Duration::from_secs(30))?;
     }
     forget(ctl)?;
+    ctl.files.remove(&target(ctl))?;
     ctl.files.remove(&note(ctl))
+}
+
+/// Why a container for one task did not do it.
+fn failed(what: &str, output: &crate::process::Output) -> Trouble {
+    let said = output.tail();
+    if said.contains("network") && said.contains("not found") {
+        return Trouble::new("Everything is stopped, so the bucket cannot be asked.")
+            .next("blancectl up, then the same again");
+    }
+    Trouble::new(format!("{what}: {said}")).next("blancectl logs litestream")
 }
 
 /// The time of the newest state in the bucket. `None`: the bucket is empty.
@@ -137,7 +182,7 @@ pub fn newest(ctl: &Ctl, settings: &Settings) -> Result<Option<Ms>> {
     let args = ["ltx", "-config", CONFIG, "-level", "all", DATABASE].map(str::to_owned).to_vec();
     let output = litestream(ctl, settings, None, args, Duration::from_mins(2))?;
     if !output.ok() {
-        return Err(Trouble::new(format!("The bucket of the continuous copy cannot be read: {}", output.tail())));
+        return Err(failed("The bucket of the continuous copy cannot be read", &output));
     }
     newest_in(&output.text())
 }
@@ -176,8 +221,7 @@ pub fn fetch(ctl: &Ctl, settings: &Settings, folder: &Path, at: Option<Ms>) -> R
             Err(Trouble::new(format!("The continuous copy has nothing from {} or before.", shown(at)))
                 .next("Name a later moment. It keeps the last 7 days"))
         }
-        _ => Err(Trouble::new(format!("Litestream could not restore from the bucket: {}", output.tail()))
-            .next("blancectl logs litestream")),
+        _ => Err(failed("Litestream could not restore from the bucket", &output)),
     }
 }
 

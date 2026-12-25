@@ -253,6 +253,9 @@ impl Sim {
         let mut world = self.world.borrow_mut();
         if world.containers.get("litestream").is_some_and(Container::running) && !text.is_empty() {
             let bucket = world.copies_to.clone().unwrap();
+            // With the memory of another bucket it sends only what is new, and that fits to nothing there.
+            let whole = self.read("litestream/blance.db/of") == bucket;
+            let text = if whole { text } else { format!("a piece of {text}") };
             world.buckets.entry(bucket).or_default().push((now, text));
         }
     }
@@ -272,6 +275,9 @@ impl Sim {
         let bad = |err: &str| Output { code: 1, err: err.to_owned(), ..Output::default() };
         let world = self.world.borrow();
         assert!(once.mounts[0].0.exists() && once.env.len() == 4, "{once:?}");
+        if world.containers.is_empty() {
+            return bad("docker: Error response from daemon: network blance_core_egress not found");
+        }
         if world.bucket_down {
             return bad("cannot reach the bucket");
         }
@@ -433,6 +439,7 @@ impl Docker for Sim {
                 published: if *service == "ops-proxy" { vec!["127.0.0.1:8082".to_owned()] } else { Vec::new() },
                 ..Container::default()
             };
+            let stays = keep && world.containers.contains_key(*service);
             match world.containers.get_mut(*service) {
                 Some(old) if keep && old.running() => continue,
                 Some(old) if keep => {
@@ -447,9 +454,15 @@ impl Docker for Sim {
                 std::fs::write(self.path("data/blance.db"), "empty").unwrap();
             }
             if *service == "litestream" {
-                world.copies_to = Some(compose.env["R2_BUCKET"].clone());
+                if !stays {
+                    world.copies_to = Some(compose.env["R2_BUCKET"].clone());
+                }
                 drop(world);
-                std::fs::create_dir_all(self.path("litestream/blance.db")).unwrap();
+                let memory = self.path("litestream/blance.db/of");
+                if !memory.exists() {
+                    std::fs::create_dir_all(memory.parent().unwrap()).unwrap();
+                    std::fs::write(memory, &compose.env["R2_BUCKET"]).unwrap();
+                }
                 self.copied();
             } else if *service == "edge-proxy" {
                 world.old_worker = None;

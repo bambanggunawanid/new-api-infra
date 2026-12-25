@@ -245,7 +245,9 @@ fn replica(ctl: &Ctl, settings: Option<&Settings>, state: &State, containers: &[
         return Vec::new();
     }
     if let Some(settings) = settings
-        && let Some(why) = continuous::waits(ctl, settings).unwrap_or_else(Some)
+        && let Some(why) = continuous::waits(ctl, settings)
+            .unwrap_or_else(Some)
+            .or(continuous::elsewhere(ctl, settings).unwrap_or_else(Some))
     {
         ctl.record(state, "replica", Some(&why.what), &json!({ "at": now }));
         return vec![Alarm::new("replica", why.to_string().replace("\n ", ""))];

@@ -341,13 +341,87 @@ fn another_bucket_is_asked_first() {
     deploy(&sim.ctl(), again(&sim, true)).unwrap();
     assert!(!sim.copying());
     assert_eq!(sim.newest("other").unwrap(), "x");
-    // Back to the one that is ours.
+    // On purpose. What it remembers about the first bucket must not go into this one.
+    restart(&sim.ctl(), "litestream", true).unwrap();
+    assert_eq!(sim.newest("other").unwrap(), "tuesday");
+    // Back to the first one, which knows nothing of what happened meanwhile.
+    write(&sim, "wednesday");
     copy_to(&sim, "live");
     up(&sim.ctl()).unwrap();
     is_whole(&sim);
-    copy_to(&sim, "empty");
-    deploy(&sim.ctl(), again(&sim, true)).unwrap();
-    assert_eq!(sim.newest("empty").unwrap(), "tuesday");
+}
+
+/// The owner makes a new bucket and writes its name into `.env`. Every command that comes next either moves the copy there,
+/// whole, or says that it still goes to the old one.
+#[test]
+fn a_new_bucket_gets_a_whole_copy() {
+    type Way = fn(&Sim);
+    let ways: [(Way, bool); 4] = [
+        (|sim| up(&sim.ctl()).unwrap(), true),
+        (|sim| restart(&sim.ctl(), "litestream", false).unwrap(), true),
+        (|sim| deploy(&sim.ctl(), again(sim, true)).unwrap(), true),
+        (|sim| deploy(&sim.ctl(), again(sim, false)).unwrap(), false),
+    ];
+    for (way, moves) in ways {
+        let sim = shop();
+        copy_to(&sim, "fresh");
+        crate::watch::once(&sim.ctl()).unwrap();
+        assert!(sim.say.text().contains("still goes to the bucket of before"), "{}", sim.say.text());
+        way(&sim);
+        assert_eq!(sim.newest("fresh").as_deref(), moves.then_some("tuesday"), "{}", sim.say.text());
+        assert_eq!(sim.say.text().ends_with("Next: blancectl up"), !moves, "{}", sim.say.text());
+        up(&sim.ctl()).unwrap();
+        write(&sim, "wednesday");
+        assert_eq!(sim.newest("fresh").unwrap(), "wednesday");
+        assert_eq!(sim.newest("live").unwrap(), "tuesday");
+    }
+}
+
+/// Killed or failing at any point of the change: `up` ends with a whole copy in the new bucket.
+#[test]
+fn a_change_of_the_bucket_can_be_interrupted() {
+    for fuse in FUSES {
+        let mut n = 1;
+        loop {
+            let sim = shop();
+            copy_to(&sim, "fresh");
+            let _ = sim.with(fuse(n), up);
+            let ended = sim.count.get() < n;
+            up(&sim.ctl()).unwrap_or_else(|error| panic!("operation {n}: {error}"));
+            write(&sim, "wednesday");
+            assert_eq!(sim.newest("fresh").unwrap(), "wednesday", "operation {n}");
+            if ended {
+                break;
+            }
+            n += 1;
+        }
+        assert!(n > 8, "only {n} operations");
+    }
+}
+
+/// The copy stood still for days, and nobody read the alarms. Whoever brings it back hears of it before the question.
+#[test]
+fn an_old_state_is_named_before_the_question() {
+    let lost = shop();
+    let sim = next_machine(&lost);
+    sim.clock.advance(Duration::from_hours(5 * 24));
+    deploy(&sim.ctl(), order(1)).unwrap();
+    restore(&sim.ctl(), &back(&sim)).unwrap();
+    let text = sim.say.text();
+    let (before, _) = text.split_once("What happens now").unwrap();
+    assert!(before.contains("Its newest state is from") && before.contains("A nightly copy may be newer"), "{text}");
+}
+
+/// Everything is stopped, to end a damage. The networks are gone too, and no container can fetch anything.
+#[test]
+fn a_restore_after_down_says_what_comes_first() {
+    let sim = shop();
+    down(&sim.ctl()).unwrap();
+    let error = restore(&sim.ctl(), &back(&sim)).unwrap_err();
+    assert!(
+        error.to_string().contains("Everything is stopped") && error.to_string().contains("blancectl up"),
+        "{error}"
+    );
 }
 
 #[test]

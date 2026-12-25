@@ -173,10 +173,17 @@ fn prepare_running(ctl: &Ctl, settings: &Settings, wish: &Wish, at: Option<Ms>, 
         Some(at) => format!("Fetching the state of {} from the continuous copy.", shown(at)),
         None => "Fetching the newest state of the continuous copy.".to_owned(),
     });
+    let newest = continuous::newest(ctl, settings)?;
+    if let (None, Some(newest)) = (at, newest) {
+        ctl.line(format!("  Its newest state is from {}.", shown(newest)));
+        if ctl.time.now().since(newest) > Duration::from_hours(24) {
+            ctl.line("  That is long ago. A nightly copy may be newer: blancectl restore shows both. A key that was deleted since would work again; with --key-file the nightly journals are used.");
+        }
+    }
     continuous::fetch(ctl, settings, staged, at)?;
     // The newest state knows itself what was closed. An older one learns it from the journal of this machine, and a new
     // machine has only the sealed ones.
-    let (Some(at), Some(path)) = (at, &wish.key_file) else {
+    let (Some(at), Some(path)) = (at.or(newest), &wish.key_file) else {
         if at.is_some() && !ctl.files.exists(&journal(ctl)) {
             ctl.line("  There is no journal: a key that was deleted after this moment would work again. With --key-file the nightly journals are used.");
         }

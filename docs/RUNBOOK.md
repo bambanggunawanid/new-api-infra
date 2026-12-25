@@ -585,8 +585,11 @@ The first command asks for the two keys of the token and the "endpoint"; Cloudfl
 
 You should see: "Done:" and the name of the copy. If the second place did not take it, that stands there in its place. `sudo blancectl restore` lists what lies in both places and changes nothing. Put a copy of `rclone.conf` into your password manager.
 
-*Never more than seconds lost:* the continuous copy. It runs all the time, to a bucket of its own, and keeps every moment of the last 7 days. Without it, up to a day can be lost. Fill in the four lines `LITESTREAM_ACCESS_KEY_ID`, `LITESTREAM_SECRET_ACCESS_KEY`, `R2_ENDPOINT` and `R2_BUCKET`, then
-`sudo blancectl env check` and `sudo blancectl up`. This copy is not sealed by your key, so its bucket must be private and its token must open nothing else.
+*Never more than seconds lost:* the continuous copy. It runs all the time, to a bucket of its own, and keeps every moment of the last 7 days. Without it, up to a day can be lost.
+Make a second bucket for it and a token that may read and write only there. *No lock on this one:* old pieces are deleted all the time. This copy is not sealed by your key, so the bucket must be private.
+Fill in the four lines `LITESTREAM_ACCESS_KEY_ID`, `LITESTREAM_SECRET_ACCESS_KEY`, `R2_ENDPOINT` and `R2_BUCKET`, then `sudo blancectl env check` and `sudo blancectl up`. The same after every change of these lines.
+
+You should see: `sudo blancectl restore` names the continuous copy with a time of now. *Then copy `/opt/blance/.env` into your password manager again:* without these four lines a new machine does not find this copy.
 
 *"The continuous copy waits":* the bucket holds the copy of another database, most often that of a lost machine, and it is not overwritten. Bring it back (10.3), or, if you do not want it, `sudo blancectl restart litestream --new-copy`. After any restore it goes on by itself.
 
@@ -610,7 +613,7 @@ workflow `image` shows it.
 
 | Minutes | Step |
 |---|---|
-| 6 | Oracle: a new machine as in 2.3, and give it *the same reserved address*. If you have done 2.12: the rule for port 22 has to come back into the "Security Lists" first |
+| 6 | Oracle: if the old machine is still in the list, terminate it. *It must never start again:* it would answer at your address and write its old state over the continuous copy. Then a new machine as in 2.3, and give it *the same reserved address*. If you have done 2.12: the rule for port 22 has to come back into the "Security Lists" first |
 | 2 | Tailscale, "Machines": remove the dead server, or the new one gets another name |
 | 1 | `git clone …` as in 2.7, with a new token. Then `sudo install -d /opt/blance && sudo install -m 0400 <your copy of .env> /opt/blance/.env` |
 | 7 | `sudo RELEASE=sha256:<the digest> bash ~/kit/deploy/host/bootstrap.sh`. It finds your settings and asks for no keys, only whether it may add the firewall rules. It stops once for `sudo docker login ghcr.io`, as in 2.7 |
@@ -747,7 +750,7 @@ Website dead, server healthy, and `verify --local` full of 503: the firewall rul
 
 1. **Stops**, **All model requests**. If you cannot get in: `sudo blancectl maintenance on`.
 2. **Operators**: switch everybody off whom you do not know. **What operators did** shows every step; `sudo blancectl server audit verify` says whether somebody changed that log.
-3. If the machine was entered: a new machine (10.3) with a new version, and then *every* secret of section 11.
+3. If the machine was entered: stop it in Oracle's console, end the token of the continuous copy at Cloudflare, and put a new one into your copy of `.env`. Then a new machine (10.3) with a new version, and *every* secret of section 11. If the damage is in the data too, take a moment before it (10.5).
 4. Personal data may have been seen: the clock of 13.2 runs.
 
 ### 12.6 The tunnel or Cloudflare is down
