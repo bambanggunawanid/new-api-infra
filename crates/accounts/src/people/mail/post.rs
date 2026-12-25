@@ -73,9 +73,18 @@ pub(crate) struct Smtp {
     server: SmtpServer,
     site: String,
     testing: Testing,
-    open: Mutex<Option<(Instant, Transport)>>,
+    open: Mutex<Option<Open>>,
     /// Which address of the server is next, when it has several.
     turn: AtomicUsize,
+}
+
+/// Connections to one address of the mail server.
+#[derive(Clone)]
+struct Open {
+    since: Instant,
+    transport: Transport,
+    /// How many addresses the name of the server has.
+    addresses: usize,
 }
 
 /// Says that a program wrote this: no answers like "I am on holiday".
@@ -102,20 +111,23 @@ impl Smtp {
             Ok(message) => message,
             Err(why) => return Fate::Never(why),
         };
-        let transport = match self.transport().await {
-            Ok(transport) => transport,
-            Err(why) => return Fate::Later(why),
-        };
-        match transport.send(message).await {
-            Ok(_) => Fate::Accepted,
-            Err(error) => {
-                let code = error.status().map(u16::from);
-                if code.is_none() {
-                    // The connection, not the mail: look the server up again and try its next address.
-                    *self.open.lock().await = None;
-                    self.turn.fetch_add(1, Ordering::Relaxed);
-                }
-                judge(code, error.to_string())
+        let mut tried = 0;
+        loop {
+            let Open { transport, addresses, .. } = match self.open().await {
+                Ok(open) => open,
+                Err(why) => return Fate::Later(why),
+            };
+            let Err(error) = transport.send(message.clone()).await else { return Fate::Accepted };
+            let code = error.status().map(u16::from);
+            if code.is_none() {
+                // The connection, not the mail: look the server up again and try its next address.
+                *self.open.lock().await = None;
+                self.turn.fetch_add(1, Ordering::Relaxed);
+            }
+            tried += 1;
+            // At a closed door nothing was sent yet, so the mail need not wait for its next turn in the outbox.
+            if tried >= addresses || !is_closed(&error) {
+                return judge(code, error.to_string());
             }
         }
     }
@@ -137,12 +149,12 @@ impl Smtp {
     }
 
     /// The open connections, or new ones to an address that was checked just now.
-    async fn transport(&self) -> Result<Transport, String> {
+    async fn open(&self) -> Result<Open, String> {
         let mut open = self.open.lock().await;
-        if let Some((since, transport)) = open.as_ref()
-            && since.elapsed() < FRESH
+        if let Some(open) = open.as_ref()
+            && open.since.elapsed() < FRESH
         {
-            return Ok(transport.clone());
+            return Ok(open.clone());
         }
         let server = &self.server;
         let addresses = outgoing::look_up(&server.host, server.port, self.testing.may_be_local).await?;
@@ -161,9 +173,9 @@ impl Smtp {
         if let Some((user, password)) = &server.login {
             transport = transport.credentials(Credentials::new(user.clone(), password.expose().clone()));
         }
-        let transport = transport.build();
-        *open = Some((Instant::now(), transport.clone()));
-        Ok(transport)
+        let new = Open { since: Instant::now(), transport: transport.build(), addresses: addresses.len() };
+        *open = Some(new.clone());
+        Ok(new)
     }
 
     /// The certificate must be for the name in the settings, not for the number that was connected to.
@@ -174,6 +186,13 @@ impl Smtp {
         }
         tls.build_rustls().map_err(|error| error.to_string())
     }
+}
+
+/// Nobody listens at this address, or no way leads there. An address that is only silent has used up most of [`PATIENCE`].
+fn is_closed(error: &lettre::transport::smtp::Error) -> bool {
+    use std::io::ErrorKind::{ConnectionRefused, HostUnreachable, NetworkUnreachable};
+    let inner = std::error::Error::source(error).and_then(|inner| inner.downcast_ref::<std::io::Error>());
+    inner.is_some_and(|error| matches!(error.kind(), ConnectionRefused | HostUnreachable | NetworkUnreachable))
 }
 
 /// What the answer of a mail server says: something about this address, or about us.
