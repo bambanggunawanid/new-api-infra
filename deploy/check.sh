@@ -165,6 +165,12 @@ check_workflows() {
     grep -qE "crates: .*\\b${crate}\\b|-p blance-${crate}\\b" .github/workflows/ci.yml || missing+=("${crate}")
   done
   if (( ${#missing[@]} == 0 )); then ok "every crate has a job that tests it"; else bad "ci.yml tests nowhere: ${missing[*]}"; fi
+  # A change in a crate that the desktop app is built from must start the app's tests.
+  missing=()
+  while read -r crate; do
+    grep -qF -- "- crates/${crate}/" .github/workflows/desktop.yml || missing+=("${crate}")
+  done < <(sed -n 's#.*path = "\.\./\([a-z0-9-]*\)".*#\1#p' crates/desktop/Cargo.toml)
+  if (( ${#missing[@]} == 0 )); then ok "every crate of the desktop app starts its tests"; else bad "desktop.yml does not look at: ${missing[*]}"; fi
   # What a workflow calls must be there and may be started.
   loose="$(grep -rhoE '(^|[ /"])((\.github|deploy|crates)/[a-z0-9_/-]+\.sh)' .github/workflows | sed 's#^[ "]##' | sort -u | while read -r crate; do [[ -x "${crate}" ]] || echo "${crate}"; done)"
   if [[ -z "${loose}" ]]; then ok "every script of the workflows is there"; else bad "a workflow calls what is not there: ${loose}"; fi
