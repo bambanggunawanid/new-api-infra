@@ -23,7 +23,7 @@ slow-timeout = { period = "60s", terminate-after = 5 }
 
 # Hundreds of deploys on a simulated machine, each with its five minutes of watching a log.
 [[profile.default.overrides]]
-filter = 'package(blance-ctl) and test(/^deploy::(perform|watch|noise|loss)_tests::/)'
+filter = 'package(blance-ctl) and test(/^(deploy::(perform|watch|noise|loss)|backup::continuous)_tests::/)'
 slow-timeout = { period = "30s", terminate-after = 6 }
 
 [profile.live]
