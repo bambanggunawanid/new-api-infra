@@ -1,4 +1,4 @@
-use super::machine::{self, Action, Event, Kind, Order, Step};
+use super::machine::{self, Action, Event, Kind, Order, Run, Step};
 use super::{kit, perform};
 use crate::ctl::Ctl;
 use crate::lock::{Lock, WATCH, busy};
@@ -172,20 +172,44 @@ const fn name(step: Step) -> &'static str {
 
 /// `blancectl rollback`: while a new server is still watched this only asks the running deploy to turn round.
 pub fn rollback(ctl: &Ctl, to: Option<&str>, watch_seconds: u64) -> Result<()> {
-    if let Some(holder) = Lock::holder(&ctl.layout) {
-        match ctl.state()?.run {
-            Some(run) if run.step == Step::Watch && run.from.is_some() && to.is_none() => return turn_round(ctl),
-            // It looks around for a second, or ends a deploy. What is live is known when it is done.
-            _ if holder.is_empty() || holder.starts_with(WATCH) => drop(Lock::take(ctl, "rollback")?),
-            Some(run) => {
-                return Err(Trouble::new(format!("A deploy is under way: it is {}.", run.step.doing())).next(
-                    "Wait a moment. It goes back by itself when a step fails; from \"watching\" on, blancectl rollback works",
-                ));
+    let State { run, live: meant, .. } = ctl.state()?;
+    let turns = |run: &Run| run.from.is_some() && to.is_none();
+    match (Lock::holder(&ctl.layout), run) {
+        (Some(_), Some(run)) if run.step == Step::Watch && turns(&run) => {
+            if turn_round(ctl)? {
+                return Ok(());
             }
-            None => return Err(busy(&holder)),
+            // It had just ended well. Then this is an ordinary way back.
         }
+        // It looks around for a second, or ends a deploy. What is live is known when it is done.
+        (Some(holder), _) if holder.is_empty() || holder.starts_with(WATCH) => drop(Lock::take(ctl, "rollback")?),
+        (Some(_), Some(run)) => {
+            return Err(Trouble::new(format!("A deploy is under way: it is {}.", run.step.doing())).next(
+                "Wait a moment. It goes back by itself when a step fails; from \"watching\" on, blancectl rollback works",
+            ));
+        }
+        (Some(holder), None) => return Err(busy(&holder)),
+        // The program that watched was killed. Its deploy is ended first, and nobody waits for the rest of the minutes.
+        (None, Some(run)) if matches!(run.step, Step::Switch | Step::Jobs | Step::Watch) && turns(&run) => {
+            let _lock = Lock::take(ctl, "rollback")?;
+            if ctl.state()?.run.is_some() {
+                ask_back(ctl)?;
+                if settle(ctl)?.last.is_some_and(|last| !last.ok) {
+                    return Ok(());
+                }
+            }
+        }
+        (None, _) => {}
     }
     let state = ctl.state()?;
+    if to.is_none()
+        && state.live != meant
+        && let Some(last) = state.last.as_ref().filter(|last| !last.ok)
+    {
+        // Whoever ended the deploy has sent customers back already. The release before that one is not meant.
+        ctl.line(&last.text);
+        return Ok(());
+    }
     let release = match to {
         Some(digest) => {
             let asked = Release::asked(digest)?;
@@ -200,15 +224,27 @@ pub fn rollback(ctl: &Ctl, to: Option<&str>, watch_seconds: u64) -> Result<()> {
     deploy(ctl, Order { kind: Kind::Rollback, release, infra: false, accept_faults: false, watch_seconds })
 }
 
-fn turn_round(ctl: &Ctl) -> Result<()> {
-    ctl.files.write(&ctl.layout.path("go-back"), b"asked by an operator\n", crate::files::Own::PLAIN)?;
+fn ask_back(ctl: &Ctl) -> Result<()> {
+    ctl.files.write(&ctl.layout.path("go-back"), b"asked by an operator\n", crate::files::Own::PLAIN)
+}
+
+/// How long the running deploy may take for the way back: the bot alone gets most of a minute to end.
+const TURNS: u32 = 180;
+
+/// `false`: the deploy had ended before it saw the question, and its release is live.
+fn turn_round(ctl: &Ctl) -> Result<bool> {
+    ask_back(ctl)?;
     ctl.line("The running deploy goes back now.");
-    for _ in 0..60 {
+    for _ in 0..TURNS {
         ctl.time.wait(std::time::Duration::from_secs(1));
-        if let State { run: None, last: Some(last), .. } = ctl.state()? {
-            ctl.line(&last.text);
-            return Ok(());
+        if let State { run: None, last: Some(last), .. } = ctl.state()?
+            && !Lock::is_taken(&ctl.layout)
+        {
+            if !last.ok {
+                ctl.line(&last.text);
+            }
+            return Ok(!last.ok);
         }
     }
-    Err(Trouble::new("The running deploy did not go back within a minute.").next("blancectl status"))
+    Err(Trouble::new("The running deploy did not go back within three minutes.").next("blancectl status"))
 }

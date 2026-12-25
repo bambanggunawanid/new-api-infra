@@ -1,14 +1,16 @@
 //! What the watch after the switch sees, and what it must not be fooled by.
 
+use std::cell::RefCell;
 use std::time::Duration;
 
 use blance_common::{Ms, TestClock};
 
-use super::drive::deploy;
+use super::drive::{deploy, rollback};
 use super::machine::{Order, Step};
 use super::perform_tests::{after, at_rest, order, write_log};
 use crate::accesslog::tests::{asked, line};
 use crate::layout::Slot;
+use crate::lock::Lock;
 use crate::machine::up;
 use crate::release::tests::digest;
 use crate::sim::{Fuse, Sim};
@@ -205,6 +207,47 @@ fn a_repair_stays_while_everything_is_stopped_on_purpose() {
     }
 }
 
+/// The deploy ends well in the second in which somebody asks it to turn round.
+#[test]
+fn a_rollback_that_comes_a_second_late_still_goes_back() {
+    let sim = killed_at(Step::Watch, |_| {}, &order(2));
+    let mut ctl = sim.ctl();
+    let lock = Lock::take(&ctl, "deploy release 2").unwrap();
+    let other = sim.clone();
+    let ends = move || {
+        drop(lock);
+        std::fs::remove_file(other.path("go-back")).unwrap();
+        up(&other.ctl()).unwrap();
+        assert_eq!(at_rest(&other), Slot::Green);
+    };
+    ctl.time = Box::new(Meanwhile { clock: sim.clock.clone(), then: RefCell::new(Some(Box::new(ends))) });
+    rollback(&ctl, None, 5).unwrap();
+    assert_eq!(at_rest(&sim), Slot::Blue, "{}", sim.say.text());
+}
+
+/// The timer ends the interrupted deploy, and customers are back before the operator's command gets its turn. It must not go
+/// one release further.
+#[test]
+fn a_rollback_that_waited_goes_back_only_once() {
+    let bad = |sim: &Sim| write_log(sim, &lines(sim, 0, 60, GREEN, |_| 500));
+    let sim = killed_at(Step::Back, bad, &order(2));
+    let mut ctl = sim.ctl();
+    // An earlier release is known here, and nobody means that one.
+    let mut state = ctl.state().unwrap();
+    state.releases.push(crate::release::tests::release(9));
+    ctl.save(&state).unwrap();
+    let lock = Lock::for_watch(&ctl).unwrap().unwrap();
+    let other = sim.clone();
+    let ends = move || {
+        drop(lock);
+        up(&other.ctl()).unwrap();
+    };
+    ctl.time = Box::new(Meanwhile { clock: sim.clock.clone(), then: RefCell::new(Some(Box::new(ends))) });
+    rollback(&ctl, None, 5).unwrap();
+    assert_eq!(at_rest(&sim), Slot::Blue, "{}", sim.say.text());
+    assert!(!sim.say.text().contains("Going back to"), "{}", sim.say.text());
+}
+
 /// Wherever the program ends, or whatever fails once, on the way there or back: a release that fails everybody is gone in
 /// the end. Nobody may be at the machine for a while.
 #[test]
@@ -228,6 +271,27 @@ fn a_bad_release_does_not_stay_wherever_it_is_interrupted() {
     }
 }
 
+/// Something else happens at the first moment of waiting.
+struct Meanwhile {
+    clock: TestClock,
+    then: RefCell<Option<Box<dyn FnOnce()>>>,
+}
+
+impl Time for Meanwhile {
+    fn now(&self) -> Ms {
+        self.clock.now()
+    }
+    fn steady(&self) -> Duration {
+        self.clock.steady()
+    }
+    fn wait(&self, time: Duration) {
+        self.clock.advance(time);
+        if let Some(then) = self.then.take() {
+            then();
+        }
+    }
+}
+
 /// `blancectl rollback` in the last seconds of the watch.
 #[test]
 fn an_operator_who_asks_at_the_last_moment_is_heard() {
@@ -236,6 +300,17 @@ fn an_operator_who_asks_at_the_last_moment_is_heard() {
     sim.world.borrow_mut().back_at_last = true;
     let _ = deploy(&sim.ctl(), order(2));
     assert_eq!(at_rest(&sim), Slot::Blue, "{}", sim.say.text());
+}
+
+/// The program was killed while it watched. Whoever asks to go back does not wait for the rest of the five minutes.
+#[test]
+fn a_rollback_does_not_watch_an_interrupted_deploy_to_its_end() {
+    let sim = killed_at(Step::Watch, |_| {}, &order(2));
+    let begin = sim.clock.now();
+    rollback(&sim.ctl(), None, 5).unwrap();
+    assert_eq!(at_rest(&sim), Slot::Blue, "{}", sim.say.text());
+    let took = sim.clock.now().since(begin);
+    assert!(took < Duration::from_secs(30), "{took:?}");
 }
 
 /// The old server has ended meanwhile, and the new one is not good enough.
