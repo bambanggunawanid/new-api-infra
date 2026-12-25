@@ -15,8 +15,12 @@ use crate::text::line_ends_like;
 
 const LARGEST: u64 = 256 * 1024;
 
-/// The site that this program was built for. The release sets it; without it a site has to be named.
-pub const USUAL_SITE: Option<&str> = option_env!("BLANCE_SITE_URL");
+/// The site that this program was built for. The release sets it; without it a site has to be named. A variable that GitHub
+/// does not know arrives here as an empty text.
+pub const USUAL_SITE: Option<&str> = match option_env!("BLANCE_SITE_URL") {
+    Some(site) if !site.is_empty() => Some(site),
+    _ => None,
+};
 
 /// Colours of the program.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
