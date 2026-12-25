@@ -54,6 +54,11 @@ impl Exception<'_> {
     fn is_for(&self, name: &str) -> bool {
         self.name.strip_suffix('*').map_or(self.name == name, |start| name.starts_with(start))
     }
+
+    /// Also on its last day: a package from the afternoon is seven days old only in the afternoon.
+    fn is_valid(&self, today: Date) -> bool {
+        self.until >= today
+    }
 }
 
 /// Every line has a name, a day and a reason.
@@ -75,7 +80,7 @@ fn exceptions(list: &str) -> Result<Vec<Exception<'_>>> {
 pub fn run(root: &Path, days: i64, is_release: bool) -> Result<Outcome> {
     let today = Offset::UTC.to_datetime(Timestamp::now()).date();
     let all = exceptions(if is_release { "" } else { EXCEPTIONS })?;
-    let (exceptions, over): (Vec<_>, Vec<_>) = all.into_iter().partition(|exception| exception.until > today);
+    let (exceptions, over): (Vec<_>, Vec<_>) = all.into_iter().partition(|exception| exception.is_valid(today));
     let locks: Vec<_> =
         files::all(root)?.into_iter().filter(|f| f.path.split('/').next_back() == Some("Cargo.lock")).collect();
     let packages: BTreeSet<Package> = locks.iter().flat_map(|lock| packages(&lock.text)).collect();
@@ -217,6 +222,8 @@ source = "git+https://example.com/fork"
         assert_eq!(found[0], Exception { name: "win-*", until: day("2026-12-28") });
         assert!(found[0].is_for("win-kit") && !found[0].is_for("window") && !found[0].is_for("tray"));
         assert!(found[1].is_for("tray") && !found[1].is_for("tray-icon"));
+        let days = ["2026-12-27", "2026-12-28", "2026-12-29"].map(|text| found[0].is_valid(day(text)));
+        assert_eq!(days, [true, true, false]);
         for wrong in ["win-*", "win-* 2026-12-28", "win-* soon The window.", "win-* 2026-12-28 "] {
             assert!(exceptions(wrong).is_err(), "{wrong}");
         }
