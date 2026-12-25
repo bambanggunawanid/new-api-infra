@@ -20,7 +20,7 @@ pub struct State {
     /// What each slot was made from.
     pub blue: Option<Release>,
     pub green: Option<Release>,
-    /// Since when each slot has its release.
+    /// Since when customers reach the release in each slot.
     #[serde(default)]
     pub since: Since,
     /// A deploy that has not ended.
@@ -34,6 +34,9 @@ pub struct State {
     /// The images of nginx, cloudflared and Litestream that were last seen working.
     pub pins: Pins,
     pub last: Option<Outcome>,
+    /// The newest release that was not good enough. `blancectl agent` does not take it a second time.
+    #[serde(default)]
+    pub refused: Option<String>,
     /// A restore that has not ended.
     #[serde(default)]
     pub restore: Option<crate::backup::restore::Swap>,
@@ -42,7 +45,7 @@ pub struct State {
     pub paper_backup_key: Option<String>,
 }
 
-/// What a slot did before this moment was another release.
+/// What came to a slot before this moment was meant for the release that had it earlier.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Since {
     pub blue: Option<Ms>,
@@ -93,12 +96,19 @@ impl State {
         }
     }
 
-    /// The slot gets this release now, or is empty from now on.
-    pub fn set_slot(&mut self, slot: Slot, release: Option<Release>, now: Ms) {
-        let since = release.is_some().then_some(now);
+    /// The slot gets this release, or is empty. No customer reaches it yet.
+    pub fn set_slot(&mut self, slot: Slot, release: Option<Release>) {
         match slot {
-            Slot::Blue => (self.blue, self.since.blue) = (release, since),
-            Slot::Green => (self.green, self.since.green) = (release, since),
+            Slot::Blue => (self.blue, self.since.blue) = (release, None),
+            Slot::Green => (self.green, self.since.green) = (release, None),
+        }
+    }
+
+    /// Customers are sent to this slot from now on.
+    pub const fn open(&mut self, slot: Slot, now: Ms) {
+        match slot {
+            Slot::Blue => self.since.blue = Some(now),
+            Slot::Green => self.since.green = Some(now),
         }
     }
 
@@ -157,7 +167,8 @@ mod tests {
         let files = Disk { owners: false };
         assert_eq!(State::load(&files, &layout).unwrap(), State::default());
         let mut state = State { live: Some(Slot::Green), ..State::default() };
-        state.set_slot(Slot::Green, Some(release(4)), Ms::new(5));
+        state.set_slot(Slot::Green, Some(release(4)));
+        state.open(Slot::Green, Ms::new(5));
         state.remember(release(4));
         state.save(&files, &layout).unwrap();
         assert_eq!(State::load(&files, &layout).unwrap(), state);

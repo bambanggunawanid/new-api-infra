@@ -1,10 +1,13 @@
-use std::time::Duration;
+use std::sync::OnceLock;
+use std::time::{Duration, Instant};
 
 use blance_common::{Clock as _, Ms, SystemClock, wib};
 
 /// The clock and waiting. In tests waiting moves the clock and takes no time.
 pub trait Time {
     fn now(&self) -> Ms;
+    /// Only good for measuring. It goes on evenly when somebody sets the clock.
+    fn steady(&self) -> Duration;
     fn wait(&self, time: Duration);
 }
 
@@ -17,6 +20,11 @@ impl Time for RealTime {
         SystemClock.now()
     }
 
+    fn steady(&self) -> Duration {
+        static BEGIN: OnceLock<Instant> = OnceLock::new();
+        BEGIN.get_or_init(Instant::now).elapsed()
+    }
+
     fn wait(&self, time: Duration) {
         std::thread::sleep(time);
     }
@@ -25,6 +33,10 @@ impl Time for RealTime {
 impl Time for blance_common::TestClock {
     fn now(&self) -> Ms {
         blance_common::Clock::now(self)
+    }
+
+    fn steady(&self) -> Duration {
+        Time::now(self).since(Ms::new(0))
     }
 
     fn wait(&self, time: Duration) {

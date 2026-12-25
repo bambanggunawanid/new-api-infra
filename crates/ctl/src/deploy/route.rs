@@ -28,7 +28,7 @@ pub fn is_going_back(state: &State) -> bool {
 }
 
 /// What Compose got when everything worked: with a wrong token of the tunnel, the way back would fail like the way there.
-fn settings_of_before(ctl: &Ctl) -> Result<Settings> {
+pub fn settings_of_before(ctl: &Ctl) -> Result<Settings> {
     match crate::settings::good(&*ctl.files, &ctl.layout) {
         Some((env, host)) => Ok(Settings { env, host }),
         None => ctl.settings(),

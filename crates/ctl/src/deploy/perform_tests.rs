@@ -15,7 +15,7 @@ use crate::sim::{Fuse, Sim};
 use crate::time::Time as _;
 use crate::trouble::Result;
 
-fn order(number: u64) -> Order {
+pub fn order(number: u64) -> Order {
     let release = Release::asked(&digest(number)).unwrap();
     Order { kind: Kind::Deploy, release, infra: false, accept_faults: false, watch_seconds: 300 }
 }
@@ -144,7 +144,7 @@ fn log(sim: &Sim, status: impl Fn(u64) -> u16) {
     write_log(sim, &(0..60).map(line).collect::<String>());
 }
 
-fn write_log(sim: &Sim, lines: &str) {
+pub fn write_log(sim: &Sim, lines: &str) {
     let log = sim.path("logs/edge/access-2026-12-23.log");
     std::fs::write(&log, lines).unwrap();
     // The simulated clock runs ahead of the disk.

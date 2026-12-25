@@ -464,7 +464,7 @@ The machine looks at itself every minute and writes when something is wrong, aga
 sudo blancectl deploy sha256:<digest>         # the line that the workflow "image" printed (2.6)
 ```
 
-What happens: signature, backup, start beside the old one, test questions, switch, five minutes of watching, old one off. Customers notice nothing; answers that run are finished. If the new version is bad it goes back by itself. Keep the
+What happens: signature, backup, start beside the old one, test questions, switch, five minutes of watching, old one off. Customers notice nothing; answers that run are finished. If the new version is bad it goes back by itself: when its errors, or the customers it turns away, refuses or leaves without an answer, are clearly more than with the version before, for all requests together or for one part of the service such as `/v1/chat`. Requests that are turned away do not count while you have stopped **All model requests**. What it cannot see: an answer that breaks off in the middle. nginx logs it like a whole one, and only the test question with `VERIFY_API_KEY` shows it. Keep the
 window open. If the connection breaks all the same, the machine ends the work in a good place within a minute or two: `sudo blancectl status` says which version is live, and when it is the old one, start again.
 
 After a change in `.env`: `sudo blancectl deploy --same`. After a change of a `*_PIN` line: `sudo blancectl deploy --infra`, at a quiet hour, because it cuts long answers and gives about 10 seconds without service.

@@ -14,6 +14,7 @@ use std::time::Duration;
 use blance_common::Ms;
 use serde::{Deserialize, Serialize};
 
+use crate::accesslog::Rates;
 use crate::layout::Slot;
 use crate::release::Release;
 use crate::state::{Draining, Outcome, State};
@@ -95,6 +96,9 @@ pub struct Run {
     /// Why it goes back.
     pub why: Option<String>,
     pub tries: u32,
+    /// How the old server did before the switch. Counted once: a busy log soon has no line left from that time.
+    #[serde(default)]
+    pub before: Option<Rates>,
 }
 
 /// What a person or the agent asked for.
@@ -199,6 +203,7 @@ fn begin(state: State, order: Order, now: Ms) -> Result<Next, Trouble> {
         since: now,
         why: None,
         tries: 0,
+        before: None,
     };
     Ok(go(state, run, Step::Verify, now))
 }
@@ -208,6 +213,7 @@ const FIRST_WATCH: u64 = 20;
 
 /// Enters a step and asks for its action.
 fn go(mut state: State, mut run: Run, step: Step, now: Ms) -> Next {
+    let again = run.step == step;
     run.step = step;
     run.since = now;
     let old = run.from.unwrap_or(run.to);
@@ -218,12 +224,18 @@ fn go(mut state: State, mut run: Run, step: Step, now: Ms) -> Next {
         Step::Backup => Action::Backup,
         Step::Free => Action::Free(run.to),
         Step::Start => {
-            state.set_slot(run.to, Some(run.release.clone()), now);
+            state.set_slot(run.to, Some(run.release.clone()));
             state.draining = None;
             Action::Start(run.to)
         }
         Step::Smoke => Action::Smoke(run.to),
-        Step::Switch => Action::Route(run.to),
+        Step::Switch => {
+            // A switch that was interrupted may have worked, and customers have been there since the first try.
+            if !again {
+                state.open(run.to, now);
+            }
+            Action::Route(run.to)
+        }
         Step::Jobs => Action::Jobs(run.to),
         Step::Watch => Action::Watch { slot: run.to, until: now.plus(Duration::from_secs(run.watch_seconds)) },
         Step::Clear => Action::Remove(run.to),
@@ -268,7 +280,7 @@ fn did(mut state: State, run: Run, now: Ms) -> Next {
         Step::Jobs => Step::Watch,
         Step::Watch => return done(state, run, now),
         Step::Clear => {
-            state.set_slot(run.to, None, now);
+            state.set_slot(run.to, None);
             return over(state, run, now);
         }
         Step::Back => {
@@ -333,6 +345,7 @@ fn resume(state: State, run: Run, now: Ms) -> Next {
 /// The new server stays. The old one finishes its requests and stops.
 fn done(mut state: State, run: Run, now: Ms) -> Next {
     state.remember(run.release.clone());
+    state.refused = state.refused.filter(|digest| *digest != run.release.digest);
     state.draining = run.from.map(|slot| Draining { slot, since: now, told: None });
     let text = run.why.map_or_else(
         || format!("{} is live.", run.release.short()),
@@ -357,6 +370,10 @@ fn over(mut state: State, run: Run, now: Ms) -> Next {
         (Some(old), _) => format!("{why}\n{} stayed live the whole time.", old.short()),
         (None, _) => why,
     };
+    // One that never came so far, because the registry was down for example, says nothing about itself.
+    if run.kind == Kind::Deploy && matches!(run.step, Step::Clear | Step::Back | Step::BackJobs) {
+        state.refused = Some(run.release.digest.clone());
+    }
     state.last = Some(Outcome { ok: false, digest: run.release.digest, text, at: now });
     idle(state)
 }

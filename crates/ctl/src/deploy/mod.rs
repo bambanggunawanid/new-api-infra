@@ -12,5 +12,7 @@ mod perform;
 pub mod perform_tests;
 pub mod route;
 pub mod smoke;
+#[cfg(test)]
+mod watch_tests;
 
 pub use perform::end_overdue;

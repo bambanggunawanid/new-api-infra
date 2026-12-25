@@ -165,7 +165,7 @@ pub fn answers(look: &Look<'_>) -> Verdict {
     let Ok(rate) = count(&*look.ctl.files, &look.ctl.layout, from, now, None) else {
         return Verdict::warn("the access log cannot be read", "ls -l /opt/blance/logs/edge");
     };
-    let Rate { requests, errors, busy } = rate;
+    let Rate { requests, errors, busy, .. } = rate;
     if rate.is_bad() {
         let what = format!("{errors} of {requests} requests of the last 5 minutes ended in an error of ours");
         return Verdict::fail(what, "blancectl logs core; blancectl rollback when it began with the last deploy");

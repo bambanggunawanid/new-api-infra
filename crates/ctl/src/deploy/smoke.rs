@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
-use crate::ctl::{Ctl, Settings};
+use crate::ctl::Ctl;
 use crate::layout::Slot;
 use crate::trouble::{Result, Trouble};
 
@@ -89,7 +89,7 @@ fn keys(key: Option<&str>, model: Option<&str>) -> BTreeMap<String, String> {
 /// Readiness, the sign-in page, the list of models, and one streamed answer. `other`: the server that is there beside it.
 pub fn test(ctl: &Ctl, slot: Slot, other: Option<Slot>) -> Result<()> {
     pages(ctl, slot)?;
-    real_answer(ctl, &ctl.settings()?, slot, other)
+    real_answer(ctl, slot, other)
 }
 
 /// Everything of it that costs nothing.
@@ -113,7 +113,10 @@ pub fn pages(ctl: &Ctl, slot: Slot) -> Result<()> {
     Ok(())
 }
 
-fn real_answer(ctl: &Ctl, settings: &Settings, slot: Slot, other: Option<Slot>) -> Result<()> {
+/// One streamed answer, when there is a key for it.
+pub fn real_answer(ctl: &Ctl, slot: Slot, other: Option<Slot>) -> Result<()> {
+    // Somebody may be at work on `.env` for the next deploy. That says nothing about this server.
+    let settings = ctl.settings_or_good()?;
     let (Some(key), Some(model)) = (&settings.host.verify_key, &settings.host.verify_model) else {
         return Ok(());
     };
@@ -130,6 +133,8 @@ fn real_answer(ctl: &Ctl, settings: &Settings, slot: Slot, other: Option<Slot>) 
         ctl.line(format!("  Warning: {problem}. The old server has the same trouble ({same}), so this goes on."));
         return Ok(());
     }
+    // One bad moment of a model maker is no fault of the new server either.
+    let Some(problem) = ask(slot) else { return Ok(()) };
     Err(Trouble::new(format!("With the new server {}.", problem.trim_end_matches('.'))))
 }
 

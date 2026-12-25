@@ -274,6 +274,7 @@ fn a_bad_release_in_the_watch_goes_back_and_says_why() {
         since: NOW,
         why: None,
         tries: 0,
+        before: None,
     };
     let state = State { run: Some(run), live: Some(Slot::Green), green: Some(release(2)), ..state };
     let step = next(&state, Event::Failed("8 of 40 answers were errors.".to_owned()), NOW).unwrap();
@@ -347,6 +348,7 @@ fn an_interrupted_deploy_goes_live_only_when_the_switch_had_begun() {
             since: NOW,
             why: None,
             tries: 0,
+            before: None,
         };
         let state = State { run: Some(run), ..state.clone() };
         next(&state, Event::Resumed, NOW.plus(std::time::Duration::from_secs(100))).unwrap().action
@@ -358,6 +360,25 @@ fn an_interrupted_deploy_goes_live_only_when_the_switch_had_begun() {
     assert_eq!(at(Step::Back), Some(Action::Route(Slot::Blue)));
     // The five minutes are not started again.
     assert_eq!(at(Step::Watch), Some(Action::Watch { slot: Slot::Green, until: Ms::new(1_300_000) }));
+}
+
+/// Customers may have been with the new server since the first try, so its requests count from there.
+#[test]
+fn a_switch_that_is_repeated_keeps_its_time() {
+    let (state, mut world) = state_after(&[1]);
+    let mut step = next(&state, order(Kind::Deploy, 2), NOW).unwrap();
+    while !matches!(step.action, Some(Action::Route(_))) {
+        assert_eq!(step.state.since.slot(Slot::Green), None);
+        let event = perform(&mut world, &step, Luck::Works);
+        step = next(&step.state, event, NOW).unwrap();
+    }
+    let later = NOW.plus(std::time::Duration::from_secs(90));
+    let step = next(&step.state, Event::Resumed, later).unwrap();
+    assert_eq!(step.action, Some(Action::Route(Slot::Green)));
+    assert_eq!(step.state.since.slot(Slot::Green), Some(NOW));
+    // The old server keeps its own time when customers come back to it.
+    let step = next(&step.state, Event::Failed("nginx.".to_owned()), later).unwrap();
+    assert_eq!((step.action, step.state.since.slot(Slot::Blue)), (Some(Action::Route(Slot::Blue)), Some(NOW)));
 }
 
 #[test]

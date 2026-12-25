@@ -36,7 +36,7 @@ pub fn perform(ctl: &Ctl, state: &mut State, action: &Action) -> Event {
             }
             smoke::test(ctl, *slot, state.live)
         }
-        Action::Route(slot) => route::to(ctl, state, *slot),
+        Action::Route(slot) => switch(ctl, state, *slot),
         Action::Jobs(slot) => jobs(ctl, state, *slot),
         Action::Watch { slot, until } => observe::watch(ctl, state, *slot, *until),
         Action::Remove(slot) => remove(ctl, *slot),
@@ -44,6 +44,52 @@ pub fn perform(ctl: &Ctl, state: &mut State, action: &Action) -> Event {
     match result {
         Ok(()) => Event::Did,
         Err(error) => Event::Failed(error.to_string()),
+    }
+}
+
+fn switch(ctl: &Ctl, state: &mut State, slot: Slot) -> Result<()> {
+    if route::is_going_back(state) {
+        wake(ctl, state, slot)?;
+    } else if state.run.as_ref().is_some_and(|run| run.before.is_none()) {
+        let before = observe::before(ctl, state, slot);
+        if let Some(run) = &mut state.run {
+            run.before = Some(before);
+        }
+    }
+    route::to(ctl, state, slot)
+}
+
+/// The old server may have ended or hang since the new one is watched. Then it is started again before customers go back to
+/// it, and when that does not work they stay where some of them get an answer.
+fn wake(ctl: &Ctl, state: &State, slot: Slot) -> Result<()> {
+    let healthy = |slot: Slot| Ok(ctl.docker.container(slot.service())?.is_some_and(|c| c.healthy()));
+    if healthy(slot)? {
+        return Ok(());
+    }
+    ctl.line(format!("  The old server {} does not run well and is started again first.", slot.name()));
+    // With what it had: the new settings may be the reason for all this.
+    crate::settings::give_back(&*ctl.files, &ctl.layout)?;
+    let settings = route::settings_of_before(ctl)?;
+    let release = state.slot(slot).ok_or_else(|| Trouble::new("It is not known what runs in this slot."))?;
+    let compose = ctl.compose(&settings, state, release, &settings.host.pins);
+    let args = [
+        "up",
+        "--detach",
+        "--no-deps",
+        "--pull",
+        "never",
+        "--force-recreate",
+        "--timeout",
+        "10",
+        "--wait",
+        "--wait-timeout",
+        "60",
+        slot.service(),
+    ];
+    match ctl.docker.compose(&compose, &args, Duration::from_mins(2)) {
+        Err(error) if healthy(slot.other())? => Err(error.during("The old server does not start")),
+        // Neither of them is well: then there is nothing to lose.
+        _ => Ok(()),
     }
 }
 

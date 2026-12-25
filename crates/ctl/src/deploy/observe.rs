@@ -3,7 +3,7 @@ use std::time::Duration;
 use blance_common::Ms;
 
 use super::smoke;
-use crate::accesslog::{Rate, count};
+use crate::accesslog::{Rates, counts};
 use crate::ctl::Ctl;
 use crate::layout::Slot;
 use crate::state::State;
@@ -17,20 +17,27 @@ const PAGES: u32 = 4;
 
 /// Looks at the new server until the time is over. `Err` as soon as it is not good enough.
 pub fn watch(ctl: &Ctl, state: &State, slot: Slot, until: Ms) -> Result<()> {
-    let from = state.run.as_ref().map_or_else(|| ctl.time.now(), |run| run.since);
-    let before = before(ctl, state, from);
-    let old = state.run.as_ref().and_then(|run| run.from);
-    let (mut unwell, mut looks) = (0, 0);
+    let run = state.run.as_ref();
+    let old = run.and_then(|run| run.from);
+    let before = run.and_then(|run| run.before.clone()).unwrap_or_else(|| before(ctl, state, slot));
+    // Everybody since the switch counts, also those who came while the background jobs moved. All of it is measured in
+    // time that has passed: the clock may be set meanwhile.
+    let (begin, begun) = (ctl.time.now(), ctl.time.steady());
+    let customers_for = begin.since(opened(ctl, state, slot));
+    let most = Duration::from_secs(run.map_or(0, |run| run.watch_seconds));
+    let left = until.since(begin).min(most);
+    let (mut unwell, mut looks, mut blind) = (0, 0, false);
     ctl.line(format!("  until {}; blancectl rollback turns it round", crate::time::shown(until)));
     loop {
         // One look at least, and the first one after a pause: nginx needs a moment to hand over.
         ctl.time.wait(EVERY);
-        if ctl.files.exists(&ctl.layout.path("go-back")) {
-            return Err(Trouble::new("An operator asked to go back."));
-        }
+        asked_back(ctl)?;
         looks += 1;
-        // A server can live and still fail everybody, and at night nobody comes whose errors could be counted.
-        let asks = unwell > 0 || looks % PAGES == 0;
+        let passed = ctl.time.steady().saturating_sub(begun);
+        let over = passed >= left;
+        // A server can live and still fail everybody, and at night nobody comes whose errors could be counted. What was
+        // good before the first customer must still be good at the end.
+        let asks = unwell > 0 || looks % PAGES == 0 || over;
         match look(ctl, slot, asks) {
             Ok(()) => unwell = 0,
             Err(Look::Restarted(count)) => {
@@ -43,31 +50,66 @@ pub fn watch(ctl: &Ctl, state: &State, slot: Slot, until: Ms) -> Result<()> {
                 }
             }
         }
-        let address = ctl.layout.app_address(slot);
         let now = ctl.time.now();
-        // A log that cannot be read says nothing about the server.
-        let rate = count(&*ctl.files, &ctl.layout, from, now, Some(&address)).unwrap_or_default();
-        if rate.is_bad() && rate.is_worse_than(before) {
-            let Rate { requests, errors, .. } = rate;
-            return Err(Trouble::new(format!("{errors} of {requests} requests ended in an error of the new server.")));
+        let from = now.minus(customers_for + passed);
+        match counts(&*ctl.files, &ctl.layout, from, now, Some(&ctl.layout.app_address(slot))) {
+            Ok(rates) => {
+                let trouble = rates.trouble(&before);
+                // Whoever stops everything on purpose, perhaps for this repair, must not lose the repair by it.
+                let trouble = if trouble.is_some() && is_stopped(ctl, slot) {
+                    rates.without_busy().trouble(&before)
+                } else {
+                    trouble
+                };
+                if let Some(trouble) = trouble {
+                    return Err(Trouble::new(trouble));
+                }
+            }
+            // It says nothing about the server, but somebody should know that half of the watch is missing.
+            Err(error) if !blind => {
+                blind = true;
+                ctl.line(format!("  Warning: the errors of customers cannot be counted: {}", error.what));
+            }
+            Err(_) => {}
         }
-        if rate.is_closed() && rate.is_more_closed_than(before) {
-            let Rate { requests, busy, .. } = rate;
-            return Err(Trouble::new(format!("The new server turned {busy} of {requests} requests away.")));
-        }
-        if now >= until && unwell == 0 {
-            // What was good before the first customer must still be good after them.
-            return smoke::test(ctl, slot, old);
+        if over && unwell == 0 {
+            smoke::real_answer(ctl, slot, old)?;
+            // That can take a minute, and whoever types `blancectl rollback` meanwhile means this release.
+            return asked_back(ctl);
         }
     }
 }
 
-/// How the old server did in the ten minutes before the switch. The slot may have had another release in that time, perhaps
-/// one that was sent back because it failed everybody: its errors would excuse those of the new server.
-fn before(ctl: &Ctl, state: &State, from: Ms) -> Rate {
-    let Some(old) = state.run.as_ref().and_then(|run| run.from) else { return Rate::default() };
-    let start = from.minus(Duration::from_mins(10)).max(state.since.slot(old).unwrap_or_default());
-    count(&*ctl.files, &ctl.layout, start, from, Some(&ctl.layout.app_address(old))).unwrap_or_default()
+/// Whether an operator has stopped all model requests, also after a restore. The table begins with what is stopped.
+fn is_stopped(ctl: &Ctl, slot: Slot) -> bool {
+    let output = ctl.server(slot, &["switch", "list"], Duration::from_secs(20));
+    output.is_ok_and(|output| {
+        output.ok() && output.text().lines().any(|line| line.split_whitespace().next() == Some("all"))
+    })
+}
+
+fn asked_back(ctl: &Ctl) -> Result<()> {
+    if ctl.files.exists(&ctl.layout.path("go-back")) {
+        return Err(Trouble::new("An operator asked to go back."));
+    }
+    Ok(())
+}
+
+/// Since when customers reach the release in this slot. Notes of an older blancectl do not say it; then it is not longer
+/// than its container is there.
+fn opened(ctl: &Ctl, state: &State, slot: Slot) -> Ms {
+    let started = || ctl.docker.container(slot.service()).ok().flatten().and_then(|container| container.started);
+    state.since.slot(slot).or_else(started).unwrap_or_default()
+}
+
+/// How the old server did in the ten minutes before customers were sent to `new`. Its slot may have had another release in
+/// that time, perhaps one that was sent back because it failed everybody: its errors would excuse those of the new server.
+pub fn before(ctl: &Ctl, state: &State, new: Slot) -> Rates {
+    let Some(old) = state.run.as_ref().and_then(|run| run.from) else { return Rates::default() };
+    let switch = state.since.slot(new).unwrap_or_else(|| ctl.time.now());
+    let start = switch.minus(Duration::from_mins(10)).max(opened(ctl, state, old));
+    let address = ctl.layout.app_address(old);
+    counts(&*ctl.files, &ctl.layout, start, switch, Some(&address)).unwrap_or_default().short()
 }
 
 enum Look {

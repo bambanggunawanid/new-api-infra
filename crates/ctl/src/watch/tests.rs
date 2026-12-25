@@ -3,7 +3,8 @@ use std::time::Duration;
 use blance_common::Ms;
 
 use super::{agent, once};
-use crate::deploy::perform_tests::{after, at_rest};
+use crate::deploy::machine::{Kind, Order};
+use crate::deploy::perform_tests::{after, at_rest, order};
 use crate::layout::Slot;
 use crate::release::tests::{digest, release};
 use crate::sim::{Fuse, Sim};
@@ -219,6 +220,13 @@ fn the_agent_takes_only_newer_releases_and_a_bad_one_only_once() {
     agent(&sim.ctl(), 5).unwrap();
     assert!(sim.world.borrow().log.is_empty(), "release 9 is not tried a second time");
     assert_eq!(at_rest(&sim), Slot::Blue);
+    // What a person does in between does not make it a good one.
+    let live = sim.ctl().state().unwrap().live_release().cloned().unwrap();
+    let same = Order { kind: Kind::Same, release: live, ..order(3) };
+    crate::deploy::drive::deploy(&sim.ctl(), same).unwrap();
+    sim.world.borrow_mut().log.clear();
+    agent(&sim.ctl(), 5).unwrap();
+    assert!(sim.world.borrow().log.is_empty(), "release 9 is not tried again after deploy --same");
 
     let sim = after(&[3]);
     agent(&sim.ctl(), 5).unwrap();

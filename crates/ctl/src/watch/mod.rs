@@ -192,7 +192,9 @@ pub fn agent(ctl: &Ctl, watch_seconds: u64) -> Result<()> {
 }
 
 fn failed_before(state: &State, digest: &str) -> bool {
-    state.last.as_ref().is_some_and(|last| !last.ok && last.digest == digest)
+    // The second is all that the notes of an older blancectl say.
+    state.refused.as_deref() == Some(digest)
+        || state.last.as_ref().is_some_and(|last| !last.ok && last.digest == digest)
 }
 
 #[cfg(test)]
