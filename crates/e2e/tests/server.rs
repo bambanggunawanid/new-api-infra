@@ -5,6 +5,7 @@
 use std::time::Duration;
 
 use blance_e2e::{Plan, Slot, Stack};
+use blance_money::Micros;
 use blance_testkit::{Answer, Gate, eventually};
 use serde_json::{Value, json};
 
@@ -64,6 +65,30 @@ async fn rule_80_7_the_streamed_test_answer_of_a_deploy_goes_through_the_real_do
     let seen = stack.command_with(Slot::Blue, &["probe", "stream"], &given, "").await.json();
     assert_eq!((&seen["status"], &seen["ended"]), (&json!(200), &json!(true)), "{seen}");
     assert!(seen["events"].as_u64().unwrap() > 2, "{seen}");
+}
+
+/// The runbook puts a key of the owner's own account into the settings, and most makers have a list of countries. The question
+/// comes from inside the container, where no edge names a country.
+#[tokio::test]
+async fn rule_80_7_the_test_answer_of_a_deploy_comes_from_a_maker_with_a_list_of_countries_too() {
+    let stack = Stack::start().await;
+    stack.db.sql(r#"UPDATE providers SET countries = '["ID","SG"]'"#).await;
+    let asked_by = async |name: &str, is_internal: bool| {
+        let new =
+            stack.db.customer_with(name, |new| (new.credit, new.internal) = (Micros::rupiah(20_000), is_internal));
+        let key = stack.db.key(&new.await).await;
+        let given = [("VERIFY_API_KEY", key.secret.expose().as_str()), ("VERIFY_MODEL", "small-1")];
+        stack.command_with(Slot::Blue, &["probe", "stream"], &given, "").await.json()
+    };
+    // Nobody else gets anything for a country that is not known. The server reads the list anew within a second.
+    let count = std::cell::Cell::new(0);
+    eventually(SOON, || async {
+        count.set(count.get() + 1);
+        asked_by(&format!("rina{}", count.get()), false).await["status"] == 403
+    })
+    .await;
+    let seen = asked_by("house", true).await;
+    assert_eq!((&seen["status"], &seen["ended"]), (&json!(200), &json!(true)), "{seen}");
 }
 
 #[tokio::test]
