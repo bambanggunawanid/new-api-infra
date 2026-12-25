@@ -59,6 +59,8 @@ pub struct World {
     pub broken_later: BTreeSet<String>,
     /// Digests that give no streamed answer.
     pub broken_answers: BTreeSet<String>,
+    /// Nobody has made the test key in this database.
+    pub no_test_key: bool,
     /// The ends that the audit log has had, the newest one last.
     pub audit: Vec<String>,
     /// What `blance-firewall check` says. Empty: all is in place.
@@ -236,7 +238,11 @@ impl Sim {
             }
             ["probe", "get", "web", "/login"] if late || world.broken_pages.contains(digest) => ok(r#"{"status":500}"#),
             ["probe", "stream"] => {
-                let status = if late || world.broken_answers.contains(digest) { 500 } else { 200 };
+                let status = match (world.no_test_key, late || world.broken_answers.contains(digest)) {
+                    (true, _) => 401,
+                    (_, true) => 500,
+                    _ => 200,
+                };
                 ok(&format!("{{\"status\":{status},\"events\":5,\"ended\":true}}"))
             }
             ["audit", "verify", "--head", head] if world.audit.iter().any(|known| known == head) => ok(""),

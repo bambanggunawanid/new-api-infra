@@ -118,14 +118,19 @@ fn real_answer(ctl: &Ctl, settings: &Settings, slot: Slot, other: Option<Slot>) 
         return Ok(());
     };
     let ask = |slot| match stream(ctl, slot, key.expose(), model) {
-        Ok(stream) => stream.problem(0),
-        Err(error) => Some(error.what),
+        Ok(stream) => stream.problem(0).map(|problem| (stream.status, problem)),
+        Err(error) => Some((0, error.what)),
     };
-    let Some(problem) = ask(slot) else { return Ok(()) };
+    let Some((status, problem)) = ask(slot) else { return Ok(()) };
+    // On a new machine the settings are those of before, and the database is empty until the restore, which needs a server.
+    if other.is_none() && status == 401 {
+        ctl.line("  Warning: no real answer was tested, because this database does not know VERIFY_API_KEY.");
+        return Ok(());
+    }
     // When the old server cannot do it either, the model maker is down or the test key is used up. That is no
     // reason to keep a repair from going live.
     if let Some(old) = other
-        && let Some(same) = ask(old)
+        && let Some((_, same)) = ask(old)
     {
         ctl.line(format!("  Warning: {problem}. The old server has the same trouble ({same}), so this goes on."));
         return Ok(());
