@@ -1,74 +1,71 @@
-# new-api-infra
+# BlanceAI
 
-Infrastructure and website for **BlanceAI**: a self-hosted
-[new-api](https://github.com/QuantumNous/new-api) gateway on one Oracle Cloud Always-Free
-Ampere A1 VM (Ubuntu arm64) with no inbound public port, plus the public landing page
-and the customer console.
+A prepaid shop for AI models. Customers buy credit in rupiah, make API keys, and use them with the programs they already have, in the
+format of Anthropic or OpenAI. Every key has a cap that it cannot pass, and no balance can go below zero.
 
-```
-api      client  -> Cloudflare -> Tunnel -> edge-proxy :80   (nginx, /v1/ only)        -> new-api -> SQLite
-website  browser -> Cloudflare -> Tunnel -> edge-proxy :8080 (web/ + customer endpoints) -> new-api
-admin    owner device -> Tailscale -> tailscale serve -> 127.0.0.1:3000 (admin dashboard)
-```
+All programs are our own and written in Rust: one server with the website, the customer console, the operators' console and the model
+API; a command line, a desktop app, a Telegram bot, and a tool that runs it all on one small machine. Not everything in them is Rust: SQLite,
+jemalloc, AWS-LC and zstd are C libraries, compiled in ([which program has which](docs/ARCHITECTURE.md#2-crates)).
 
-| Start here | |
-| --- | --- |
-| `docs/RUNBOOK.md` | day-0 go-live, operations, rotations, restore, incident template |
-| `compose/cloudflared/README-cloudflare-setup.md` | Cloudflare console walkthrough |
-| `.env.example` | every server-side variable, commented |
-| `web/config.js` | brand, links, rupiah rate and spend-cap defaults of the website and console |
-| `make help` | all operator commands |
+| Read | For |
+|---|---|
+| [docs/RUNBOOK.md](docs/RUNBOOK.md) | the owner: from an empty machine to the first paid request, every day, and when something breaks |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | the programmer: how it is built, and why |
+| [docs/MEASUREMENTS.md](docs/MEASUREMENTS.md) | both: how fast it is, how much memory it takes, and how that was measured |
+| [.env.example](.env.example) | every setting of the machine |
 
-## Layout
+## Try it here
 
-```
-├── Makefile                      init up down logs status backup deploy verify pin-tag upgrade rollback ...
-├── .env.example                  template for /opt/newapi/.env (the real file is never committed)
-├── compose/
-│   ├── docker-compose.yml        new-api (127.0.0.1:3000), edge-proxy, cloudflared; no public ports
-│   ├── edge-proxy/default.conf   nginx: API door (/v1/ only), web door (site + allowlist), rate limits, JSON log
-│   └── cloudflared/README-cloudflare-setup.md
-├── scripts/
-│   ├── bootstrap.sh              idempotent host setup (the only script that needs sudo interactively)
-│   ├── deploy-sync.sh            guarded rsync of this kit into /opt/newapi (+ snapshot for rollback)
-│   ├── preflight.sh              fail-fast checks before compose runs
-│   ├── backup.sh / restore.sh    hot SQLite snapshot, retention, rclone upload / restore
-│   ├── pin-tag.sh / rollback.sh  digest pins, LAST_GOOD_TAG, image and config rollback
-│   ├── verify.sh                 PASS/FAIL verification matrix
-│   ├── close-public-ssh.sh       closes tcp/22 once Tailscale SSH is proven (and --reopen)
-│   └── lib.sh                    shared helpers
-├── web/                          public website, plain files, no build step
-│   ├── config.js                 the one file to edit to rebrand or re-point the site
-│   ├── index.html                landing page (terms.html, privacy.html, 404.html)
-│   ├── console/                  customer console: keys, usage, billing, models, playground
-│   └── assets/                   design tokens, styles, shared scripts, self-hosted fonts
-├── systemd/                      newapi-backup.service + .timer (02:30 Asia/Jakarta)
-├── host/                         logrotate rule, Tailscale ACL snippet
-├── .github/workflows/
-│   ├── deploy.yml                push to main -> runs ON the VM (self-hosted runner, label oracle-a1)
-│   └── lint.yml                  pull requests -> yamllint, compose config, shellcheck, nginx -t
-└── docs/RUNBOOK.md
-```
-
-## Quick start
+You need Rust (the version in `rust-toolchain.toml` is loaded by itself) and a C compiler for these libraries.
 
 ```bash
-sudo bash scripts/bootstrap.sh          # on the VM, once
-cd /opt/newapi
-make init && make deploy && make verify-local
-# dashboard over the tailnet: create admin, channel, test token; fill .env
-make pin-tag && make deploy && make backup && make verify
+cargo xtask try
 ```
 
-The full sequence, with the expected result of every phase, is in `docs/RUNBOOK.md`
-section 1.
+This builds the programs, starts the server with stand-ins for everything outside (models, payment providers, mail), and prints the addresses, a
+customer with credit and an API key, and an invitation for the operators' console. Nothing leaves your computer. Ctrl-C ends it and removes its data.
 
-## Rules this repository enforces
+## Test it
 
-- No container port is published beyond `127.0.0.1` (checked in CI and by `make verify`).
-- The public website can call only the customer endpoints allowlisted in
-  `compose/edge-proxy/default.conf`; the admin API stays on the tailnet (`make verify`
-  checks 12 and 13).
-- No Traefik, no `tailscale funnel`, no floating image tag after day 0.
-- Secrets exist only in `/opt/newapi/.env` on the server; CI fails if `.env` is tracked.
-- Pull-request code never runs on the production VM.
+```bash
+cargo install --locked cargo-nextest cargo-deny     # once
+cargo nextest run --workspace                       # everything but the end-to-end tests
+cargo xtask e2e                                     # the finished programs together
+cargo xtask e2e -E 'test(/^e29/)'                   # some of them
+cargo xtask live -E 'test(e40)'                     # deploys on a whole machine with Docker of its own
+BENCH_DOORS=direct,new crates/bench/compare.sh      # speed; docs/MEASUREMENTS.md says how to compare it with the old gateway
+make check                                          # the quick part of what a pull request is checked for
+```
+
+Tests need no internet and no fixed port. Those with a browser use Chromium if it is installed, or the one that `CHROMIUM` names; without it they are skipped. Those of `deploy/` and `blancectl` need Docker.
+
+| `cargo xtask …` | |
+|---|---|
+| `names` | finds old names for things that have a new one |
+| `parity` | lists what the first version could do and no test names yet |
+| `young` | lists dependencies that are younger than 7 days |
+| `sealed <program>` | fails when a program was built for tests |
+
+The desktop app is a workspace of its own: `cd crates/desktop && cargo run -- --demo`. `cargo xtask desktop` runs it against the real server.
+
+## Where things are
+
+| | |
+|---|---|
+| `crates/` | all code; the table is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#2-crates) |
+| `crates/site/content/` | landing page, terms, privacy policy and the documentation for customers, as Markdown |
+| `crates/relay/presets/` | makers and models that the console knows by name |
+| `deploy/` | containers, nginx, timers, preparation of the machine, installers |
+| `.github/workflows/` | checks, signed image, deploy, programs for customers |
+| `fuzz/` | looks for texts that break a parser: `fuzz/run.sh` |
+| `xtask/` | tools for working on the code |
+
+## Rules that do not bend
+
+- `.env`, databases and keys are never committed. The real settings are only on the server, in `/opt/blance/.env`, for root alone (mode 0400).
+- No port beyond `127.0.0.1`. No image without a fixed version and its digest. nginx is the only proxy, never Traefik.
+- The operators' console only over Tailscale, never `tailscale funnel`. No Cloudflare Access in front of `/v1/*`: programs cannot sign in there.
+- Only accounts at model makers that the owner has opened and pays, with their approval for resale. No shared, trial or second-hand accounts.
+- No key without a cap. No credit without a confirmed payment, a code, or an operator with a note.
+- Money is counted in whole numbers.
+- A customer's prompts and answers are neither stored nor logged.

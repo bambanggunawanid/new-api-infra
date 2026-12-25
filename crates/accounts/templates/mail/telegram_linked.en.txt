@@ -1,0 +1,11 @@
+Subject: Telegram is connected to your account
+
+A Telegram account was connected to your {{ brand }} account on {{ at | date }} at {{ at | time }}. The bot has its own key. It can spend up to {{ cap_idr_micro | rupiah }}{% if cap_period == "day" %} a day{% elif cap_period == "week" %} a week{% elif cap_period == "month" %} a month{% endif %} from your balance.
+
+If you did not connect it, disconnect it now: {{ site }}/app/account/telegram
+Then choose a new password: {{ site }}/forgot
+
+You can change this cap on the page Keys: {{ site }}/app/keys
+
+{{ brand }}
+{{ site }}

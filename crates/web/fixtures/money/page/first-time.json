@@ -1,0 +1,234 @@
+{
+ "floor": {
+  "start": "2026-12-23T00:00:00+07:00",
+  "now": "2026-12-23T16:54:30+07:00",
+  "time_zone": "Asia/Jakarta",
+  "opening_idr_micro": "Rp 0",
+  "credits": [],
+  "before_idr_micro": 0,
+  "days": [
+   {
+    "date": "2026-12-23",
+    "starts_at": "2026-12-23T00:00:00+07:00",
+    "spent": []
+   }
+  ],
+  "held_idr_micro": 0,
+  "running_requests": 0,
+  "free_idr_micro": 0,
+  "pace_idr_micro": 0,
+  "lasts_until": null,
+  "too_early": true,
+  "keys": []
+ },
+ "balance_idr_micro": 0,
+ "held_idr_micro": 0,
+ "lasts_until": null,
+ "pace_idr_micro": 0,
+ "waiting": [],
+ "amounts": [
+  {
+   "idr": 50000,
+   "chosen": false,
+   "buys": "about 330 answers"
+  },
+  {
+   "idr": 100000,
+   "chosen": true,
+   "buys": "about 660 answers"
+  },
+  {
+   "idr": 250000,
+   "chosen": false,
+   "buys": "about 1.660 answers"
+  },
+  {
+   "idr": 500000,
+   "chosen": false,
+   "buys": "about 3.330 answers"
+  }
+ ],
+ "own_amount": null,
+ "own": {
+  "value": "",
+  "error": null
+ },
+ "limits": {
+  "least": 20000,
+  "most": 5000000
+ },
+ "room_idr": 10000000,
+ "methods": [
+  {
+   "name": "Scan a code",
+   "items": [
+    {
+     "value": "QRIS",
+     "name": "QRIS",
+     "note": "any bank or wallet app",
+     "phone": false,
+     "crypto": false,
+     "chosen": true,
+     "waits": false
+    }
+   ]
+  },
+  {
+   "name": "Bank transfer",
+   "items": [
+    {
+     "value": "BCAVA",
+     "name": "BCA",
+     "note": "",
+     "phone": false,
+     "crypto": false,
+     "chosen": false,
+     "waits": false
+    },
+    {
+     "value": "MANDIRIVA",
+     "name": "Mandiri",
+     "note": "",
+     "phone": false,
+     "crypto": false,
+     "chosen": false,
+     "waits": false
+    },
+    {
+     "value": "BNIVA",
+     "name": "BNI",
+     "note": "",
+     "phone": false,
+     "crypto": false,
+     "chosen": false,
+     "waits": false
+    },
+    {
+     "value": "BRIVA",
+     "name": "BRI",
+     "note": "",
+     "phone": false,
+     "crypto": false,
+     "chosen": false,
+     "waits": false
+    },
+    {
+     "value": "PERMATAVA",
+     "name": "Permata",
+     "note": "",
+     "phone": false,
+     "crypto": false,
+     "chosen": false,
+     "waits": false
+    }
+   ]
+  },
+  {
+   "name": "E-wallet",
+   "items": [
+    {
+     "value": "OVO",
+     "name": "OVO",
+     "note": "",
+     "phone": true,
+     "crypto": false,
+     "chosen": false,
+     "waits": false
+    },
+    {
+     "value": "DANA",
+     "name": "DANA",
+     "note": "",
+     "phone": false,
+     "crypto": false,
+     "chosen": false,
+     "waits": false
+    },
+    {
+     "value": "SHOPEEPAY",
+     "name": "ShopeePay",
+     "note": "",
+     "phone": false,
+     "crypto": false,
+     "chosen": false,
+     "waits": false
+    }
+   ]
+  },
+  {
+   "name": "In a shop",
+   "items": [
+    {
+     "value": "ALFAMART",
+     "name": "Alfamart",
+     "note": "",
+     "phone": false,
+     "crypto": false,
+     "chosen": false,
+     "waits": false
+    },
+    {
+     "value": "INDOMARET",
+     "name": "Indomaret",
+     "note": "",
+     "phone": false,
+     "crypto": false,
+     "chosen": false,
+     "waits": false
+    }
+   ]
+  }
+ ],
+ "method_error": null,
+ "phone": {
+  "value": "",
+  "error": null
+ },
+ "crypto": null,
+ "packs": [],
+ "note": "",
+ "payments": [],
+ "payments_more": "",
+ "code": {
+  "value": "",
+  "error": null
+ },
+ "statement": {
+  "words": "today",
+  "other": "30 days",
+  "other_href": "/app/money?days=30",
+  "opening_idr_micro": 0,
+  "largest": "Rp 1",
+  "lines": []
+ },
+ "page": {
+  "title": "Money",
+  "section": "money",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": 0,
+   "held_idr_micro": 0,
+   "spent": []
+  },
+  "keys_stopped": 0
+ },
+ "amount_error": null,
+ "shut": null,
+ "problem": null,
+ "daily_idr": 10000000,
+ "email": null,
+ "username": "rina",
+ "is_older": false,
+ "broken": {},
+ "waiting_idr": 0,
+ "checked": null,
+ "own_buys": "",
+ "buys_model": "claude-haiku-5-5",
+ "methods_missing": false
+}

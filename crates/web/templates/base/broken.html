@@ -1,0 +1,12 @@
+{# A whole page whose content could not be read. The frame around it stays. #}
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/page.html" as part %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+{% endblock %}
+{% block main %}
+<div class="page">
+  {{ part.title(page.title ~ ".") }}
+  {{ part.broken(what, request_id, again) }}
+</div>
+{% endblock %}

@@ -1,0 +1,11 @@
+Subject: Jawaban kami atas permintaanmu tentang datamu
+
+Kamu menghubungi kami tentang data pribadimu di {{ brand }}. Ini jawaban kami:
+
+{{ answer }}
+
+Jika ini belum menjawab pertanyaanmu, kirim e-mail ke {{ support }}.
+Hak-hakmu dijelaskan di sini: {{ site }}/privacy
+
+{{ brand }}
+{{ site }}

@@ -1,0 +1,42 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ops/money/tabs.html" as part_tabs %}
+{% import "ui/parts/page.html" as part %}
+{% macro rows(list, first) %}
+<div class="slabs-table"><table class="data-table is-list margin-table">
+  <thead><tr><th scope="col">{{ first }}</th><th scope="col" class="num">Requests</th><th scope="col" class="num is-extra">Failed</th><th scope="col" class="num is-extra">Tokens in, out</th><th scope="col" class="num">Customers paid</th><th scope="col" class="num">Costs you</th><th scope="col" class="num">Kept</th></tr></thead>
+  <tbody>
+{% for m in list %}
+    <tr><th scope="row">{% if m.href %}<a href="{{ m.href }}">{{ m.name }}</a>{% else %}{{ m.name }}{% endif %}</th>
+      <td class="num" data-label="Requests">{{ m.requests|count }}</td>
+      <td class="num is-extra">{{ m.failed|count }}</td>
+      <td class="num is-extra">{{ m.input_tokens|count }}, {{ m.output_tokens|count }}</td>
+      <td class="num is-left" data-label="Paid">{{ m.spent_idr_micro|rupiah }}</td>
+      <td class="num" data-label="Costs you">{% if m.cost_is_missing %}<span class="quiet">not known</span>{% else %}{{ m.cost_idr_micro|rupiah }}{% endif %}</td>
+      <td class="num is-left" data-label="Kept">{% if m.cost_is_missing %}–{% else %}<b>{{ m.kept_idr_micro|rupiah }}</b>{% if m.spent_idr_micro and m.kept_idr_micro > 0 %} <span class="quiet">{{ m.kept_idr_micro|percent(m.spent_idr_micro) }}</span>{% endif %}{% endif %}</td></tr>
+{% endfor %}
+  </tbody>
+</table></div>
+{% endmacro %}
+{% block main %}
+<div class="page">
+  {{ part_tabs.line(tabs, "margin") }}
+  {% call part.title((kept_idr_micro|rupiah ~ " kept" if kept_idr_micro >= 0 else (0 - kept_idr_micro)|rupiah ~ " lost") ~ " in " ~ month ~ ".", "Customers spent " ~ spent_idr_micro|rupiah ~ (" so far." if is_running else ".")) %}<a class="button is-line" href="{{ before }}">{{ before_name }}</a>{% if after %}<a class="button is-line" href="{{ after }}">{{ after_name }}</a>{% endif %}{% endcall %}
+{% if models %}
+{% set m = month_floor(spent_idr_micro, cost_idr_micro, fees_idr_micro, refunds_idr_micro) %}
+  <section class="month is-first" aria-label="Where it went">
+    <div class="month-floor month-tall">{{ m.tall }}</div>
+    <div class="month-floor month-wide">{{ m.wide }}</div>
+    <dl class="month-parts">
+{% for p in [["cost", "Provider cost", cost_idr_micro], ["fee", "Payment fees", fees_idr_micro], ["refund", "Taken back", refunds_idr_micro], ["gold", "Kept", m.kept] if m.kept >= 0 else ["empty", "Lost", 0 - m.kept]] %}
+      <div>{{ tile(p[0], 48) }}<dt>{{ p[1] }}</dt><dd>{{ p[2]|rupiah }}</dd><dd>{{ p[2]|percent(spent_idr_micro) }}</dd></div>
+{% endfor %}
+    </dl>
+    <p class="unit month-unit">Payments of {{ paid_in_idr_micro|rupiah }} came in. That is not the same as what was spent: credit lasts longer than a month. {% if absorbed_idr_micro %}{{ absorbed_idr_micro|rupiah }} of the cost could not be charged to anybody. {% endif %}{% if cost_is_missing %}For some models no cost is known, so less is kept than it says.{% endif %}</p>
+  </section>
+  <section class="numbers" aria-labelledby="models">{{ part.head("By model", id="models") }}{{ rows(models, "Model") }}</section>
+  <section class="numbers" aria-labelledby="makers">{{ part.head("By provider", id="makers", note="Counted from our own price table. Compare it with their bill.") }}{{ rows(providers, "Provider") }}</section>
+{% else %}
+  {{ part.empty("Nothing was spent in " ~ month ~ ".") }}
+{% endif %}
+</div>
+{% endblock %}

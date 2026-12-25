@@ -1,0 +1,103 @@
+{
+ "page": {
+  "title": "Request",
+  "section": "requests",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1
+ },
+ "back": "/app/requests",
+ "detail": {
+  "refusal": null,
+  "request": {
+   "id": "req_6plgotgk0cSaIEba",
+   "at": "2026-12-23T16:19:00+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "model": "claude-opus-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 48210,
+   "cached_tokens": 40000,
+   "output_tokens": 9100,
+   "cost_idr_micro": "Rp 4.703,36",
+   "held_idr_micro": 0,
+   "first_token_ms": 1900,
+   "total_ms": 71000,
+   "estimated": false
+  },
+  "held_first_idr_micro": "Rp 7.640",
+  "returned_idr_micro": "Rp 2.936,64",
+  "lines": [
+   {
+    "kind": "input",
+    "tokens": 8210,
+    "rate_idr_per_mtok": 81500,
+    "cost_idr_micro": "Rp 669,12"
+   },
+   {
+    "kind": "cache_read",
+    "tokens": 40000,
+    "rate_idr_per_mtok": 8150,
+    "cost_idr_micro": "Rp 326"
+   },
+   {
+    "kind": "output",
+    "tokens": 9100,
+    "rate_idr_per_mtok": 407500,
+    "cost_idr_micro": "Rp 3.708,25"
+   }
+  ],
+  "limit_asked": 32000,
+  "limit_sent": 9100,
+  "lowered": {
+   "asked": 32000,
+   "sent": 9100,
+   "left_idr_micro": "Rp 15.055",
+   "by_key": true
+  },
+  "per_second": 128,
+  "path": "/v1/messages",
+  "address": "203.0.113.7",
+  "tile": 0,
+  "ended_at": "2026-12-23T16:20:11+07:00",
+  "long_price": false,
+  "thinking_tokens": 0,
+  "client": "openai-python",
+  "advice": "",
+  "assist": "",
+  "key": {
+   "id": "key_AQe1j5hefCAaEsYJ"
+  }
+ }
+}

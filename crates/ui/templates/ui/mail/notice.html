@@ -1,0 +1,16 @@
+{% extends "ui/layouts/mail.html" %}
+{% block body %}
+{% for s in says %}
+    <p>{{ s }}</p>
+{% endfor %}
+{% if facts %}
+    <table>
+{% for f in facts %}
+      <tr><th scope="row">{{ f.name }}</th><td>{{ f.value }}</td></tr>
+{% endfor %}
+    </table>
+{% endif %}
+{% if page_of %}
+    <p><a href="{{ site.url }}{{ page_of.path }}">{{ page_of.words }}</a></p>
+{% endif %}
+{% endblock %}

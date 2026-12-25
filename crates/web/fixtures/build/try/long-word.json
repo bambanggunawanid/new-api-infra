@@ -1,0 +1,150 @@
+{
+ "tab": "try",
+ "talk": [
+  {
+   "role": "user",
+   "text": [
+    "DonaudampfschifffahrtsgesellschaftskapitaenspatentDonaudampfschifffahrtsgesellschaftskapitaenspatentDonaudampfschifffahrtsgesellschaftskapitaenspatent"
+   ]
+  },
+  {
+   "role": "assistant",
+   "model": "claude-sonnet-5-6",
+   "running": false,
+   "error": null,
+   "cost_idr_micro": "Rp 31",
+   "output_tokens": 118,
+   "total_ms": 3200,
+   "request_id": "req_WBSCaZ0PFk2yRIII",
+   "held_idr_micro": 0,
+   "text": [
+    "Selamat pagi Bapak/Ibu, kami ingin mengingatkan bahwa faktur nomor 2026-118 jatuh tempo tiga hari yang lalu.",
+    "Mohon informasinya bila pembayaran sudah dilakukan. Terima kasih atas perhatiannya."
+   ],
+   "ended": null,
+   "input_tokens": 64
+  },
+  {
+   "role": "user",
+   "text": [
+    "Shorter, and less formal."
+   ]
+  },
+  {
+   "role": "assistant",
+   "model": "claude-sonnet-5-6",
+   "running": true,
+   "error": null,
+   "cost_idr_micro": "Rp 31",
+   "output_tokens": 118,
+   "total_ms": 3200,
+   "request_id": "req_WBSCaZ0PFk2yRIII",
+   "held_idr_micro": "Rp 620",
+   "text": [
+    "Halo, faktur 2026-118 sudah lewat tiga hari. Boleh"
+   ],
+   "ended": null,
+   "input_tokens": 64
+  }
+ ],
+ "model": "claude-sonnet-5-6",
+ "model_options": [
+  {
+   "value": "claude-sonnet-5-6",
+   "name": "claude-sonnet-5-6"
+  },
+  {
+   "value": "claude-haiku-5-5",
+   "name": "claude-haiku-5-5"
+  },
+  {
+   "value": "claude-opus-5-6",
+   "name": "claude-opus-5-6"
+  },
+  {
+   "value": "deepseek-chat",
+   "name": "deepseek-chat"
+  },
+  {
+   "value": "gemini-2.5-flash",
+   "name": "gemini-2.5-flash"
+  },
+  {
+   "value": "gpt-5-mini",
+   "name": "gpt-5-mini"
+  }
+ ],
+ "system": "",
+ "limit": "2.000",
+ "hold_idr_micro": "Rp 620",
+ "key": {
+  "key": {
+   "id": "key_s0nQ7QMV60tqMert",
+   "name": "playground",
+   "kind": "playground",
+   "tile": 9,
+   "prefix": "sk-blc-8kqB",
+   "last4": "kpnd",
+   "state": "working",
+   "cap_idr_micro": "Rp 25.000",
+   "cap_period": "month",
+   "spent_idr_micro": "Rp 6.120",
+   "held_idr_micro": "Rp 0",
+   "left_idr_micro": "Rp 18.880",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": "2026-12-23T11:15:00+07:00",
+   "created_at": "2026-12-04T10:12:00+07:00",
+   "version": 3,
+   "waits": false,
+   "ends_first": false
+  },
+  "cap_idr_micro": "Rp 25.000",
+  "cap_period": "month"
+ },
+ "page": {
+  "title": "Try",
+  "section": "build",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1,
+  "live": "/app/live"
+ },
+ "questions": [
+  "Write a polite reply to a customer whose parcel is two days late.",
+  "Explain in three sentences what an API is.",
+  "Suggest five names for a coffee shop in Bandung, as a list."
+ ],
+ "question_idr_micro": "Rp 93",
+ "spent": null
+}

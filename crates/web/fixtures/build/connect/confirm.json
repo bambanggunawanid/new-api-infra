@@ -1,0 +1,7 @@
+{
+ "$from": "waiting.json",
+ "proof": {
+  "with": "password",
+  "error": null
+ }
+}

@@ -1,0 +1,22 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ops/service/tabs.html" as service %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block main %}
+<div class="page">
+  {{ service.line(tabs, "providers") }}
+  {% call part.title(answering|count ~ " of " ~ rows|length|plural("provider answers.", "providers answer.") if rows else "No provider yet.") %}{% if may %}<a class="button" href="/service/providers/new">Add a provider</a>{% endif %}{% endcall %}
+{% if rows %}
+  <ul class="slabs lines">
+{% for p in rows %}
+    <li><div><h2 class="lines-name"><a href="{{ p.href }}">{{ p.name }}</a> {{ show.word(p.state) }}</h2>
+      <p>{{ p.models|plural("model", "models") }}, {{ p.keys|plural("key in use", "keys in use") }}, {{ p.countries }}{% if not p.is_approved %}, no approval for resale{% endif %}.{% if p.closed %} <span class="state is-stop">{{ show.shape("stopped") }}{{ p.closed }}</span>{% endif %}{% if p.reason %} {{ p.reason }}{% endif %}</p></div>
+      <p class="lines-end">{% if p.cost_idr_micro or p.spent_idr_micro %}<b>{{ p.cost_idr_micro|rupiah }}</b><br>of {{ p.spent_idr_micro|rupiah }} this month{% else %}not used this month{% endif %}</p></li>
+{% endfor %}
+  </ul>
+  <p class="unit">The bold amount is what the provider charges you, counted from the price table. The other one is what customers paid.</p>
+{% else %}
+  {{ part.empty("Without a provider no request can be answered.", "/service/providers/new" if may else "", "Add a provider") }}
+{% endif %}
+</div>
+{% endblock %}

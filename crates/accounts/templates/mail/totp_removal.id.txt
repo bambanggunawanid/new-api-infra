@@ -1,0 +1,11 @@
+Subject: Ada permintaan untuk mematikan verifikasi dua langkah
+
+Tim dukungan kami diminta mematikan verifikasi dua langkah pada akun {{ brand }} milikmu. Verifikasi ini dimatikan pada {{ on | date }} pukul {{ on | time }}. Setelah itu kata sandi saja cukup untuk masuk.
+
+Jika kamu yang memintanya, tunggu sampai waktu itu.
+
+Jika kamu tidak memintanya, hentikan sekarang: {{ stop_link }}
+Lalu buat kata sandi baru: {{ site }}/forgot
+
+{{ brand }}
+{{ site }}

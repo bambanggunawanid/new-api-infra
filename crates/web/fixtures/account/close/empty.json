@@ -1,0 +1,14 @@
+{
+ "$from": "credit.json",
+ "balance_idr_micro": 0,
+ "proof": null,
+ "problem": "The service is busy.",
+ "courses": [
+  {
+   "tile": "empty",
+   "how": "bare",
+   "words": "No key and no credit",
+   "note": "nothing is lost"
+  }
+ ]
+}

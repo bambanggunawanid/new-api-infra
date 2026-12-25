@@ -1,0 +1,8 @@
+# The start program that stands in front of every AppImage: github.com/AppImage/type2-runtime, licence MIT.
+# One line for each processor:  <sha256>  <x86_64|aarch64>  <address of one fixed release, not "continuous">
+#
+# Before a line changes: load the file, its .sig and signing-pubkey.asc from a dated release, check `gpg --verify` with the
+# key 570C 77AC EA40 C0F1 B758  902C BF96 CCA5 6490 F695, and write down what `sha256sum` says. Both files below were
+# checked like that on 24 December 2026. Without a line for a processor linux.sh makes no AppImage for it.
+2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  x86_64  https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444  aarch64  https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-aarch64

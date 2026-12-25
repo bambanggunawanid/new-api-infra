@@ -1,0 +1,15 @@
+Subject: Ada yang masuk ke akunmu dari browser baru
+
+Seseorang masuk ke akun {{ brand }} milikmu dengan browser yang belum kami kenal.
+
+Kapan: {{ at | date }}, {{ at | time }}
+Di mana: {{ place }}
+Browser: {{ browser }}
+
+Jika ini kamu, kamu tidak perlu melakukan apa-apa.
+
+Jika ini bukan kamu, buat kata sandi baru sekarang: {{ site }}/forgot
+Lalu periksa kunci-kuncimu dan jeda kunci yang tidak kamu percaya: {{ site }}/app/keys
+
+{{ brand }}
+{{ site }}

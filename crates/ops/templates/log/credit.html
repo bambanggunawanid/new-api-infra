@@ -1,0 +1,21 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ops/log/tabs.html" as lists %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block main %}
+<div class="page">
+  {{ lists.line(tabs, "credit") }}
+  {{ part.title("Every credit, by hand or by payment.", "Requests stand in their own list.") }}
+{% if check and check.error %}
+  <div class="slab notice state is-stop order-alert">{{ show.shape("stopped") }}<p>The nightly check found something{% if check.at %} {{ check.at|at }}{% endif %}: {{ check.error }}</p></div>
+{% elif check and check.at %}
+  <p class="unit">The books were checked {{ check.at|at }}: every balance is the sum of its entries.</p>
+{% endif %}
+{% if rows %}
+  {{ lists.credit(rows) }}
+  {{ lists.pages(newer, older) }}
+{% else %}
+  {{ part.empty("No credit has come in yet.") }}
+{% endif %}
+</div>
+{% endblock %}

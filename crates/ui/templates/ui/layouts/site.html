@@ -1,0 +1,37 @@
+{% extends "ui/layouts/base.html" %}
+{# Pages for visitors who are not signed in: landing, docs, legal texts, sign-in. Blocks: styles, main, places, doors, foot. #}
+{% import "ui/parts/state.html" as show %}
+{% block body %}
+<header class="top">
+  <a class="brand" href="/" aria-label="{{ site.name }}, home">{{ mark(32) }}<span>{{ site.name }}</span></a>
+  <nav class="places is-site" aria-label="Main">
+{% block places %}
+    <a href="/docs/">Docs</a>
+    <a href="/#prices">Prices</a>
+{% endblock %}
+  </nav>
+{% if page.person %}
+  <a class="button is-line" href="/app">Your account</a>
+{% else %}
+{% block doors %}
+  <a class="button is-line" href="/login">Sign in</a>
+{% endblock %}
+{% endif %}
+</header>
+<main id="main" tabindex="-1">
+{% block main %}
+{% endblock %}
+</main>
+<footer class="foot">
+{% block foot %}
+  <a class="brand" href="/" aria-label="{{ site.name }}">{{ mark(24) }}</a>
+  <nav aria-label="More">
+    <a href="/docs/">Docs</a>
+    <a href="mailto:{{ site.support_email }}">Support</a>
+    <a href="/terms">Terms</a>
+    <a href="/privacy">Privacy</a>
+  </nav>
+{% endblock %}
+</footer>
+<p class="for-readers" id="said" role="status"></p>
+{% endblock %}

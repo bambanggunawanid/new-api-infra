@@ -1,0 +1,5 @@
+Subject: Payment for an unknown order
+
+{{ provider }} reports a payment for order {{ order }}{% if amount_idr is not none %}, {{ (amount_idr * 1000000) | rupiah }}{% endif %}. This order is not in the database. That can happen after a restore.
+No credit was added. Find the customer and add the credit with this order number, so that it counts only once.
+Open: {{ ops }}/money/unknown

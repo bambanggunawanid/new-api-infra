@@ -1,0 +1,373 @@
+---
+# Programs for customers: the command line `blance` and the desktop app, for Linux, macOS and Windows.
+#
+#   git tag client-v1.2.0 && git push origin client-v1.2.0       builds, signs and publishes version 1.2.0
+#   Actions, clients, Run workflow                               only builds, to look at the files
+#
+# Settings at GitHub (docs/RUNBOOK.md, client releases). What is missing is left out, with a note in the run:
+#   variable SITE_URL                  https://<domain>; the programs are built for this address. Always needed
+#   environment client-release         only tags client-v*; secret CLIENT_KEY (its public half is deploy/dist/client.pub)
+#   variables DOWNLOADS_BUCKET, DOWNLOADS_ENDPOINT, DOWNLOADS_URL and secrets DOWNLOADS_KEY_ID, DOWNLOADS_KEY_SECRET
+#                                      the bucket for downloads. Without it the files go to a GitHub release, which
+#                                      customers can only see while the repository is public
+#   environment client-sign            only tags client-v*, with the certificates of the makers of the systems. Never as
+#                                      secrets of the repository: any branch could read them there
+#     secrets APPLE_*                  certificate and account for macOS. Without them macOS stops the first start of the app
+#     secrets WINDOWS_CERTIFICATE*     certificate for Windows. Without it Windows warns before the first start
+#   variable DESKTOP = true            also build the desktop app
+
+name: clients
+
+on:
+  push:
+    tags: ["client-v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: clients-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # Built into the programs. They read everything else from there.
+  BLANCE_SITE_URL: ${{ vars.SITE_URL }}
+  # The oldest macOS that the programs start on.
+  MACOSX_DEPLOYMENT_TARGET: "11.0"
+
+jobs:
+  plan:
+    name: Version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: version
+        env:
+          DESKTOP: ${{ vars.DESKTOP }}
+        run: |
+          version="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "blance-cli") | .version')"
+          if [[ "${GITHUB_REF}" == refs/tags/client-v* && "${GITHUB_REF_NAME#client-v}" != "${version}" ]]; then
+            echo "::error::The tag says ${GITHUB_REF_NAME#client-v}, Cargo.toml says ${version}. Change the version first, then tag"
+            exit 1
+          fi
+          desktop="$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/desktop/Cargo.toml | head -n 1)"
+          if [[ "${DESKTOP}" == true && "${desktop}" != "${version}" ]]; then
+            echo "::error::The website shows one version for both programs: crates/desktop/Cargo.toml says ${desktop}, Cargo.toml says ${version}"
+            exit 1
+          fi
+          [[ "${BLANCE_SITE_URL}" == https://* ]] || { echo "::error::Set the variable SITE_URL to https://<domain>"; exit 1; }
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+
+  linux:
+    name: Linux ${{ matrix.processor }}
+    needs: plan
+    strategy:
+      matrix:
+        include:
+          - {processor: x86_64, runner: ubuntu-24.04, package: amd64}
+          - {processor: aarch64, runner: ubuntu-24.04-arm, package: arm64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      PROCESSOR: ${{ matrix.processor }}
+      TARGET: ${{ matrix.processor }}-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install && rustup target add "${TARGET}"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools > /dev/null
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: client-${{ matrix.processor }}
+      - run: cargo build --release --locked --target "${TARGET}" -p blance-cli
+      - name: Archive and packages
+        env:
+          ARCH: ${{ matrix.package }}
+          NFPM: v2.49.1
+        run: |
+          export PROGRAM="target/${TARGET}/release/blance" SITE="${BLANCE_SITE_URL}"
+          # Must run everywhere: no library of the system.
+          if readelf -d "${PROGRAM}" | grep NEEDED; then echo "::error::the program is not static"; exit 1; fi
+          "${PROGRAM}" --version
+          mkdir out
+          name="out/blance-${VERSION}-linux-${PROCESSOR}"
+          tar --owner=0 --group=0 -czf "${name}.tar.gz" -C "$(dirname "${PROGRAM}")" blance
+          go install "github.com/goreleaser/nfpm/v2/cmd/nfpm@${NFPM}"
+          for kind in deb rpm; do "$(go env GOPATH)/bin/nfpm" package --config deploy/dist/linux/blance.yaml --packager "${kind}" --target "${name}.${kind}"; done
+          sudo dpkg -i "${name}.deb" && /usr/bin/blance --version
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: files-linux-${{ matrix.processor }}
+          path: out/
+          if-no-files-found: error
+
+  macos:
+    name: macOS
+    needs: plan
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install && rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: client-macos
+      - name: One program for both kinds of Mac
+        run: |
+          mkdir -p both
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do cargo build --release --locked --target "${target}" -p blance-cli; done
+          lipo -create -output both/blance target/{aarch64,x86_64}-apple-darwin/release/blance
+          both/blance --version
+          # An artifact forgets that a file is a program. A tar file does not.
+          tar -cf cli.tar -C both blance
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: program-cli-macos
+          path: cli.tar
+          if-no-files-found: error
+
+  windows:
+    name: Windows ${{ matrix.processor }}
+    needs: plan
+    strategy:
+      matrix:
+        include:
+          - {processor: x86_64, runner: windows-2025}
+          - {processor: aarch64, runner: windows-11-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      # No extra package from Microsoft is needed to start the program.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: client-windows-${{ matrix.processor }}
+      - run: cargo build --release --locked -p blance-cli
+      - run: target/release/blance.exe --version
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: program-cli-windows-${{ matrix.processor }}
+          path: target/release/blance.exe
+          if-no-files-found: error
+
+  # The app is a workspace of its own with its own way to build, pack and sign. Its files come as one artifact.
+  desktop:
+    name: Desktop
+    needs: plan
+    if: vars.DESKTOP == 'true'
+    # Its release job asks for this. That job runs only for a tag desktop-v*, and all others there may only read.
+    permissions:
+      contents: write
+    uses: ./.github/workflows/desktop.yml
+    secrets: inherit
+
+  # The two jobs with certificates take finished programs and compile nothing. Without a tag they have no environment and
+  # so no certificates: then they only show whether everything can be packed.
+  sign-macos:
+    name: Sign for macOS
+    needs: [plan, macos]
+    runs-on: macos-15
+    timeout-minutes: 45
+    environment: ${{ startsWith(github.ref, 'refs/tags/client-v') && 'client-sign' || '' }}
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: program-*-macos
+          merge-multiple: true
+      - run: mkdir -p programs out && tar -xf cli.tar -C programs
+      - name: Sign with the tools of Apple
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_IDENTITY: ${{ secrets.APPLE_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: bash deploy/dist/sign-macos.sh programs "${VERSION}" out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: files-macos
+          path: out/
+          if-no-files-found: error
+
+  sign-windows:
+    name: Sign for Windows ${{ matrix.processor }}
+    needs: [plan, windows]
+    strategy:
+      matrix:
+        include:
+          - {processor: x86_64, runner: windows-2025}
+          - {processor: aarch64, runner: windows-11-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    environment: ${{ startsWith(github.ref, 'refs/tags/client-v') && 'client-sign' || '' }}
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      PROCESSOR: ${{ matrix.processor }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: program-*-windows-${{ matrix.processor }}
+          merge-multiple: true
+      - name: Sign the programs, when there is a certificate
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          New-Item -ItemType Directory out | Out-Null
+          $zip = "out/blance-$env:VERSION-windows-$env:PROCESSOR.zip"
+          if ((& deploy/dist/sign.ps1 blance.exe) -ne 'signed') { New-Item "$zip.unsigned" | Out-Null }
+          Compress-Archive -Path blance.exe -DestinationPath $zip
+      - name: The installer of the command line works here
+        run: |
+          # The same script that the website serves, with this file and an address on this machine.
+          $sum = (Get-FileHash "out/blance-$env:VERSION-windows-$env:PROCESSOR.zip").Hash.ToLower()
+          $text = (Get-Content -Raw deploy/dist/install.ps1).Replace('@VERSION@', $env:VERSION).Replace('@SITE@', 'https://example.com')
+          $text = $text.Replace('@BASE@', 'https://files.invalid').Replace('@SUMS@', "$sum  blance-$env:VERSION-windows-$env:PROCESSOR.zip")
+          function Invoke-WebRequest { param([switch]$UseBasicParsing, $Uri, $OutFile) Copy-Item (Join-Path 'out' ($Uri -split '/')[-1]) $OutFile }
+          Invoke-Expression $text
+          & "$env:LOCALAPPDATA/Programs/blance/blance.exe" --version
+          if ([Environment]::GetEnvironmentVariable('Path', 'User') -notlike '*Programs\blance*') { throw 'the folder is not in the list of programs' }
+          $env:BLANCE_UNINSTALL = 1
+          Invoke-Expression $text
+          if (Test-Path "$env:LOCALAPPDATA/Programs/blance/blance.exe") { throw 'the program was not removed' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: files-windows-${{ matrix.processor }}
+          path: out/
+          if-no-files-found: error
+
+  describe:
+    name: Checksums and lists
+    needs: [plan, linux, sign-macos, sign-windows, desktop]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.linux.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: release
+          pattern: files-*
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.desktop.result == 'success'
+        with:
+          name: desktop-release
+          path: release
+      - env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          BUCKET: ${{ vars.DOWNLOADS_BUCKET }}
+          DOWNLOADS_URL: ${{ vars.DOWNLOADS_URL }}
+        run: |
+          if [[ -n "${BUCKET}" ]]; then
+            base="${DOWNLOADS_URL%/}/${VERSION}"
+          else
+            base="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/client-v${VERSION}"
+          fi
+          rm -f release/UNSIGNED.txt
+          deploy/dist/release.sh "${VERSION}" "${base}" "${BLANCE_SITE_URL}" release
+          cp deploy/dist/client.pub release/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release/
+
+  # Alone with the key: checks out nothing, builds nothing.
+  publish:
+    name: Sign and publish
+    needs: [plan, describe]
+    if: startsWith(github.ref, 'refs/tags/client-v') && !cancelled() && needs.describe.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: client-release
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      BUCKET: ${{ vars.DOWNLOADS_BUCKET }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign > /dev/null
+      - name: Sign
+        working-directory: release
+        env:
+          CLIENT_KEY: ${{ secrets.CLIENT_KEY }}
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          [[ -n "${CLIENT_KEY}" ]] || stop "The secret CLIENT_KEY is missing in the environment client-release"
+          sha256sum --check --strict SHA256SUMS
+          umask 077
+          printf '%s\n' "${CLIENT_KEY}" > "${RUNNER_TEMP}/client.key"
+          for file in SHA256SUMS stable.json; do
+            minisign -S -s "${RUNNER_TEMP}/client.key" -m "${file}" -x "${file}.minisig" -t "blance ${VERSION}" < /dev/null
+          done
+          rm -f "${RUNNER_TEMP}/client.key"
+          # Installed programs carry client.pub. A signature that does not fit would lock them out of every update.
+          for file in SHA256SUMS stable.json; do
+            minisign -V -p client.pub -m "${file}" -x "${file}.minisig" || stop "deploy/dist/client.pub does not belong to CLIENT_KEY"
+          done
+          rm client.pub
+          chmod 0644 ./*
+      - name: To the bucket
+        if: env.BUCKET != ''
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.DOWNLOADS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.DOWNLOADS_KEY_SECRET }}
+          AWS_DEFAULT_REGION: auto
+          AWS_ENDPOINT_URL: ${{ vars.DOWNLOADS_ENDPOINT }}
+        run: |
+          if aws s3api head-object --bucket "${BUCKET}" --key "${VERSION}/SHA256SUMS" > /dev/null 2>&1; then
+            echo "::error::Version ${VERSION} is already published and never changes. Raise the version in Cargo.toml"
+            exit 1
+          fi
+          aws s3 cp release "s3://${BUCKET}/${VERSION}/" --recursive --no-progress --cache-control "public, max-age=31536000, immutable"
+          # The two files that name the newest version go last: until then nobody sees it.
+          for file in stable.json.minisig stable.json; do
+            aws s3 cp "release/${file}" "s3://${BUCKET}/${file}" --no-progress --cache-control "no-cache"
+          done
+      - name: To a GitHub release
+        if: env.BUCKET == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" release/* --repo "${GITHUB_REPOSITORY}" --title "blance ${VERSION}" --latest \
+            --notes "Install: see the page Apps on the website. Checksums: SHA256SUMS, signed with minisign."
+          echo "::notice::DOWNLOADS_URL for .env on the server: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/latest/download"
+          if [[ "${PRIVATE}" == true ]]; then echo "::warning::The repository is private, so customers cannot load these files. Set up a bucket: see the top of clients.yml"; fi

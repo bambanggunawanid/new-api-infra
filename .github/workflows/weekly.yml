@@ -1,0 +1,135 @@
+---
+# What takes too long for every pull request, once a week and by hand (Actions, weekly, Run workflow).
+# GitHub writes to the owner of the repository when it is red.
+
+name: weekly
+
+on:
+  schedule:
+    # Sunday, 03:20 in Jakarta.
+    - cron: "20 20 * * 6"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: "1"
+
+jobs:
+  # Poisoned packages and holes are found while nobody changes anything here.
+  packages:
+    name: Known holes in packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-deny@0.22.3
+      - run: cargo deny check
+      - run: cargo deny --manifest-path crates/desktop/Cargo.toml --config deny.toml check
+
+  programs:
+    name: Programs for the test machines
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: live
+          save-if: false
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-nextest@0.9.154
+      - run: cargo xtask live --pack live.tar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: live
+          path: live.tar
+          retention-days: 7
+
+  # Full disks, killed deploys, signatures, copies, everything that `verify` must notice (crates/ctl/tests/live).
+  machines:
+    name: Everything that happens to a machine, ${{ matrix.part }} of 4
+    needs: programs
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: live
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-nextest@0.9.154
+      - run: .github/docker.sh
+      - run: .github/live.sh live.tar -E 'binary(live)' --partition "count:${{ matrix.part }}/4"
+
+  long:
+    name: Two servers on one database for ten minutes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      E06_SECONDS: "600"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: e2e
+          save-if: false
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-nextest@0.9.154
+      - run: cargo xtask e2e -E 'test(e06_)'
+
+  leaks:
+    name: An hour of requests of all kinds, and nothing stays
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - run: crates/bench/soak.sh 300000 60
+      - if: always()
+        run: cat target/bench/soak.md >>"$GITHUB_STEP_SUMMARY" || true
+
+  # The SDKs and coding tools of others, in the releases of this week, against our finished server. Their makers change them
+  # without asking, and customers update at once: this says so before the customers do. When it is red,
+  # `crates/e2e/clients/run.sh --newest` shows the same on a computer. When it is green and versions have changed, write them
+  # into crates/e2e/clients and the page "SDKs" (crates/e2e/clients/README.md says where).
+  newest:
+    name: Programs of others, in the releases of this week
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: e2e
+          save-if: false
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-nextest@0.9.154
+      - run: crates/e2e/clients/run.sh --newest

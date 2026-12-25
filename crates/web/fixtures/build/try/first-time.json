@@ -1,0 +1,8 @@
+{
+  "$from": "empty.json",
+  "key": {
+    "key": null,
+    "cap_idr_micro": "Rp 25.000",
+    "cap_period": "month"
+  }
+}

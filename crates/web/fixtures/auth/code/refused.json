@@ -1,0 +1,59 @@
+{
+ "door": "login",
+ "head": "This address takes no mail",
+ "says": {
+  "words": "The mail server there refused our mail.",
+  "to": [
+   "budi",
+   "@example.",
+   "com"
+  ]
+ },
+ "action": "/signup/verify",
+ "hidden": [],
+ "label": "Code",
+ "kind": "digits",
+ "code": {
+  "value": "",
+  "error": null
+ },
+ "username": null,
+ "proof": null,
+ "button": "Create account",
+ "resend": null,
+ "other": null,
+ "refresh": null,
+ "page": {
+  "title": "Enter the code",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ },
+ "repair": {
+  "act": {
+   "href": "/signup",
+   "words": "Use another address"
+  }
+ },
+ "note": null,
+ "side": {
+  "is": "steps",
+  "tile": 0,
+  "steps": [
+   {
+    "words": "Your details",
+    "how": "laid"
+   },
+   {
+    "words": "The code",
+    "how": "stopped"
+   },
+   {
+    "words": "Your first key",
+    "how": "bare"
+   }
+  ]
+ }
+}

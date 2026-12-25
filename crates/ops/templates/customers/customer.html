@@ -1,0 +1,136 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ops/log/tabs.html" as lists %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block main %}
+<div class="page">
+  <a class="back" href="/customers">Customers</a>
+  {{ part.title(c.name ~ " has " ~ c.balance.balance_idr_micro|rupiah ~ ".", "Rp 0"|nobreak ~ " spent in 30 days." if not month.cost_idr_micro else month.cost_idr_micro|rupiah ~ " spent in 30 days.") }}
+{% if c.state != "active" %}
+  <div class="slab notice {{ "state " ~ c.word[2] if c.word[2] else "" }} order-alert">{{ show.shape(c.word[0]) }}<p><b>{{ c.word[1] }}</b>{% if c.state_at %} since {{ c.state_at|at }}{% endif %}.{% if c.state_reason and c.state == "frozen" %} The customer reads: “{{ c.state_reason }}”{% endif %}{% if waits %} {% if waits.on %}It is erased on {{ waits.on|at }}.{% endif %} {{ waits.says }}{% endif %}</p></div>
+{% endif %}
+{% for s in switches %}
+  <div class="slab notice state {{ "is-stop" if s.is_in_force else "" }} order-alert">{{ show.shape("stopped" if s.is_in_force else "expired") }}<p><b>{{ s.what }} {{ "is stopped" if s.is_in_force else "was stopped" }} by {{ s.by }}.</b> “{{ s.reason }}”, {{ s.at|at }}.{% if s.lift %} <a class="button is-line" href="{{ s.lift }}">{{ "Lift the stop" if s.is_in_force else "Take it off the list" }}</a>{% endif %}</p></div>
+{% endfor %}
+  <p class="actions act-main">{% for w in ways if w.place == "main" %}<a class="{{ classes("button", "" if loop.first else "is-line") }}" href="{{ w.href }}">{{ w.words }}</a>{% endfor %}{% if room_idr_micro is not none %}<span class="quiet small">You can still give {{ room_idr_micro|rupiah }} today.</span>{% endif %}</p>
+  <nav class="jumps phone-only" aria-label="On this page"><a href="#keys">Keys</a>{% if payments %}<a href="#payments">Payments</a>{% endif %}<a href="#latest">Requests</a><a href="#ledger">Credit</a><a href="#more">More actions</a></nav>
+
+  <div class="stack who">
+      <section aria-labelledby="facts">
+        {{ part.head("Who they are", id="facts") }}
+        <dl class="facts who-grid">
+          <div><dt>Name</dt><dd>{{ c.display_name or "not said" }}</dd></div>
+          <div><dt>E-mail</dt><dd>{% if c.email %}{{ c.email }}{% if not c.email_confirmed %} <span class="state is-near">{{ show.shape("near") }}not confirmed</span>{% endif %}{% else %}none{% endif %}</dd></div>
+          <div><dt>ID</dt><dd><code>{{ c.id }}</code></dd><dd>{{ part.copy(text=c.id) }}</dd></div>
+          <div><dt>State</dt><dd>{{ show.word(c.word) }}{% if c.internal %}, internal account{% endif %}</dd></div>
+          <div><dt>Free now</dt><dd>{{ c.balance.free_idr_micro|rupiah }}{% if c.balance.held_idr_micro %}, {{ c.balance.held_idr_micro|rupiah }} held by {{ c.balance.running_requests|plural("request", "requests") }}{% endif %}</dd></div>
+          <div><dt>Country</dt><dd>{{ c.country or "not said" }}{% if c.restricted_owner %}, owned from a restricted country{% endif %}</dd></div>
+          <div><dt>Who</dt><dd>{{ {"person": "A person", "company": "A company"}[c.kind] if c.kind else "not said" }}, {{ c.language }}, {{ c.zone }}</dd></div>
+          <div><dt>Limits</dt><dd>{{ limits }}{% if c.strict %}, every request counted at the provider first{% endif %}</dd></div>
+          <div><dt>Second factor</dt><dd>{% if c.two_steps_end_at %}<span class="state is-near">{{ show.shape("near") }}goes {{ c.two_steps_end_at|at }}</span>{% else %}{{ "on" if c.two_steps else "off" }}{% endif %}</dd></div>
+          <div><dt>Joined</dt><dd>{{ c.joined_at|date }}, {% if c.last_sign_in_at %}signed in {{ c.last_sign_in_at|at }}{% else %}never signed in{% endif %}</dd></div>
+{% if not c.paid %}
+          <div><dt>Payments</dt><dd>none yet</dd></div>
+{% endif %}
+{% if c.risk %}
+          <div><dt>Marks</dt><dd>{{ c.risk|join(", ") }}</dd></div>
+{% endif %}
+        </dl>
+{% if c.remark %}
+        <p class="slab remark"><b>Remark</b> {{ c.remark }}</p>
+{% endif %}
+      </section>
+      <section aria-labelledby="keys">
+        {{ part.head(keys|length|plural("key", "keys"), id="keys", note="Only the first and last characters are kept for you to see") }}
+{% if keys %}
+        <div class="slabs-table"><table class="data-table is-list">
+          <thead><tr><th scope="col">Key</th><th scope="col">State</th><th scope="col" class="num">Spent</th><th scope="col" class="num">Cap</th><th scope="col" class="num is-extra">Last used</th><th scope="col"><span class="for-readers">Change</span></th></tr></thead>
+          <tbody>
+{% for k in keys %}
+            <tr><th scope="row"><span class="key-name">{{ tile(k.tile, 28) }}<span><b title="{{ k.name }}">{{ k.name }}</b><span><code>{{ k.shown }}</code>{% if k.kind %}, {{ k.kind }}{% endif %}</span></span></span></th>
+              <td class="num-on-phone">{{ show.word(k.state) }}</td>
+              <td class="num is-left" data-label="Spent">{{ k.spent_idr_micro|rupiah }}</td>
+              <td class="num" data-label="Cap">{{ k.cap_idr_micro|rupiah }} <span class="quiet">{{ k.period }}</span></td>
+              <td class="num is-extra">{{ k.last_used_at|when if k.last_used_at else "never" }}</td>
+              <td class="num is-left"><span class="row-ways">{% if not k.is_blocked %}<a href="/customers/{{ c.id }}/keys/{{ k.id }}/stop">Stop</a>{% elif k.may_allow %}<a href="/customers/{{ c.id }}/keys/{{ k.id }}/allow">Allow</a>{% endif %}<a href="/log?key={{ k.id }}">Requests</a></span></td></tr>
+{% endfor %}
+          </tbody>
+        </table></div>
+{% else %}
+        <p class="quiet">They have not made a key yet.</p>
+{% endif %}
+      </section>
+    <div class="more-ways">
+      <section aria-labelledby="more">
+        {{ part.head("What you can do", id="more") }}
+        <ul class="slabs ways">
+{% for w in ways if w.place == "more" %}
+          <li><a href="{{ w.href }}">{{ w.words }}</a></li>
+{% endfor %}
+          <li><a href="/log/audit?target=customer:{{ c.id }}">What operators did about {{ c.name }}</a></li>
+          <li><a href="/service/switches/new?scope=customer_provider&amp;target={{ c.id }}">Stop {{ c.name }} at one provider</a></li>
+{% for w in ways if w.place == "end" %}
+          <li class="is-end"><a href="{{ w.href }}">{{ w.words }}</a></li>
+{% endfor %}
+        </ul>
+{% if owners %}
+        <p class="unit only-owners">Only an owner can take credit, close, erase, change limits and download data: {{ owners }}.</p>
+{% endif %}
+      </section>
+    </div>
+    <div class="split is-even">
+{% if models %}
+      <section aria-labelledby="models">
+        {{ part.head("By model", id="models", note="30 days") }}
+        <ul class="slabs lines is-tight">
+{% for m in models %}
+          <li><div><b class="one-line">{{ m.name }}</b><p>{{ m.requests|plural("request", "requests") }}</p></div><p class="lines-end"><b>{{ m.amount_idr_micro|rupiah }}</b></p></li>
+{% endfor %}
+        </ul>
+{% if causes %}
+        <p class="unit">Failed or refused: {% for x in causes %}{{ (x.times|count ~ " ×")|nobreak }} {{ show.cause(x.code)|lower_first }}{{ ", " if not loop.last }}{% endfor %}.</p>
+{% endif %}
+      </section>
+{% endif %}
+{% if payments %}
+      <section aria-labelledby="payments">
+        {{ part.head("Payments", id="payments", href="/money?q=" ~ c.id, link="All payments of " ~ c.name) }}
+        <ul class="slabs lines is-tight">
+{% for o in payments %}
+          <li><div><a href="/money/{{ o.id }}"><b>{{ o.amount_idr|idr }}</b></a> <span class="quiet">{{ o.method }}</span><p>{{ show.order_state(o.state, o.partly) }}</p></div><p class="lines-end">{{ o.at|when }}</p></li>
+{% endfor %}
+        </ul>
+      </section>
+{% endif %}
+    </div>
+      <section aria-labelledby="latest">
+        {{ part.head("Latest requests", id="latest", href="/log?days=30&q=" ~ c.id, link="All requests of " ~ c.name) }}
+{% if latest %}
+        <div class="few-on-phone">{{ lists.requests(latest, who=false) }}</div>
+{% else %}
+        <p class="quiet">No request yet.</p>
+{% endif %}
+      </section>
+      <section aria-labelledby="ledger">
+        {{ part.head("Credit", id="ledger", note="Everything that changed the balance, except requests") }}
+{% if ledger %}
+        {{ lists.credit(ledger, who=false) }}
+{% else %}
+        <p class="quiet">No credit has come in yet.</p>
+{% endif %}
+      </section>
+      <section aria-labelledby="events">
+        {{ part.head("Sign-ins and security", id="events", note=(c.sessions|plural("open session", "open sessions"))) }}
+{% if events %}
+        <ul class="slabs lines is-tight">
+{% for e in events %}
+          <li><div><b>{{ e.what }}</b><p>{% if e.ip %}<code>{{ e.ip }}</code>{% if e.country %}, {{ e.country }}{% endif %}{% if e.program %}, {{ e.program }}{% endif %}{% else %}by the server or an operator{% endif %}</p></div><p class="lines-end">{{ e.at|when }}</p></li>
+{% endfor %}
+        </ul>
+{% else %}
+        <p class="quiet">Nothing in the last 90 days.</p>
+{% endif %}
+      </section>
+  </div>
+</div>
+{% endblock %}

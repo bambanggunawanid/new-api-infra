@@ -1,0 +1,5 @@
+# Packages that came in although they were younger than 7 days: name (or its beginning and *), the day from which they are old
+# enough, and why. `cargo xtask young` lets them pass until then, so that the tests can run. `cargo xtask young release` lets
+# nothing pass. When the day has come the line has no use any more and the check asks to delete it.
+gpui-* 2026-12-28 The window toolkit of the desktop app and its parts. The app was built and tested with this version.
+tray-icon 2026-12-30 The symbol of the desktop app beside the clock. The version before has another interface.

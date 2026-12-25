@@ -1,0 +1,2392 @@
+{
+ "totals": {
+  "requests": 31,
+  "failed": 31,
+  "words": "31 requests failed this week.",
+  "sums": "",
+  "more": ""
+ },
+ "hours": [
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 1,
+   "by": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 2,
+   "failed": 2,
+   "by": [
+    2,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 2,
+   "failed": 2,
+   "by": [
+    2,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 1,
+   "by": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 2,
+   "failed": 2,
+   "by": [
+    2,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 4,
+   "failed": 4,
+   "by": [
+    4,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 1,
+   "by": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 1,
+   "by": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 1,
+   "by": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 1,
+   "by": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 3,
+   "failed": 3,
+   "by": [
+    3,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 4,
+   "failed": 4,
+   "by": [
+    4,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 3,
+   "failed": 3,
+   "by": [
+    3,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 1,
+   "failed": 1,
+   "by": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 4,
+   "failed": 4,
+   "by": [
+    4,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "sky_keys": [
+  {
+   "name": "batch-import",
+   "tile": 1,
+   "requests": 14
+  },
+  {
+   "name": "production-backend",
+   "tile": 0,
+   "requests": 9
+  },
+  {
+   "name": "staging",
+   "tile": 2,
+   "requests": 8
+  }
+ ],
+ "models": [],
+ "days": [
+  {
+   "at": "2026-12-17T00:00:00+07:00",
+   "requests": 0,
+   "href": "/app/requests?day=2026-12-17",
+   "on": false,
+   "failed": 0
+  },
+  {
+   "at": "2026-12-18T00:00:00+07:00",
+   "requests": 1,
+   "href": "/app/requests?day=2026-12-18",
+   "on": false,
+   "failed": 1
+  },
+  {
+   "at": "2026-12-19T00:00:00+07:00",
+   "requests": 0,
+   "href": "/app/requests?day=2026-12-19",
+   "on": false,
+   "failed": 0
+  },
+  {
+   "at": "2026-12-20T00:00:00+07:00",
+   "requests": 0,
+   "href": "/app/requests?day=2026-12-20",
+   "on": false,
+   "failed": 0
+  },
+  {
+   "at": "2026-12-21T00:00:00+07:00",
+   "requests": 4,
+   "href": "/app/requests?day=2026-12-21",
+   "on": false,
+   "failed": 4
+  },
+  {
+   "at": "2026-12-22T00:00:00+07:00",
+   "requests": 9,
+   "href": "/app/requests?day=2026-12-22",
+   "on": false,
+   "failed": 9
+  },
+  {
+   "at": "2026-12-23T00:00:00+07:00",
+   "requests": 17,
+   "href": "/app/requests?day=2026-12-23",
+   "on": false,
+   "failed": 17
+  }
+ ],
+ "only_failed": true,
+ "q": "",
+ "key_options": [
+  {
+   "value": "",
+   "name": "All keys"
+  },
+  {
+   "value": "key_auFbMojDSB93mdbr",
+   "name": "batch-import"
+  },
+  {
+   "value": "key_OvV5KPIkpsd2su4N",
+   "name": "staging"
+  },
+  {
+   "value": "key_AQe1j5hefCAaEsYJ",
+   "name": "production-backend"
+  },
+  {
+   "value": "key_pGKcu3TIzIjwOyqn",
+   "name": "analytics-worker"
+  },
+  {
+   "value": "key_OWTCYys9F6vBqK3q",
+   "name": "my-app"
+  },
+  {
+   "value": "key_K0GlJiLxQarbwYSQ",
+   "name": "mobile-app-test"
+  }
+ ],
+ "key_value": "",
+ "day_options": [
+  {
+   "value": "1",
+   "name": "Today"
+  },
+  {
+   "value": "7",
+   "name": "7 days"
+  },
+  {
+   "value": "30",
+   "name": "30 days"
+  },
+  {
+   "value": "all",
+   "name": "All time"
+  }
+ ],
+ "day_value": "7",
+ "running": [],
+ "held_idr_micro": "Rp 2.880",
+ "groups": [
+  {
+   "at": "2026-12-23T00:00:00+07:00",
+   "words": "17 failed",
+   "rows": [
+    {
+     "id": "req_qJqmY6bBk7tHn5M3",
+     "at": "2026-12-23T16:53:20+07:00",
+     "first_at": "2026-12-23T16:51:12+07:00",
+     "key_id": "key_auFbMojDSB93mdbr",
+     "key_name": "batch-import",
+     "tile": 1,
+     "model": "gpt-5-mini",
+     "code": "api_key_spend_limit_exceeded",
+     "times": 2,
+     "http_status": 402,
+     "left_idr_micro": 0,
+     "needed_idr_micro": "Rp 17",
+     "open": true,
+     "href": "/app/requests?open=req_qJqmY6bBk7tHn5M3"
+    },
+    {
+     "id": "req_aVSf3KolR7UBYG7M",
+     "at": "2026-12-23T16:48:02+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "gemini-2.5-flash",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "failed",
+     "http_status": 503,
+     "error_code": "provider_timeout",
+     "input_tokens": 3120,
+     "cached_tokens": 0,
+     "output_tokens": 0,
+     "cost_idr_micro": 0,
+     "held_idr_micro": 0,
+     "first_token_ms": null,
+     "total_ms": 60000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_aVSf3KolR7UBYG7M"
+    },
+    {
+     "id": "req_v9KNUMMOH4SEhLHY",
+     "at": "2026-12-23T16:12:33+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "gemini-2.5-flash",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "failed",
+     "http_status": 503,
+     "error_code": "provider_timeout",
+     "input_tokens": 3120,
+     "cached_tokens": 0,
+     "output_tokens": 0,
+     "cost_idr_micro": 0,
+     "held_idr_micro": 0,
+     "first_token_ms": null,
+     "total_ms": 60000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_v9KNUMMOH4SEhLHY"
+    },
+    {
+     "id": "req_jowlmbRp30K76hni",
+     "at": "2026-12-23T14:18:44+07:00",
+     "first_at": "2026-12-23T14:18:44+07:00",
+     "key_id": "key_OvV5KPIkpsd2su4N",
+     "key_name": "staging",
+     "tile": 2,
+     "model": "claude-sonnet-5-6",
+     "code": "api_key_spend_limit_exceeded",
+     "times": 1,
+     "http_status": 402,
+     "left_idr_micro": "Rp 3.749",
+     "needed_idr_micro": "Rp 3.940",
+     "open": false,
+     "href": "/app/requests?open=req_jowlmbRp30K76hni"
+    },
+    {
+     "id": "req_OBwRE5FIyeEWbVnr",
+     "at": "2026-12-23T13:47:02+07:00",
+     "first_at": "2026-12-23T13:47:02+07:00",
+     "key_id": "key_OvV5KPIkpsd2su4N",
+     "key_name": "staging",
+     "tile": 2,
+     "model": "claude-opus-5-6",
+     "code": "model_not_allowed",
+     "times": 2,
+     "http_status": 403,
+     "left_idr_micro": "Rp 3.749",
+     "needed_idr_micro": "Rp 17",
+     "open": false,
+     "href": "/app/requests?open=req_OBwRE5FIyeEWbVnr"
+    },
+    {
+     "id": "req_Wn6LYUGIuzwt3VaX",
+     "at": "2026-12-23T13:11:29+07:00",
+     "first_at": "2026-12-23T13:11:29+07:00",
+     "key_id": "key_auFbMojDSB93mdbr",
+     "key_name": "batch-import",
+     "tile": 1,
+     "model": "gpt-5-mini",
+     "code": "api_key_spend_limit_exceeded",
+     "times": 1,
+     "http_status": 402,
+     "left_idr_micro": 0,
+     "needed_idr_micro": "Rp 17",
+     "open": false,
+     "href": "/app/requests?open=req_Wn6LYUGIuzwt3VaX"
+    },
+    {
+     "id": "req_gFxcDfZYqgaNCJZh",
+     "at": "2026-12-23T11:42:10+07:00",
+     "first_at": "2026-12-23T11:05:51+07:00",
+     "key_id": "key_auFbMojDSB93mdbr",
+     "key_name": "batch-import",
+     "tile": 1,
+     "model": "gpt-5-mini",
+     "code": "api_key_spend_limit_exceeded",
+     "times": 2,
+     "http_status": 402,
+     "left_idr_micro": 0,
+     "needed_idr_micro": "Rp 17",
+     "open": false,
+     "href": "/app/requests?open=req_gFxcDfZYqgaNCJZh"
+    },
+    {
+     "id": "req_5JC1tsvPQjlnBQeV",
+     "at": "2026-12-23T11:20:45+07:00",
+     "first_at": "2026-12-23T11:20:45+07:00",
+     "key_id": "key_OvV5KPIkpsd2su4N",
+     "key_name": "staging",
+     "tile": 2,
+     "model": "claude-opus-5-6",
+     "code": "model_not_allowed",
+     "times": 2,
+     "http_status": 403,
+     "left_idr_micro": "Rp 3.749",
+     "needed_idr_micro": "Rp 17",
+     "open": false,
+     "href": "/app/requests?open=req_5JC1tsvPQjlnBQeV"
+    },
+    {
+     "id": "req_dDz1k8ZHm718VnMx",
+     "at": "2026-12-23T09:51:07+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "gemini-2.5-flash",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "failed",
+     "http_status": 503,
+     "error_code": "provider_timeout",
+     "input_tokens": 3120,
+     "cached_tokens": 0,
+     "output_tokens": 0,
+     "cost_idr_micro": 0,
+     "held_idr_micro": 0,
+     "first_token_ms": null,
+     "total_ms": 60000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_dDz1k8ZHm718VnMx"
+    },
+    {
+     "id": "req_ysA0XEGm9eSxxg9v",
+     "at": "2026-12-23T09:48:33+07:00",
+     "first_at": "2026-12-23T09:12:25+07:00",
+     "key_id": "key_auFbMojDSB93mdbr",
+     "key_name": "batch-import",
+     "tile": 1,
+     "model": "gpt-5-mini",
+     "code": "api_key_spend_limit_exceeded",
+     "times": 2,
+     "http_status": 402,
+     "left_idr_micro": 0,
+     "needed_idr_micro": "Rp 17",
+     "open": false,
+     "href": "/app/requests?open=req_ysA0XEGm9eSxxg9v"
+    },
+    {
+     "id": "req_OtuMMZfRXtMknoJ2",
+     "at": "2026-12-23T07:14:09+07:00",
+     "first_at": "2026-12-23T07:14:09+07:00",
+     "key_id": "key_auFbMojDSB93mdbr",
+     "key_name": "batch-import",
+     "tile": 1,
+     "model": "gpt-5-mini",
+     "code": "api_key_spend_limit_exceeded",
+     "times": 1,
+     "http_status": 402,
+     "left_idr_micro": 0,
+     "needed_idr_micro": "Rp 17",
+     "open": false,
+     "href": "/app/requests?open=req_OtuMMZfRXtMknoJ2"
+    },
+    {
+     "id": "req_2EAZoQ1fz2OZGmQP",
+     "at": "2026-12-23T00:12:44+07:00",
+     "first_at": "2026-12-23T00:12:44+07:00",
+     "key_id": "key_auFbMojDSB93mdbr",
+     "key_name": "batch-import",
+     "tile": 1,
+     "model": "gpt-5-mini",
+     "code": "api_key_spend_limit_exceeded",
+     "times": 1,
+     "http_status": 402,
+     "left_idr_micro": 0,
+     "needed_idr_micro": "Rp 17",
+     "open": false,
+     "href": "/app/requests?open=req_2EAZoQ1fz2OZGmQP"
+    }
+   ]
+  },
+  {
+   "at": "2026-12-22T00:00:00+07:00",
+   "words": "9 failed",
+   "rows": [
+    {
+     "id": "req_bj5iSPl5eWAwBHry",
+     "at": "2026-12-22T23:30:18+07:00",
+     "first_at": "2026-12-22T23:30:18+07:00",
+     "key_id": "key_auFbMojDSB93mdbr",
+     "key_name": "batch-import",
+     "tile": 1,
+     "model": "gpt-5-mini",
+     "code": "api_key_spend_limit_exceeded",
+     "times": 1,
+     "http_status": 402,
+     "left_idr_micro": 0,
+     "needed_idr_micro": "Rp 17",
+     "open": false,
+     "href": "/app/requests?open=req_bj5iSPl5eWAwBHry"
+    },
+    {
+     "id": "req_ndaWvcW8y9Hm4NbH",
+     "at": "2026-12-22T22:10:54+07:00",
+     "first_at": "2026-12-22T22:10:54+07:00",
+     "key_id": "key_auFbMojDSB93mdbr",
+     "key_name": "batch-import",
+     "tile": 1,
+     "model": "gpt-5-mini",
+     "code": "api_key_spend_limit_exceeded",
+     "times": 1,
+     "http_status": 402,
+     "left_idr_micro": 0,
+     "needed_idr_micro": "Rp 17",
+     "open": false,
+     "href": "/app/requests?open=req_ndaWvcW8y9Hm4NbH"
+    },
+    {
+     "id": "req_zErcdHrXUhOknM12",
+     "at": "2026-12-22T21:52:40+07:00",
+     "first_at": "2026-12-22T21:41:02+07:00",
+     "key_id": "key_auFbMojDSB93mdbr",
+     "key_name": "batch-import",
+     "tile": 1,
+     "model": "gpt-5-mini",
+     "code": "api_key_spend_limit_exceeded",
+     "times": 3,
+     "http_status": 402,
+     "left_idr_micro": 0,
+     "needed_idr_micro": "Rp 17",
+     "open": false,
+     "href": "/app/requests?open=req_zErcdHrXUhOknM12"
+    },
+    {
+     "id": "req_hIo7S5E7ADfuwaR7",
+     "at": "2026-12-22T21:38:10+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "claude-opus-5-6",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "failed",
+     "http_status": 503,
+     "error_code": "provider_timeout",
+     "input_tokens": 2904,
+     "cached_tokens": 0,
+     "output_tokens": 0,
+     "cost_idr_micro": 0,
+     "held_idr_micro": 0,
+     "first_token_ms": null,
+     "total_ms": 60000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_hIo7S5E7ADfuwaR7"
+    },
+    {
+     "id": "req_XdMH1E1omF9HjEBL",
+     "at": "2026-12-22T14:40:26+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "gemini-2.5-flash",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "failed",
+     "http_status": 503,
+     "error_code": "provider_timeout",
+     "input_tokens": 3120,
+     "cached_tokens": 0,
+     "output_tokens": 0,
+     "cost_idr_micro": 0,
+     "held_idr_micro": 0,
+     "first_token_ms": null,
+     "total_ms": 60000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_XdMH1E1omF9HjEBL"
+    },
+    {
+     "id": "req_cWnemU72GdTSmfzD",
+     "at": "2026-12-22T14:06:11+07:00",
+     "first_at": "2026-12-22T14:06:11+07:00",
+     "key_id": "key_OvV5KPIkpsd2su4N",
+     "key_name": "staging",
+     "tile": 2,
+     "model": "claude-sonnet-5-6",
+     "code": "api_key_spend_limit_exceeded",
+     "times": 1,
+     "http_status": 402,
+     "left_idr_micro": "Rp 3.749",
+     "needed_idr_micro": "Rp 3.940",
+     "open": false,
+     "href": "/app/requests?open=req_cWnemU72GdTSmfzD"
+    },
+    {
+     "id": "req_rvWILpgG7JCK3bZZ",
+     "at": "2026-12-22T09:27:50+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "gemini-2.5-flash",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "failed",
+     "http_status": 503,
+     "error_code": "provider_timeout",
+     "input_tokens": 3120,
+     "cached_tokens": 0,
+     "output_tokens": 0,
+     "cost_idr_micro": 0,
+     "held_idr_micro": 0,
+     "first_token_ms": null,
+     "total_ms": 60000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_rvWILpgG7JCK3bZZ"
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T00:00:00+07:00",
+   "words": "4 failed",
+   "rows": [
+    {
+     "id": "req_5Ms8bkNTouvjjFtC",
+     "at": "2026-12-21T14:31:09+07:00",
+     "first_at": "2026-12-21T14:31:09+07:00",
+     "key_id": "key_OvV5KPIkpsd2su4N",
+     "key_name": "staging",
+     "tile": 2,
+     "model": "claude-sonnet-5-6",
+     "code": "api_key_spend_limit_exceeded",
+     "times": 1,
+     "http_status": 402,
+     "left_idr_micro": "Rp 3.749",
+     "needed_idr_micro": "Rp 3.940",
+     "open": false,
+     "href": "/app/requests?open=req_5Ms8bkNTouvjjFtC"
+    },
+    {
+     "id": "req_E8pBssZ5PKkhX5F0",
+     "at": "2026-12-21T14:02:55+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "gemini-2.5-flash",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "failed",
+     "http_status": 503,
+     "error_code": "provider_timeout",
+     "input_tokens": 3120,
+     "cached_tokens": 0,
+     "output_tokens": 0,
+     "cost_idr_micro": 0,
+     "held_idr_micro": 0,
+     "first_token_ms": null,
+     "total_ms": 60000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_E8pBssZ5PKkhX5F0"
+    },
+    {
+     "id": "req_PAdOWcfh0N8Inc6n",
+     "at": "2026-12-21T10:44:12+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "gemini-2.5-flash",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "failed",
+     "http_status": 503,
+     "error_code": "provider_timeout",
+     "input_tokens": 3120,
+     "cached_tokens": 0,
+     "output_tokens": 0,
+     "cost_idr_micro": 0,
+     "held_idr_micro": 0,
+     "first_token_ms": null,
+     "total_ms": 60000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_PAdOWcfh0N8Inc6n"
+    },
+    {
+     "id": "req_qJ8W4vGba0O8Nzgn",
+     "at": "2026-12-21T10:12:30+07:00",
+     "first_at": "2026-12-21T10:12:30+07:00",
+     "key_id": "key_OvV5KPIkpsd2su4N",
+     "key_name": "staging",
+     "tile": 2,
+     "model": "claude-opus-5-6",
+     "code": "model_not_allowed",
+     "times": 1,
+     "http_status": 403,
+     "left_idr_micro": "Rp 3.749",
+     "needed_idr_micro": "Rp 17",
+     "open": false,
+     "href": "/app/requests?open=req_qJ8W4vGba0O8Nzgn"
+    }
+   ]
+  },
+  {
+   "at": "2026-12-18T00:00:00+07:00",
+   "words": "1 failed",
+   "rows": [
+    {
+     "id": "req_zwKoulDE5aiwdHea",
+     "at": "2026-12-18T03:19:41+07:00",
+     "key_id": "key_AQe1j5hefCAaEsYJ",
+     "key_name": "production-backend",
+     "tile": 0,
+     "model": "gemini-2.5-flash",
+     "endpoint": "chat",
+     "streamed": true,
+     "state": "failed",
+     "http_status": 503,
+     "error_code": "provider_timeout",
+     "input_tokens": 3120,
+     "cached_tokens": 0,
+     "output_tokens": 0,
+     "cost_idr_micro": 0,
+     "held_idr_micro": 0,
+     "first_token_ms": null,
+     "total_ms": 60000,
+     "estimated": false,
+     "open": false,
+     "href": "/app/requests?open=req_zwKoulDE5aiwdHea"
+    }
+   ]
+  }
+ ],
+ "longest_ms": 60000,
+ "empty": {
+  "words": "",
+  "href": "",
+  "link": ""
+ },
+ "paging": null,
+ "detail": {
+  "refusal": {
+   "id": "req_qJqmY6bBk7tHn5M3",
+   "at": "2026-12-23T16:53:20+07:00",
+   "first_at": "2026-12-23T16:51:12+07:00",
+   "key_id": "key_auFbMojDSB93mdbr",
+   "key_name": "batch-import",
+   "tile": 1,
+   "model": "gpt-5-mini",
+   "code": "api_key_spend_limit_exceeded",
+   "times": 2,
+   "http_status": 402,
+   "left_idr_micro": 0,
+   "needed_idr_micro": "Rp 17",
+   "tokens": 3140,
+   "limit": 1000
+  },
+  "key": {
+   "id": "key_auFbMojDSB93mdbr",
+   "name": "batch-import",
+   "kind": "normal",
+   "tile": 1,
+   "prefix": "sk-blc-hnJM",
+   "last4": "73DL",
+   "state": "at_cap",
+   "cap_idr_micro": "Rp 48.900",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 48.900",
+   "held_idr_micro": "Rp 0",
+   "left_idr_micro": "Rp 0",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": "2026-12-22T21:40:08+07:00",
+   "created_at": "2026-12-21T08:55:00+07:00",
+   "version": 3,
+   "waits": false,
+   "ends_first": false
+  },
+  "says": "The key has spent all of its Rp 48.900 cap. The same cause stopped 14 requests since yesterday 21:40.",
+  "advice": "",
+  "story": {
+   "cap_idr_micro": "Rp 48.900",
+   "from": "2026-12-21T00:00:00+07:00",
+   "to": "2026-12-23T17:00:00+07:00",
+   "steps": [
+    {
+     "at": "2026-12-21T00:00:00+07:00",
+     "spent_idr_micro": 0
+    },
+    {
+     "at": "2026-12-21T09:00:00+07:00",
+     "spent_idr_micro": "Rp 1.900"
+    },
+    {
+     "at": "2026-12-21T10:00:00+07:00",
+     "spent_idr_micro": "Rp 4.600"
+    },
+    {
+     "at": "2026-12-21T11:00:00+07:00",
+     "spent_idr_micro": "Rp 8.100"
+    },
+    {
+     "at": "2026-12-21T13:00:00+07:00",
+     "spent_idr_micro": "Rp 11.900"
+    },
+    {
+     "at": "2026-12-21T14:00:00+07:00",
+     "spent_idr_micro": "Rp 15.800"
+    },
+    {
+     "at": "2026-12-21T15:00:00+07:00",
+     "spent_idr_micro": "Rp 19.800"
+    },
+    {
+     "at": "2026-12-21T16:00:00+07:00",
+     "spent_idr_micro": "Rp 23.100"
+    },
+    {
+     "at": "2026-12-21T18:00:00+07:00",
+     "spent_idr_micro": "Rp 26.049"
+    },
+    {
+     "at": "2026-12-22T08:00:00+07:00",
+     "spent_idr_micro": "Rp 27.900"
+    },
+    {
+     "at": "2026-12-22T09:00:00+07:00",
+     "spent_idr_micro": "Rp 31.200"
+    },
+    {
+     "at": "2026-12-22T10:00:00+07:00",
+     "spent_idr_micro": "Rp 34.600"
+    },
+    {
+     "at": "2026-12-22T11:00:00+07:00",
+     "spent_idr_micro": "Rp 37.100"
+    },
+    {
+     "at": "2026-12-22T13:00:00+07:00",
+     "spent_idr_micro": "Rp 40.300"
+    },
+    {
+     "at": "2026-12-22T14:00:00+07:00",
+     "spent_idr_micro": "Rp 42.600"
+    },
+    {
+     "at": "2026-12-22T16:00:00+07:00",
+     "spent_idr_micro": "Rp 44.900"
+    },
+    {
+     "at": "2026-12-22T18:00:00+07:00",
+     "spent_idr_micro": "Rp 46.800"
+    },
+    {
+     "at": "2026-12-22T20:00:00+07:00",
+     "spent_idr_micro": "Rp 48.100"
+    }
+   ],
+   "stopped_at": "2026-12-22T21:40:08+07:00",
+   "refused": [
+    "2026-12-22T21:41:00+07:00",
+    "2026-12-22T21:44:00+07:00",
+    "2026-12-22T21:52:00+07:00",
+    "2026-12-22T22:10:00+07:00",
+    "2026-12-22T23:30:00+07:00",
+    "2026-12-23T00:12:00+07:00",
+    "2026-12-23T07:14:00+07:00",
+    "2026-12-23T09:12:00+07:00",
+    "2026-12-23T09:48:00+07:00",
+    "2026-12-23T11:05:00+07:00",
+    "2026-12-23T11:42:00+07:00",
+    "2026-12-23T13:11:00+07:00",
+    "2026-12-23T16:51:00+07:00",
+    "2026-12-23T16:53:00+07:00"
+   ]
+  },
+  "raise": [
+   {
+    "cap": 73900,
+    "add": 25000,
+    "days": "1 day",
+    "chosen": false
+   },
+   {
+    "cap": 98900,
+    "add": 50000,
+    "days": "2 days",
+    "chosen": true
+   },
+   {
+    "cap": 148900,
+    "add": 100000,
+    "days": "4 days",
+    "chosen": false
+   }
+  ],
+  "assist": "A request failed."
+ },
+ "close": "/app/requests?state=failed",
+ "chips": [],
+ "page": {
+  "title": "Requests",
+  "section": "requests",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1
+ },
+ "cause": null,
+ "by_day": false,
+ "months": [],
+ "hidden": [],
+ "broken": {},
+ "state_options": [
+  {
+   "value": "",
+   "name": "Any state"
+  },
+  {
+   "value": "failed",
+   "name": "Failed"
+  },
+  {
+   "value": "ok",
+   "name": "Finished"
+  },
+  {
+   "value": "running",
+   "name": "Running"
+  },
+  {
+   "value": "cut",
+   "name": "Cut off"
+  },
+  {
+   "value": "left",
+   "name": "You disconnected"
+  },
+  {
+   "value": "stopped",
+   "name": "Stopped"
+  },
+  {
+   "value": "refused",
+   "name": "Refused"
+  },
+  {
+   "value": "lost",
+   "name": "Lost by us"
+  }
+ ],
+ "state_value": "failed",
+ "follows": false,
+ "is_used": true,
+ "has_chart": true,
+ "segments": [
+  {
+   "href": "/app/requests",
+   "name": "All",
+   "note": "4.405",
+   "on": false
+  },
+  {
+   "href": "/app/requests?state=failed",
+   "name": "Failed",
+   "note": "31",
+   "on": true
+  }
+ ],
+ "running_more": null,
+ "refused": 0,
+ "causes": {
+  "times": 0,
+  "first": [],
+  "more": [],
+  "more_times": 0
+ }
+}

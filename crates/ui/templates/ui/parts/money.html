@@ -1,0 +1,36 @@
+{# Credit, payments, statements. #}
+{% import "ui/parts/state.html" as show %}
+
+{# Amounts to buy, as gold that is not laid yet, all to one scale. amounts: [{idr, note}]. With `mail` each one begins a
+   letter to that address instead of a payment; `who` is the user name in it. #}
+{% macro offers(amounts, unit, rows, mail="", who="") %}
+<ul class="offers">
+{% for a in amounts %}
+  <li><a class="offer" href="{{ with_query("mailto:" ~ mail, subject=a.idr|idr ~ " of credit for " ~ who) if mail else with_query("/app/money", amount=a.idr) }}">{{ gold(a.idr * 1000000, unit, rows, loose=true) }}<b>{{ a.idr|idr }}</b><span>{{ a.note }}</span></a></li>
+{% endfor %}
+</ul>
+{% endmacro %}
+
+{# One payment in a list. #}
+{% macro payment(o) %}
+<li><a class="payment-row" href="/app/money/{{ o.id }}">
+  {{ tile("gold" if o.state == "credited" else ("loose" if not o.is_over and o.state in ["created", "pending", "needs_review"] else "empty"), 40) }}
+  <span class="payment-what"><b>{{ o.amount_idr|idr }}</b><span>{{ o.method }}, {{ o.started_at|when }}</span></span>
+  <span class="payment-state">{{ show.order_state("over" if o.is_over else o.state, o.partly) }}{% if o.is_over %}<span>one last check</span>{% elif o.state in ["created", "pending"] %}<span><span data-until="{{ o.expires_at|iso }}">{{ o.expires_at|left_until }}</span> left</span>{% elif o.state == "credited" and o.credited_idr != o.amount_idr %}<span>{{ o.credited_idr|idr }} of {{ o.amount_idr|idr }}</span>{% endif %}</span>
+</a></li>
+{% endmacro %}
+
+{# The books: opening balance, one line per day or payment, balance after each. s: {opening_idr_micro, largest, lines:
+   [{at, parts, requests, what, href, amount_idr_micro, balance_idr_micro}]}; `parts` are [tile, amount] pairs. #}
+{% macro ledger(statement, balance, held=0) %}
+<div class="slabs-table"><table class="data-table statement">
+  <thead><tr><th scope="col">Day</th><th scope="col">What</th><th scope="col" class="num">Amount</th><th scope="col" class="num">Balance after</th></tr></thead>
+  <tbody>
+    <tr><th scope="row" colspan="3">Balance at the start</th><td class="num"><b>{{ statement.opening_idr_micro|rupiah }}</b></td></tr>
+{% for l in statement.lines %}
+    <tr><th scope="row">{{ "Today" if l.at|is_today else l.at|day }}</th><td>{% if l.parts %}<span class="statement-strip">{{ share_strip(l.parts, statement.largest, 14) }}</span><a href="{{ l.href }}">{{ l.requests|plural("request", "requests") }}</a>{% elif l.href %}<a href="{{ l.href }}">{{ l.what }}</a>{% else %}{{ l.what }}{% endif %}</td><td class="num">{{ l.amount_idr_micro|rupiah_signed }}</td><td class="num">{{ l.balance_idr_micro|rupiah }}</td></tr>
+{% endfor %}
+  </tbody>
+  <tfoot><tr><th scope="row" colspan="3">Balance now{% if held %}<span class="quiet">, {{ held|rupiah }} of it held</span>{% endif %}</th><td class="num">{{ balance|rupiah }}</td></tr></tfoot>
+</table></div>
+{% endmacro %}

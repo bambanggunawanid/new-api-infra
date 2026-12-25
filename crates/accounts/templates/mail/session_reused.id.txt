@@ -1,0 +1,11 @@
+Subject: Kami mengakhiri satu sesi masukmu
+
+Satu sesi masuk akun {{ brand }} milikmu dipakai dua kali pada {{ at | date }} pukul {{ at | time }}, yang kedua dari: {{ place }}. Ini bisa berarti ada yang menyalinnya. Kami mengakhiri sesi ini. Sesi lain dan kunci-kuncimu tidak berubah.
+
+Masuk lagi: {{ site }}/login
+
+Jika kamu tidak mengenal tempat ini, buat kata sandi baru: {{ site }}/forgot
+Lalu periksa kunci-kuncimu dan jeda kunci yang tidak kamu percaya: {{ site }}/app/keys
+
+{{ brand }}
+{{ site }}

@@ -1,0 +1,30 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% block main %}
+<div class="page act">
+{% if codes %}
+  {{ part.title("Keep these 10 codes.", "Each one signs you in once when your app is lost.") }}
+  <div class="slab">
+    <pre class="recovery" id="codes" tabindex="0">{% for c in codes %}{{ c }}{{ "\n" if not loop.last }}{% endfor %}</pre>
+    <p class="actions">{{ part.copy(from="codes", words="Copy all codes") }}</p>
+  </div>
+  <p class="lead act-ways">They are shown only now. Print them or keep them in a password manager, not on this device alone.</p>
+  <p class="actions act-ways"><a class="button" href="/">I have kept them</a></p>
+{% else %}
+  {{ part.title("Set up your second factor.", "Nothing else works before that.") }}
+  <div class="slab set-up">
+    <div class="set-up-qr">{{ qr(address, "QR code for your authenticator app") }}</div>
+    <div>
+      <h2>Scan it with an authenticator app</h2>
+      <p>Or type this key into the app: <code id="secret">{{ secret }}</code> {{ part.copy(from="secret", words="Copy") }}</p>
+      <form class="form" method="post" action="/setup-2fa">
+        {{ form.hidden(once=false) }}
+        {{ form.field("code", "The code that the app shows now", code, inputmode="numeric", autocomplete="one-time-code", focus=true) }}
+        <p class="actions"><button class="button">Switch it on</button></p>
+      </form>
+    </div>
+  </div>
+{% endif %}
+</div>
+{% endblock %}

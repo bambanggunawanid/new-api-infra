@@ -1,0 +1,64 @@
+{# What an operator changes: facts with before and after, fields of every kind, one sheet for form and review. #}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/state.html" as show %}
+
+{# v is {is, of}: a text, code, an amount, a rate, a time or a link. #}
+{% macro value(v) %}
+{% if v.is == "rupiah" %}{{ v.of|rupiah }}{% elif v.is == "rate" %}{{ v.of|rate }}{% elif v.is == "at" %}{{ v.of|at }}{% elif v.is == "code" %}<code>{{ v.of }}</code>{% elif v.is == "link" %}<a href="{{ v.of[0] }}">{{ v.of[1] }}</a>{% else %}{{ v.of }}{% endif %}
+{%- endmacro %}
+
+{# facts: [{name, value, then}]; `then` is what it becomes. #}
+{% macro facts(list) %}
+{% for f in list %}
+<div{% if f.then %} class="{{ "is-same" if f.then == f.value else "is-change" }}"{% endif %}><dt>{{ f.name }}</dt><dd>{% if f.then and f.then != f.value %}<span class="was">{{ value(f.value) }}</span> <span class="becomes"><span class="for-readers">becomes</span><svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true"><path d="M0 5h10V1l6 5-6 5V7H0z"/></svg></span> <b>{{ value(f.then) }}</b>{% else %}{{ value(f.value) }}{% if f.then %}<span class="quiet">, stays</span>{% endif %}{% endif %}</dd></div>
+{% endfor %}
+{% endmacro %}
+
+{# One field. i: {name, kind, label, hint, value, error, options, is_required, is_short} #}
+{% macro input(i, first=false) %}
+{% if i.kind == "amount" %}
+{{ form.amount(i.name, i.label, i, hint=i.hint, focus=first) }}
+{% elif i.kind == "secret" %}
+{{ form.field(i.name, i.label, {"value": "", "error": i.error}, type="password", autocomplete="off", hint=i.hint, required=i.is_required, focus=first) }}
+{% elif i.kind == "number" %}
+{{ form.field(i.name, i.label, i, inputmode="numeric", hint=i.hint, required=i.is_required, focus=first) }}
+{% elif i.kind == "when" %}
+{{ form.field(i.name, i.label, i, type="datetime-local", hint=i.hint, required=i.is_required, focus=first) }}
+{% elif i.kind == "date" %}
+{{ form.field(i.name, i.label, i, type="date", hint=i.hint, required=i.is_required, focus=first) }}
+{% elif i.kind == "check" %}
+<div class="field"><label class="check"><input type="checkbox" name="{{ i.name }}" value="yes"{% if i.value == "yes" %} checked{% endif %}{% if i.error %} aria-invalid="true" aria-describedby="{{ i.name }}-error"{% endif %}><span>{{ i.label }}{% if i.hint %} <small class="quiet">{{ i.hint }}</small>{% endif %}</span></label>{{ form.error_line(i.name, i.error) }}</div>
+{% elif i.kind in ["choices", "ticks"] %}
+<fieldset class="field"><legend>{{ i.label }}</legend>
+{% if i.kind == "choices" %}
+<div class="choices">
+{% for o in i.options %}
+<label class="choice"><b>{{ o.name }}</b><input type="radio" name="{{ i.name }}" value="{{ o.value }}"{% if o.chosen %} checked{% endif %}{% if i.is_required %} required{% endif %}>{% if o.note %}<small>{{ o.note }}</small>{% endif %}</label>
+{% endfor %}
+</div>
+{% else %}
+<div class="ticks">
+{% for o in i.options %}
+<label class="check"><input type="checkbox" name="{{ i.name }}" value="{{ o.value }}"{% if o.chosen %} checked{% endif %}><span>{{ o.name }}{% if o.note %} <small class="quiet">{{ o.note }}</small>{% endif %}</span></label>
+{% endfor %}
+</div>
+{% endif %}
+{{ form.error_line(i.name, i.error) }}{% if i.hint %}<p class="hint">{{ i.hint }}</p>{% endif %}
+</fieldset>
+{% elif i.kind == "select" %}
+<div class="field"><label for="{{ i.name }}">{{ i.label }}</label><select class="select" id="{{ i.name }}" name="{{ i.name }}"{% if i.error %} aria-invalid="true" aria-describedby="{{ i.name }}-error"{% endif %}>
+{% for o in i.options %}
+<option value="{{ o.value }}"{% if o.chosen %} selected{% endif %}>{{ o.name }}</option>
+{% endfor %}
+</select>{{ form.error_line(i.name, i.error) }}{% if i.hint %}<p class="hint">{{ i.hint }}</p>{% endif %}</div>
+{% elif i.kind == "area" %}
+<div class="field"><label for="{{ i.name }}">{{ i.label }}</label><textarea class="input" id="{{ i.name }}" name="{{ i.name }}"{% if i.is_required %} required{% endif %}{% if i.error %} aria-invalid="true"{% endif %}{% if i.error or i.hint %} aria-describedby="{% if i.error %}{{ i.name }}-error{% endif %}{% if i.hint %} {{ i.name }}-hint{% endif %}"{% endif %}{% if first or i.error %} autofocus{% endif %}>{{ i.value }}</textarea>{{ form.error_line(i.name, i.error) }}{% if i.hint %}<p class="hint" id="{{ i.name }}-hint">{{ i.hint }}</p>{% endif %}</div>
+{% else %}
+{{ form.field(i.name, i.label, i, hint=i.hint, required=i.is_required, focus=first) }}
+{% endif %}
+{% endmacro %}
+
+{# The field for a fresh code of the authenticator, with the reason why it is asked. c: {why, error} #}
+{% macro code(c) %}
+<div class="field"><label for="code">Code from your authenticator app</label><input class="input code-field" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required{% if c.error %} aria-invalid="true" autofocus{% endif %} aria-describedby="{% if c.error %}code-error {% endif %}code-hint">{{ form.error_line("code", c.error) }}<p class="hint" id="code-hint">{{ c.why }} A code works once.</p></div>
+{% endmacro %}

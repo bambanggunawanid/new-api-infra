@@ -1,0 +1,20 @@
+{
+  // How I like it
+  "theme": "dark",
+  "model": "opus", // the big one
+  "permissions": {
+    "allow": ["Bash(npm test)", "Read"],
+    "deny": []
+  },
+  "env": {
+    "EDITOR": "vim", /* always */
+    "ANTHROPIC_BASE_URL": "https://api.example.com", // from before
+    "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY": "1",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-opus-5-6",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5-6",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-haiku-4-5"
+  },
+  "hooks": {},
+  "apiKeyHelper": "blance token claude-code"
+  // the end
+}

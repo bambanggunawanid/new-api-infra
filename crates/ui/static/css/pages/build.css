@@ -1,0 +1,139 @@
+/* Build: a wall with the choices, and half the page of code beside it. */
+.connect { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); }
+.connect-side { display: grid; align-content: start; gap: var(--s4); padding: var(--s6) var(--s7) var(--s7) var(--page); }
+.connect-side h1 { max-width: 7em; margin-top: var(--s4); }
+.label { margin-top: var(--s4); font-size: var(--text-3); letter-spacing: 0; }
+.pick > li { padding: 0; }
+.pick a { min-height: 60px; padding: var(--s2) var(--out); }
+/* The ends of names differ, so a long one gets a second line and is never cut. */
+.pick .key-name b { display: block; overflow: visible; overflow-wrap: anywhere; line-height: 1.2; text-overflow: clip; white-space: normal; }
+.pick a:hover { background: var(--press); }
+.pick a[aria-current] { background: var(--fill); color: var(--on-fill); }
+.pick a[aria-current] span > span { color: inherit; }
+.connect-form { display: grid; gap: var(--s2); }
+.connect-form .field { margin-top: var(--s4); }
+.hint { color: var(--ink-2); font-size: var(--text-2); }
+.connect-code { display: flex; flex-direction: column; --out: var(--s7); }
+.connect-code .code-bar { padding-inline: calc(var(--out) - var(--s4)) var(--page); align-items: center; }
+.code-bar nav { display: flex; }
+.connect-code pre { padding-block: var(--s6) var(--s4); font-size: 16px; }
+.code-note { padding: 0 var(--page) var(--s6) var(--out); color: var(--on-band-2); font-size: var(--text-2); }
+.code-acts { display: flex; flex-wrap: wrap; gap: var(--s2); margin-left: auto; padding-block: var(--s2); }
+.code-acts .button.is-line { background: none; color: var(--on-band); }
+.code-proof { padding: var(--s5) var(--page) 0 var(--out); }
+.code-proof form { display: grid; justify-items: start; gap: var(--s4); max-width: 420px; }
+.code-proof .proof { justify-self: stretch; }
+.first-call { display: flex; align-items: center; gap: var(--s6); padding: var(--s6) var(--page) var(--s6) var(--out); border-top: 2px solid var(--band-line); }
+.first-call p { max-width: 34em; margin-top: var(--s2); color: var(--on-band-2); }
+.first-call .actions { margin-top: var(--s4); color: var(--on-band); }
+.connect-env { padding: var(--s5) var(--page) var(--s5) var(--out); border-top: 2px solid var(--band-line); }
+.connect-env h2 { font-size: var(--text-4); }
+.connect-env p { color: var(--on-band-2); font-size: var(--text-2); }
+.connect-env pre { padding: var(--s3) 0 0; font-size: var(--text-2); }
+.connect-env h2 + p { margin-top: var(--s1); }
+.connect-env .actions { margin-top: var(--s3); }
+.connect-wrong { padding-block: var(--s7); }
+.connect-more { margin-top: var(--s5); }
+@media (width >= 1080px) {
+  .wrong { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+  .slabs.wrong > li { margin: 0; }
+}
+.wrong > li { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 0 var(--s4); min-height: 68px; }
+.wrong code { color: var(--ink); font-size: var(--text-4); font-weight: 700; }
+.wrong p { color: var(--ink-2); font-size: var(--text-2); }
+.wrong a { font-size: var(--text-2); font-weight: 600; }
+
+.tabs + .title { margin-top: var(--s6); }
+.prices-page { padding-top: var(--s6); }
+.prices-filter { margin-bottom: var(--s5); }
+.prices-filter .input-group { width: 260px; margin-left: auto; }
+.prices th code { display: block; font-size: var(--text-3); font-weight: 600; }
+.prices th span { color: var(--ink-2); font-weight: 400; }
+.prices td b { font-size: var(--text-3); }
+.prices td small { display: block; color: var(--ink-2); font-size: var(--text-1); }
+.prices td a + a { margin-left: var(--s3); }
+.prices .gold-bar { width: 100%; max-width: 312px; height: auto; margin-top: var(--s2); overflow: visible; }
+.prices tbody tr > * { padding-block: var(--s3); }
+.prices-unit { margin-top: var(--s3); }
+.prices-other { margin: var(--s6) 0 var(--s3); font-size: var(--text-5); }
+/* Where the columns of the cache have no room, its prices stand in one line. */
+.data-table .prices-cache { display: none; }
+@container table (width < 1040px) {
+  .prices .is-cache { display: none; }
+  .prices tbody tr { position: relative; }
+  .prices tbody tr:has(.prices-cache) > * { padding-bottom: 38px; }
+  .data-table.prices .prices-cache { position: absolute; bottom: 10px; left: var(--out); display: block; padding: 0; color: var(--ink-2); }
+}
+.estimate { background: var(--slab); }
+.estimate .page { padding-block: var(--s7); }
+.estimate-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); align-items: end; }
+.estimate-sum { display: grid; gap: var(--s4); align-content: center; }
+.estimate-big { font-size: var(--text-4); font-weight: 600; }
+.estimate-big b { display: block; margin-bottom: var(--s3); font-size: var(--money-3); letter-spacing: -.045em !important; line-height: 1; white-space: nowrap; }
+.estimate-big:is(.len-12, .len-13, .len-14) b { font-size: var(--money-2); }
+
+/* Try: what a question costs, the conversation, and beside it the model, what pays and the settings. */
+.try { display: grid; grid-template: "head head" auto "talk model" auto "talk side" 1fr / minmax(0, 8fr) minmax(0, 4fr); gap: var(--s5) var(--gap); padding-top: var(--s6); }
+.try-head { grid-area: head; }
+.try-head h1 { max-width: 20em; margin-top: var(--s6); }
+.try-head h1 span { display: block; color: var(--ink-2); }
+/* The name of a model goes to the next line as a whole, and breaks only where it has no line of its own. */
+.try-head h1 b { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+.try-model { grid-area: model; }
+.try-talk { grid-area: talk; }
+.try-side { grid-area: side; display: grid; align-content: start; gap: var(--s5); }
+.try-key { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
+.try-key > p { flex: 1 1 180px; }
+.try-spent { display: grid; flex: 1 1 100%; gap: var(--s2); padding-top: var(--s3); border-top: 2px solid var(--line); }
+.try-spent b { font-size: var(--money-1); letter-spacing: -.03em; }
+.try-spent .tile-strip { width: 100%; height: auto; }
+.try-questions { display: grid; justify-items: start; gap: var(--s2); margin-top: var(--s3); }
+.try-questions .button { height: auto; min-height: var(--control); padding-block: var(--s2); text-align: left; white-space: normal; }
+.talk { display: grid; gap: var(--s5); align-content: end; padding-bottom: var(--s5); }
+.talk > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); max-width: 44em; }
+.talk .is-you { justify-self: end; padding: var(--s3) var(--s4); background: var(--press); }
+.talk .is-model { margin-inline: calc(-1 * var(--out)); padding: var(--s4) var(--out); background: var(--slab); max-width: calc(44em + 2 * var(--out)); }
+.talk-who { color: var(--ink-2); font-size: var(--text-1); font-weight: 600; }
+.talk-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+/* A line that the model ended stays a line. */
+.talk-text :is(p, li) { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.talk-text :is(ul, ol) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s1); padding-left: 1.5em; }
+.talk-text ul { list-style: square; }
+.talk-text ol { list-style: decimal; }
+.talk-text .is-deep { margin-left: 1.25em; }
+.talk-cost { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s4); padding-top: var(--s3); border-top: 2px solid var(--line); font-size: var(--text-2); }
+.try-form { display: grid; gap: var(--s3); }
+@media (width >= 900px) { .try-more > summary { display: none; } }
+@media (width < 1180px) {
+  .connect-side { padding-inline: var(--page) var(--s6); }
+  .connect-code { --out: var(--s6); }
+}
+@media (width < 900px) {
+  .connect { grid-template-columns: minmax(0, 1fr); }
+  .try { grid-template: "head" auto "model" auto "talk" auto "side" auto / minmax(0, 1fr); }
+  .try-head h1 { margin-top: var(--s4); }
+  .try-more > summary { width: fit-content; padding-block: 11px; font-weight: 700; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+  .code-acts { width: 100%; margin: 0; padding-left: var(--s2); }
+  .connect-side { padding: var(--s6) var(--page); }
+  .connect-code { --out: var(--page); }
+  .connect-code .code-bar { flex-wrap: wrap; padding-inline: 0 var(--page); }
+  .code-bar nav { overflow-x: auto; }
+  .code-bar a { padding-inline: var(--s2); font-size: var(--text-2); }
+  .connect-code .code-bar { padding-inline: var(--s2) var(--page); }
+  .connect-code .code-bar .button { min-height: 44px; font-size: var(--text-2); }
+  .first-call { align-items: flex-start; gap: var(--s4); }
+  .first-call .tile-icon { width: 64px; height: 64px; }
+  .prices-filter .input-group { margin: 0; }
+  .wrong > li { grid-template-columns: 56px minmax(0, 1fr); }
+  .wrong a { grid-column: 2; }
+}
+/* Prices in a narrow place: the model and what to do with it, what the credit buys, both prices, and the cache. */
+@container table (width < 780px) {
+  .prices.is-list tr { grid-template-columns: 1fr auto; }
+  .prices.is-list .prices-acts { grid-area: 1 / 2; }
+  .prices.is-list .gold-bar { margin-block: var(--s2) var(--s1); }
+  .prices.is-list .prices-buys { grid-column: 1 / -1; padding-block: var(--s2); }
+  .prices.is-list tbody tr:has(.prices-cache) > * { padding-bottom: 0; }
+  .data-table.prices.is-list .prices-cache { position: static; grid-column: 1 / -1; padding-top: var(--s1); }
+}
+@container table (width < 420px) { .prices.is-list th code { font-size: var(--text-2); } }

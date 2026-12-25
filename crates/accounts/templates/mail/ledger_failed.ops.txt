@@ -1,0 +1,5 @@
+Subject: Ledger check failed: {{ violations }}
+
+The check of balances and ledger found {{ violations }} {% if violations == 1 %}mistake{% else %}mistakes{% endif %}. The first one:
+{{ first }}
+Correct nothing by hand yet. Run "blance-server doctor" for the full list. Open: {{ ops }}/service/health

@@ -1,0 +1,415 @@
+---
+# The desktop app for Linux, macOS and Windows, with checksums.
+#
+#   git tag desktop-v1.2.0 && git push origin desktop-v1.2.0     builds version 1.2.0 and puts it into a GitHub release
+#   Actions, desktop, Run workflow                               only builds, to look at the files
+#   uses: ./.github/workflows/desktop.yml                        builds for another workflow, which finds the files in the
+#                                                                artifact "desktop-release"
+#   a pull request that touches the app                          only runs its tests
+#
+# The app is a workspace of its own (crates/desktop) with its own version, lock file and toolchain.
+#
+# Settings at GitHub. What is missing is left out, with a note in the run:
+#   variable SITE_URL                  https://<domain>; the app is built for this address. Always needed
+#   environment client-sign            holds the secrets below; it must allow the tags desktop-v*
+#   secrets APPLE_*                    certificate and account for macOS. Without them macOS stops the first start
+#   secrets WINDOWS_CERTIFICATE*       certificate for Windows. Without it Windows warns before the first start
+#   deploy/dist/desktop/appimage-runtime.sums   the checksum of the start program of an AppImage. Without it no AppImage
+#
+# A file that is not signed is named in UNSIGNED.txt beside SHA256SUMS. The page Apps says what the system shows then.
+
+name: desktop
+
+on:
+  push:
+    tags: ["desktop-v*"]
+  pull_request:
+    # The app, every crate that it is built from, also by way of another one, and the stand-ins of its tests.
+    # deploy/check.sh compares.
+    paths:
+      - .github/workflows/desktop.yml
+      - crates/desktop/**
+      - crates/client/**
+      - crates/common/**
+      - crates/markdown/**
+      - crates/money/**
+      - crates/shapes/**
+      - crates/tiles/**
+      - crates/wire/**
+      - crates/e2e/src/**
+      - crates/testkit/src/**
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      APPLE_CERTIFICATE: {required: false}
+      APPLE_CERTIFICATE_PASSWORD: {required: false}
+      APPLE_IDENTITY: {required: false}
+      APPLE_ID: {required: false}
+      APPLE_PASSWORD: {required: false}
+      APPLE_TEAM_ID: {required: false}
+      WINDOWS_CERTIFICATE: {required: false}
+      WINDOWS_CERTIFICATE_PASSWORD: {required: false}
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # Built into the app. It reads everything else from there.
+  BLANCE_SITE_URL: ${{ vars.SITE_URL }}
+  MACOSX_DEPLOYMENT_TARGET: "12.0"
+
+jobs:
+  # The other tests of the service do not know the app: it is a workspace of its own.
+  test:
+    name: Tests of the app, also against the real server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchains, libraries for windows, and a graphics card in software
+        run: |
+          rustup toolchain install
+          (cd crates/desktop && rustup toolchain install && rustup component add clippy rustfmt)
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libwayland-dev libxkbcommon-x11-dev libvulkan-dev libfontconfig-dev mesa-vulkan-drivers > /dev/null
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: desktop-test
+          workspaces: |
+            .
+            crates/desktop
+      - name: Form and lints
+        working-directory: crates/desktop
+        run: cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
+      - name: The window with sample data
+        working-directory: crates/desktop
+        run: cargo test --locked --lib --bins --test ui --test attack_ui --test attack_model --test attack_shell
+      - name: Twelve pictures as somebody has approved them
+        working-directory: crates/desktop
+        run: PICTURES="${RUNNER_TEMP}/pictures" cargo test --locked --test pixels
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: desktop-pictures
+          path: ${{ runner.temp }}/pictures/
+          if-no-files-found: ignore
+      - name: The app in front of the real server
+        run: cargo xtask desktop
+
+  plan:
+    name: Version
+    # Everything below follows from this one.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: version
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/desktop/Cargo.toml | head -n 1)"
+          if [[ "${GITHUB_REF}" == refs/tags/desktop-v* && "${GITHUB_REF_NAME#desktop-v}" != "${version}" ]]; then
+            echo "::error::The tag says ${GITHUB_REF_NAME#desktop-v}, crates/desktop/Cargo.toml says ${version}. Change it there first"
+            exit 1
+          fi
+          [[ "${BLANCE_SITE_URL}" == https://* ]] || { echo "::error::Set the variable SITE_URL to https://<domain>"; exit 1; }
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+      - name: Nothing that is younger than a week goes to customers
+        if: startsWith(github.ref, 'refs/tags/')
+        run: cargo xtask young release
+
+  linux:
+    name: Linux ${{ matrix.processor }}
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest system that is offered, because a program needs a C library at least as new as here.
+          - {processor: x86_64, runner: ubuntu-22.04}
+          - {processor: aarch64, runner: ubuntu-22.04-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      PROCESSOR: ${{ matrix.processor }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain and libraries for windows
+        working-directory: crates/desktop
+        run: |
+          rustup toolchain install
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libwayland-dev libxkbcommon-x11-dev libvulkan-dev libfontconfig-dev \
+            desktop-file-utils squashfs-tools > /dev/null
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: desktop-linux-${{ matrix.processor }}
+          workspaces: crates/desktop
+      - name: Build
+        working-directory: crates/desktop
+        run: cargo build --release --locked --bin blance-desktop
+      - name: Pack
+        run: |
+          desktop-file-validate deploy/dist/linux/com.blanceai.desktop.desktop
+          deploy/dist/desktop/linux.sh crates/desktop/target/release/blance-desktop "${VERSION}" "${PROCESSOR}" "${BLANCE_SITE_URL}" out
+          # The package names every library that the program needs.
+          sudo apt-get install -y -qq "./out/blance-desktop-${VERSION}-linux-${PROCESSOR}.deb" > /dev/null
+          if ldd /usr/bin/blance-desktop | grep 'not found'; then exit 1; fi
+          blance-desktop --version
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-part-linux-${{ matrix.processor }}
+          path: out/
+          if-no-files-found: error
+
+  # The jobs that build run the build programs of some hundred foreign packages, so no certificate is near them. The jobs
+  # with certificates take the finished programs and compile nothing.
+  macos:
+    name: macOS
+    needs: plan
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        working-directory: crates/desktop
+        run: rustup toolchain install && rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: desktop-macos
+          workspaces: crates/desktop
+      - name: One program for both kinds of Mac
+        working-directory: crates/desktop
+        run: |
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --locked --bin blance-desktop --target "${target}"
+          done
+          lipo -create -output target/blance-desktop target/{aarch64,x86_64}-apple-darwin/release/blance-desktop
+          target/blance-desktop --version
+          tar -cf target/desktop.tar -C target blance-desktop
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-program-macos
+          path: crates/desktop/target/desktop.tar
+          if-no-files-found: error
+
+  pack-macos:
+    name: Pack for macOS
+    needs: [plan, macos]
+    runs-on: macos-15
+    # Certificates are there only for a release.
+    environment: ${{ github.ref_type == 'tag' && 'client-sign' || '' }}
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      # In an "if" of a step secrets cannot be asked for.
+      HAS_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-program-macos
+          path: program
+      - run: tar -xf program/desktop.tar -C program
+      - name: Certificate
+        if: env.HAS_CERTIFICATE == 'true'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="${RUNNER_TEMP}/sign.keychain" password="$(openssl rand -hex 16)"
+          security create-keychain -p "${password}" "${keychain}"
+          security set-keychain-settings -lut 7200 "${keychain}"
+          security unlock-keychain -p "${password}" "${keychain}"
+          base64 --decode <<< "${APPLE_CERTIFICATE}" > "${RUNNER_TEMP}/sign.p12"
+          security import "${RUNNER_TEMP}/sign.p12" -k "${keychain}" -P "${APPLE_CERTIFICATE_PASSWORD}" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "${password}" "${keychain}" > /dev/null
+          security list-keychains -d user -s "${keychain}"
+          rm -f "${RUNNER_TEMP}/sign.p12"
+      - name: Pack
+        env:
+          APPLE_IDENTITY: ${{ secrets.APPLE_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: deploy/dist/desktop/macos.sh program/blance-desktop "${VERSION}" out
+      - name: Remove the certificate
+        if: always() && env.HAS_CERTIFICATE == 'true'
+        run: security delete-keychain "${RUNNER_TEMP}/sign.keychain" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-part-macos
+          path: out/
+          if-no-files-found: error
+
+  windows:
+    name: Windows ${{ matrix.processor }}
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {processor: x86_64, runner: windows-2025}
+          - {processor: aarch64, runner: windows-11-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PACKAGER: 0.11.8
+      # No extra package from Microsoft is needed to start the app.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        working-directory: crates/desktop
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: desktop-windows-${{ matrix.processor }}
+          workspaces: crates/desktop
+      - name: Build
+        working-directory: crates/desktop
+        run: cargo build --release --locked --bin blance-desktop
+      - name: The program that makes the installer
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo install cargo-packager --version $env:PACKAGER --locked --root packager
+          New-Item -ItemType Directory program | Out-Null
+          Copy-Item crates/desktop/target/release/blance-desktop.exe, packager/bin/cargo-packager.exe program/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-program-windows-${{ matrix.processor }}
+          path: program/
+          if-no-files-found: error
+
+  pack-windows:
+    name: Pack for Windows ${{ matrix.processor }}
+    needs: [plan, windows]
+    # Certificates are there only for a release.
+    environment: ${{ github.ref_type == 'tag' && 'client-sign' || '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {processor: x86_64, runner: windows-2025}
+          - {processor: aarch64, runner: windows-11-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      SETUP: out/blance-desktop-${{ needs.plan.outputs.version }}-windows-${{ matrix.processor }}-setup.exe
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-program-windows-${{ matrix.processor }}
+          path: deploy/dist/desktop/bin
+      - name: Sign the program, when there is a certificate
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: deploy/dist/sign.ps1 deploy/dist/desktop/bin/blance-desktop.exe
+      # Without the certificate in reach, because the installer is made by a foreign program.
+      - name: Make the installer
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $dist = 'deploy/dist/desktop'
+          $config = (Get-Content -Raw "$dist/Packager.toml") -replace '(?m)^version = .*$', "version = `"$env:VERSION`""
+          Set-Content "$dist/Packager.toml" $config
+          & "$dist/bin/cargo-packager.exe" --release --config "$dist/Packager.toml" --formats nsis
+          New-Item -ItemType Directory out | Out-Null
+          Move-Item (Get-ChildItem "$dist/out/*.exe" | Select-Object -First 1) $env:SETUP
+      - name: Sign the installer, when there is a certificate
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: if ((& deploy/dist/sign.ps1 $env:SETUP) -ne 'signed') { New-Item "$env:SETUP.unsigned" | Out-Null }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-part-windows-${{ matrix.processor }}
+          path: out/
+          if-no-files-found: error
+
+  sums:
+    name: Checksums
+    needs: [plan, linux, pack-macos, pack-windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: desktop-part-*
+          path: release
+          merge-multiple: true
+      - name: SHA256SUMS and the list of files without a signature
+        working-directory: release
+        run: |
+          shopt -s nullglob
+          : > UNSIGNED.txt
+          for mark in *.unsigned; do echo "${mark%.unsigned}" >> UNSIGNED.txt; done
+          # The marks stay: release.sh of the other programs reads them too.
+          files=(blance-desktop-*)
+          for file in "${files[@]}"; do [[ "${file}" == *.unsigned ]] || sha256sum "${file}"; done > SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
+          cat UNSIGNED.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-release
+          path: release/
+          if-no-files-found: error
+
+  # Builds nothing and checks nothing out.
+  publish:
+    name: GitHub release
+    needs: [plan, sums, test]
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-release
+          path: release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sums="$(cd release && sha256sum --check --strict SHA256SUMS)" && echo "${sums}"
+          rm -f release/*.unsigned
+          notes="Checksums: SHA256SUMS."
+          if [[ -s release/UNSIGNED.txt ]]; then
+            files="$(paste -sd ',' release/UNSIGNED.txt | sed 's/,/, /g')"
+            notes+=" Without our signature, so the system warns before the first start: ${files}."
+          fi
+          gh release create "${GITHUB_REF_NAME}" release/* --repo "${GITHUB_REPOSITORY}" --title "Desktop app ${VERSION}" --notes "${notes}"

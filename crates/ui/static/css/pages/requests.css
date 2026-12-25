@@ -1,0 +1,128 @@
+/* Requests: a skyline of the week from edge to edge, the list, one request beside it. */
+.requests-top { padding-bottom: 0; }
+.requests-top .title { margin-bottom: 0; }
+.sky { border-bottom: 3px solid var(--band); }
+.sky-words { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s6); margin: var(--s5) 0; }
+.sky-keys { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); min-width: 0; font-size: var(--text-2); }
+.sky-keys li { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.sky-keys .state { font-weight: 400; }
+.sky-keys .state svg { margin: 0; }
+.sky > svg { width: 100%; height: auto; }
+.sky-joint { fill: none; stroke: var(--wall); }
+.sky-failed { fill: var(--stop); }
+.sky-tall { display: none; }
+.sky-days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--band); color: var(--on-band); font-size: var(--text-2); }
+.sky-days a { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); min-height: var(--bar); padding-inline: var(--s3); border-left: 2px solid var(--band-line); text-decoration: none; }
+.sky-days li:first-child a { border: 0; }
+.sky-days span { color: var(--on-band-2); }
+.sky-days a:hover { background: var(--band-press); }
+.sky-days a.is-today, .sky-days a[aria-current] { background: var(--wall); color: var(--ink); }
+.sky-days a.is-today span, .sky-days a[aria-current] span { color: var(--ink-2); }
+.sky-days a[aria-current] { box-shadow: inset 0 0 0 3px var(--band); }
+.sky-days :focus-visible { outline-color: var(--on-band); outline-offset: -5px; }
+
+.sky-days.is-many a { justify-content: center; padding-inline: 0; font-size: var(--text-1); }
+.requests-sum { margin-top: var(--s2); color: var(--ink-2); }
+.axis.sky-months { display: block; background: var(--band); }
+.sky-months line { stroke: var(--band-line); }
+.sky-months text { fill: var(--on-band); }
+.sky-table { padding: var(--s3) var(--page) 0; font-size: var(--text-2); }
+.sky-table summary { width: max-content; margin-left: auto; font-weight: 600; }
+.sky-table .slabs-table { overflow-x: auto; }
+.sky-table .data-table thead th { position: static; }
+
+.requests-body { padding-top: var(--s5); }
+.requests-body > .filters { margin-bottom: var(--s6); }
+.requests-body > .chips { margin: calc(-1 * var(--s4)) 0 var(--s6); }
+.requests-body .filters .input-group { width: 184px; }
+.requests-body .filters .field { width: 136px; min-width: 0; }
+.keys-help { margin-left: auto; color: var(--ink-2); font-size: var(--text-2); }
+.keys-help kbd { display: inline-block; min-width: 24px; padding: 0 var(--s1); border: 2px solid var(--edge); font-size: var(--text-1); font-weight: 700; text-align: center; }
+.requests-models:not(:first-child) { margin-top: var(--s7); }
+.requests-models .models > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2) var(--s4); }
+.requests-list { display: grid; gap: var(--s6); align-content: start; }
+.cause-key { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; max-width: 100%; color: inherit; }
+.cause-key span { overflow-wrap: anywhere; }
+.causes .cause-key { font-weight: 400; }
+.cause-keys { display: flex; flex-wrap: wrap; gap: 0 var(--s4); font-size: var(--text-2); }
+.cause-keys li { display: flex; max-width: 100%; }
+.more-causes { margin-top: var(--s3); }
+.more-causes[open] summary { margin-bottom: var(--s3); }
+.causes-note { margin-top: var(--s4); }
+
+/* The opened request: one large cost, then the reasons for it. */
+.detail { margin-inline: calc(-1 * var(--out)); padding: var(--s5) var(--out) var(--s5); background: var(--slab); }
+.detail-who { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
+.detail-who > span { min-width: 0; overflow-wrap: anywhere; }
+.detail-who > span a { font-weight: 700; }
+.detail-close { flex: none; margin-left: auto; padding-block: var(--s2); font-size: var(--text-2); font-weight: 600; }
+.detail-sum { margin-top: var(--s4); }
+.detail-sum b { display: block; margin-left: -.045em; font-size: var(--money-3); letter-spacing: -.05em; line-height: .95; white-space: nowrap; }
+.detail-sum:is(.len-11, .len-12, .len-13, .len-14) b { font-size: var(--money-2); }
+.detail-sum.is-refused b { color: var(--stop); font-size: var(--money-3); }
+.detail-sum span { display: block; margin-top: var(--s4); font-size: var(--text-4); font-weight: 600; letter-spacing: -.015em; }
+.detail-says { margin-top: var(--s2); color: var(--ink-2); }
+.detail form:not(.raise) { margin-top: var(--s4); }
+.detail h3 { margin: var(--s6) 0 var(--s3); font-size: var(--text-3); letter-spacing: 0; }
+/* One line between rows, one first column, one right edge: the three lists of the panel are parts of one receipt. */
+.detail .slabs { margin-inline: 0; }
+.detail .slabs > * { min-height: 40px; padding: 9px 0; background: none; border-top: 1px solid var(--line); }
+.detail .slabs > * + * { margin: 0; }
+.detail-held { margin-top: var(--s5); }
+.detail-held .tile-strip, .detail-time svg { width: 100%; height: auto; }
+.detail-held p { display: flex; justify-content: space-between; margin-top: var(--s2); }
+.detail-held p.quiet { display: block; }
+.detail-time .time-wait { fill: var(--edge); }
+.detail-time p { display: flex; justify-content: space-between; margin: var(--s1) 0 var(--s3); color: var(--ink-2); font-size: var(--text-1); }
+.tale li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 0 var(--s3); align-items: baseline; font-size: var(--text-2); }
+.tale time { color: var(--ink-2); font-family: var(--mono); font-size: var(--text-1); }
+.tale .state { font-weight: 400; }
+.sum tr { border-top: 1px solid var(--line); }
+.sum tbody > tr { border-bottom: 0; background: none; }
+.sum :is(th, td) { height: 40px; padding: 0 var(--s3) 0 0; }
+.sum :is(th, td):is(:first-child, :last-child) { padding-inline: 0; }
+.sum th { font-weight: 400; }
+.sum td + td { font-weight: 600; }
+.detail .facts > div { font-size: var(--text-2); }
+@container rows (width >= 440px) {
+  .detail .facts > div { grid-template-columns: 96px minmax(0, 1fr) auto; gap: 0 var(--s3); }
+}
+.detail-note { margin-top: var(--s3); }
+/* On its own page the same parts stand side by side. */
+.request-page .detail { padding-bottom: var(--s6); }
+@media (width >= 1080px) {
+  .requests-side { align-self: start; }
+  .requests-side:not(:has(.detail)) { position: sticky; top: var(--s5); }
+  .requests-side > .detail { margin-top: 0; }
+  .request-page .detail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+  .request-page .detail h3:first-child { margin-top: var(--s2); }
+}
+@media (width < 1180px) { .keys-help { display: none; } }
+@media (width < 1080px) {
+  /* A narrow page shows either the list or the request. */
+  .requests-split:has(.detail) > .requests-list, .requests-body:has(.detail) > .filters,
+  main:has(.requests-side .detail) > :is(.sky, .sky-table) { display: none; }
+  /* The headline of the page stays for people who hear it. */
+  main:has(.requests-side .detail) > .requests-top { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .requests-side:not(:has(.detail)) { order: -1; }
+  /* The causes stand before the list; the sums by model would only push it down. */
+  .requests-models { display: none; }
+}
+@media (width < 900px) {
+  .sky-wide { display: none; }
+  .sky-tall { display: block; }
+  .sky-days a { display: grid; min-height: 52px; padding: var(--s1); align-content: center; font-size: var(--text-1); line-height: 1.3; text-align: center; }
+  .requests-body .filters .input-group { width: auto; flex: 1 1 100%; }
+  .requests-body .filters .field { width: auto; flex: 1 1 calc(50% - var(--s3)); }
+  .requests-body .filters > .button { flex: 1 1 calc(50% - var(--s3)); }
+  .sky-days a > * { overflow: hidden; max-width: 100%; }
+  .sky-days.is-many { height: 6px; }
+  .sky-days.is-many li { display: none; }
+  .sum td:nth-child(2) { white-space: normal; }
+  .detail-close { padding: 11px; margin-right: -11px; }
+}
+/* A tablet has room for all filters in one line. */
+@media (600px <= width < 900px) {
+  .requests-body .filters :is(.input-group, .field), .requests-body .filters > .button { flex: 1 1 90px; }
+  .requests-body .filters .input-group { flex-basis: 200px; }
+}

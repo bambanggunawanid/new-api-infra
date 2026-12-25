@@ -1,0 +1,10 @@
+Subject: Your account has been erased
+
+Your {{ brand }} account has been erased. Your name, your password, your keys and your contacts are deleted, and so is this e-mail address. This is our last e-mail to you.
+
+What stays, without your name: payments, the history of your credit and totals of your usage, for 10 years, because of the rules for bookkeeping. The list of your requests stays without your name and address until it is 13 months old. Backups that still contain your data are deleted within 30 days.
+
+The privacy policy lists everything that stays: {{ site }}/privacy
+
+{{ brand }}
+{{ site }}

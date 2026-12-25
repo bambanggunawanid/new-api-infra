@@ -1,0 +1,8 @@
+{% extends "ui/layouts/mail.txt" %}
+{% block body %}
+{{ says }}
+
+    {{ code }}
+
+It works for {{ valid|nobreak }}. We never ask for it on the phone or in a chat.
+{% endblock %}

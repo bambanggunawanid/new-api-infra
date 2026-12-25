@@ -1,0 +1,13 @@
+Subject: {% if page == 'privacy' %}Kebijakan privasi{% else %}Ketentuan{% endif %} kami berubah pada {{ from | date }}
+
+{% if page == 'privacy' %}Kebijakan privasi{% else %}Ketentuan{% endif %} {{ brand }} berubah pada {{ from | date }}. Ringkasnya:
+
+{{ summary }}
+
+{% if page == 'privacy' %}Baca kebijakan privasi: {{ site }}/privacy{% else %}Baca ketentuan: {{ site }}/terms{% endif %}
+
+Jika kamu setuju, kamu tidak perlu melakukan apa-apa. Jika kamu tidak setuju, kamu bisa menutup akunmu sebelum tanggal itu: {{ site }}/app/account/close
+Pertanyaan: {{ support }}
+
+{{ brand }}
+{{ site }}

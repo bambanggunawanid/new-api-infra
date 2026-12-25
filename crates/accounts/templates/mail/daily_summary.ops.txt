@@ -1,0 +1,8 @@
+Subject: Yesterday: {{ requests }} requests, {{ spent_idr_micro | rupiah }} used
+
+Requests: {{ requests }}, failed: {{ failed }}
+Active accounts: {{ accounts }}
+Used by customers: {{ spent_idr_micro | rupiah }}
+Paid in: {{ (paid_in_idr * 1000000) | rupiah }} ({{ orders }} {% if orders == 1 %}payment{% else %}payments{% endif %})
+Backup: {{ backup }}
+Open: {{ ops }}/

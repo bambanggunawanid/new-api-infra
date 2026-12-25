@@ -1,0 +1,5 @@
+anthropic==2.25.0
+llm==0.38
+openai==3.76.1
+requests==2.34.2
+uv==0.14.0

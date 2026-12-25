@@ -1,0 +1,8 @@
+{
+  "$from": "none.json",
+  "offer": {
+    "id": "tgl_1",
+    "address": "https://t.me/example_bot?start=7Kq2M9VT4BRNW8A3CDE227",
+    "expires_at": "2026-12-23T17:04:00+07:00"
+  }
+}

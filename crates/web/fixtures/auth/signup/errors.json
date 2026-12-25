@@ -1,0 +1,69 @@
+{
+ "door": "login",
+ "says": null,
+ "fields": {
+  "username": {
+   "value": "ri",
+   "error": "Use 3 to 20 letters, digits, - or _."
+  },
+  "email": {
+   "value": "rina@example",
+   "error": "Enter a full e-mail address, such as name@example.com."
+  },
+  "password": {
+   "value": "",
+   "error": "This password appears in known data leaks. Choose another one."
+  },
+  "check": {
+   "value": "",
+   "error": "The check did not finish. Try again."
+  },
+  "country": {
+   "value": "",
+   "error": "Choose your country."
+  },
+  "account_kind": {
+   "value": "company",
+   "error": null
+  },
+  "restricted_owner": {
+   "value": "",
+   "error": "Answer this question."
+  },
+  "terms": {
+   "value": false,
+   "error": "Accept the terms to continue."
+  }
+ },
+ "countries": [
+  {
+   "value": "",
+   "name": "Choose your country"
+  },
+  {
+   "value": "ID",
+   "name": "Indonesia"
+  },
+  {
+   "value": "MY",
+   "name": "Malaysia"
+  },
+  {
+   "value": "SG",
+   "name": "Singapore"
+  }
+ ],
+ "bot_check": null,
+ "page": {
+  "title": "Create an account",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ },
+ "side": {
+  "is": "example"
+ },
+ "again": false
+}

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# The only command that the runner may start as root (see host/sudoers). It hands one digest to systemd, shows what
+# happens and gives back the result.
+#
+# The work runs in a unit of its own, so a cancelled job cannot leave a half deploy. blancectl checks the signature of
+# the release before it uses anything from it, so this command cannot start a foreign image.
+set -Eeuo pipefail
+
+digest="${1:-}"
+if (( $# != 1 )) || [[ ! "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+  echo "usage: blance-deploy sha256:<64 characters 0-9 a-f>" >&2
+  exit 2
+fi
+unit="blance-deploy@${digest}.service"
+journalctl --follow --lines=0 --output=cat --unit="${unit}" &
+reader=$!
+code=0
+systemctl start "${unit}" || code=$?
+sleep 1 # the last lines
+kill "${reader}" 2>/dev/null || true
+if (( code != 0 )); then
+  systemctl reset-failed "${unit}" 2>/dev/null || true
+  echo "The deploy did not finish. The version from before keeps running. On the machine, type: make status" >&2
+fi
+exit "${code}"

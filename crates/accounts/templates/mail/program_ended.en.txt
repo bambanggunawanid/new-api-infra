@@ -1,0 +1,8 @@
+Subject: {% if is_device %}The sign-in of {{ name }} has ended{% else %}The token {{ name }} has ended{% endif %}
+
+{% if is_device %}The program "{{ name }}" is no longer signed in to your {{ brand }} account, and the key it used itself is deleted. A sign-in ends after 90 days without use, and after a year in any case. To go on using the program, sign in again on that device.{% else %}The token "{{ name }}" of your {{ brand }} account has ended, on the day that was chosen when it was made. A script that uses this token does not work any more. You can create a new token here: {{ site }}/app/account/tokens{% endif %}
+
+{% if keys == 1 %}The other API key that it made keeps working. {% elif keys > 1 %}The {{ keys }} other API keys that it made keep working. {% endif %}{% if keys %}If you do not need them any more, you can stop them on this page: {{ site }}/app/account/{% if is_device %}devices{% else %}tokens{% endif %}{% endif %}
+
+{{ brand }}
+{{ site }}

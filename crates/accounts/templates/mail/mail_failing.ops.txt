@@ -1,0 +1,5 @@
+Subject: E-mail is not going out
+
+{{ waiting }} {% if waiting == 1 %}e-mail is{% else %}e-mails are{% endif %} waiting. The mail server says: {{ error }}
+Sign-up codes and password links do not arrive until this is repaired. Waiting e-mails are tried again, but codes expire.
+Open: {{ ops }}/service/settings

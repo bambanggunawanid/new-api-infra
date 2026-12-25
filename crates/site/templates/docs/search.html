@@ -1,0 +1,20 @@
+{% extends "site/docs/frame.html" %}
+{% block article %}
+<div class="docs-text">
+  <h1>{% if not q %}Search the docs{% elif found %}“{{ q }}”{% else %}Nothing found{% endif %}</h1>
+  <div id="docs-found">
+{% if found %}
+    <p class="quiet">{{ found|length|plural("place", "places") }}</p>
+    <ol class="slabs found-list">
+{% for f in found %}
+      <li><a href="{{ f.href }}"><b>{% if f.is_error %}<code>{{ f.title }}</code>{% else %}{{ f.title }}{% endif %}</b> {% if f.title != f.page %}<small>{{ f.page }}</small>{% endif %}<span>{% for t in f.text %}{% if t[1] %}<mark>{{ t[0] }}</mark>{% else %}{{ t[0] }}{% endif %}{% endfor %}</span></a></li>
+{% endfor %}
+    </ol>
+{% elif q %}
+    <p class="lead">No page has every word of “{{ q }}”. Try one word, or the exact code of an error.</p>
+{% else %}
+    <p class="lead">Type a word, a header or the code of an error.</p>
+{% endif %}
+  </div>
+</div>
+{% endblock %}

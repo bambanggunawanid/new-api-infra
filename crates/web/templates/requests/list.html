@@ -1,0 +1,202 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/request.html" as requests %}
+{% import "ui/parts/state.html" as show %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("requests.css") }}">
+{% endblock %}
+{# hours: [{requests, failed, by}]; `by` counts the requests of the keys in sky_keys, in the same order. In a period of more
+   than a month each entry is a day (by_day), and `months` names the first days of the months below them. `follows`: the
+   live updates add to this list. #}
+{# One cause with the keys it happened to. One key is named in the sentence, several stand below it with their numbers. #}
+{% macro one_cause(c) %}
+<li><b class="cause-count">{{ c.times|count }}</b><div>
+  <b>{{ show.cause(c.code, c.left_idr_micro or 0) }}</b>
+{% if c.key_id %}
+  <p class="quiet"><span class="cause-key">{{ tile(c.keys[0].tile, 16) }}<span>{{ c.keys[0].name }}</span></span> last {{ c.at|at }}</p>
+{% else %}
+{% if c.keys %}
+  <ul class="cause-keys">
+{% for k in c.keys %}
+    <li><a class="cause-key" href="{{ k.href }}">{{ tile(k.tile, 16) }}<span>{{ k.name }}</span> <b>{{ k.times|count }}</b></a></li>
+{% endfor %}
+{% if c.other_times %}
+    <li class="quiet">{{ c.other_times|count }} with other keys</li>
+{% endif %}
+  </ul>
+{% endif %}
+  <p class="quiet">Last {{ c.at|at }}</p>
+{% endif %}
+  <p>{{ show.repair(c.code, c.key_id, c.left_idr_micro or 0) }} <a href="{{ c.href }}">See {{ "it" if c.times == 1 else "them" }}</a></p>
+</div></li>
+{% endmacro %}
+{% block main %}
+{% if is_used %}
+{% set sky = skyline(hours, sky_keys|map(attribute="tile")|list) %}
+<div class="page requests-top">
+  {{ part.title(totals.words, show.cause(cause) ~ "." if cause else totals.more) }}
+{% if totals.sums %}
+  <p class="requests-sum">{{ totals.sums }}</p>
+{% endif %}
+{% if has_chart %}
+  <div class="sky-words">
+{% if sky_keys %}
+    <ul class="sky-keys" aria-label="Who asked">
+{% for k in sky_keys %}
+      <li>{{ tile(k.tile, 20) }}<span class="one-line">{{ k.name }}</span> <b>{{ k.requests|count }}</b></li>
+{% endfor %}
+{% if totals.failed and not only_failed %}
+      <li class="state is-stop">{{ show.shape("stopped") }}Failed <b>{{ totals.failed|count }}</b></li>
+{% endif %}
+    </ul>
+{% endif %}
+{% if totals.requests %}
+    <p class="unit"><span class="wide-only">One square is {{ sky.unit|plural("request", "requests") }}, a column {{ sky.column_hours|plural("day", "days") if by_day else sky.column_hours|plural("hour", "hours") }}.</span><span class="phone-only">One square is {{ sky.tall_unit|plural("request", "requests") }}, a column {{ sky.tall_hours|plural("day", "days") if by_day else sky.tall_hours|plural("hour", "hours") }}.</span></p>
+{% endif %}
+  </div>
+{% endif %}
+</div>
+{% if has_chart %}
+<section class="sky" aria-label="Requests by {{ "day" if by_day else "hour" }}">
+{% if totals.requests %}
+  {{ sky.wide }}{{ sky.tall }}
+{% endif %}
+{% if by_day %}
+  <svg class="axis sky-months" width="100%" height="28" aria-hidden="true">{% for m in months %}<line x1="{{ m.x }}" x2="{{ m.x }}" y2="28"/><text x="{{ m.x }}" dx="6" y="19">{{ m.name }}</text>{% endfor %}</svg>
+{% else %}
+  <ol class="sky-days{% if days|length > 10 %} is-many{% endif %}">
+{% for d in days %}
+    <li><a href="{{ d.href }}"{% if d.on %} aria-current="true"{% endif %}{% if d.at|is_today %} class="is-today"{% endif %}>{% if days|length > 10 %}<b title="{{ d.at|day }}, {{ d.requests|plural("request", "requests") }}">{{ d.at|day_word if loop.first or d.at|day_number == 1 else d.at|day_number }}</b>{% else %}<b>{{ "Today" if d.at|is_today else d.at|weekday }}</b> <span>{{ d.requests|count }}</span>{% endif %}</a></li>
+{% endfor %}
+  </ol>
+{% endif %}
+</section>
+<details class="sky-table"><summary><span class="link">Show as table</span></summary>
+  <div class="slabs-table" tabindex="0" role="region" aria-label="Requests by {{ "day" if by_day or days|length > 10 else "hour" }}, as a table"><table class="data-table">
+{% if by_day or days|length > 10 %}
+    <thead><tr><th scope="col">Day</th><th scope="col" class="num">Requests</th><th scope="col" class="num">Failed</th></tr></thead>
+    <tbody>
+{% for d in days %}
+      <tr><th scope="row"><a href="{{ d.href }}">{{ d.at|date if by_day else d.at|day }}</a></th><td class="num">{{ d.requests|count }}</td><td class="num">{{ d.failed|count if d.failed else "" }}</td></tr>
+{% endfor %}
+    </tbody>
+{% else %}
+    <thead><tr><th scope="col">Hour</th>{% for d in days %}<th scope="col" class="num">{{ d.at|weekday }}</th>{% endfor %}</tr></thead>
+    <tbody>
+{% for hour in range(24) %}
+      <tr><th scope="row">{{ "0" if hour < 10 }}{{ hour }}:00</th>{% for d in days %}{% set n = loop.index0 * 24 + hour %}{% set h = hours[n] if n < hours|length else none %}<td class="num">{% if h %}{{ h.requests or "" }}{% if h.failed and not only_failed %} <span class="state is-stop">({{ h.failed }})</span>{% endif %}{% endif %}</td>{% endfor %}</tr>
+{% endfor %}
+    </tbody>
+{% endif %}
+  </table></div>
+{% if not by_day and days|length <= 10 and not only_failed %}<p class="unit">In brackets: failed.</p>{% endif %}
+</details>
+{% endif %}
+{% else %}
+{# Nothing was ever sent. #}
+<div class="page first-words">
+  <h1>{{ totals.words }}</h1>
+  <p class="lead">{{ empty.words }}</p>
+  <p class="actions"><a class="button" href="{{ empty.href }}">{{ empty.link }}</a></p>
+</div>
+{{ part.bed(days|map(attribute="at")|map("weekday")|list) }}
+{% endif %}
+<div class="page requests-body">
+{% if is_used %}
+  <form class="filters" method="get" action="/app/requests">
+    {{ form.segments(segments, "State") }}
+{% for h in hidden %}
+    <input type="hidden" name="{{ h.name }}" value="{{ h.value }}">
+{% endfor %}
+    <div class="input-group"><input class="input" type="search" name="q" value="{{ q }}" placeholder="Model or request ID" aria-label="Model or request ID"></div>
+    {{ form.select("key", "Key", key_options, key_value, hide_label=true, submit=true) }}
+    {{ form.select("state", "How it ended", state_options, state_value, hide_label=true, submit=true) }}
+    {{ form.select("days", "Period", day_options, day_value, hide_label=true, submit=true) }}
+    <button class="button is-line">Show</button>
+    <p class="keys-help wide-only" aria-hidden="true"><kbd>J</kbd> <kbd>K</kbd> next, previous <kbd>Enter</kbd> open</p>
+  </form>
+  {{ form.chips(chips) }}
+{% endif %}
+  <div class="split is-list-first requests-split">
+    <div class="requests-list">
+{# With live updates both lists are always there and hidden while they are empty, so the first request has a place. #}
+{% if running or follows %}
+      <section class="live-part" id="running-part" aria-labelledby="running-head">
+        {{ part.head("Running now", id="running-head", note=held_idr_micro|rupiah ~ " held" if held_idr_micro else "") }}
+        <ul class="slabs{% if running|length > 8 %} is-all{% endif %}" id="running" data-rows="{{ [8, running|length]|max }}">
+{% set largest = running|map(attribute="held_idr_micro")|max if running else 0 %}
+{% for r in running %}
+          {{ requests.running(r, largest) }}
+{% endfor %}
+        </ul>
+        <p class="running-more" id="running-more"{% if not running_more %} hidden{% endif %}>{% if running_more %}<a href="/app/requests?state=running">{{ running_more.count|count }} more, {{ running_more.held_idr_micro|rupiah }} held</a>{% endif %}</p>
+      </section>
+{% endif %}
+{% if follows and not (groups and groups[0].at|is_today) %}
+      <section class="live-part">
+        {{ part.head(page.now|iso|day_head) }}
+        <ul class="slabs" id="finished" data-rows="25"></ul>
+      </section>
+{% endif %}
+{% for g in groups %}
+      <section>
+        {{ part.head(g.at|day_head, note=g.words) }}
+        <ul class="slabs"{% if follows and loop.first and g.at|is_today %} id="finished" data-rows="25"{% endif %}>
+{% for r in g.rows %}
+          <li id="{% if r.code is defined %}{{ requests.group_id(r) }}{% else %}req-{{ r.id }}{% endif %}">{{ requests.refused(r, r.href, r.open) if r.code is defined else requests.row(r, longest_ms, r.href, r.open) }}</li>
+{% endfor %}
+        </ul>
+      </section>
+{% else %}
+{% if is_used and empty.words %}
+      {{ part.empty(empty.words, empty.href, empty.link) }}
+{% endif %}
+{% endfor %}
+{% if paging %}
+      {{ part.pages(paging.from, paging.to, paging.total, paging.newer, paging.older) }}
+{% endif %}
+    </div>
+{% if broken.detail is defined %}
+    <aside class="requests-side" aria-label="The opened request">{{ part.broken("This request", broken.detail, "/app/requests") }}</aside>
+{% elif detail or causes.first or models %}
+    <aside class="requests-side" aria-label="{{ "The opened request" if detail else ("Why requests failed" if causes.first else "By model") }}">
+{% if detail %}
+{% include "web/requests/detail.html" %}
+{% else %}
+{% if causes.first %}
+      {{ part.head("Why " ~ causes.times|count ~ " failed", note="They cost nothing.") }}
+      <ul class="slabs causes">
+{% for c in causes.first %}
+        {{ one_cause(c) }}
+{% endfor %}
+      </ul>
+{% if causes.more %}
+      <details class="more-causes"><summary><span class="link">{{ causes.more_times|count }} more, for {{ causes.more|length|plural("other cause", "other causes") }}</span></summary>
+        <ul class="slabs causes">
+{% for c in causes.more %}
+          {{ one_cause(c) }}
+{% endfor %}
+        </ul>
+      </details>
+{% endif %}
+      <p class="unit causes-note">We hold the most a request could cost before it starts, so a key can never pass its cap. That is why a request can be refused while a little money is left.</p>
+{% endif %}
+{% if models %}
+      <section class="requests-models" aria-labelledby="models-head">
+        {{ part.head("By model", id="models-head", note=("without the " ~ refused|count ~ " refused") if refused else "") }}
+        <ul class="slabs models">
+{% set most = models|map(attribute="requests")|max %}
+{% for m in models %}
+          <li><code class="one-line">{{ m.name }}</code><b>{{ m.requests|count }}</b>{{ split_bar(m.by, most) }}</li>
+{% endfor %}
+        </ul>
+      </section>
+{% endif %}
+{% endif %}
+    </aside>
+{% endif %}
+  </div>
+</div>
+{% endblock %}

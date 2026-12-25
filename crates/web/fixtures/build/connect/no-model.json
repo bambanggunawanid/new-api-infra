@@ -1,0 +1,8 @@
+{
+ "$from": "waiting.json",
+ "price": null,
+ "model": "",
+ "model_options": [],
+ "langs": [],
+ "sample": []
+}

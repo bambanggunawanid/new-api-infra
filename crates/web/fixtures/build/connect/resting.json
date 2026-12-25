@@ -1,0 +1,9 @@
+{
+ "$from": "waiting.json",
+ "key": {
+  "state": "paused"
+ },
+ "call": {
+  "is": "resting"
+ }
+}

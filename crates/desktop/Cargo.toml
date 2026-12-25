@@ -1,0 +1,103 @@
+# A workspace of its own: a graphics library and a newer Rust, which the server must not depend on.
+[workspace]
+
+[package]
+name = "blance-desktop"
+description = "The desktop app: a native window for talking to models, with cost and balance always in sight."
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[lib]
+name = "blance_desktop"
+
+[[bin]]
+name = "blance-desktop"
+path = "src/main.rs"
+
+[dependencies]
+blance-client = { path = "../client" }
+blance-common = { path = "../common" }
+blance-money = { path = "../money" }
+blance-shapes = { path = "../shapes" }
+blance-tiles = { path = "../tiles" }
+blance-markdown = { path = "../markdown" }
+
+# The window, text, input and accessibility. Pinned: a new version is taken on purpose, not by accident.
+gpui-kit = { version = "=1.1.0", default-features = false, features = ["gpui-pre", "component", "x11", "syntect"] }
+# The tray without GTK, the shortcut that works in every program, and one app per customer.
+tray-icon = { version = "=0.29.0", default-features = false, features = ["ksni"] }
+global-hotkey = "=0.11.0"
+interprocess = "2.4"
+# Between the window and the engine: a bounded channel that both a thread and the window's own tasks can wait on.
+async-channel = "2"
+futures-util = { version = "0.3", default-features = false, features = ["std", "async-await"] }
+# The engine's own thread. The window never uses it.
+tokio = { version = "1.54", default-features = false, features = ["rt-multi-thread", "macros", "sync", "time"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The settings, as the command line keeps its own.
+toml = "0.9"
+# A date and a time in the customer's zone come from blance-common; nothing else here knows a calendar.
+
+# Wayland lets no program listen to all keys; the desktop is asked through its portal.
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.14", default-features = false, features = ["async-io", "global_shortcuts"] }
+
+[dev-dependencies]
+# The real server with stand-ins for everything outside: tests/server.rs.
+blance-e2e = { path = "../e2e" }
+blance-testkit = { path = "../testkit" }
+gpui-kit = { version = "=1.1.0", default-features = false, features = ["test-support"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+proptest = "1.12"
+tempfile = "3"
+tokio = { version = "1.54", default-features = false, features = ["net", "io-util"] }
+
+# Draws the pictures in tests/pixels.rs. Its own main function, because the renderer wants the main thread.
+[[test]]
+name = "pixels"
+harness = false
+test = false
+
+# Pictures of the app in front of the real server. Needs the finished server, as tests/server.rs does.
+[[test]]
+name = "connected"
+harness = false
+test = false
+
+# Prints how long a frame takes and how memory grows. Numbers, not a verdict.
+[[test]]
+name = "frames"
+harness = false
+test = false
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+dbg_macro = "warn"
+cast_lossless = "warn"
+float_cmp = "warn"
+redundant_clone = "warn"
+semicolon_if_nothing_returned = "warn"
+
+[profile.dev]
+debug = 0
+# Drawing and text layout are far too slow without optimisation; our own code stays quick to build.
+[profile.dev.package."*"]
+opt-level = 1
+
+[profile.release]
+codegen-units = 1
+lto = "fat"
+strip = "symbols"
+overflow-checks = true

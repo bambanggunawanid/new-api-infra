@@ -1,0 +1,69 @@
+{
+ "order": {
+  "id": "TU-20261212-JM93PA",
+  "state": "reversed",
+  "partly": true,
+  "amount_idr": 100000,
+  "method": "BCA virtual account",
+  "short_method": "BCA virtual account",
+  "started_at": "2026-12-12T19:40:00+07:00",
+  "expires_at": "2026-12-12T19:40:00+07:00",
+  "credited_at": "2026-12-12T19:47:00+07:00",
+  "qr_text": null,
+  "pay_code": null,
+  "checkout_url": null,
+  "is_over": false,
+  "credited_idr": 0
+ },
+ "steps": [],
+ "unit": "Rp 1.000",
+ "words": {
+  "head": "Rp 60.000 was taken back.",
+  "says": "The bank returned part of this payment to you on 14 Dec, so that part of the credit is gone. Rp 40.000 stays yours."
+ },
+ "paid_idr": 100000,
+ "credited_idr": 100000,
+ "taken_idr": 60000,
+ "kept_idr": 40000,
+ "page": {
+  "title": "Payment",
+  "section": "money",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1
+ },
+ "receipt": {
+  "seller": "PT Contoh Kredit",
+  "seller_address": "Jl. Contoh 1, Jakarta",
+  "registration": "NIB 1234567890",
+  "buyer": "Rina",
+  "buyer_email": "rina@example.com"
+ }
+}

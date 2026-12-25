@@ -1,0 +1,12 @@
+Subject: Akunmu akan dihapus pada {{ on | date }}
+
+Kamu menutup akun {{ brand }} milikmu. Kunci-kuncimu dan semua sesi masuk sudah berhenti. Pada {{ on | date }} pukul {{ on | time }} data pribadimu dihapus. Setelah itu akun ini tidak bisa dikembalikan.
+{% if balance_idr_micro > 0 %}
+Masih ada kredit {{ balance_idr_micro | rupiah }} di akun ini. Jika saat menutup akun kamu sudah setuju melepas kredit ini, kredit itu hilang bersama akun. Jika waktu itu kamu tidak setuju, tim kami memeriksanya dulu sebelum ada yang dihapus.
+{% endif %}
+Jika kamu berubah pikiran, masuk sebelum waktu itu: {{ site }}/login
+
+Jika bukan kamu yang menutup akun ini, masuk sekarang dan buat kata sandi baru.
+
+{{ brand }}
+{{ site }}

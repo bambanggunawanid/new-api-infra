@@ -1,0 +1,664 @@
+{
+ "status": {
+  "is": "working",
+  "running": 22,
+  "last_answer_at": "2026-12-23T16:54:26+07:00",
+  "since": null,
+  "says": null,
+  "needed_idr_micro": null,
+  "free_idr_micro": "Rp 199.388"
+ },
+ "keys_by_id": {
+  "key_auFbMojDSB93mdbr": {
+   "state": "at_cap",
+   "left_idr_micro": "Rp 0",
+   "waits": false
+  },
+  "key_OvV5KPIkpsd2su4N": {
+   "state": "near_cap",
+   "left_idr_micro": "Rp 3.749",
+   "waits": false
+  },
+  "key_AQe1j5hefCAaEsYJ": {
+   "state": "working",
+   "left_idr_micro": "Rp 109.536",
+   "waits": false
+  },
+  "key_pGKcu3TIzIjwOyqn": {
+   "state": "unused",
+   "left_idr_micro": "Rp 163.000",
+   "waits": false
+  },
+  "key_OWTCYys9F6vBqK3q": {
+   "state": "working",
+   "left_idr_micro": "Rp 16.170",
+   "waits": false
+  },
+  "key_K0GlJiLxQarbwYSQ": {
+   "state": "paused",
+   "left_idr_micro": "Rp 391",
+   "waits": false
+  }
+ },
+ "alert": null,
+ "problems": [],
+ "running": [
+  {
+   "id": "req_BxqUe7csVJYsv0zg",
+   "at": "2026-12-23T16:54:29+07:00",
+   "key_id": "key_OvV5KPIkpsd2su4N",
+   "key_name": "staging",
+   "tile": 2,
+   "model": "claude-sonnet-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "running",
+   "http_status": null,
+   "error_code": null,
+   "input_tokens": 1200,
+   "cached_tokens": 0,
+   "output_tokens": 0,
+   "cost_idr_micro": "Rp 900",
+   "held_idr_micro": "Rp 900",
+   "first_token_ms": null,
+   "total_ms": null,
+   "estimated": false,
+   "so_far_idr_micro": null,
+   "waits": true
+  },
+  {
+   "id": "req_JUMiW278myEQOChf",
+   "at": "2026-12-23T16:54:28+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "claude-opus-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "running",
+   "http_status": null,
+   "error_code": null,
+   "input_tokens": 1201,
+   "cached_tokens": 0,
+   "output_tokens": 90,
+   "cost_idr_micro": "Rp 940",
+   "held_idr_micro": "Rp 940",
+   "first_token_ms": 400,
+   "total_ms": null,
+   "estimated": false,
+   "so_far_idr_micro": "Rp 134,56",
+   "waits": false
+  },
+  {
+   "id": "req_MFpQrCzDye7e9dFM",
+   "at": "2026-12-23T16:54:27+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "claude-sonnet-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "running",
+   "http_status": null,
+   "error_code": null,
+   "input_tokens": 1202,
+   "cached_tokens": 0,
+   "output_tokens": 180,
+   "cost_idr_micro": "Rp 980",
+   "held_idr_micro": "Rp 980",
+   "first_token_ms": 400,
+   "total_ms": null,
+   "estimated": false,
+   "so_far_idr_micro": "Rp 102,79",
+   "waits": false
+  },
+  {
+   "id": "req_zZJWHiAGCeAx2z9L",
+   "at": "2026-12-23T16:54:26+07:00",
+   "key_id": "key_OvV5KPIkpsd2su4N",
+   "key_name": "staging",
+   "tile": 2,
+   "model": "claude-opus-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "running",
+   "http_status": null,
+   "error_code": null,
+   "input_tokens": 1203,
+   "cached_tokens": 0,
+   "output_tokens": 270,
+   "cost_idr_micro": "Rp 1.020",
+   "held_idr_micro": "Rp 1.020",
+   "first_token_ms": 400,
+   "total_ms": null,
+   "estimated": false,
+   "so_far_idr_micro": "Rp 208,07",
+   "waits": false
+  },
+  {
+   "id": "req_rB9ky2kQttuAJSfw",
+   "at": "2026-12-23T16:54:25+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "claude-sonnet-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "running",
+   "http_status": null,
+   "error_code": null,
+   "input_tokens": 1204,
+   "cached_tokens": 0,
+   "output_tokens": 0,
+   "cost_idr_micro": "Rp 1.060",
+   "held_idr_micro": "Rp 1.060",
+   "first_token_ms": null,
+   "total_ms": null,
+   "estimated": false,
+   "so_far_idr_micro": null,
+   "waits": true
+  },
+  {
+   "id": "req_q0ValeB8F7j9vS3I",
+   "at": "2026-12-23T16:54:24+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "claude-opus-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "running",
+   "http_status": null,
+   "error_code": null,
+   "input_tokens": 1205,
+   "cached_tokens": 0,
+   "output_tokens": 450,
+   "cost_idr_micro": "Rp 1.100",
+   "held_idr_micro": "Rp 1.100",
+   "first_token_ms": 400,
+   "total_ms": null,
+   "estimated": false,
+   "so_far_idr_micro": "Rp 281,58",
+   "waits": false
+  },
+  {
+   "id": "req_0oZX2LpOCmXTEi4J",
+   "at": "2026-12-23T16:54:23+07:00",
+   "key_id": "key_OvV5KPIkpsd2su4N",
+   "key_name": "staging",
+   "tile": 2,
+   "model": "claude-sonnet-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "running",
+   "http_status": null,
+   "error_code": null,
+   "input_tokens": 1206,
+   "cached_tokens": 0,
+   "output_tokens": 540,
+   "cost_idr_micro": "Rp 1.140",
+   "held_idr_micro": "Rp 1.140",
+   "first_token_ms": 400,
+   "total_ms": null,
+   "estimated": false,
+   "so_far_idr_micro": "Rp 191",
+   "waits": false
+  },
+  {
+   "id": "req_hy3DsTBBJiHyklrb",
+   "at": "2026-12-23T16:54:22+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "claude-opus-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "running",
+   "http_status": null,
+   "error_code": null,
+   "input_tokens": 1207,
+   "cached_tokens": 0,
+   "output_tokens": 630,
+   "cost_idr_micro": "Rp 1.180",
+   "held_idr_micro": "Rp 1.180",
+   "first_token_ms": 400,
+   "total_ms": null,
+   "estimated": false,
+   "so_far_idr_micro": "Rp 355,10",
+   "waits": false
+  }
+ ],
+ "running_more": {
+  "count": 14,
+  "held_idr_micro": "Rp 12.080"
+ },
+ "finished": [
+  {
+   "id": "req_H1zUJ6rMj0G25m8q",
+   "at": "2026-12-23T16:54:26+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "claude-sonnet-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 2705,
+   "cached_tokens": 0,
+   "output_tokens": 1313,
+   "cost_idr_micro": "Rp 453,30",
+   "held_idr_micro": "Rp 1.240",
+   "first_token_ms": 400,
+   "total_ms": 13000,
+   "estimated": false
+  },
+  {
+   "id": "req_zoQpMLB6ujxpkkBx",
+   "at": "2026-12-23T16:54:02+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "gpt-5-mini",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 7809,
+   "cached_tokens": 0,
+   "output_tokens": 1890,
+   "cost_idr_micro": "Rp 37,58",
+   "held_idr_micro": 0,
+   "first_token_ms": 600,
+   "total_ms": 22000,
+   "estimated": false
+  },
+  {
+   "id": "req_oNBCEujwUynawG5k",
+   "at": "2026-12-23T16:53:41+07:00",
+   "key_id": "key_OvV5KPIkpsd2su4N",
+   "key_name": "staging",
+   "tile": 2,
+   "model": "claude-haiku-5-5",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 1214,
+   "cached_tokens": 0,
+   "output_tokens": 283,
+   "cost_idr_micro": "Rp 42,85",
+   "held_idr_micro": 0,
+   "first_token_ms": 300,
+   "total_ms": 2000,
+   "estimated": false
+  },
+  {
+   "id": "req_qJqmY6bBk7tHn5M3",
+   "at": "2026-12-23T16:53:20+07:00",
+   "first_at": "2026-12-23T16:51:12+07:00",
+   "key_id": "key_auFbMojDSB93mdbr",
+   "key_name": "batch-import",
+   "tile": 1,
+   "model": "gpt-5-mini",
+   "code": "api_key_spend_limit_exceeded",
+   "times": 2,
+   "http_status": 402,
+   "left_idr_micro": 0,
+   "needed_idr_micro": "Rp 17"
+  },
+  {
+   "id": "req_kX2RmEsG7Locaava",
+   "at": "2026-12-23T16:52:58+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "gemini-2.5-flash",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 4216,
+   "cached_tokens": 0,
+   "output_tokens": 453,
+   "cost_idr_micro": "Rp 39,08",
+   "held_idr_micro": 0,
+   "first_token_ms": 2400,
+   "total_ms": 6000,
+   "estimated": false
+  },
+  {
+   "id": "req_8EClmbRL4JNjTEuq",
+   "at": "2026-12-23T16:52:31+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "claude-opus-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 1823,
+   "cached_tokens": 0,
+   "output_tokens": 212,
+   "cost_idr_micro": "Rp 234,96",
+   "held_idr_micro": 0,
+   "first_token_ms": 700,
+   "total_ms": 3000,
+   "estimated": false
+  },
+  {
+   "id": "req_AbEZgN2mzFi0N7t9",
+   "at": "2026-12-23T16:52:07+07:00",
+   "key_id": "key_OvV5KPIkpsd2su4N",
+   "key_name": "staging",
+   "tile": 2,
+   "model": "claude-haiku-5-5",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 2044,
+   "cached_tokens": 0,
+   "output_tokens": 512,
+   "cost_idr_micro": "Rp 75,05",
+   "held_idr_micro": 0,
+   "first_token_ms": 500,
+   "total_ms": 4000,
+   "estimated": false
+  },
+  {
+   "id": "req_qw37aXvAt1NVLr7H",
+   "at": "2026-12-23T16:51:40+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "claude-sonnet-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 3310,
+   "cached_tokens": 0,
+   "output_tokens": 842,
+   "cost_idr_micro": "Rp 367,73",
+   "held_idr_micro": 0,
+   "first_token_ms": 500,
+   "total_ms": 9000,
+   "estimated": false
+  }
+ ],
+ "models": [
+  {
+   "name": "claude-sonnet-5-6",
+   "amount_idr_micro": "Rp 79.878",
+   "by": [
+    [
+     0,
+     "Rp 79.878"
+    ]
+   ]
+  },
+  {
+   "name": "gpt-5-mini",
+   "amount_idr_micro": "Rp 57.402",
+   "by": [
+    [
+     1,
+     "Rp 47.922"
+    ],
+    [
+     0,
+     "Rp 4.361"
+    ],
+    [
+     3,
+     "Rp 4.141"
+    ],
+    [
+     2,
+     "Rp 978"
+    ]
+   ]
+  },
+  {
+   "name": "claude-opus-5-6",
+   "amount_idr_micro": "Rp 21.300",
+   "by": [
+    [
+     0,
+     "Rp 21.300"
+    ]
+   ]
+  },
+  {
+   "name": "claude-haiku-5-5",
+   "amount_idr_micro": "Rp 15.243",
+   "by": [
+    [
+     2,
+     "Rp 14.265"
+    ],
+    [
+     1,
+     "Rp 978"
+    ]
+   ]
+  },
+  {
+   "name": "gemini-2.5-flash",
+   "amount_idr_micro": "Rp 10.381",
+   "by": [
+    [
+     0,
+     "Rp 10.381"
+    ]
+   ]
+  },
+  {
+   "name": "deepseek-chat",
+   "amount_idr_micro": "Rp 4.000",
+   "by": [
+    [
+     0,
+     "Rp 4.000"
+    ]
+   ]
+  }
+ ],
+ "offers": [],
+ "broken": {},
+ "table": false,
+ "page": {
+  "title": "Home",
+  "section": "home",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 0,
+  "live": "/app/live?view=home"
+ },
+ "floor": {
+  "start": "2026-12-17T00:00:00+07:00",
+  "now": "2026-12-23T16:54:30+07:00",
+  "time_zone": "Asia/Jakarta",
+  "opening_idr_micro": "Rp 140.472",
+  "credits": [
+   {
+    "at": "2026-12-17T08:02:00+07:00",
+    "amount_idr_micro": "Rp 250.000"
+   }
+  ],
+  "before_idr_micro": 0,
+  "days": [
+   {
+    "date": "2026-12-17",
+    "starts_at": "2026-12-17T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 14.100"
+     },
+     {
+      "key_id": "key_OvV5KPIkpsd2su4N",
+      "amount_idr_micro": "Rp 3.400"
+     },
+     {
+      "key_id": "key_K0GlJiLxQarbwYSQ",
+      "amount_idr_micro": "Rp 1.741"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-18",
+    "starts_at": "2026-12-18T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 24.600"
+     },
+     {
+      "key_id": "key_OvV5KPIkpsd2su4N",
+      "amount_idr_micro": "Rp 4.103"
+     },
+     {
+      "key_id": "key_K0GlJiLxQarbwYSQ",
+      "amount_idr_micro": "Rp 2.400"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-19",
+    "starts_at": "2026-12-19T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 6.900"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-20",
+    "starts_at": "2026-12-20T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 4.120"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-21",
+    "starts_at": "2026-12-21T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 27.100"
+     },
+     {
+      "key_id": "key_auFbMojDSB93mdbr",
+      "amount_idr_micro": "Rp 26.049"
+     },
+     {
+      "key_id": "key_OvV5KPIkpsd2su4N",
+      "amount_idr_micro": "Rp 3.400"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-22",
+    "starts_at": "2026-12-22T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 24.900"
+     },
+     {
+      "key_id": "key_auFbMojDSB93mdbr",
+      "amount_idr_micro": "Rp 22.851"
+     },
+     {
+      "key_id": "key_OvV5KPIkpsd2su4N",
+      "amount_idr_micro": "Rp 1.849"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-23",
+    "starts_at": "2026-12-23T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 18.200"
+     },
+     {
+      "key_id": "key_OvV5KPIkpsd2su4N",
+      "amount_idr_micro": "Rp 2.491"
+     }
+    ]
+   }
+  ],
+  "held_idr_micro": "Rp 20.400",
+  "running_requests": 22,
+  "free_idr_micro": "Rp 181.868",
+  "pace_idr_micro": "Rp 26.886",
+  "lasts_until": "2026-12-30T00:00:00+07:00",
+  "too_early": false,
+  "keys": [
+   {
+    "id": "key_AQe1j5hefCAaEsYJ",
+    "name": "production-backend",
+    "tile": 0
+   },
+   {
+    "id": "key_auFbMojDSB93mdbr",
+    "name": "batch-import",
+    "tile": 1
+   },
+   {
+    "id": "key_OvV5KPIkpsd2su4N",
+    "name": "staging",
+    "tile": 2
+   },
+   {
+    "id": "key_K0GlJiLxQarbwYSQ",
+    "name": "mobile-app-test",
+    "tile": 3
+   }
+  ]
+ },
+ "more_keys": null
+}

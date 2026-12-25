@@ -1,0 +1,7 @@
+/* The sheet of components; only the preview shows it. */
+.guide > section { margin-top: var(--s8); }
+.guide > section > * + * { margin-top: var(--s5); }
+.guide-call { overflow-x: auto; margin-top: var(--s2); color: var(--ink-2); font-size: var(--text-2); overflow-wrap: anywhere; }
+.guide-row { row-gap: var(--s4); }
+.guide .slabs-table { overflow-x: auto; }
+@media (width < 900px) { .guide-call code { overflow-wrap: anywhere; } }

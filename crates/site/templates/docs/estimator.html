@@ -1,0 +1,18 @@
+{% import "ui/parts/form.html" as form %}
+{% if estimate %}
+{% set e = estimate %}
+<div class="slab estimator">
+  <form class="form" method="get" action="/docs/models#estimate-your-cost">
+    <div class="field"><label for="model">Model</label><select class="select" id="model" name="model">{% for m in listed %}<option value="{{ m.id }}"{% if m.id == e.model %} selected{% endif %}>{{ m.id }}</option>{% endfor %}</select></div>
+    <div class="estimator-row">
+      {{ form.field("requests", "Requests a day", {"value": e.requests|count, "error": none}, inputmode="numeric") }}
+      {{ form.field("tokens_in", "Tokens in", {"value": e.tokens_in|count, "error": none}, inputmode="numeric") }}
+      {{ form.field("tokens_out", "Tokens out", {"value": e.tokens_out|count, "error": none}, inputmode="numeric") }}
+    </div>
+    <p><button class="button is-line">Work it out</button></p>
+  </form>
+  <div role="status"><p class="estimator-sum">{% if e.month.is_more %}<small>more than</small> {% endif %}<b>{{ e.month.idr_micro|rupiah }}</b> in 30 days</p><p>{{ "more than " if e.day.is_more }}{{ e.day.idr_micro|rupiah }} a day, {{ e.each_idr_micro|rupiah_exact }} for one request.</p></div>
+</div>
+{% else %}
+<p class="slab">No models are listed yet.</p>
+{% endif %}

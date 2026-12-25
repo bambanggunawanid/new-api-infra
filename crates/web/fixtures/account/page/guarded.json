@@ -1,0 +1,7 @@
+{
+  "$from": "usual.json",
+  "two_steps": true,
+  "recovery_codes_left": 2,
+  "codes_end_at": "2026-12-26T10:12:00+07:00",
+  "telegram": 2
+}

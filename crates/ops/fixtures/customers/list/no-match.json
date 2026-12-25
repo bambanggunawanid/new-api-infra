@@ -1,0 +1,117 @@
+{
+ "total": 0,
+ "finding": "",
+ "views": [
+  {
+   "href": "/customers",
+   "name": "All",
+   "note": "1.284",
+   "on": true
+  },
+  {
+   "href": "/customers?view=active",
+   "name": "Active",
+   "note": "217",
+   "on": false
+  },
+  {
+   "href": "/customers?view=empty",
+   "name": "No credit",
+   "note": "412",
+   "on": false
+  },
+  {
+   "href": "/customers?view=hold",
+   "name": "On hold",
+   "note": "3",
+   "on": false
+  }
+ ],
+ "view": "",
+ "q": "zebra",
+ "columns": [
+  {
+   "id": "name",
+   "name": "Customer",
+   "extra": false,
+   "num": false,
+   "sort": "/customers?sort=name"
+  },
+  {
+   "id": "keys",
+   "name": "Keys",
+   "extra": false,
+   "num": false,
+   "sort": null
+  },
+  {
+   "id": "balance",
+   "name": "Balance",
+   "extra": false,
+   "num": true,
+   "sort": "/customers?sort=balance"
+  },
+  {
+   "id": "spent",
+   "name": "Spent, 30 days",
+   "extra": false,
+   "num": true,
+   "sort": "/customers?sort=spent&dir=up"
+  },
+  {
+   "id": "drawn",
+   "name": "Spent, drawn",
+   "extra": true,
+   "num": false,
+   "sort": null,
+   "unseen": true
+  },
+  {
+   "id": "requests",
+   "name": "Requests",
+   "extra": false,
+   "num": true,
+   "sort": "/customers?sort=requests"
+  },
+  {
+   "id": "sign-in",
+   "name": "Last sign-in",
+   "extra": true,
+   "num": true,
+   "sort": "/customers?sort=last"
+  },
+  {
+   "id": "joined",
+   "name": "Joined",
+   "extra": true,
+   "num": true,
+   "sort": "/customers?sort=joined"
+  }
+ ],
+ "by": "spent",
+ "down": true,
+ "rows": [],
+ "unit_idr_micro": "Rp 250.000",
+ "from": 1,
+ "to": 0,
+ "newer": null,
+ "older": null,
+ "page": {
+  "title": "Customers · Operator",
+  "section": "customers",
+  "csrf": "opsSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "ayu"
+  },
+  "ops_counts": {
+   "today": 0,
+   "money": 2,
+   "service": 1
+  }
+ },
+ "sort": "",
+ "is_new": false
+}

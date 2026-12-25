@@ -1,0 +1,419 @@
+/* The operator's building: stone, oxide red, black. */
+.ops {
+  --wall: light-dark(#efedeb, #151112);
+  --slab: light-dark(#fbfaf9, #221b1d);
+  --press: light-dark(#e2dedb, #302628);
+  --ink: light-dark(#1d191a, #f6eeec);
+  --ink-2: light-dark(#5a4f51, #bdb0b1);
+  --line: light-dark(#d9d3d0, #3a3032);
+  --edge: light-dark(#7f7173, #8d7e81);
+  --fill: light-dark(#1d191a, #f6eeec);
+  --on-fill: light-dark(#fbfaf9, #151112);
+  --band: light-dark(#7c2413, #6b1e10);
+  --on-band: #ffede4;
+  --on-band-2: #f3bfa9;
+  --band-line: light-dark(#a5533f, #96402d);
+  --band-press: light-dark(#93321e, #822a18);
+  --on-gold: #1d191a;
+  --tile-ink: light-dark(#1d191a, #151112);
+  --tile-bed: light-dark(#e6e1de, #1d1718);
+  --tile-bed-line: light-dark(#b9b0ad, #4d4245);
+}
+
+/* The operator's building: a column of oxide red, a checker edge, stone. Nobody takes it for the customer's console. */
+.side { position: relative; background: var(--band); color: var(--on-band); }
+.side :focus-visible { outline-color: var(--on-band); }
+.side-name { font-size: var(--text-6); font-weight: 700; letter-spacing: -.04em; line-height: 1; text-decoration: none; }
+.side-of { display: flex; align-items: center; gap: var(--s2); font-size: var(--text-2); font-weight: 600; }
+.side .mark-ink { fill: var(--on-band); }
+.side .count { background: var(--on-band); color: var(--band); }
+.side .find-link { border-color: var(--on-band-2); color: var(--on-band); }
+.side .find-link:hover { background: var(--band-press); }
+.side-foot { font-size: var(--text-2); }
+.side-host { color: var(--on-band-2); font-size: var(--text-1); }
+.ops-main { display: flex; flex-direction: column; min-width: 0; }
+.ops .page { padding-top: var(--s5); }
+/* Lists and forms for daily work: the headline steps back. */
+.ops .title { margin-bottom: var(--s5); }
+.ops .title h1 { max-width: 22em; font-size: var(--money-2); line-height: 1.02; }
+
+@media (width >= 900px) {
+  .ops { display: grid; grid-template-columns: 240px minmax(0, 1fr); }
+  .side::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 16px; background: conic-gradient(var(--wall) 25%, transparent 0 50%, var(--wall) 0 75%, transparent 0) 0 0 / 16px 16px; }
+  .side-in { position: sticky; top: 0; display: flex; flex-direction: column; min-height: 100vh; padding-block: var(--s5); }
+  .side-in > :not(.places) { padding-inline: var(--s5) var(--s6); }
+  .side-of { margin-top: var(--s2); }
+  .side .places { flex-direction: column; align-self: auto; margin: var(--s6) 0; }
+  .side .places a { justify-content: space-between; min-height: 52px; padding-inline: var(--s5) var(--s6); font-size: var(--text-4); }
+  .side .places a:hover { background: var(--band-press); }
+  .side .places a[aria-current] { z-index: 1; background: var(--wall); color: var(--ink); }
+  .side .places a[aria-current] .count { background: var(--fill); color: var(--on-fill); }
+  .side-foot { display: grid; gap: var(--s2); margin-top: auto; }
+  .side-foot .find-link { margin-bottom: var(--s3); }
+  /* The column is wide enough at every size, so its words stay. */
+  .side .find-link .find-words { display: inline; }
+}
+@media (width < 900px) {
+  /* What takes the focus must not lie behind the bar at the bottom. */
+  :root:has(.ops) { scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .ops { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+  .side-in { display: flex; align-items: center; height: 60px; padding-inline: var(--page); }
+  .side-name { display: flex; align-items: center; min-height: 44px; font-size: var(--text-5); }
+  .side-of { margin-left: var(--s3); }
+  .side-foot { margin-left: auto; }
+  .side-foot > :not(.find-link) { display: none; }
+  .side .places a[aria-current] { background: var(--wall); color: var(--ink); }
+  /* The five words are not equally long, so neither are their places. */
+  .side .places a { flex: 1 1 auto; font-size: var(--text-1); }
+}
+
+.ops-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s5); padding: var(--s4) var(--page); border-top: 2px solid var(--line); font-size: var(--text-2); }
+.ops-foot a { padding-block: 13px; }
+
+/* What the service does this minute. */
+.service-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s5); margin-inline: calc(-1 * var(--out)); padding: var(--s3) var(--out); background: var(--slab); }
+.service-line > :first-child { margin-right: auto; font-weight: 700; }
+.service-line b { font-size: var(--text-4); letter-spacing: -.02em; }
+
+.service-needs { color: var(--stop); font-weight: 700; }
+.service-line:not(:has(.is-stop)) .service-needs { color: inherit; }
+
+/* What needs somebody stands first in the code. On wide screens the money of the day leads, and both are seen at once. */
+.today-top { display: flex; flex-direction: column; }
+@media (width >= 900px) { .today-top.has-needs { flex-direction: column-reverse; } }
+@media (width < 900px) { .has-needs .needs { margin-top: var(--s5); } }
+
+/* The money of today: the sum, then the hours it came in. */
+.came-in { margin-block: var(--s6) var(--s7); }
+.came-in.is-none h2 { font-size: var(--text-6); letter-spacing: -.035em; line-height: 1.05; }
+.came-last { margin-top: var(--s2); color: var(--ink-2); }
+.came-in:not(.is-none) h2 { display: flex; font-size: inherit; letter-spacing: -.045em; line-height: .98; flex-wrap: wrap; align-items: flex-end; gap: var(--s2) var(--s5); }
+.came-number { font-size: min(112px, 9cqw); line-height: .9; white-space: nowrap; }
+.came-words { flex: 1 1 12em; max-width: 15em; font-size: var(--text-5); font-weight: 600; letter-spacing: -.02em; line-height: 1.12; }
+.ops .page { container-type: inline-size; }
+.takings { position: relative; margin: var(--s6) calc(-1 * var(--out)) 0; border-bottom: 4px solid var(--ink); }
+.takings > :first-child { width: 100%; height: auto; }
+.takings-edge { fill: none; stroke: var(--on-gold); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.takings-names { position: absolute; inset: 0; overflow: visible; font-size: var(--text-1); font-weight: 700; }
+.takings-names text { fill: var(--ink); text-anchor: middle; }
+.takings-names line { stroke: var(--ink); stroke-width: 2; }
+.takings-names .is-now { text-anchor: start; }
+/* The same width as the stacks above it: a drawing of 100% would lack its margins. */
+.takings-hours { width: calc(100% + 2 * var(--out)); margin-inline: calc(-1 * var(--out)); }
+.takings + .takings-hours + .unit { margin-top: var(--s2); }
+
+/* Things that need an operator: what, how much, since when, one action. */
+.tasks > li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto 224px; align-items: center; gap: 0 var(--s4); }
+.tasks > li > .state { align-self: start; margin-top: 7px; }
+.tasks .state svg { display: block; margin: 0; }
+.tasks div p { color: var(--ink-2); font-size: var(--text-2); }
+.tasks .task-sum { text-align: right; white-space: nowrap; }
+.tasks .task-sum b { display: block; }
+.tasks .task-sum span { color: var(--ink-2); font-size: var(--text-2); }
+.tasks form, .tasks > li > .button { display: grid; width: 100%; }
+.tasks .task-ask { font-size: var(--text-2); }
+
+/* A month: what customers spent, by where it went. What is kept is the gold. */
+.month { margin-top: var(--s7); }
+.month-floor { position: relative; margin-inline: calc(-1 * var(--out)); }
+/* On a tablet the drawing would grow with its width until nothing else is seen. */
+.month-floor > .tile-strip { width: 100%; height: auto; max-height: 180px; }
+@media (width < 600px) { .month-wide { display: none !important; } }
+@media (width >= 600px) { .month-tall { display: none !important; } }
+.month-over { position: absolute; inset: 0; display: flex; color: var(--on-gold); }
+.month-kept { align-self: center; padding-left: var(--s4); font-size: var(--text-3); font-weight: 600; line-height: 1.3; }
+.month-kept b { display: block; font-size: min(var(--money-2), 4cqw); letter-spacing: -.04em; line-height: 1; white-space: nowrap; }
+.month-unit { margin-top: var(--s4); }
+.month-parts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4) var(--s5); margin-top: var(--s4); }
+.month-parts > div { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 0 var(--s3); line-height: 1.25; }
+.month-parts .tile-icon { grid-row: 1 / 4; }
+.month-parts dt { font-weight: 600; }
+.month-parts dd { grid-column: 2; }
+.month-parts dd:first-of-type { font-size: clamp(var(--text-3), 2.3cqw, var(--money-1)); font-weight: 700; letter-spacing: -.025em; white-space: nowrap; }
+.month-parts dd + dd { color: var(--ink-2); font-size: var(--text-2); }
+
+.providers { margin-top: var(--s7); }
+.providers .tile-strip { display: block; width: 240px; height: auto; }
+.providers th .state, .providers th small { font-weight: 400; }
+.providers th small { display: block; font-size: var(--text-1); }
+.providers tbody tr > * { height: 60px; }
+.first-token { display: inline-flex; align-items: center; gap: var(--s3); }
+.first-token b { min-width: 48px; font-weight: 400; text-align: right; }
+.first-token.is-late b { color: var(--near); font-weight: 700; }
+.spark-line { fill: none; stroke: var(--edge); stroke-width: 2; }
+.spark-zero { fill: none; stroke: var(--line); }
+.spark-end { fill: var(--ink); }
+.is-late :is(.spark-line.is-end) { stroke: var(--near); }
+.is-late .spark-end { fill: var(--near); }
+
+/* Customers, 200 rows a page. */
+.ops .filters { margin-bottom: var(--s4); }
+.ops .filters form { margin-left: auto; }
+.customers th[scope="row"] { max-width: 220px; }
+.customers th a { display: block; overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.customers .squares { fill: var(--edge); }
+.customers tbody > tr { border-bottom-width: 2px; }
+.customers tbody tr > * { height: 40px; padding-block: 0; }
+
+/* One payment: what arrived, the facts, the decision beside them. */
+.order-floor { margin: 0 calc(-1 * var(--out)) var(--s3); }
+.order-floor .tile-strip { width: 100%; height: auto; }
+.order-facts { margin-top: var(--s6); }
+.order-trail { margin-top: var(--s6); }
+.decision { position: sticky; top: var(--s5); align-self: start; padding: var(--s5) var(--out); background: var(--slab); border-top: 4px solid var(--ink); }
+.decision h2 { margin-bottom: var(--s4); }
+.decision .choices { display: grid; }
+.decision .choice { white-space: normal; padding-block: var(--s3); }
+.decision .choice small { font-size: var(--text-2); }
+.decision .only-close { display: none; }
+.decision form:has([value="close"]:checked) .only-close { display: grid; }
+.decision .facts > div { grid-template-columns: 8em minmax(0, 1fr); padding-block: var(--s2); }
+.decision .facts > .is-sum { grid-template-columns: 1fr; padding-bottom: var(--s3); }
+.decision .facts > .is-sum dd { font-size: var(--money-2); font-weight: 700; letter-spacing: -.04em; line-height: 1.1; white-space: nowrap; }
+.decision form + .small { margin-top: var(--s4); }
+.trail > li { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 0 var(--s4); }
+.trail time { color: var(--ink-2); font-size: var(--text-2); }
+.trail p { color: var(--ink-2); font-size: var(--text-2); }
+
+@media (width < 900px) {
+  .service-line > :first-child { flex-basis: 100%; }
+  .came-number { font-size: min(64px, calc((100cqw - 2 * var(--page)) / var(--em))); }
+  .came-words { flex-basis: 100%; }
+  .month-kept b { font-size: var(--text-5); }
+  .month-parts > div { grid-template-columns: 32px minmax(0, 1fr); }
+  .month-parts .tile-icon { width: 32px; height: 32px; }
+  .month-parts dd:first-of-type { font-size: var(--text-4); }
+}
+@media (width < 700px) {
+  .month-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tasks > li { grid-template-columns: 12px minmax(0, 1fr) auto; padding-block: var(--s4); }
+  .tasks > li > :is(.button, form, .task-ask) { grid-column: 1 / -1; margin-top: var(--s3); }
+}
+@media (width < 400px) {
+  .month-parts { column-gap: var(--s3); }
+  /* The pattern stands beside its name, and the amount has the whole width below both. */
+  .month-parts > div { grid-template-columns: 20px minmax(0, 1fr); gap: 0 var(--s2); }
+  .month-parts .tile-icon { grid-row: 1; width: 20px; height: 20px; }
+  .month-parts dd { grid-column: 1 / -1; }
+}
+@media (width < 1340px) { .ops .split { grid-template-columns: minmax(0, 1fr); } .decision { position: static; margin-inline: calc(-1 * var(--out)); } }
+/* The decision is first in the code, and stands on the right where there is room. */
+@media (width >= 1340px) {
+  .order-split.is-deciding > .decision { grid-area: 1 / 2; }
+  .order-split.is-deciding > section:not(.decision) { grid-area: 1 / 1; }
+}
+
+/* Operators scan lists on tablets too: a table stays one down to 700 px, with what matters most, and only then becomes rows
+   of two lines. The name of the container is another one, because the customers' tables turn earlier. */
+.ops .slabs-table { container-name: ops-table; }
+@container ops-table (width < 1040px) { .data-table .is-extra { display: none; } }
+@container ops-table (width < 860px) {
+  .data-table :is(th, td):not(:first-child) { padding-left: var(--s2); }
+  .data-table :is(th, td):not(:last-child) { padding-right: var(--s2); }
+}
+@container ops-table (width < 700px) {
+  .data-table.is-list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .data-table.is-list tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 var(--s4); padding: var(--s3) var(--out); }
+  .data-table.is-list :is(th, td) { height: auto; padding: 0; }
+  .data-table.is-list td[data-label]::before { content: attr(data-label) " "; color: var(--ink-2); font-weight: 400; }
+  .data-table.is-list .num { white-space: normal; }
+  .data-table.is-list .is-left { text-align: left; }
+  .providers .spark { display: none; }
+  .customers td:nth-child(2) { text-align: right; }
+  .customers th[scope="row"] { max-width: none; }
+  .customers tbody tr > *, .providers tbody tr > * { height: auto; }
+  .customers th a, .providers th a { min-height: 24px; }
+  .num-on-phone { text-align: right !important; }
+  .what { grid-column: 1 / -1; max-width: none !important; }
+  /* A request takes two lines: whose key and its cost, the model and when. */
+  .request-table tr { grid-template-areas: "what cost" "what when" "end end"; }
+  .request-table tr:has(.who) { grid-template-areas: "who cost" "what when" "end end"; }
+  .request-table .who { grid-area: who; }
+  .request-table .what { grid-area: what; }
+  .request-table .cost { grid-area: cost; }
+  .request-table th { grid-area: when; text-align: right; }
+  .request-table .end { grid-area: end; }
+  .request-table .cost::before, .request-table .end.is-usual { display: none; }
+  .few-on-phone tr:nth-child(n + 4) { display: none !important; }
+}
+/* A price breaks before "per 1M" where three columns are wider than a small phone. */
+@media (width < 480px) { .cost-table td:nth-child(2) { white-space: normal; } }
+/* Three amounts beside a name do not fit on a phone: the name gets a line of its own above them. */
+@media (width < 480px) {
+  .numbers-table :is(th, td), .price-table :is(th, td) { padding: var(--s1) var(--s2); }
+  .numbers-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--s2) calc(var(--out) - var(--s2)); }
+  .numbers-table tbody th, .numbers-table thead th:first-child { grid-column: 1 / -1; }
+  .numbers-table :is(th, td) { padding-left: var(--s2) !important; padding-right: var(--s2) !important; }
+  .numbers-table thead tr { background: var(--wall); }
+  .numbers-table tbody th { color: var(--ink-2); font-weight: 400; }
+  .numbers-table td { font-weight: 600; letter-spacing: -.02em; }
+}
+@media (width < 400px) {
+  .price-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--s2) calc(var(--out) - var(--s2)); }
+  .price-table thead th { background: none; }
+  .price-table tbody th, .price-table thead th:first-child { grid-column: 1 / -1; }
+  .price-table thead th:first-child { display: none; }
+  .price-table :is(th, td) { padding-inline: var(--s2) !important; }
+}
+/* From the top of a long page to its parts. */
+.jumps { display: flex; flex-wrap: wrap; gap: 0 var(--s3); margin-bottom: var(--s4); font-size: var(--text-2); font-weight: 600; }
+.jumps a { padding-block: 11px; }
+.only-owners { margin-block: var(--s3) var(--s5); }
+
+/* Every action: one sheet with the question, its facts and its fields; what it means stands beside it. */
+.act-in { display: grid; gap: var(--s5) var(--s7); max-width: 760px; }
+.act-in.has-says { max-width: none; }
+@media (width >= 1180px) { .act-in.has-says { grid-template-columns: minmax(0, 1fr) minmax(220px, 320px); } }
+.act-sheet { border-top: 4px solid var(--ink); }
+.act-sheet > * + *, .act .slab > * + * { margin-top: var(--s5); }
+.act-says { display: grid; gap: var(--s4); align-content: start; color: var(--ink-2); }
+.act-says p { max-width: 44em; }
+.act-sum span { display: block; color: var(--ink-2); }
+.act-sum b { display: block; font-size: var(--money-2); letter-spacing: -.04em; line-height: 1.1; white-space: nowrap; }
+.act-facts > div { grid-template-columns: 13em minmax(0, 1fr); padding-block: var(--s2); border-top: 2px solid var(--line); }
+.act-facts > div:last-child { border-bottom: 2px solid var(--line); }
+.act-facts .is-same dd { color: var(--ink-2); }
+.was { color: var(--ink-2); text-decoration: line-through; text-decoration-thickness: 1px; }
+.becomes svg { display: inline-block; fill: currentColor; }
+.act-sheet .notice span { min-width: 0; }
+.act-sheet .form.is-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.act-sheet .is-wide > :is(.actions, .notice, .fold, fieldset, .field:has(textarea)) { grid-column: 1 / -1; }
+.act-sheet .is-wide .fold-in { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+/* What most people leave alone stands behind its name. */
+.fold { min-width: 0; border-block: 2px solid var(--line); }
+.fold + .fold { margin-top: calc(-1 * var(--s5)); border-top: 0; }
+.fold > summary { display: flex; align-items: center; gap: var(--s2); padding-block: 11px; font-weight: 700; }
+.fold > summary::before { content: ""; width: 10px; height: 10px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.fold[open] > summary::before { transform: rotate(90deg); }
+.fold-in { display: grid; gap: var(--s5); padding-bottom: var(--s5); }
+.decision .fold > .form { padding-block: var(--s3) var(--s5); }
+/* The notes of a choice are sentences: they wrap, and the field never grows with them. */
+.ops fieldset { min-width: 0; }
+.act-sheet .choice { flex: 1 1 200px; min-width: 0; white-space: normal; }
+.act-ways { margin-top: var(--s5); }
+.act-main { margin-bottom: var(--s6); }
+.act-tabs { margin-bottom: var(--s5); }
+.ticks { display: grid; gap: var(--s2) var(--s5); grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.ticks small { display: block; }
+.act-sheet .code-field { max-width: 9em; font-family: var(--mono); font-size: var(--text-5); letter-spacing: .08em; }
+.secret-text code { font-size: var(--text-4); overflow-wrap: anywhere; }
+.recovery { columns: 2; font-size: var(--text-4); line-height: 1.7; white-space: pre; }
+.enter { max-width: 560px; }
+.enter > * + * { margin-top: var(--s5); }
+.set-up { display: grid; gap: var(--s5) var(--s6); }
+.set-up h2 { margin-bottom: var(--s3); }
+.set-up .form { margin-top: var(--s5); }
+.set-up > * + * { margin-top: 0 !important; }
+.set-up-qr .qr { width: 220px; height: 220px; }
+.qr-ground { fill: #fff; }
+.qr-dark { fill: #000; }
+@media (width >= 760px) { .set-up { grid-template-columns: auto minmax(0, 1fr); } }
+
+/* The pages of one part, side by side above the headline. */
+.part-tabs { margin: 0 0 var(--s5); }
+.part-tabs .tabs { flex-wrap: wrap; gap: 0 var(--s5); border-bottom: 2px solid var(--line); }
+.part-tabs .tabs a { margin-bottom: -2px; }
+
+/* Things with a name, a sentence and what can be done. */
+.lines > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s2) var(--s5); }
+.lines > li > div { min-width: 0; }
+.lines p { color: var(--ink-2); font-size: var(--text-2); }
+.lines-name { font-size: var(--text-4); letter-spacing: -.015em; }
+.lines-name .state, .lines > li > div > .state { margin-left: var(--s2); font-size: var(--text-2); font-weight: 400; letter-spacing: 0; }
+.lines-name.is-state > .state { margin-left: 0; font-size: inherit; font-weight: 700; }
+.lines-name .quiet { font-weight: 400; }
+.lines > li > div > .state { white-space: nowrap; }
+.lines-ways { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2) var(--s4); }
+.lines-ways a:not(.button) { color: var(--ink); }
+.lines .lines-end { text-align: right; white-space: nowrap; }
+.lines-end b { color: var(--ink); font-size: var(--text-3); }
+.lines.is-tight > li { padding-block: var(--s2); }
+.lines .is-off { background: none; }
+.stack { display: grid; gap: var(--s7); align-content: start; }
+.stack > * { min-width: 0; }
+.ways > li { padding-block: var(--s2); }
+.ways > .is-end a { color: var(--stop); }
+.presets > li { padding: 0; }
+.presets a { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 0 var(--s4); align-items: baseline; padding: var(--s3) var(--out); text-decoration: none; }
+.presets a:hover { background: var(--press); }
+.presets b { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+.presets span { color: var(--ink-2); font-size: var(--text-2); overflow-wrap: anywhere; }
+.to-do { margin-bottom: var(--s6); }
+.to-do h2 { padding-bottom: var(--s3); font-size: var(--text-4); }
+.to-do .button { justify-content: flex-start; text-align: left; }
+.order-alert { margin-bottom: var(--s5); }
+.order-alert p { flex: 1; min-width: 0; color: var(--ink); font-weight: 400; overflow-wrap: anywhere; }
+.order-alert .button { margin: var(--s2) var(--s3) 0 0; }
+.order-messages { margin-top: var(--s6); }
+.order-messages summary { font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
+.order-messages h3 { margin: var(--s4) 0 var(--s2); font-size: var(--text-2); }
+.order-messages pre { overflow-x: auto; font-size: var(--text-1); line-height: 1.5; }
+.more summary { font-size: var(--text-2); text-decoration: underline; text-underline-offset: .2em; }
+.who-facts > div { grid-template-columns: 8em minmax(0, 1fr) auto; padding-block: var(--s2); }
+.who-facts, .settings { font-size: var(--text-2); }
+.settings > div { grid-template-columns: minmax(0, 7fr) minmax(0, 6fr) auto; padding-block: var(--s3); }
+.settings dt { color: var(--ink); font-weight: 600; }
+.settings dt small { display: block; color: var(--ink-2); font-size: var(--text-1); font-weight: 400; }
+.remark { margin-top: 3px; color: var(--ink-2); font-size: var(--text-2); }
+.who-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 var(--s6); margin-inline: calc(-1 * var(--out)); padding: var(--s2) var(--out); background: var(--slab); font-size: var(--text-2); }
+fieldset.field legend { margin-bottom: var(--s2); }
+.who-grid code { font-size: var(--text-1); }
+.who-grid > div { grid-template-columns: 6em minmax(0, 1fr) auto; padding-block: var(--s2); }
+.warnings > li { display: grid; grid-template-columns: auto minmax(0, 1fr); padding-block: var(--s2); font-size: var(--text-2); }
+.is-words > li { padding-block: var(--s2); font-size: var(--text-2); }
+.key-inline { display: inline-flex; align-items: center; gap: var(--s2); }
+.ask > * + * { margin-top: var(--s4); }
+.ask-test { display: grid; gap: var(--s3); }
+
+/* Sums over one, seven and thirty days. */
+.sums { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 3px; margin: 0 calc(-1 * var(--out)) var(--s6); }
+.sums > div { padding: var(--s3) var(--out); background: var(--slab); }
+.sums dt { color: var(--ink-2); font-size: var(--text-2); }
+.sums b { display: block; font-size: var(--money-1); letter-spacing: -.03em; line-height: 1.2; }
+.sums span { color: var(--ink-2); font-size: var(--text-2); }
+.numbers { margin-top: var(--s7); }
+.numbers-table th[scope="row"] { font-weight: 600; }
+.ops .filters .filter-form { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: var(--s2) var(--s3); margin-left: 0; }
+.filter-form .field { min-width: 150px; }
+.filter-form .input-group { flex: 1 1 260px; }
+.log-causes { margin-bottom: var(--s6); }
+.row-ways { display: inline-flex; gap: var(--s4); }
+.request-table .what { max-width: 320px; }
+.credit-table .what { min-width: 220px; overflow-wrap: anywhere; }
+.month.is-first { margin-top: 0; }
+.price-one b { font-size: var(--money-1); }
+.table-word th { padding-block: var(--s3) var(--s2) !important; background: var(--wall); color: var(--ink-2); font-size: var(--text-1); }
+.models-table th small { display: block; font-weight: 400; }
+
+/* What operators did: when and who, what with before and after, the note. */
+.audit > li { display: grid; grid-template-columns: 9em minmax(0, 1fr) auto; gap: 0 var(--s4); font-size: var(--text-2); }
+.audit-when { display: grid; align-content: start; }
+.audit-when span { font-weight: 600; }
+.audit-when .quiet { font-size: var(--text-1); font-weight: 400; }
+.audit-changes { display: flex; flex-wrap: wrap; gap: 0 var(--s4); color: var(--ink-2); overflow-wrap: anywhere; }
+.audit-note { font-style: normal; }
+.audit-id { color: var(--ink-2); font-size: var(--text-1); }
+
+@media (width < 900px) {
+  /* The fifth of five has a row of its own. */
+  .segments:has(:nth-child(4)) > a:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .act-sheet .form.is-wide, .act-sheet .is-wide .fold-in { grid-template-columns: minmax(0, 1fr); }
+  .recovery { columns: 1; }
+  .filter-form { width: 100%; }
+}
+@container rows (width < 560px) {
+  .lines > li { grid-template-columns: minmax(0, 1fr); }
+  .lines.is-tight > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .lines-ways { justify-content: flex-start; }
+  .lines:not(.is-tight) .lines-end { text-align: left; }
+  .presets a { grid-template-columns: minmax(0, 1fr); }
+  .act-facts > div { grid-template-columns: minmax(0, 1fr) auto; }
+  .who-facts > div { grid-template-columns: 7em minmax(0, 1fr) auto; }
+  .settings > div { grid-template-columns: minmax(0, 1fr) auto; }
+  .settings dt { grid-column: 1 / -1; }
+  .audit > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .audit-when { grid-column: 1; display: flex; flex-wrap: wrap; gap: 0 var(--s3); }
+  .audit-id { grid-row: 1; grid-column: 2; }
+  .audit > li > div { grid-column: 1 / -1; }
+}
+@container rows (width < 440px) { .who-facts > div { grid-template-columns: minmax(0, 1fr) auto; } }

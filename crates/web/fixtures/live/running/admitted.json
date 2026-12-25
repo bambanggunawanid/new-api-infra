@@ -1,0 +1,60 @@
+{
+ "page": {
+  "title": "Live",
+  "section": "home",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1
+ },
+ "r": {
+  "id": "req_HlglXHKI81IjnFxQ",
+  "at": "2026-12-23T16:54:31+07:00",
+  "key_id": "key_AQe1j5hefCAaEsYJ",
+  "key_name": "production-backend",
+  "tile": 0,
+  "model": "claude-opus-5-6",
+  "endpoint": "chat",
+  "streamed": true,
+  "state": "running",
+  "http_status": null,
+  "error_code": null,
+  "input_tokens": 1800,
+  "cached_tokens": 0,
+  "output_tokens": 0,
+  "cost_idr_micro": "Rp 620",
+  "held_idr_micro": "Rp 620",
+  "first_token_ms": null,
+  "total_ms": null,
+  "estimated": false,
+  "so_far_idr_micro": null,
+  "waits": true
+ },
+ "largest": "Rp 1.240"
+}

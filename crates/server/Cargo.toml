@@ -1,0 +1,67 @@
+[package]
+name = "blance-server"
+description = "The server program: settings, listeners, jobs, commands."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "blance_server"
+path = "src/lib.rs"
+
+[[bin]]
+name = "blance-server"
+path = "src/main.rs"
+
+[features]
+# Lets tests move the clock, put stand-ins in the place of the outside world and learn the ports (80-server.md 5). A release
+# never has it: `cargo xtask sealed <program>` looks.
+testing = ["blance-relay/testing"]
+
+[dependencies]
+blance-common.workspace = true
+blance-money.workspace = true
+blance-vault.workspace = true
+blance-shapes.workspace = true
+blance-store.workspace = true
+blance-ui.workspace = true
+blance-accounts.workspace = true
+blance-relay.workspace = true
+blance-pay.workspace = true
+blance-views.workspace = true
+blance-web.workspace = true
+blance-site.workspace = true
+blance-ops.workspace = true
+blance-api.workspace = true
+
+anyhow.workspace = true
+axum.workspace = true
+bytes.workspace = true
+clap.workspace = true
+futures-util.workspace = true
+http.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+jiff.workspace = true
+metrics.workspace = true
+metrics-exporter-prometheus.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tikv-jemalloc-ctl.workspace = true
+tikv-jemallocator.workspace = true
+tokio.workspace = true
+tower.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+blance-testkit.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

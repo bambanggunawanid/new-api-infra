@@ -1,0 +1,569 @@
+{
+ "page": {
+  "title": "Components",
+  "section": "none",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1
+ },
+ "tabs": [
+  {
+   "id": "keys",
+   "href": "/app/keys",
+   "name": "Keys"
+  },
+  {
+   "id": "money",
+   "href": "/app/money",
+   "name": "Money"
+  }
+ ],
+ "segments": [
+  {
+   "href": "/app/keys",
+   "name": "All",
+   "note": "50",
+   "on": true
+  },
+  {
+   "href": "/app/keys?state=stopped",
+   "name": "Stopped",
+   "note": "3",
+   "on": false
+  }
+ ],
+ "chips": [
+  {
+   "words": "staging",
+   "href": "/app/requests"
+  },
+  {
+   "words": "Cap reached",
+   "href": "/app/requests"
+  }
+ ],
+ "fields": {
+  "good": {
+   "value": "my-app",
+   "error": null
+  },
+  "bad": {
+   "value": "rina@example",
+   "error": "Enter a full e-mail address."
+  },
+  "empty": {
+   "value": "",
+   "error": null
+  },
+  "amount": {
+   "value": 150000,
+   "error": null
+  },
+  "unticked": {
+   "value": false,
+   "error": null
+  }
+ },
+ "options": [
+  {
+   "value": 25000,
+   "name": "Rp 25.000",
+   "note": "1 day",
+   "chosen": false
+  },
+  {
+   "value": 50000,
+   "name": "Rp 50.000",
+   "note": "2 days",
+   "chosen": true
+  }
+ ],
+ "own": {
+  "value": "",
+  "error": null,
+  "chosen": false
+ },
+ "periods": [
+  {
+   "value": "total",
+   "name": "everything it ever spends"
+  },
+  {
+   "value": "month",
+   "name": "each month"
+  }
+ ],
+ "rows": [
+  {
+   "id": "key_auFbMojDSB93mdbr",
+   "name": "batch-import",
+   "kind": "normal",
+   "tile": 1,
+   "prefix": "sk-blc-hnJM",
+   "last4": "73DL",
+   "state": "at_cap",
+   "cap_idr_micro": "Rp 48.900",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 48.900",
+   "held_idr_micro": "Rp 0",
+   "left_idr_micro": "Rp 0",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": "2026-12-22T21:40:08+07:00",
+   "created_at": "2026-12-21T08:55:00+07:00",
+   "version": 3,
+   "open": null,
+   "running": 0,
+   "refused": 0,
+   "stopped_at": null,
+   "pace_idr_micro": 0,
+   "reaches_on": null,
+   "waits": false,
+   "ends_first": false
+  },
+  {
+   "id": "key_OvV5KPIkpsd2su4N",
+   "name": "staging",
+   "kind": "normal",
+   "tile": 2,
+   "prefix": "sk-blc-R2Od",
+   "last4": "R5Cw",
+   "state": "near_cap",
+   "cap_idr_micro": "Rp 32.600",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 28.451",
+   "held_idr_micro": "Rp 400",
+   "left_idr_micro": "Rp 3.749",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": "2026-12-23T16:54:29+07:00",
+   "created_at": "2026-11-02T09:41:00+07:00",
+   "version": 3,
+   "open": null,
+   "running": 0,
+   "refused": 0,
+   "stopped_at": null,
+   "pace_idr_micro": 0,
+   "reaches_on": null,
+   "waits": false,
+   "ends_first": false
+  },
+  {
+   "id": "key_AQe1j5hefCAaEsYJ",
+   "name": "production-backend",
+   "kind": "normal",
+   "tile": 0,
+   "prefix": "sk-blc-8EZV",
+   "last4": "u91P",
+   "state": "working",
+   "cap_idr_micro": "Rp 407.500",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 295.484",
+   "held_idr_micro": "Rp 2.480",
+   "left_idr_micro": "Rp 109.536",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": "2026-12-23T16:54:26+07:00",
+   "created_at": "2026-11-02T09:30:00+07:00",
+   "version": 3,
+   "open": null,
+   "running": 0,
+   "refused": 0,
+   "stopped_at": null,
+   "pace_idr_micro": 0,
+   "reaches_on": null,
+   "waits": false,
+   "ends_first": false
+  }
+ ],
+ "compact_rows": [
+  {
+   "id": "key_pGKcu3TIzIjwOyqn",
+   "name": "analytics-worker",
+   "kind": "normal",
+   "tile": 5,
+   "prefix": "sk-blc-YgBT",
+   "last4": "s9oM",
+   "state": "unused",
+   "cap_idr_micro": "Rp 163.000",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 0",
+   "held_idr_micro": "Rp 0",
+   "left_idr_micro": "Rp 163.000",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": null,
+   "created_at": "2026-12-23T09:05:00+07:00",
+   "version": 3,
+   "open": null,
+   "running": 0,
+   "refused": 0,
+   "stopped_at": null,
+   "pace_idr_micro": 0,
+   "reaches_on": null,
+   "waits": false,
+   "ends_first": false
+  },
+  {
+   "id": "key_OWTCYys9F6vBqK3q",
+   "name": "my-app",
+   "kind": "normal",
+   "tile": 4,
+   "prefix": "sk-blc-8IxI",
+   "last4": "Uupi",
+   "state": "working",
+   "cap_idr_micro": "Rp 16.300",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 130",
+   "held_idr_micro": "Rp 0",
+   "left_idr_micro": "Rp 16.170",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": "2026-12-12T20:14:00+07:00",
+   "created_at": "2026-12-12T19:58:00+07:00",
+   "version": 3,
+   "open": null,
+   "running": 0,
+   "refused": 0,
+   "stopped_at": null,
+   "pace_idr_micro": 0,
+   "reaches_on": null,
+   "waits": false,
+   "ends_first": false
+  },
+  {
+   "id": "key_K0GlJiLxQarbwYSQ",
+   "name": "mobile-app-test",
+   "kind": "normal",
+   "tile": 3,
+   "prefix": "sk-blc-hWiI",
+   "last4": "9vag",
+   "state": "paused",
+   "cap_idr_micro": "Rp 8.150",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 7.759",
+   "held_idr_micro": "Rp 0",
+   "left_idr_micro": "Rp 391",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": "2026-12-18T15:02:00+07:00",
+   "created_at": "2026-11-20T11:20:00+07:00",
+   "version": 3,
+   "open": null,
+   "running": 0,
+   "refused": 0,
+   "stopped_at": null,
+   "pace_idr_micro": 0,
+   "reaches_on": null,
+   "waits": false,
+   "ends_first": false
+  }
+ ],
+ "running": [
+  {
+   "id": "req_sItpxqx64wkpBa8r",
+   "at": "2026-12-23T16:54:29+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "claude-sonnet-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "running",
+   "http_status": null,
+   "error_code": null,
+   "input_tokens": 1118,
+   "cached_tokens": 0,
+   "output_tokens": 66,
+   "cost_idr_micro": "Rp 1.240",
+   "held_idr_micro": "Rp 1.240",
+   "first_token_ms": 400,
+   "total_ms": null,
+   "estimated": false,
+   "so_far_idr_micro": "Rp 70,81",
+   "waits": false
+  },
+  {
+   "id": "req_ilns2C16nQS4yLFI",
+   "at": "2026-12-23T16:54:30+07:00",
+   "key_id": "key_OvV5KPIkpsd2su4N",
+   "key_name": "staging",
+   "tile": 2,
+   "model": "claude-haiku-5-5",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "running",
+   "http_status": null,
+   "error_code": null,
+   "input_tokens": 980,
+   "cached_tokens": 0,
+   "output_tokens": 0,
+   "cost_idr_micro": "Rp 400",
+   "held_idr_micro": "Rp 400",
+   "first_token_ms": null,
+   "total_ms": null,
+   "estimated": false,
+   "so_far_idr_micro": null,
+   "waits": true
+  }
+ ],
+ "done": {
+  "id": "req_KTCVYTqsCzek3YHX",
+  "at": "2026-12-23T16:54:44+07:00",
+  "key_id": "key_AQe1j5hefCAaEsYJ",
+  "key_name": "production-backend",
+  "tile": 0,
+  "model": "claude-opus-5-6",
+  "endpoint": "chat",
+  "streamed": true,
+  "state": "ok",
+  "http_status": 200,
+  "error_code": null,
+  "input_tokens": 1800,
+  "cached_tokens": 0,
+  "output_tokens": 512,
+  "cost_idr_micro": "Rp 355,34",
+  "held_idr_micro": "Rp 620",
+  "first_token_ms": 400,
+  "total_ms": 13000,
+  "estimated": false
+ },
+ "refused": {
+  "id": "req_qJqmY6bBk7tHn5M3",
+  "at": "2026-12-23T16:53:20+07:00",
+  "first_at": "2026-12-23T16:53:20+07:00",
+  "key_id": "key_auFbMojDSB93mdbr",
+  "key_name": "batch-import",
+  "tile": 1,
+  "model": "gpt-5-mini",
+  "code": "api_key_spend_limit_exceeded",
+  "times": 2,
+  "http_status": 402,
+  "left_idr_micro": 0,
+  "needed_idr_micro": "Rp 17"
+ },
+ "causes": [
+  {
+   "code": "api_key_spend_limit_exceeded",
+   "times": 14
+  },
+  {
+   "code": "model_not_allowed",
+   "times": 5
+  },
+  {
+   "code": "provider_timeout",
+   "times": 9
+  }
+ ],
+ "problems": [
+  {
+   "is": "key_at_cap",
+   "key": {
+    "id": "key_auFbMojDSB93mdbr",
+    "name": "batch-import",
+    "kind": "normal",
+    "tile": 1,
+    "prefix": "sk-blc-hnJM",
+    "last4": "73DL",
+    "state": "at_cap",
+    "cap_idr_micro": "Rp 48.900",
+    "cap_period": "total",
+    "spent_idr_micro": "Rp 48.900",
+    "held_idr_micro": "Rp 0",
+    "left_idr_micro": "Rp 0",
+    "period_started_at": "2026-12-04T10:12:00+07:00",
+    "period_ends_at": null,
+    "models": null,
+    "addresses": null,
+    "expires_at": null,
+    "last_used_at": "2026-12-22T21:40:08+07:00",
+    "created_at": "2026-12-21T08:55:00+07:00",
+    "version": 3,
+    "waits": false,
+    "ends_first": false
+   },
+   "stopped_at": "2026-12-22T21:40:08+07:00",
+   "refused": 14,
+   "raise": [
+    {
+     "cap": 73900,
+     "add": 25000,
+     "days": "1 day",
+     "chosen": false
+    },
+    {
+     "cap": 98900,
+     "add": 50000,
+     "days": "2 days",
+     "chosen": true
+    },
+    {
+     "cap": 148900,
+     "add": 100000,
+     "days": "4 days",
+     "chosen": false
+    }
+   ]
+  },
+  {
+   "is": "payment_checked",
+   "order": {
+    "id": "TU-20261223-8QK4MZ",
+    "state": "needs_review",
+    "partly": false,
+    "amount_idr": 50000,
+    "method": "BNI virtual account",
+    "started_at": "2026-12-23T16:35:00+07:00",
+    "expires_at": "2026-12-23T17:35:30+07:00",
+    "is_over": false,
+    "credited_idr": 0
+   }
+  },
+  {
+   "is": "no_email"
+  }
+ ],
+ "payments": [
+  {
+   "id": "TU-20261223-AAAAAA",
+   "state": "pending",
+   "partly": false,
+   "amount_idr": 50000,
+   "method": "QRIS",
+   "started_at": "2026-12-23T16:35:00+07:00",
+   "expires_at": "2026-12-23T17:35:30+07:00",
+   "is_over": false,
+   "credited_idr": 0
+  },
+  {
+   "id": "TU-20261223-BBBBBB",
+   "state": "credited",
+   "partly": false,
+   "amount_idr": 100000,
+   "method": "QRIS",
+   "started_at": "2026-12-23T16:35:00+07:00",
+   "expires_at": "2026-12-23T17:35:30+07:00",
+   "is_over": false,
+   "credited_idr": 100000
+  }
+ ],
+ "offers": [
+  {
+   "idr": 50000,
+   "note": "about 110 answers"
+  },
+  {
+   "idr": 100000,
+   "note": "about 220 answers"
+  }
+ ],
+ "statement": {
+  "opening_idr_micro": "Rp 140.472",
+  "largest": "Rp 56.549",
+  "lines": [
+   {
+    "parts": null,
+    "requests": 0,
+    "what": "QRIS payment",
+    "href": "/app/money/TU-20261217-R7XW2C",
+    "amount_idr_micro": "Rp 250.000",
+    "balance_idr_micro": "Rp 390.472",
+    "at": "2026-12-17T08:00:00+07:00"
+   }
+  ]
+ },
+ "columns": [
+  {
+   "id": "name",
+   "name": "Customer",
+   "num": false,
+   "extra": false,
+   "sort": "/customers?sort=name"
+  },
+  {
+   "id": "spent",
+   "name": "Spent",
+   "num": true,
+   "extra": false,
+   "sort": "/customers?sort=spent"
+  },
+  {
+   "id": "drawn",
+   "name": "Spent, drawn",
+   "num": false,
+   "extra": true,
+   "sort": null,
+   "unseen": true
+  }
+ ],
+ "table": [
+  {
+   "name": "toko-sari",
+   "spent_idr_micro": "Rp 120.000"
+  },
+  {
+   "name": "kebun-app",
+   "spent_idr_micro": "Rp 45.000"
+  }
+ ],
+ "lines": [
+  {
+   "text": "client = OpenAI(",
+   "new": false
+  },
+  {
+   "text": "    base_url=\"https://api.blance.example/v1\",",
+   "new": true
+  },
+  {
+   "text": ")",
+   "new": false
+  }
+ ]
+}

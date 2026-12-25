@@ -1,0 +1,76 @@
+# Every name the texts in this folder may use. The site fills them; a name that is not listed here is an error (strict
+# templates). Each entry: what it prints, and a sample for the test that renders every text.
+#
+# What the site does with the rendered text:
+# - Amounts: outside code, the space after "Rp" becomes a no-break space (blance_money::text::no_break). The files hold
+#   ordinary spaces.
+# - Headings: the anchor is the heading in small letters, without punctuation, with hyphens for spaces. No page has two
+#   headings with the same anchor. errors_table() gives every row the code as its anchor.
+# - Code blocks directly behind each other become tabs. The word after the language is the title of the tab.
+# - "[OWNER: ...]" marks what the owner must decide or supply. No page with such a mark may be published.
+# - The cookies theme and docs_lang end after 1 year, as privacy.md says.
+
+[names]
+brand = { means = "settings brand.name", sample = "BlanceAI" }
+site = { means = "SITE_URL, with https:// and without a slash at the end", sample = "https://example.com" }
+api = { means = "API_URL, with https:// and without a slash at the end", sample = "https://api.example.com" }
+support = { means = "settings brand.support_email", sample = "support@example.com" }
+
+"limits.per_minute" = { means = "settings limits.per_minute", sample = "300" }
+"limits.running" = { means = "settings limits.running", sample = "32" }
+"limits.new_per_minute" = { means = "settings limits.new_per_minute, until the first payment", sample = "20" }
+"limits.new_running" = { means = "settings limits.new_running, until the first payment", sample = "4" }
+"limits.count_per_minute" = { means = "settings limits.count_per_minute", sample = "30" }
+
+"pay.packs" = { means = "settings pay.packs_idr as one phrase", sample = "Rp 50.000, Rp 100.000, Rp 250.000 or Rp 500.000" }
+"pay.min" = { means = "settings pay.min_idr. On the landing page for a visitor who can pay only with crypto: the same as pay.crypto_min", sample = "Rp 20.000" }
+"pay.max" = { means = "settings pay.max_idr", sample = "Rp 5.000.000" }
+"pay.daily" = { means = "settings pay.daily_idr", sample = "Rp 10.000.000" }
+"pay.crypto_min" = { means = "the larger one of the settings pay.crypto_min_idr and pay.min_idr", sample = "Rp 50.000" }
+
+"keys.default_cap" = { means = "settings keys.default_cap_idr", sample = "Rp 100.000" }
+"keys.max" = { means = "settings keys.max", sample = "1.000" }
+
+"open.sign_up" = { means = "whether people can make an account by themselves", sample = true }
+"open.pay" = { means = "whether this visitor can pay on the site", sample = true }
+"released.cli" = { means = "whether the command line can be installed", sample = true }
+"released.desktop" = { means = "whether the desktop app can be downloaded", sample = true }
+"released.telegram" = { means = "whether our bot is connected", sample = true }
+bot_chat = { means = "whether the Telegram bot answers questions with a model (BOT_CHAT in .env)", sample = false }
+withheld = { means = "the addresses of pages that are not published yet; links to them become plain words by themselves, so a text only has to leave out a sentence that needs the page", sample = [] }
+
+# Model IDs for the code samples, chosen from the models that are listed today.
+example_model = { means = "the cheapest Claude chat model; YOUR_MODEL when none is listed", sample = "YOUR_MODEL" }
+"example.maker" = { means = "the maker of example_model as the API writes it", sample = "anthropic" }
+"example.context" = { means = "how many tokens example_model takes", sample = 200000 }
+"example.max_output" = { means = "the longest answer of example_model, in tokens", sample = 64000 }
+example_openai_model = { means = "the cheapest OpenAI model with the endpoint responses; YOUR_OPENAI_MODEL when none is listed", sample = "YOUR_OPENAI_MODEL" }
+example_embedding_model = { means = "the cheapest embedding model; YOUR_EMBEDDING_MODEL when none is listed", sample = "YOUR_EMBEDDING_MODEL" }
+
+# Not in the settings yet. The server must refuse to show /terms and /privacy and to open sign-up while one is empty.
+"operator.company" = { means = "the company or person that runs the service", sample = "Example Company" }
+"operator.address" = { means = "its postal address", sample = "Example Street 1, Jakarta" }
+"operator.registration" = { means = "its registration as the law asks for it", sample = "Example 123" }
+
+# Only in docs/changelog.md.
+moved_on = { means = "the day customers of an earlier system were moved over, such as 3 Jan 2027; empty when there were none", sample = "" }
+
+# Only in landing.toml.
+ways = { means = "how this visitor can pay: the fitting line of [credit.ways]", sample = "QRIS, bank transfer or an e-wallet" }
+can_pay = { means = "whether this visitor can pay on the site", sample = true }
+makers = { means = "the makers of the listed models, at most four, then \"and more\"; empty when none is listed", sample = "Anthropic and OpenAI" }
+"sample.model" = { means = "a cheap text model that is listed; YOUR_MODEL when there is none", sample = "YOUR_MODEL" }
+"sample.model_large" = { means = "a large text model that is listed; the same as sample.model when there is only one", sample = "YOUR_MODEL" }
+each = { means = "in [buys]: what one example costs at today's prices", sample = "Rp 5" }
+times = { means = "in [buys]: how often Rp 100.000 pays for the example", sample = "20.000" }
+price = { means = "in [receipt]: the price of the line, in rupiah for one million tokens", sample = "Rp 2.445" }
+tokens = { means = "in [receipt]: the tokens of the line", sample = "3.906" }
+date = { means = "in [models]: the day the prices were read", sample = "23 Dec 2026" }
+
+# Blocks on a line of their own, only in docs/.
+[blocks]
+prices_table = "today's price of every listed model, with a column for cache writes and for long prompts"
+errors_table = "one row for each entry of blance_shapes::codes::ALL"
+models_list = "the listed models with maker, context, longest answer and endpoints"
+estimator = "the calculator of /app/build/prices"
+change_log = "changes of models and prices from the tables; without any it says that there are none yet"

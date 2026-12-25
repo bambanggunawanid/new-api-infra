@@ -1,0 +1,571 @@
+{
+ "floor": {
+  "start": "2026-12-17T00:00:00+07:00",
+  "now": "2026-12-23T16:54:30+07:00",
+  "time_zone": "Asia/Jakarta",
+  "opening_idr_micro": "Rp 140.472",
+  "credits": [
+   {
+    "at": "2026-12-17T08:02:00+07:00",
+    "amount_idr_micro": "Rp 250.000"
+   }
+  ],
+  "before_idr_micro": 0,
+  "days": [
+   {
+    "date": "2026-12-17",
+    "starts_at": "2026-12-17T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 14.100"
+     },
+     {
+      "key_id": "key_OvV5KPIkpsd2su4N",
+      "amount_idr_micro": "Rp 3.400"
+     },
+     {
+      "key_id": "key_K0GlJiLxQarbwYSQ",
+      "amount_idr_micro": "Rp 1.741"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-18",
+    "starts_at": "2026-12-18T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 24.600"
+     },
+     {
+      "key_id": "key_OvV5KPIkpsd2su4N",
+      "amount_idr_micro": "Rp 4.103"
+     },
+     {
+      "key_id": "key_K0GlJiLxQarbwYSQ",
+      "amount_idr_micro": "Rp 2.400"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-19",
+    "starts_at": "2026-12-19T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 6.900"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-20",
+    "starts_at": "2026-12-20T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 4.120"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-21",
+    "starts_at": "2026-12-21T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 27.100"
+     },
+     {
+      "key_id": "key_auFbMojDSB93mdbr",
+      "amount_idr_micro": "Rp 26.049"
+     },
+     {
+      "key_id": "key_OvV5KPIkpsd2su4N",
+      "amount_idr_micro": "Rp 3.400"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-22",
+    "starts_at": "2026-12-22T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 24.900"
+     },
+     {
+      "key_id": "key_auFbMojDSB93mdbr",
+      "amount_idr_micro": "Rp 22.851"
+     },
+     {
+      "key_id": "key_OvV5KPIkpsd2su4N",
+      "amount_idr_micro": "Rp 1.849"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-23",
+    "starts_at": "2026-12-23T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 18.200"
+     },
+     {
+      "key_id": "key_OvV5KPIkpsd2su4N",
+      "amount_idr_micro": "Rp 2.491"
+     }
+    ]
+   }
+  ],
+  "held_idr_micro": "Rp 2.880",
+  "running_requests": 3,
+  "free_idr_micro": "Rp 199.388",
+  "pace_idr_micro": "Rp 26.886",
+  "lasts_until": "2026-12-30T00:00:00+07:00",
+  "too_early": false,
+  "keys": [
+   {
+    "id": "key_AQe1j5hefCAaEsYJ",
+    "name": "production-backend",
+    "tile": 0
+   },
+   {
+    "id": "key_auFbMojDSB93mdbr",
+    "name": "batch-import",
+    "tile": 1
+   },
+   {
+    "id": "key_OvV5KPIkpsd2su4N",
+    "name": "staging",
+    "tile": 2
+   },
+   {
+    "id": "key_K0GlJiLxQarbwYSQ",
+    "name": "mobile-app-test",
+    "tile": 3
+   }
+  ]
+ },
+ "balance_idr_micro": "Rp 202.268",
+ "held_idr_micro": "Rp 2.880",
+ "lasts_until": "2026-12-30",
+ "pace_idr_micro": "Rp 26.886",
+ "waiting": [],
+ "amounts": [
+  {
+   "idr": 50000,
+   "chosen": false,
+   "buys": "about 330 answers"
+  },
+  {
+   "idr": 100000,
+   "chosen": false,
+   "buys": "about 660 answers"
+  },
+  {
+   "idr": 250000,
+   "chosen": false,
+   "buys": "about 1.660 answers"
+  },
+  {
+   "idr": 500000,
+   "chosen": false,
+   "buys": "about 3.330 answers"
+  }
+ ],
+ "own_amount": 75000,
+ "own": {
+  "value": "75.000",
+  "error": null
+ },
+ "limits": {
+  "least": 20000,
+  "most": 5000000
+ },
+ "room_idr": 1500000,
+ "methods": [
+  {
+   "name": "Scan a code",
+   "items": [
+    {
+     "value": "QRIS",
+     "name": "QRIS",
+     "note": "any bank or wallet app",
+     "phone": false,
+     "crypto": false,
+     "chosen": true,
+     "waits": false
+    }
+   ]
+  },
+  {
+   "name": "Bank transfer",
+   "items": [
+    {
+     "value": "BCAVA",
+     "name": "BCA",
+     "note": "",
+     "phone": false,
+     "crypto": false,
+     "chosen": false,
+     "waits": false
+    },
+    {
+     "value": "MANDIRIVA",
+     "name": "Mandiri",
+     "note": "",
+     "phone": false,
+     "crypto": false,
+     "chosen": false,
+     "waits": false
+    },
+    {
+     "value": "BNIVA",
+     "name": "BNI",
+     "note": "",
+     "phone": false,
+     "crypto": false,
+     "chosen": false,
+     "waits": false
+    },
+    {
+     "value": "BRIVA",
+     "name": "BRI",
+     "note": "",
+     "phone": false,
+     "crypto": false,
+     "chosen": false,
+     "waits": false
+    },
+    {
+     "value": "PERMATAVA",
+     "name": "Permata",
+     "note": "",
+     "phone": false,
+     "crypto": false,
+     "chosen": false,
+     "waits": false
+    }
+   ]
+  },
+  {
+   "name": "E-wallet",
+   "items": [
+    {
+     "value": "OVO",
+     "name": "OVO",
+     "note": "",
+     "phone": true,
+     "crypto": false,
+     "chosen": false,
+     "waits": false
+    },
+    {
+     "value": "DANA",
+     "name": "DANA",
+     "note": "",
+     "phone": false,
+     "crypto": false,
+     "chosen": false,
+     "waits": false
+    },
+    {
+     "value": "SHOPEEPAY",
+     "name": "ShopeePay",
+     "note": "",
+     "phone": false,
+     "crypto": false,
+     "chosen": false,
+     "waits": false
+    }
+   ]
+  },
+  {
+   "name": "In a shop",
+   "items": [
+    {
+     "value": "ALFAMART",
+     "name": "Alfamart",
+     "note": "",
+     "phone": false,
+     "crypto": false,
+     "chosen": false,
+     "waits": false
+    },
+    {
+     "value": "INDOMARET",
+     "name": "Indomaret",
+     "note": "",
+     "phone": false,
+     "crypto": false,
+     "chosen": false,
+     "waits": false
+    }
+   ]
+  }
+ ],
+ "method_error": null,
+ "phone": {
+  "value": "",
+  "error": null
+ },
+ "crypto": null,
+ "packs": [],
+ "note": "",
+ "payments": [
+  {
+   "id": "TU-20261217-R7XW2C",
+   "state": "credited",
+   "partly": false,
+   "amount_idr": 250000,
+   "method": "QRIS",
+   "short_method": "QRIS",
+   "started_at": "2026-12-17T07:58:00+07:00",
+   "expires_at": "2026-12-17T07:58:00+07:00",
+   "credited_at": "2026-12-17T08:02:00+07:00",
+   "qr_text": null,
+   "pay_code": null,
+   "checkout_url": null,
+   "is_over": false,
+   "credited_idr": 250000
+  },
+  {
+   "id": "TU-20261212-JM93PA",
+   "state": "credited",
+   "partly": false,
+   "amount_idr": 100000,
+   "method": "BCA virtual account",
+   "short_method": "BCA virtual account",
+   "started_at": "2026-12-12T19:40:00+07:00",
+   "expires_at": "2026-12-12T19:40:00+07:00",
+   "credited_at": "2026-12-12T19:47:00+07:00",
+   "qr_text": null,
+   "pay_code": null,
+   "checkout_url": null,
+   "is_over": false,
+   "credited_idr": 100000
+  },
+  {
+   "id": "TU-20261202-V5TN8E",
+   "state": "expired",
+   "partly": false,
+   "amount_idr": 100000,
+   "method": "QRIS",
+   "short_method": "QRIS",
+   "started_at": "2026-12-02T21:15:00+07:00",
+   "expires_at": "2026-12-02T21:15:00+07:00",
+   "credited_at": null,
+   "qr_text": null,
+   "pay_code": null,
+   "checkout_url": null,
+   "is_over": false,
+   "credited_idr": 0
+  }
+ ],
+ "payments_more": "/app/money?cursor=2",
+ "code": {
+  "value": "",
+  "error": null
+ },
+ "statement": {
+  "words": "17 to 23 Dec",
+  "other": "30 days",
+  "other_href": "/app/money?days=30",
+  "opening_idr_micro": "Rp 140.472",
+  "largest": "Rp 56.549",
+  "lines": [
+   {
+    "what": "QRIS payment",
+    "href": "/app/money/TU-20261217-R7XW2C",
+    "amount_idr_micro": "Rp 250.000",
+    "balance_idr_micro": "Rp 390.472",
+    "parts": null,
+    "requests": 0,
+    "at": "2026-12-17T08:00:00+07:00"
+   },
+   {
+    "what": "",
+    "href": "/app/requests?day=2026-12-17",
+    "amount_idr_micro": "- Rp 19.241",
+    "balance_idr_micro": "Rp 371.231",
+    "parts": [
+     [
+      0,
+      "Rp 14.100"
+     ],
+     [
+      2,
+      "Rp 3.400"
+     ],
+     [
+      3,
+      "Rp 1.741"
+     ]
+    ],
+    "requests": 372,
+    "at": "2026-12-17T08:00:00+07:00"
+   },
+   {
+    "what": "",
+    "href": "/app/requests?day=2026-12-18",
+    "amount_idr_micro": "- Rp 31.103",
+    "balance_idr_micro": "Rp 340.128",
+    "parts": [
+     [
+      0,
+      "Rp 24.600"
+     ],
+     [
+      2,
+      "Rp 4.103"
+     ],
+     [
+      3,
+      "Rp 2.400"
+     ]
+    ],
+    "requests": 641,
+    "at": "2026-12-18T08:00:00+07:00"
+   },
+   {
+    "what": "",
+    "href": "/app/requests?day=2026-12-19",
+    "amount_idr_micro": "- Rp 6.900",
+    "balance_idr_micro": "Rp 333.228",
+    "parts": [
+     [
+      0,
+      "Rp 6.900"
+     ]
+    ],
+    "requests": 118,
+    "at": "2026-12-19T08:00:00+07:00"
+   },
+   {
+    "what": "",
+    "href": "/app/requests?day=2026-12-20",
+    "amount_idr_micro": "- Rp 4.120",
+    "balance_idr_micro": "Rp 329.108",
+    "parts": [
+     [
+      0,
+      "Rp 4.120"
+     ]
+    ],
+    "requests": 96,
+    "at": "2026-12-20T08:00:00+07:00"
+   },
+   {
+    "what": "",
+    "href": "/app/requests?day=2026-12-21",
+    "amount_idr_micro": "- Rp 56.549",
+    "balance_idr_micro": "Rp 272.559",
+    "parts": [
+     [
+      0,
+      "Rp 27.100"
+     ],
+     [
+      1,
+      "Rp 26.049"
+     ],
+     [
+      2,
+      "Rp 3.400"
+     ]
+    ],
+    "requests": 1322,
+    "at": "2026-12-21T08:00:00+07:00"
+   },
+   {
+    "what": "",
+    "href": "/app/requests?day=2026-12-22",
+    "amount_idr_micro": "- Rp 49.600",
+    "balance_idr_micro": "Rp 222.959",
+    "parts": [
+     [
+      0,
+      "Rp 24.900"
+     ],
+     [
+      1,
+      "Rp 22.851"
+     ],
+     [
+      2,
+      "Rp 1.849"
+     ]
+    ],
+    "requests": 1207,
+    "at": "2026-12-22T08:00:00+07:00"
+   },
+   {
+    "what": "",
+    "href": "/app/requests?day=2026-12-23",
+    "amount_idr_micro": "- Rp 20.691",
+    "balance_idr_micro": "Rp 202.268",
+    "parts": [
+     [
+      0,
+      "Rp 18.200"
+     ],
+     [
+      2,
+      "Rp 2.491"
+     ]
+    ],
+    "requests": 646,
+    "at": "2026-12-23T00:00:00+07:00"
+   }
+  ]
+ },
+ "page": {
+  "title": "Money",
+  "section": "money",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1
+ },
+ "amount_error": null,
+ "shut": null,
+ "problem": null,
+ "daily_idr": 10000000,
+ "email": null,
+ "username": "rina",
+ "is_older": false,
+ "broken": {},
+ "waiting_idr": 0,
+ "checked": null,
+ "own_buys": "",
+ "buys_model": "claude-haiku-5-5",
+ "methods_missing": false
+}

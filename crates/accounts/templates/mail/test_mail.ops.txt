@@ -1,0 +1,3 @@
+Subject: Test mail from {{ brand }}
+
+{{ by }} sent this test from the operator console. The way from {{ brand }} to this address works.

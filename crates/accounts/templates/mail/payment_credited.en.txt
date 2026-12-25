@@ -1,0 +1,12 @@
+Subject: {{ (amount_idr * 1000000) | rupiah }} of credit was added
+
+Your payment has arrived. {{ (amount_idr * 1000000) | rupiah }} of credit was added to your {{ brand }} account. Your balance is now {{ balance_idr_micro | rupiah }}.
+
+Order number: {{ order_id }}
+
+See the receipt: {{ site }}/app/money/{{ order_id }}
+
+You can change or turn off this notice: {{ site }}/app/account/notices
+
+{{ brand }}
+{{ site }}

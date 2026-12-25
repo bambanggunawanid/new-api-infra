@@ -1,0 +1,77 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/money.html" as money %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% set drawn = home_floor(floor) %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("home.css") }}">
+{% endblock %}
+{% block line %}{% endblock %}
+{% macro offer(o, unit, rows) %}
+<a class="pile" href="{{ with_query("/app/money", amount=o.idr) }}">{{ gold(o.idr * 1000000, unit * 1000000, rows, loose=true) }}<span class="pile-sign"><b>{{ o.idr|idr }}</b><span>{{ o.note }}</span></span></a>
+{%- endmacro %}
+{% block main %}
+{% if drawn.balance %}
+{% include "web/home/floor.html" %}
+{% else %}
+<section class="new-floor" aria-labelledby="new-head">
+  <div class="new-words">
+{% if status.is in ["on_hold", "paused"] %}
+    {% include "web/home/status.html" %}
+{% else %}
+    <p class="hero-status">Welcome, {{ page.person.name }}. Three steps to the first answer.</p>
+{% endif %}
+    <h1 id="new-head"><span class="hero-number">{{ 0|idr }}</span> <span class="hero-lasts">Nothing is laid yet. The credit you {{ "add" if page.buy == "online" else "buy" }} becomes tiles.</span></h1>
+  </div>
+{% if page.buy == "online" %}
+  <div class="new-bed wide-only">{{ bare_floor(40, 9) }}
+    <ul class="piles">
+{% for o in offers %}
+      <li>{{ offer(o, 5000, 5) }}</li>
+{% endfor %}
+    </ul>
+  </div>
+  <div class="new-bed phone-only">{{ bare_floor(14, 2) }}
+    <ul class="slabs piles">
+{% for o in offers %}
+      <li>{{ offer(o, 10000, 2) }}</li>
+{% endfor %}
+    </ul>
+  </div>
+  <p class="unit new-unit">One tile is <span class="wide-only">{{ 5000|idr }}</span><span class="phone-only">{{ 10000|idr }}</span>. {% if answer %}Counted with {{ answer.model }}: {{ answer.tokens_in|count }} tokens in and {{ answer.tokens_out|count }} out cost {{ answer.cost_idr_micro|rupiah }}. {% endif %}<a href="/app/build/prices">All prices</a></p>
+{% else %}
+  <div class="new-bed wide-only">{{ bare_floor(40, 6) }}</div>
+  <div class="new-bed phone-only">{{ bare_floor(14, 4) }}</div>
+{% endif %}
+</section>
+{% endif %}
+<div class="page split">
+  <section aria-labelledby="steps">
+    {{ part.head("Three steps", id="steps") }}
+{% set next = steps|rejectattr("done")|first %}
+    <ol class="slabs steps">
+{% for s in steps %}
+      <li{% if s.done %} class="is-done"{% endif %}><span class="step-number" aria-hidden="true">{{ loop.index }}</span>
+{% if s.is == "credit" %}
+        <div><h3>{{ "Add credit" if page.buy == "online" else "Buy credit" }}</h3>{% if s.done %}<p>{{ show.shape("done") }} Done</p>{% else %}<p>{{ "From " ~ (least_idr|idr) ~ ", by QRIS, bank, e-wallet or shop. You pay first, so there is no bill later." if page.buy == "online" else "There is no online payment at the moment. Write to us, we answer on working days." }}</p>
+        <div class="actions"><a class="{{ classes("button", "" if s.is == next.is else "is-line") }}" href="/app/money">{{ "Add credit" if page.buy == "online" else "Contact us to buy credit" }}</a><a href="/app/money#code">I have a top-up code</a></div>{% endif %}</div>
+{% elif s.is == "key" %}
+        <div><h3>Create a key</h3>{% if s.done %}<p>{{ show.shape("done") }} Done</p>{% else %}<p>Every key has a cap. A key that reaches it stops, and nothing else does.</p>
+        <div class="actions"><a class="{{ classes("button", "" if s.is == next.is else "is-line") }}" href="/app/keys/new">Create a key</a></div>{% endif %}</div>
+{% else %}
+        <div><h3>Send a request</h3><p>Change the base URL and the key in your code. The first request appears here while it runs.</p>
+        <div class="actions"><a class="{{ classes("button", "" if s.is == next.is else "is-line") }}" href="/app/build">Connect your code</a><a href="/app/build/try">Try it here first</a></div></div>
+{% endif %}
+      </li>
+{% endfor %}
+    </ol>
+  </section>
+  <section class="example-week" aria-labelledby="example">
+{% set week = home_floor(example, false, 760) %}
+    {{ part.head("What a week looks like", id="example", note="An example, not your account") }}
+    <div class="example-floor"><div class="wide-only">{{ week.wide_days }}</div>{{ week.wide }}</div>
+    <p>Every pattern is a key, every column a day. Gold is what is left, {{ week.balance|rupiah }} of {{ week.total|rupiah }}. {{ week.forecast }}</p>
+  </section>
+</div>
+{% endblock %}

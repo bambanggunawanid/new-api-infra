@@ -1,0 +1,14 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% import "web/account/parts.html" as account %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("account.css") }}">
+{% endblock %}
+{% block main %}
+<div class="page account">
+  {% call part.question(head, action, button, keep, slot=slot) %}{% for s in says %}<p>{{ s }}</p>{% endfor %}{% endcall %}
+</div>
+{% endblock %}

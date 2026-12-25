@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/it/account.rs
+expression: "lines.join(\"\\n\")"
+---
+WHEN         MODEL              KEY                 STATE                                INPUT  OUTPUT           COST  NUMBER
+today 16:54  claude-haiku-5-5   staging             ▣ Running                                0       0    Rp 400 held  req_ilns2C16nQS4yLFI
+today 16:54  claude-sonnet-5-6  production-backend  ▣ Running                                0       0  Rp 1.240 held  req_sItpxqx64wkpBa8r
+today 16:54  claude-sonnet-5-6  production-backend  ▣ Running                                0       0  Rp 1.240 held  req_wRBL3VyVWyQLpk9R
+today 16:54  claude-sonnet-5-6  production-backend  ■ Finished                           2.705   1.313         Rp 453  req_H1zUJ6rMj0G25m8q
+today 16:53  claude-haiku-5-5   staging             ■ Finished                           1.214     283          Rp 43  req_oNBCEujwUynawG5k
+today 16:53  gpt-5-mini         production-backend  ■ Finished                           7.809   1.890          Rp 38  req_zoQpMLB6ujxpkkBx
+today 16:52  gemini-2.5-flash   production-backend  ■ Finished                           4.216     453          Rp 39  req_kX2RmEsG7Locaava
+today 16:52  claude-opus-5-6    production-backend  ■ Finished                           1.823     212         Rp 235  req_8EClmbRL4JNjTEuq
+today 16:52  claude-haiku-5-5   staging             ■ Finished                           2.044     512          Rp 75  req_AbEZgN2mzFi0N7t9
+today 16:51  claude-sonnet-5-6  production-backend  ■ Finished                           3.310     842         Rp 368  req_qw37aXvAt1NVLr7H
+today 16:50  gemini-2.5-flash   production-backend  ■ Finished                          12.480     230          Rp 70  req_yNIMCFH3pIoJNl1f
+today 16:50  deepseek-chat      production-backend  ■ Finished                           5.120   2.204          Rp 62  req_0U0orqSygNnf2THj
+today 16:49  claude-haiku-5-5   staging             ■ Finished                             880      97          Rp 22  req_wRbRqx5yb5tuYGAU
+today 16:49  claude-sonnet-5-6  production-backend  ■ Finished                           1.902   1.106         Rp 363  req_gUfLfbnko3pDKFY7
+today 16:48  gpt-5-mini         production-backend  ■ Finished                           6.450     310          Rp 19  req_5SnPvvhPL8xfnM1z
+today 16:47  claude-sonnet-5-6  production-backend  ■ Finished                           2.210     640         Rp 265  req_fJnkQFUwu17CYWO2
+today 16:47  gemini-2.5-flash   production-backend  ▼ The model did not answer in time       0       0           free  req_TGApZAtzIV4hqShx

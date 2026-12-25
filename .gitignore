@@ -3,19 +3,29 @@
 .env.*
 !.env.example
 
-# Runtime directories that exist only on the server (/opt/newapi).
+# Folders that exist only on the server (/opt/blance).
 /data/
 /backup/
+/journal/
 /logs/
-/rclone/
-/.rollback/
-/LAST_GOOD_TAG
-/PIN_HISTORY
-/.newapi-deploy-root
+/secrets/
 
-# rclone configs and database files, wherever they turn up.
+# Settings of rclone and database files, wherever they turn up.
 rclone.conf
 *.db
 *.db-wal
 *.db-shm
 *.db.gz
+
+# What Python makes, for the client programs in crates/e2e/clients.
+__pycache__/
+
+# Rust
+/target/
+**/*.rs.bk
+**/*.snap.new
+**/*.pending-snap
+
+# Coverage of a test run
+*.profraw
+*.profdata

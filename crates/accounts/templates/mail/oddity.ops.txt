@@ -1,0 +1,5 @@
+Subject: Something unexpected
+
+{{ what }}
+The server found this itself. It should not happen: look at it today.
+Open: {{ ops }}/

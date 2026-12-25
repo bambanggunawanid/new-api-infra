@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/it/other.rs
+expression: out
+---
+good     Settings: ~/.config/blance/config.toml
+good     Site: localhost:PORT answers after 0,0 s
+good     Version: 1.0.0 works, 1.2.0 is out
+         Update with: the page Apps on the website
+good     Stored: in the system keychain
+good     Sign-in: works, Rp 202.268 left
+good     Clock: right

@@ -1,0 +1,146 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/key.html" as keys %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/request.html" as requests %}
+{% import "ui/parts/state.html" as show %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("key.css") }}">
+{% endblock %}
+{% block main %}
+{% set k = key %}
+{% set drawn = runner(k, 14, 250) %}
+<div class="page">
+  <div class="split key-top">
+    <figure class="runner">
+      <div class="runner-floor{{ " has-words" if drawn.on_gold }}">{{ drawn.svg }}
+        <div class="{{ classes("runner-left", k.left_idr_micro|size_class) }}">{% if drawn.on_gold %}<svg width="0" height="{{ drawn.above }}" aria-hidden="true"></svg>{% endif %}<p><b>{{ k.left_idr_micro|rupiah }}</b> {{ keys.of_cap(k) }}</p>{% if drawn.on_gold %}<svg width="0" height="{{ drawn.below }}" aria-hidden="true"></svg>{% endif %}</div>
+      </div>
+      <figcaption class="unit">One tile is {{ drawn.unit|rupiah }}.</figcaption>
+    </figure>
+    <div class="key-words">
+      <a class="back" href="/app/keys">Keys</a>
+      <h1 class="{{ "is-long" if k.name|length > 24 }}">{{ k.name }}</h1>
+      <p class="lead key-lead">{{ show.key_state(k.state, k.waits) }}.
+{%- if k.state == "at_cap" and k.stopped_at %} It spent its cap {{ k.stopped_at|at }}.{% if k.refused %} {{ k.refused|plural("request has", "requests have") }} been refused since and cost nothing.{% endif %} {{ keys.starts_again(k) }}
+{%- elif k.state == "at_cap" %} Its cap is below what it has spent, so its requests are refused and cost nothing. {{ keys.starts_again(k) }}
+{%- elif k.waits %} There is too little credit in the account, so its requests are refused and cost nothing.
+{%- elif k.state == "unused" %} It waits for its first request.
+{%- elif k.state == "paused" %} Requests are refused{% if k.stopped_at %} since {{ k.stopped_at|on }}{% endif %}.
+{%- elif k.state == "blocked" %} Its requests have been refused{% if k.stopped_at %} since {{ k.stopped_at|when }}{% endif %} and cost nothing. Write to us and we will tell you why.
+{%- elif k.state == "expired" %} It worked until {{ k.expires_at|last_day }}. Requests are refused until you set a new date.
+{%- else %}{% if k.running %} {{ k.running|plural("request", "requests") }} running, {{ k.held_idr_micro|rupiah }} held.{% endif %}{% if k.state == "near_cap" %} {{ keys.starts_again(k) }}{% endif %}{% if k.reaches_on %} At {{ k.pace_idr_micro|rupiah }} a day it reaches its cap {{ k.reaches_on|on_date }}.{% elif k.ends_first %} It ends on {{ k.expires_at|last_day }}, before it reaches its cap at {{ k.pace_idr_micro|rupiah }} a day.{% endif %}
+{%- endif %}</p>
+{% if raise %}
+      <div>{{ keys.raise(k, raise) }}</div>
+{% endif %}
+      <div class="actions">
+{% if k.state == "blocked" %}
+        <a class="button" href="mailto:{{ site.support_email }}">Contact support</a>
+{% else %}
+{% if k.state == "expired" %}
+        <a class="button" href="/app/keys/{{ k.id }}/edit#expires">Set a new date</a>
+{% elif k.waits %}
+        <a class="button" href="/app/money">{{ "Add credit" if page.buy == "online" else "Contact us to buy credit" }}</a>
+{% endif %}
+        <a {% if not raise and k.state != "expired" and not k.waits %}class="button" {% endif %}href="/app/keys/{{ k.id }}/raise">{{ "Another cap" if raise else "Raise the cap" }}</a>
+{# A key that has expired is refused whatever its switch says. #}
+{% if k.state != "expired" %}
+        {{ form.switch("/app/keys/" ~ k.id, k.state != "paused", k.name) }}
+{% endif %}
+{% endif %}
+      </div>
+{% if k.running and k.state in ["paused", "blocked", "expired", "at_cap"] %}
+      <form class="key-running" method="post" action="/app/keys/{{ k.id }}/stop">{{ form.hidden() }}<p>{{ k.running|plural("request that began before still runs", "requests that began before still run") }}, {{ k.held_idr_micro|rupiah }} held.</p><button class="button is-line">Stop {{ "it" if k.running == 1 else "them" }} too</button></form>
+{% endif %}
+{% if secret %}
+      <section class="slab key-secret" id="secret" aria-labelledby="secret-head">
+        <h2 id="secret-head">{{ "Your new key" if created else "The whole key" }}</h2>
+        <p class="secret-line"><code id="secret-text">{{ secret }}</code>{{ part.copy(from="secret-text", words="Copy", class="button") }}</p>
+        <p class="quiet small">Put it where your program reads its settings. You can reveal it again on this page.</p>
+        <pre class="secret-lines" id="secret-env" tabindex="0" role="region" aria-label="Settings for your program">OPENAI_BASE_URL={{ site.api }}/v1
+OPENAI_API_KEY={{ secret }}
+ANTHROPIC_BASE_URL={{ site.api }}
+ANTHROPIC_API_KEY={{ secret }}</pre>
+        <p class="actions">{{ part.copy(from="secret-env", words="Copy all four lines") }}<a href="{{ with_query("/app/build", key=k.id) }}">Connect your code</a></p>
+      </section>
+{% else %}
+      <section class="key-hidden" id="secret" aria-label="The key itself">
+        {{ keys.shown(k) }}
+        <form method="post" action="/app/keys/{{ k.id }}/reveal">{{ form.hidden() }}<button class="link">Reveal</button></form>
+        <a href="{{ with_query("/app/build", key=k.id) }}">Connect your code</a>
+      </section>
+{% endif %}
+{% if days %}
+      <section aria-labelledby="days-head">
+{% set many = days|length > 10 %}
+{% set columns = day_columns(k.tile, days|map(attribute="amount_idr_micro")|list, 8) %}
+{% set most = days|map(attribute="amount_idr_micro")|max %}
+        {{ part.head(spent_idr_micro|rupiah ~ " since " ~ days[0].date|day, id="days-head", note="One tile is " ~ columns.unit|rupiah ~ ".", href="/app/keys/" ~ k.id ~ ("" if many else "?days=30"), link="7 days" if many else "30 days") }}
+{# More than ten days: only the largest says its amount, and one day in seven its name. Phones show the last 14.
+   The columns are too narrow to press, so the days of the table are the links then. #}
+        <ol class="{{ classes("days", "is-many" if many else "") }}"{% if many %} aria-hidden="true"{% endif %}>
+{% for d in days %}
+{% set word = d.date|day ~ ", " ~ d.amount_idr_micro|rupiah %}
+          <li{% if many and loop.revindex > 14 %} class="wide-only"{% endif %}>{% if many %}<div title="{{ word }}">{% else %}<a href="{{ with_query("/app/requests", key=k.id, day=d.day) }}">{% endif %}{% if not many or d.amount_idr_micro == most %}{# On a phone seven amounts of eight digits do not fit beside each other, so only the largest is there. #}
+<b class="{{ classes("quiet" if not d.amount_idr_micro else "", "wide-only" if most >= 10000000000000 and d.amount_idr_micro != most else "", "is-end" if loop.revindex < 3 and not many else "") }}">{{ d.amount_idr_micro|digits }}</b>{% endif %}{{ columns.columns[loop.index0] }}<span>{% if loop.last %}Today{% elif not many %}{{ d.date|weekday }}{% elif loop.revindex0 % 7 == 0 %}{{ d.date|day_word }}{% endif %}</span>{{ "</div>"|safe if many else "</a>"|safe }}</li>
+{% endfor %}
+        </ol>
+        <details class="days-table"><summary><span class="link">Show as table</span></summary>
+          <div class="slabs-table"><table class="data-table"><thead><tr><th scope="col">Day</th><th scope="col" class="num">Spent</th></tr></thead><tbody>{% for d in days %}<tr><th scope="row"><a href="{{ with_query("/app/requests", key=k.id, day=d.day) }}">{{ d.date|day }}</a></th><td class="num">{{ d.amount_idr_micro|rupiah }}</td></tr>{% endfor %}</tbody></table></div>
+        </details>
+      </section>
+{% endif %}
+    </div>
+  </div>
+  <div class="split is-list-first">
+    <section aria-labelledby="latest-head">
+      {{ part.head("Its latest requests", id="latest-head", href=with_query("/app/requests", key=k.id), link="All of this key") }}
+{% if latest %}
+{% set longest = latest|selectattr("total_ms")|map(attribute="total_ms")|max|default(1) %}
+      <ul class="slabs">
+{% for r in latest %}
+        <li>{{ requests.refused(r, dated=true, only_model=true) if r.code is defined else requests.row(r, longest, only_model=true, dated=true) }}</li>
+{% endfor %}
+      </ul>
+{% else %}
+      {{ part.empty("No request has come in with this key.", with_query("/app/build", key=k.id), "Connect your code") }}
+{% endif %}
+{% if models %}
+      <div class="key-models">
+        {{ part.head("By model", note="since " ~ days[0].date|day ~ ((", without the " ~ refused|count ~ " refused") if refused else "")) }}
+        <ul class="slabs models">
+{% for m in models %}
+          <li><code class="one-line">{{ m.name }}</code><span class="quiet small">{{ m.requests|plural("request", "requests") }}</span><b>{{ m.amount_idr_micro|rupiah }}</b>{{ share_strip([[k.tile, m.amount_idr_micro]], models[0].amount_idr_micro, 44) }}</li>
+{% endfor %}
+        </ul>
+      </div>
+{% endif %}
+    </section>
+    <div class="key-side">
+      <section aria-labelledby="rules-head">
+        {{ part.head("What it may do", id="rules-head", href="/app/keys/" ~ k.id ~ "/edit", link="Change") }}
+        <dl class="slabs facts">
+          <div><dt>Cap</dt><dd>{{ k.cap_idr_micro|rupiah }}{% if k.cap_period == "total" %} in all{% else %}{{ keys.period(k.cap_period) }}, starts again {{ "at" if k.cap_period == "day" else "on " ~ k.period_ends_at|wib_day ~ " at" }} 00:00 WIB{% endif %}</dd></div>
+          <div><dt>Models</dt><dd>{% if k.models %}{% for m in k.models %}<code>{{ m }}</code>{{ ", " if not loop.last }}{% endfor %}{% else %}All models{% endif %}</dd></div>
+          <div><dt>Addresses</dt><dd>{% if k.addresses %}{% for a in k.addresses %}<code>{{ a }}</code>{{ ", " if not loop.last }}{% endfor %}{% else %}Any IP address{% endif %}</dd></div>
+          <div><dt>Works until</dt><dd>{{ k.expires_at|last_day if k.expires_at else "No end date" }}</dd></div>
+          <div><dt>Created</dt><dd>{{ k.created_at|date }}{% if k.made_by %}, by {{ k.made_by.name or "a program that is signed out" }}{% elif k.kind != "normal" %}. {{ keys.kinds[k.kind] }}{% endif %}</dd></div>
+        </dl>
+      </section>
+{% if failures %}
+      <section aria-labelledby="failed-head">
+        {{ part.head("Why " ~ failures|sum(attribute="times")|count ~ " failed", id="failed-head", note="They cost nothing.") }}
+        <ul class="slabs causes">
+{% for f in failures %}
+          <li><b class="cause-count">{{ f.times|count }}</b><div><b>{{ show.cause(f.code, f.left_idr_micro or 0) }}</b><p class="quiet small">Last {{ f.at|at }}{% if f.model %}, <code>{{ f.model }}</code>{% endif %}</p><p>{{ show.repair(f.code, k.id, f.left_idr_micro or 0) }} <a href="{{ with_query("/app/requests", key=k.id, state="failed", cause=f.code) }}">See {{ "it" if f.times == 1 else "them" }}</a></p></div></li>
+{% endfor %}
+        </ul>
+      </section>
+{% endif %}
+      <p class="key-delete"><a href="/app/keys/{{ k.id }}/delete" data-dialog>Delete this key</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}

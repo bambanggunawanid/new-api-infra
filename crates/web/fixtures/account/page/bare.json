@@ -1,0 +1,15 @@
+{
+  "$from": "usual.json",
+  "display_name": "",
+  "email": null,
+  "password_changed_at": null,
+  "sessions": 1,
+  "devices": 0,
+  "tokens": 0,
+  "low_below_idr_micro": 0,
+  "country_name": null,
+  "name": {
+    "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "error": "Use at most 60 characters."
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "$from": "new.json",
+  "password": {
+    "value": "abc",
+    "error": "Use at least 12 characters."
+  },
+  "problem": "The service is busy. Try again in a moment.",
+  "proof": {
+    "with": "password",
+    "error": "That password is wrong."
+  }
+}

@@ -1,0 +1,14 @@
+---
+source: crates/cli/tests/it/account.rs
+expression: "person.run(\"usage\").await.good()"
+---
+The last 7 days: Rp 188.204 for 4.380 requests, and 9 failed
+
+DAY          COST                            REQUESTS      INPUT     OUTPUT
+Thu 17  Rp 19.241  ▄▄▄▄▄▄▄▄                       372    567.338    248.390
+Fri 18  Rp 31.103  ▄▄▄▄▄▄▄▄▄▄▄▄▄                  641    880.784    373.778
+Sat 19   Rp 6.900  ▄▄                             118    138.308     48.104
+Sun 20   Rp 4.120  ▄                               96     77.254     30.043
+Mon 21  Rp 56.549  ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄     1.320  4.072.482  2.014.393
+Tue 22  Rp 49.600  ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄        1.200  3.581.994  1.763.343
+Wed 23  Rp 20.691  ▄▄▄▄▄▄▄▄                       633    412.886    148.815

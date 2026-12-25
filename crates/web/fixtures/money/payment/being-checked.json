@@ -1,0 +1,63 @@
+{
+ "order": {
+  "id": "TU-20261223-BK3649",
+  "state": "needs_review",
+  "partly": false,
+  "amount_idr": 60000,
+  "method": "Crypto, USDT",
+  "short_method": "Crypto, USDT",
+  "started_at": "2026-12-23T11:20:00+07:00",
+  "expires_at": "2026-12-23T11:20:00+07:00",
+  "credited_at": null,
+  "qr_text": null,
+  "pay_code": null,
+  "checkout_url": null,
+  "is_over": false,
+  "credited_idr": 0
+ },
+ "steps": [],
+ "unit": "Rp 1.000",
+ "words": {
+  "head": "Rp 60.000 is being checked.",
+  "says": "Only about Rp 57.000 arrived for this payment. We look at it by hand, usually on the same working day, and write to you. Nothing is lost."
+ },
+ "paid_idr": 57000,
+ "credited_idr": 0,
+ "taken_idr": 0,
+ "kept_idr": 0,
+ "page": {
+  "title": "Payment",
+  "section": "money",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1
+ },
+ "receipt": null
+}

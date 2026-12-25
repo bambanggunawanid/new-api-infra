@@ -1,0 +1,23 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% import "web/account/parts.html" as account %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("account.css") }}">
+{% endblock %}
+{% block main %}
+<div class="page account">
+  {{ part.title("Two-factor sign-in is on." if is_first else "Here are ten new codes.", "Keep these codes somewhere safe.") }}
+  <div class="account-task">
+    <p class="lead no-print">Each one lets you in once when your phone is gone. They are shown only now.{% if not is_first %} The old ones no longer work.{% endif %}</p>
+    <ol class="slab recovery" id="recovery">
+{% for code in codes %}
+      <li><code>{{ code }}</code></li>
+{% endfor %}
+    </ol>
+    <p class="actions"><a class="button" href="/app/account/2fa">I have saved them</a><button class="link" type="button" data-print hidden>Print them</button>{{ part.copy(text=codes|join("\n"), words="Copy all ten") }}</p>
+  </div>
+</div>
+{% endblock %}

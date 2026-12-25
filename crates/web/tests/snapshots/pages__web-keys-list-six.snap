@@ -1,0 +1,74 @@
+---
+source: crates/web/tests/pages.rs
+expression: "check::reading(&check::html(&TEMPLATES, slug).unwrap())"
+---
+[Skip to content](#main)
+[BlanceAI, home](/app)
+[Home](/app) [Keys 1 stopped](/app/keys) [Requests](/app/requests) [Money](/app/money) [Build](/app/build)
+[Find or do](/app/find) [Balance Rp 202.268 Add credit](/app/money) [Account of Rina](/app/account)
+# 6 keys. 1 stopped, 1 near its cap.
+[New key](/app/keys/new)
+One tile is Rp 2.000 for every key.
+Your credit shared by all keys
+[picture: Rp 202.268 left]
+Rp 202.268 left in the account
+## [batch-import](/app/keys/key_auFbMojDSB93mdbr)
+Stopped at its cap sk-blc-hnJM…73DL [Reveal](/app/keys/key_auFbMojDSB93mdbr#secret)
+[picture: Rp 48.900 of Rp 48.900 spent]
+Stopped yesterday at 21:40. 14 requests refused since then.
+Rp 0 left of Rp 48.900
+[Close](/app/keys?key=)
+<batch-import may send requests: Allowed>
+### What stopped it
+Cap Rp 48.900
+21:40 stopped 14 refused since
+1.286 requests in two days, 98% of it for gpt-5-mini. The largest cost Rp 212.
+### Raise its cap by
++ 25.000 () 1 day
++ 50.000 (x) 2 days
++ 100.000 () 4 days
++ 250.000 () 10 days
+A new cap of ()
+New cap in rupiah [text:]
+<Raise the cap to Rp 73.900 Rp 98.900 Rp 148.900 Rp 298.900 this amount>
+It answers again at once.
+## [staging](/app/keys/key_OvV5KPIkpsd2su4N)
+Near its cap, 1 running sk-blc-R2Od…R5Cw [Reveal](/app/keys/key_OvV5KPIkpsd2su4N#secret)
+[picture: Rp 28.451 of Rp 32.600 spent]
+Rp 2.177 a day, reaches its cap on Thu 24 Dec.
+Rp 3.749 left of Rp 32.600
+[Raise the cap of staging](/app/keys/key_OvV5KPIkpsd2su4N/raise)
+<staging may send requests: Allowed>
+## [production-backend](/app/keys/key_AQe1j5hefCAaEsYJ)
+Working, 2 running sk-blc-8EZV…u91P [Reveal](/app/keys/key_AQe1j5hefCAaEsYJ#secret)
+[picture: Rp 295.484 of Rp 407.500 spent]
+Rp 17.131 a day, reaches its cap on Tue 29 Dec.
+Rp 109.536 left of Rp 407.500
+[Raise the cap of production-backend](/app/keys/key_AQe1j5hefCAaEsYJ/raise)
+<production-backend may send requests: Allowed>
+## [analytics-worker](/app/keys/key_pGKcu3TIzIjwOyqn)
+Not used yet sk-blc-YgBT…s9oM [Reveal](/app/keys/key_pGKcu3TIzIjwOyqn#secret)
+[picture: Rp 0 of Rp 163.000 spent]
+No request yet. [Connect it](/app/build?key=key_pGKcu3TIzIjwOyqn)
+Rp 163.000 left of Rp 163.000
+[Raise the cap of analytics-worker](/app/keys/key_pGKcu3TIzIjwOyqn/raise)
+<analytics-worker may send requests: Allowed>
+## [my-app](/app/keys/key_OWTCYys9F6vBqK3q)
+Working sk-blc-8IxI…Uupi [Reveal](/app/keys/key_OWTCYys9F6vBqK3q#secret)
+[picture: Rp 130 of Rp 16.300 spent]
+Last used on 12 Dec.
+Rp 16.170 left of Rp 16.300
+[Raise the cap of my-app](/app/keys/key_OWTCYys9F6vBqK3q/raise)
+<my-app may send requests: Allowed>
+## [mobile-app-test](/app/keys/key_K0GlJiLxQarbwYSQ)
+Paused by you sk-blc-hWiI…9vag [Reveal](/app/keys/key_K0GlJiLxQarbwYSQ#secret)
+[picture: Rp 7.759 of Rp 8.150 spent]
+You paused it on 18 Dec. Requests are refused.
+Rp 391 left of Rp 8.150
+[Raise the cap of mobile-app-test](/app/keys/key_K0GlJiLxQarbwYSQ/raise)
+<mobile-app-test may send requests: Paused>
+Together the keys may still spend Rp 292.455 and you have Rp 202.268. Requests stop at whichever runs out first.
+[Home](/app)
+[Docs](/docs/) [Support](mailto:support@blance.example) [Account](/app/account)
+<Sign out>
+Times are WIB.

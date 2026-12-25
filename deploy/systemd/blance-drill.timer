@@ -1,0 +1,10 @@
+[Unit]
+Description=BlanceAI drill every Sunday at 04:10 in Jakarta
+
+[Timer]
+OnCalendar=Sun *-*-* 04:10:00 Asia/Jakarta
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

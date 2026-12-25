@@ -1,0 +1,51 @@
+{# The lists that stand in the log and on the page of a customer. #}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/state.html" as show %}
+
+{% macro line(tabs, on) %}
+<div class="part-tabs">{{ form.tabs(tabs, on, "Log") }}</div>
+{% endmacro %}
+
+{# Requests. `who`: with the customer of each. #}
+{% macro requests(rows, who=true) %}
+<div class="slabs-table"><table class="data-table is-list request-table">
+  <thead><tr><th scope="col">When</th>{% if who %}<th scope="col">Customer</th>{% endif %}<th scope="col">Key, model</th><th scope="col">End</th><th scope="col" class="num is-extra">Tokens in, out</th><th scope="col" class="num">Cost</th><th scope="col" class="num is-extra">Costs you</th></tr></thead>
+  <tbody>
+{% for r in rows %}
+    <tr><th scope="row"><a href="/log/{{ r.id }}" data-row>{{ r.at|when }}</a></th>
+{% if who %}
+      <td class="who"><a href="/customers/{{ r.customer.id }}">{{ r.customer.name }}</a></td>
+{% endif %}
+      <td class="what"><span class="key-name">{{ tile(r.tile, 20) }}<span><b title="{{ r.key_name }}">{{ r.key_name }}</b><span>{{ r.model }}, {{ r.provider or "no provider" }}</span></span></span></td>
+      <td class="{{ classes("end", "is-usual" if r.state == "ok" else "") }}">{{ show.word(r.word) }}{% if r.code %}<br><span class="quiet small">{{ show.cause(r.code) }}</span>{% endif %}</td>
+      <td class="num is-extra">{{ r.input_tokens|count }}, {{ r.output_tokens|count }}</td>
+      <td class="num cost"><b>{{ r.cost_idr_micro|rupiah }}</b>{% if r.state == "running" %} <span class="quiet">held</span>{% endif %}</td>
+      <td class="num is-extra">{% if r.state == "running" %}<span class="quiet">–</span>{% else %}{{ r.provider_cost_idr_micro|rupiah }}{% endif %}{% if r.absorbed_idr_micro %} <span class="state is-near">{{ show.shape("near") }}{{ r.absorbed_idr_micro|rupiah }} lost</span>{% endif %}</td></tr>
+{% endfor %}
+  </tbody>
+</table></div>
+{% endmacro %}
+
+{# Changes of balances. #}
+{% macro credit(rows, who=true) %}
+<div class="slabs-table"><table class="data-table is-list credit-table">
+  <thead><tr><th scope="col">When</th>{% if who %}<th scope="col">Customer</th>{% endif %}<th scope="col">What</th><th scope="col" class="num">Amount</th><th scope="col" class="num">Balance after</th></tr></thead>
+  <tbody>
+{% for l in rows %}
+    <tr><th scope="row"><time datetime="{{ l.at|iso }}">{{ l.at|when }}</time></th>
+{% if who %}
+      <td class="num-on-phone"><a href="/customers/{{ l.customer.id }}">{{ l.customer.name }}</a></td>
+{% endif %}
+      <td class="what">{% if l.order_id %}<a href="/money/{{ l.order_id }}">{{ l.what }}</a>{% else %}{{ l.what }}{% endif %} <span class="quiet">by {{ l.by }}</span>{% if l.note %}<br><span class="quiet small">{{ l.note }}</span>{% endif %}</td>
+      <td class="num is-left"><b>{{ l.amount_idr_micro|rupiah_signed }}</b></td>
+      <td class="num" data-label="then">{{ l.balance_idr_micro|rupiah }}</td></tr>
+{% endfor %}
+  </tbody>
+</table></div>
+{% endmacro %}
+
+{% macro pages(newer, older) %}
+{% if newer or older %}
+<nav class="pages" aria-label="Pages"><p>Newest first, 50 on a page</p><div class="actions">{% if newer %}<a class="button is-line" href="{{ newer }}">Back to the newest</a>{% endif %}{% if older %}<a class="button is-line" href="{{ older }}" rel="next">Older</a>{% endif %}</div></nav>
+{% endif %}
+{% endmacro %}

@@ -1,0 +1,4 @@
+Subject: Privacy request due {{ due | date }}, {{ due | time }}
+
+A request of {{ user_id }} about personal data must be answered by {{ due | date }}, {{ due | time }}. The law gives 3 × 24 hours.
+Open: {{ ops }}/log/privacy

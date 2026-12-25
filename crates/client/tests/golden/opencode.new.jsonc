@@ -1,0 +1,23 @@
+{
+  "providers": {
+    "blance": {
+      "name": "BlanceAI",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://api.example.com/v1"
+      },
+      "env": [
+        "BLANCE_API_KEY"
+      ],
+      "discovery": {
+        "format": "openai"
+      },
+      "models": {
+        "claude-opus-5-6": {},
+        "claude-sonnet-5-6": {},
+        "claude-haiku-4-5": {},
+        "gpt-6": {}
+      }
+    }
+  }
+}

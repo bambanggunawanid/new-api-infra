@@ -1,0 +1,13 @@
+model = "gpt-6"
+model_provider = "blance"
+web_search = "disabled"
+
+[model_providers.blance]
+name = "BlanceAI"
+base_url = "https://api.example.com/v1"
+wire_api = "responses"
+requires_openai_auth = false
+
+[model_providers.blance.auth]
+command = "/opt/blance/blance"
+args = ["token", "codex"]

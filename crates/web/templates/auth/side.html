@@ -1,0 +1,31 @@
+{# The half beside the form. s.is: example (sign-in and the form of sign-up), own (somebody who is signed in), steps, stopped,
+   done. s.tile: the pattern of the steps; s.steps: [{words, how}], how: laid, now, bare or stopped. #}
+{% import "ui/parts/state.html" as show %}
+{% macro draw(s) %}
+{% if s.is == "example" %}
+{% set drawn = runner({"tile": 0, "cap_idr_micro": 160000000000, "spent_idr_micro": 88000000000, "held_idr_micro": 0}, 10, 160, true) %}
+  <aside class="auth-side is-example" aria-label="Example key">{{ drawn.svg }}
+    <p class="auth-tag">Example key</p>
+    <div class="auth-left"><p><b>{{ 72000|idr }}</b> left of its {{ 160000|idr }} cap</p>
+    <p class="auth-about">One tile is {{ drawn.unit|rupiah }}. A key never spends more than its cap.</p></div>
+  </aside>
+{% elif s.is == "own" and page.money %}
+{% set drawn = own_floor(page.money) %}
+{% set shown = page.money.balance_idr_micro|rupiah %}
+  <aside class="auth-side is-own has-amount" aria-label="Your balance">{{ drawn.svg }}
+    <div class="auth-left{% if page.money.balance_idr_micro <= 0 %} is-empty{% endif %}"><p><b{% if shown|length > 10 %} class="is-long"{% endif %}>{{ shown }}</b> left on your account</p>
+{% if drawn.unit %}
+    <p class="auth-about">One tile is {{ drawn.unit|rupiah }}.</p>
+{% endif %}
+    </div>
+  </aside>
+{% elif s.is == "steps" %}
+  <ol class="auth-side is-steps" aria-label="The steps">
+{% for step in s.steps %}
+    <li class="auth-step is-{{ step.how }}"{% if step.how == "now" %} aria-current="step"{% endif %}>{{ course("stopped" if step.how == "stopped" else s.tile, "laid" if step.how == "stopped" else step.how) }}<p>{% if step.how in ["laid", "stopped"] %}{{ show.shape("done" if step.how == "laid" else "stopped") }}{% endif %}<span>{{ step.words }}</span>{% if step.how == "laid" %}<span class="for-readers">, done</span>{% endif %}</p></li>
+{% endfor %}
+  </ol>
+{% else %}
+  <div class="auth-side is-plain">{{ course(s.tile, "figure") if s.is == "done" else course("stopped", "across") if s.is == "stopped" else course("empty", "figure") }}</div>
+{% endif %}
+{% endmacro %}

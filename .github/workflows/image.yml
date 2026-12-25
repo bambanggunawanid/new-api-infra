@@ -1,0 +1,157 @@
+---
+# After every push to main: check, build the image for the server's processor, sign it, deploy it.
+#
+# The signature is what counts. blancectl on the server uses an image only when the file release.json names its digest
+# and is signed with our key, so nobody who can only write to the registry can bring a program onto the server.
+#
+# Set up once (docs/RUNBOOK.md, section 2.6):
+#   minisign -G -W -s release.key -p release.pub        on your own computer
+#   GitHub, Settings, Environments, "release":          only the branch main; secret RELEASE_KEY = content of release.key
+#   /opt/blance/.env on the server:                     RELEASE_PUBLIC_KEY = last line of release.pub
+#   Keep release.key offline too. Whoever has it can put a program onto the server.
+
+name: image
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: image
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build for arm64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+      digest: ${{ steps.push.outputs.digest }}
+      version: ${{ steps.push.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: image
+      - run: cargo build --release --locked -p blance-server -p blance-bot -p blance-ctl
+      # Never a build for tests: it would let anybody who sets a variable move the clock.
+      - run: cargo xtask sealed target/release/blance-server target/release/blance-bot target/release/blancectl
+      - name: Make and look into the image
+        id: make
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          image="ghcr.io/${OWNER,,}/blance"
+          tag="main-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          deploy/image/build.sh "${image}:${tag}" target/release \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          # The programs start on this system, which is the server's, and inside the image.
+          target/release/blancectl --version
+          for program in blance-server blance-bot blancectl; do
+            docker run --rm --network none --read-only --entrypoint "/${program}" "${image}:${tag}" --version
+          done
+          # The signatures of payments, as this processor computes them.
+          docker run --rm --network none --read-only "${image}:${tag}" selftest
+          echo "image=${image}" >> "${GITHUB_OUTPUT}"
+          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push
+        id: push
+        env:
+          IMAGE: ${{ steps.make.outputs.image }}
+          TAG: ${{ steps.make.outputs.tag }}
+        run: |
+          docker push --quiet "${IMAGE}:${TAG}"
+          digest="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "${IMAGE}:${TAG}" \
+            | sed -n "s#^${IMAGE}@##p" | head -n 1)"
+          [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::the registry gave no digest"; exit 1; }
+          version="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "blance-server") | .version')"
+          {
+            echo "image=${IMAGE}"
+            echo "digest=${digest}"
+            echo "version=${version}"
+          } >> "${GITHUB_OUTPUT}"
+
+  # Alone with the key: this job checks out nothing and runs nothing from the repository.
+  sign:
+    name: Sign
+    needs: [check, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      packages: write
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign > /dev/null
+      - name: Write and sign release.json
+        env:
+          IMAGE: ${{ needs.build.outputs.image }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+          VERSION: ${{ needs.build.outputs.version }}
+          RELEASE_KEY: ${{ secrets.RELEASE_KEY }}
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          [[ -n "${RELEASE_KEY}" ]] || stop "The secret RELEASE_KEY is missing in the environment release. See the top of image.yml"
+          [[ "${DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]] || stop "the build job gave a wrong digest"
+          [[ "${VERSION}" =~ ^[0-9A-Za-z.+-]+$ ]] || stop "the build job gave a wrong version"
+          # Counts up with every run and every repetition, so an old release cannot come back unnoticed.
+          sequence=$(( GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT ))
+          mkdir release && cd release
+          jq --null-input --compact-output --arg digest "${DIGEST}" --argjson sequence "${sequence}" --arg image "${IMAGE}" \
+            --arg version "${VERSION}" --arg commit "${GITHUB_SHA}" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{digest: $digest, sequence: $sequence, image: $image, version: $version, commit: $commit, at: $at}' > release.json
+          umask 077
+          printf '%s\n' "${RELEASE_KEY}" > "${RUNNER_TEMP}/release.key"
+          minisign -S -s "${RUNNER_TEMP}/release.key" -m release.json -x release.json.minisig -t "release ${sequence}" < /dev/null
+          rm -f "${RUNNER_TEMP}/release.key"
+          chmod 0644 release.json release.json.minisig
+          printf 'FROM scratch\nCOPY release.json release.json.minisig /\n' > Dockerfile
+          echo "SEQUENCE=${sequence}" >> "${GITHUB_ENV}"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Put it beside the image
+        env:
+          IMAGE: ${{ needs.build.outputs.image }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          docker build --quiet --provenance=false --tag "${IMAGE}:release-${SEQUENCE}" release
+          docker push --quiet "${IMAGE}:release-${SEQUENCE}"
+          {
+            echo "### Release ${SEQUENCE}"
+            echo
+            echo "On the server, when it does not deploy by itself:"
+            echo '```'
+            echo "cd /opt/blance && make deploy DIGEST=${DIGEST}"
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+  deploy:
+    name: deploy
+    needs: [build, sign]
+    # Convenience only. The protection is: no runner on the server while the repository is public.
+    if: vars.DEPLOY_ON_VM == 'true' && github.event.repository.private
+    uses: ./.github/workflows/deploy.yml
+    with:
+      digest: ${{ needs.build.outputs.digest }}

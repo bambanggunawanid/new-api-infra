@@ -1,0 +1,69 @@
+{
+ "door": "login",
+ "says": null,
+ "fields": {
+  "username": {
+   "value": "",
+   "error": null
+  },
+  "email": {
+   "value": "",
+   "error": null
+  },
+  "password": {
+   "value": "",
+   "error": null
+  },
+  "check": {
+   "value": "",
+   "error": null
+  },
+  "country": {
+   "value": "ID",
+   "error": null
+  },
+  "account_kind": {
+   "value": "",
+   "error": null
+  },
+  "restricted_owner": {
+   "value": "",
+   "error": null
+  },
+  "terms": {
+   "value": false,
+   "error": null
+  }
+ },
+ "countries": [
+  {
+   "value": "",
+   "name": "Choose your country"
+  },
+  {
+   "value": "ID",
+   "name": "Indonesia"
+  },
+  {
+   "value": "MY",
+   "name": "Malaysia"
+  },
+  {
+   "value": "SG",
+   "name": "Singapore"
+  }
+ ],
+ "bot_check": null,
+ "page": {
+  "title": "Create an account",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ },
+ "side": {
+  "is": "example"
+ },
+ "again": false
+}

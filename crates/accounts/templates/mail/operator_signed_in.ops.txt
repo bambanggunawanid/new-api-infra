@@ -1,0 +1,4 @@
+Subject: {{ name }} signed in to the console
+
+{{ name }} signed in to the operator console from {{ place }}.
+If this was not {{ name }}, turn this operator off at once: {{ ops }}/operators

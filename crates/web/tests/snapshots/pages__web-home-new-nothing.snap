@@ -1,0 +1,35 @@
+---
+source: crates/web/tests/pages.rs
+expression: "check::reading(&check::html(&TEMPLATES, slug).unwrap())"
+---
+[Skip to content](#main)
+[BlanceAI, home](/app)
+[Home](/app) [Keys](/app/keys) [Requests](/app/requests) [Money](/app/money) [Build](/app/build)
+[Find or do](/app/find) [Balance Rp 0 Add credit](/app/money) [Account of Rina](/app/account)
+Welcome, Rina. Three steps to the first answer.
+# Rp 0 Nothing is laid yet. The credit you add becomes tiles.
+[Rp 50.000 about 110 answers](/app/money?amount=50000)
+[Rp 100.000 about 220 answers](/app/money?amount=100000)
+[Rp 250.000 about 550 answers](/app/money?amount=250000)
+[Rp 50.000 about 110 answers](/app/money?amount=50000)
+[Rp 100.000 about 220 answers](/app/money?amount=100000)
+[Rp 250.000 about 550 answers](/app/money?amount=250000)
+One tile is Rp 5.000 Rp 10.000. Counted with claude-sonnet-5-6: 2.705 tokens in and 1.313 out cost Rp 453. [All prices](/app/build/prices)
+## Three steps
+### Add credit
+From Rp 20.000, by QRIS, bank, e-wallet or shop. You pay first, so there is no bill later.
+[Add credit](/app/money) [I have a top-up code](/app/money#code)
+### Create a key
+Every key has a cap. A key that reaches it stops, and nothing else does.
+[Create a key](/app/keys/new)
+### Send a request
+Change the base URL and the key in your code. The first request appears here while it runs.
+[Connect your code](/app/build) [Try it here first](/app/build/try)
+## What a week looks like
+An example, not your account
+[picture: Rp 390.472 of credit since Thu 17: Rp 188.204 spent, Rp 202.268 left. One tile is Rp 1.000.]
+Every pattern is a key, every column a day. Gold is what is left, Rp 202.268 of Rp 390.472. At this week’s pace it lasts to Wednesday 30 December.
+[Home](/app)
+[Docs](/docs/) [Support](mailto:support@blance.example) [Account](/app/account)
+<Sign out>
+Times are WIB.

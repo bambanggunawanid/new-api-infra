@@ -1,0 +1,18 @@
+{# The check that a person fills in the form. It is the one script from another house, and only pages that show it load it.
+   key: the public key, or none. action: what the server expects to be told. warn() stands above the form. #}
+{% import "ui/parts/state.html" as show %}
+{% macro script(key) %}
+{% if key %}
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+{% endif %}
+{% endmacro %}
+{% macro warn(key) %}
+{% if key %}
+<noscript><p class="notice auth-says state is-stop">{{ show.shape("stopped") }}<span>Turn on JavaScript for this page. The check that a person fills in the form needs it.</span></p></noscript>
+{% endif %}
+{% endmacro %}
+{% macro box(key, action) %}
+{% if key %}
+<div class="cf-turnstile" data-sitekey="{{ key }}" data-action="{{ action }}" data-theme="{{ page.theme or "auto" }}" data-size="flexible"></div>
+{% endif %}
+{% endmacro %}

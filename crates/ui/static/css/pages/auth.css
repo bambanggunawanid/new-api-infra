@@ -1,0 +1,62 @@
+/* Sign-in and sign-up: the form on the wall, half the page says in tiles what the form is about. */
+.auth { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: calc(100vh - 72px); }
+.auth-form { display: grid; gap: var(--s5); align-content: center; width: 100%; max-width: 560px; padding: var(--s6) var(--page) var(--s7); }
+.auth-form h1 { margin-left: -.04em; overflow-wrap: anywhere; }
+.auth-says { font-weight: 600; }
+.auth-side { position: sticky; top: 0; align-self: start; display: grid; grid-template-rows: minmax(0, 1fr); height: calc(100vh - 72px); min-height: 560px; max-height: 1200px; margin: 0; padding: 0; overflow: hidden; border: solid var(--band); border-width: 4px 0 0 4px; container-type: inline-size; list-style: none; }
+.auth-side .tile-strip { display: block; width: 100%; height: 100%; }
+/* The amount below its tiles, never over them: a drawing that is covered cannot be counted. */
+.auth-side.has-amount { grid-template-rows: minmax(0, 1fr) auto; }
+.auth-left { padding: 4cqw 5cqw; border-top: 4px solid var(--band); background: var(--gold); color: var(--on-gold); font-size: max(var(--text-3), 3.4cqw); font-weight: 600; letter-spacing: -.02em; }
+.auth-left b { display: block; margin: 0 0 2cqw -.04em; font-size: 17cqw; letter-spacing: -.045em !important; line-height: 1; white-space: nowrap; }
+.auth-left .is-long { font-size: 10cqw; }
+.auth-left.is-empty { background: var(--slab); color: var(--ink); }
+.auth-about { margin-top: var(--s3); font-size: var(--text-2); font-weight: 400; letter-spacing: 0; }
+/* The example key is one drawing with its words on the gold end. What it is stands on a tile at the top. */
+.auth-tag { position: absolute; top: 0; left: 0; padding: var(--s3) var(--s5) var(--s3) var(--s4); background: var(--slab); color: var(--ink); font-size: var(--text-4); font-weight: 600; }
+.is-example .auth-left { position: absolute; inset: auto 0 0; border: 0; background: none; }
+/* All amounts of one choice lie on the same floor, so its height follows the tiles. */
+.is-cap { height: auto; min-height: calc(100vh - 72px); max-height: none; }
+.is-cap .auth-floor { align-self: start; }
+.is-cap .tile-strip { height: auto; }
+.is-cap .auth-left { align-self: end; }
+/* One course for each step of a task. */
+.is-steps { grid-template-rows: none; grid-auto-rows: minmax(0, 1fr); }
+.auth-step { position: relative; overflow: hidden; }
+.auth-step + .auth-step { border-top: 4px solid var(--band); }
+.auth-step p { position: absolute; bottom: 0; left: 0; display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s5) var(--s3) var(--s4); background: var(--slab); color: var(--ink); font-size: var(--text-4); font-weight: 600; }
+.auth-step p svg { flex: none; fill: currentColor; }
+.auth-step.is-now p { background: var(--band); color: var(--on-band); }
+
+.code-field { max-width: 9em; font-family: var(--mono); font-size: var(--money-2); font-weight: 600; letter-spacing: .12em; }
+/* The code of a device is typed in small or large letters and shown in large ones. */
+.code-field.is-letters { text-transform: uppercase; }
+.code-field.is-recovery { max-width: none; font-size: var(--text-3); letter-spacing: .06em; }
+/* An address on a line of its own; the template says where it may break. */
+.mailbox { margin-top: calc(-1 * var(--s4)); font-size: var(--text-4); font-weight: 600; overflow-wrap: anywhere; }
+.resend { display: grid; justify-items: start; gap: var(--s2); font-size: var(--text-2); }
+/* Only a company is asked who owns it. */
+.owner { display: none; }
+form:has(.is-company:checked) .owner { display: grid; }
+.owner .choices, .company .choices { margin-top: var(--s2); }
+.allow-may { display: grid; gap: var(--s2); padding: 0; list-style: none; }
+.allow-may li, .elsewhere .state { display: flex; align-items: flex-start; gap: var(--s3); }
+.allow-may svg, .elsewhere .state svg { flex: none; margin-top: 6px; fill: currentColor; }
+.elsewhere { display: grid; gap: var(--s3); }
+/* Who asks, and the warning, are seen without scrolling. */
+@media (width >= 900px) { .allow h1 { font-size: var(--text-6); } }
+.allow .is-periods { margin-top: var(--s2); }
+.places.is-site a { font-weight: 600; }
+/* A narrow floor is low, so the amount follows it at once instead of standing at the far end. */
+@media (width < 900px) { .is-cap { grid-template-rows: auto auto; min-height: 0; border-bottom-width: 4px; } }
+@media (width < 700px) {
+  .auth { grid-template-columns: minmax(0, 1fr); }
+  .auth-form { padding-block: var(--s5) var(--s6); align-content: start; }
+  .auth-side { position: relative; height: auto; min-height: 0; border-width: 3px 0 0; }
+  .auth-side.is-example { height: min(118vw, 520px); }
+  .auth-side.is-own { height: min(100vw, 460px); }
+  .auth-side.is-steps { grid-auto-rows: 120px; }
+  .auth-side.is-plain { height: min(60vw, 300px); }
+  .auth-left b { font-size: min(17cqw, 104px); }
+  .auth-left .is-long { font-size: min(10cqw, 80px); }
+}

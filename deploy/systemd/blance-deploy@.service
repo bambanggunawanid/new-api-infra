@@ -1,0 +1,20 @@
+# Started by /usr/local/sbin/blance-deploy, the only command of the runner. The part behind the @ is the digest.
+[Unit]
+Description=BlanceAI deploy of %i
+Documentation=file:///opt/blance/docs/RUNBOOK.md
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/blancectl deploy %i
+Environment=RCLONE_CONFIG=/opt/blance/rclone/rclone.conf
+UMask=0022
+# Waiting for an earlier version to finish its answers (16 min), then start, test and 5 min of watching.
+TimeoutStartSec=60min
+# Time to go back to the version from before when somebody stops this unit.
+TimeoutStopSec=2min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=read-only

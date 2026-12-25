@@ -1,0 +1,49 @@
+# The words in `models.features`, with their meaning. A model without a word does not have the feature. The list is complete:
+# a test fails when the code asks for a word that is not here.
+
+[tools]
+says = "Calls tools."
+shown = true
+
+[vision]
+says = "Reads pictures."
+shown = true
+
+[pdf]
+says = "Reads PDF files."
+shown = true
+
+[json]
+says = "Writes JSON that follows a schema."
+shown = true
+
+[thinking]
+says = "Thinks before it answers. Thinking is billed as output, also where it is not shown."
+shown = true
+
+[thinking_off]
+says = "Thinking can be switched off with Anthropic's `thinking.type = disabled`."
+
+[effort_none]
+says = "Reasoning can be switched off with OpenAI's effort `none`."
+
+[thinking_apart]
+says = "The maker reports thinking next to the output and not inside it, so both are added up."
+
+[forced_tools]
+says = "Accepts `tool_choice` with `any` or a certain tool."
+
+[mid_system]
+says = "Accepts system messages in the middle of a conversation."
+
+[sampling]
+says = "Accepts `temperature` and `top_p`."
+
+[auto_cache]
+says = "Writes its prompt cache without being asked and charges for it, so every reservation uses the price for writing."
+
+[chat_cache]
+says = "Long conversations of Chat clients get a cache marker from us, because that format cannot ask for one."
+
+[gift]
+says = "Can be paid with the welcome credit."

@@ -1,0 +1,13 @@
+[a](//evil.example) [b](/	/evil) [c][d] [^1]
+
+[d]: data:text/html,x
+[^1]: n
+
+&lt;script&gt; \* ‮ x
+=====
+    code
+
+1) a
+
+   ```
+   open

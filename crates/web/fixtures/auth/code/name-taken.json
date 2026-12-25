@@ -1,0 +1,56 @@
+{
+ "door": "login",
+ "head": "budi is taken",
+ "says": {
+  "words": "Your code is right. Choose another username to finish.",
+  "to": []
+ },
+ "action": "/signup/verify",
+ "hidden": [],
+ "label": "Code",
+ "kind": "digits",
+ "code": {
+  "value": "123456",
+  "error": null
+ },
+ "username": {
+  "value": "budi",
+  "error": null
+ },
+ "proof": null,
+ "button": "Create account",
+ "resend": null,
+ "other": {
+  "href": "/signup",
+  "words": "Use another address"
+ },
+ "refresh": null,
+ "page": {
+  "title": "Enter the code",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ },
+ "repair": null,
+ "note": null,
+ "side": {
+  "is": "steps",
+  "tile": 0,
+  "steps": [
+   {
+    "words": "Your details",
+    "how": "laid"
+   },
+   {
+    "words": "The code",
+    "how": "now"
+   },
+   {
+    "words": "Your first key",
+    "how": "bare"
+   }
+  ]
+ }
+}

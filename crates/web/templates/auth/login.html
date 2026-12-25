@@ -1,0 +1,22 @@
+{% extends "web/auth/frame.html" %}
+{# repair: {href, words}, the way out when no password is taken from here for a while. #}
+{% import "ui/parts/form.html" as form %}
+{% import "web/auth/says.html" as say %}
+{% import "web/auth/check.html" as check %}
+{% block scripts %}{{ check.script(bot_check) }}{% endblock %}
+{% block form %}
+<h1>Sign in</h1>
+{{ say.line(says, wrong) }}
+{% if repair %}
+<p><a class="button" href="{{ repair.href }}">{{ repair.words }}</a></p>
+{% endif %}
+{{ check.warn(bot_check) }}
+<form class="form" method="post" action="/login">
+  {{ form.hidden() }}{% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
+  {{ form.field("login", "Username or e-mail", fields.login, autocomplete="username", focus=not fields.login.value and not waits) }}
+  {{ form.password("password", "Password", fields.password, focus=fields.login.value and not waits) }}
+  {{ check.box(bot_check, "login") }}
+  <p><button class="button is-wide{% if waits %} is-line{% endif %}">Sign in</button></p>
+</form>
+<p class="actions">{% if mail_on and not repair %}<a href="/forgot">Forgot password</a>{% endif %}{% if open %}<a href="/signup">Create an account</a>{% endif %}</p>
+{% endblock %}

@@ -1,0 +1,87 @@
+[profile.default]
+# They need the finished programs: `cargo xtask e2e` builds them and uses the profile below.
+# The same for the tests with a whole machine of their own, which take an hour: `cargo xtask live`.
+default-filter = 'not package(blance-e2e) and not (package(blance-bench) and binary(leaks)) and not (package(blance-ctl) and binary(live))'
+slow-timeout = { period = "10s", terminate-after = 6 }
+failure-output = "immediate-final"
+fail-fast = false
+
+[profile.ci]
+retries = 0
+fail-fast = false
+
+# Real Docker with real waiting: one after the other, and longer than other tests may take.
+[test-groups]
+docker = { max-threads = 1 }
+# Each of these keeps several windows busy at once.
+matrix = { max-threads = 1 }
+
+[[profile.default.overrides]]
+filter = 'package(blance-ctl) and binary(docker)'
+test-group = 'docker'
+slow-timeout = { period = "60s", terminate-after = 5 }
+
+# Hundreds of deploys on a simulated machine, each with its five minutes of watching a log.
+[[profile.default.overrides]]
+filter = 'package(blance-ctl) and test(/^(deploy::(perform|watch|noise|loss)|backup::continuous)_tests::/)'
+slow-timeout = { period = "30s", terminate-after = 6 }
+
+[profile.live]
+default-filter = '(package(blance-ctl) and binary(live)) or (package(blance-e2e) and binary(deploy))'
+test-threads = 1
+slow-timeout = { period = "120s", terminate-after = 20 }
+fail-fast = false
+
+[profile.e2e]
+default-filter = '(package(blance-e2e) and not binary(deploy)) or package(blance-bench)'
+slow-timeout = { period = "60s", terminate-after = 5 }
+fail-fast = false
+
+# Comparisons of time say nothing while other tests use the processor.
+[[profile.default.overrides]]
+filter = 'package(blance-accounts) & (test(/people::neutral::.*_the_same/) | test(/people::guessing::.*_the_same_time/))'
+threads-required = "num-cpus"
+
+# Makes 100.000 requests through the ledger, one by one, before it asks its questions. That takes a minute on a busy machine.
+[[profile.default.overrides]]
+filter = 'package(blance-views) & test(large::)'
+slow-timeout = { period = "60s", terminate-after = 4 }
+
+# Each looks at a page in four sizes, light and dark, with and without scripts, while other browsers do the same. One asks
+# for every page in every wrong way, more than a thousand times.
+[[profile.default.overrides]]
+filter = 'package(blance-web) & (test(/look::|fit|by_itself|par_109|par_111|every_answer_has_its_headers|stays_open_does_not_grow/) | binary(pages))'
+slow-timeout = { period = "30s", terminate-after = 6 }
+
+# Reads 130.000 of the smallest pieces that a provider can send. The other tests of this file are quick.
+[[profile.default.overrides]]
+filter = 'package(blance-relay) & test(/others::security_3_customers_who_stop_reading_.*/)'
+slow-timeout = { period = "30s", terminate-after = 4 }
+
+# Opens every page of the operators' console in a browser. One of them also takes pictures when LOOK names a folder.
+[[profile.default.overrides]]
+filter = 'package(blance-ops) & test(/^(eyes|look)::/)'
+slow-timeout = { period = "30s", terminate-after = 6 }
+
+# With E06_SECONDS=600 it puts two servers under load for ten minutes.
+[[profile.e2e.overrides]]
+filter = 'package(blance-e2e) & test(/servers::e06_/)'
+slow-timeout = { period = "120s", terminate-after = 8 }
+
+# Some thousand requests on two servers, and a rest between the rounds.
+[[profile.e2e.overrides]]
+filter = 'package(blance-bench) & binary(leaks)'
+slow-timeout = { period = "120s", terminate-after = 4 }
+
+# Each looks at a hundred pages in several sizes, light and dark, and lets axe-core read them.
+[[profile.e2e.overrides]]
+filter = 'package(blance-e2e) & binary(pages) & test(/::e33_/)'
+test-group = 'matrix'
+slow-timeout = { period = "120s", terminate-after = 8 }
+
+# Every page in all 160 ways of 50-web.md 0.11, by hand after a change of the styles; about an hour:
+# E33_FULL=1 BLANCE_AXE=<axe.min.js> BLANCE_BIN_DIR=<target>/debug cargo nextest run --profile e33-full
+[profile.e33-full]
+default-filter = 'package(blance-e2e) & binary(pages) & test(/::e33_every_page/)'
+slow-timeout = { period = "10m", terminate-after = 12 }
+fail-fast = false

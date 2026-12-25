@@ -1,0 +1,8 @@
+{
+ "$from": "waiting.json",
+ "call": {
+  "is": "running",
+  "model": "claude-sonnet-5-6",
+  "held_idr_micro": "Rp 50"
+ }
+}

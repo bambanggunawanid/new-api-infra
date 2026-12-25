@@ -1,0 +1,11 @@
+Subject: Verifikasi dua langkah tidak aktif
+
+Verifikasi dua langkah untuk akun {{ brand }} milikmu dimatikan pada {{ at | date }} pukul {{ at | time }}. Sekarang kata sandi saja cukup untuk masuk.
+
+Jika kamu yang mematikannya, kamu tidak perlu melakukan apa-apa. Kamu bisa mengaktifkannya lagi: {{ site }}/app/account/2fa
+
+Jika ini bukan kamu, buat kata sandi baru sekarang: {{ site }}/forgot
+Lalu periksa kunci-kuncimu dan jeda kunci yang tidak kamu percaya: {{ site }}/app/keys
+
+{{ brand }}
+{{ site }}

@@ -1,0 +1,25 @@
+{# Prices of today. Without a script the field asks the server; with it the rows go while somebody types. #}
+<section class="page landing-prices" id="prices">
+  <div class="landing-head">
+    <h2>{{ t.models.title }}</h2>
+    <p class="lead">{{ t.models.text }}</p>
+  </div>
+{% if models_all %}
+  <form class="input-group price-search" method="get" action="/#prices" role="search"><input class="input" type="search" name="q" value="{{ q }}" placeholder="{{ t.models.search_label }}" aria-label="{{ t.models.search_label }}" data-filter="#price-rows" autocomplete="off"><button class="link">Search</button></form>
+  <div class="slabs-table"><table class="data-table is-prices price-table">
+    <thead><tr><th scope="col">{{ t.labels.model }}</th><th scope="col" class="num">{{ t.models.column_input }}</th><th scope="col" class="num">{{ t.models.column_output }}</th><th scope="col" class="num">{{ t.models.column_cached }}</th></tr></thead>
+    <tbody id="price-rows">
+{% for m in models %}
+      <tr data-words="{{ m.id }} {{ m.name }} {{ m.maker }}"{% if m.waits %} data-waits hidden{% endif %}><th scope="row"><code>{{ m.id }}</code><span>{{ m.maker }}{% if not m.available %}, paused{% endif %}</span></th>
+{% if m.price.per_request_idr_micro is defined and m.price.per_request_idr_micro %}
+        <td class="num" colspan="3">{{ m.price.per_request_idr_micro|price }} per request</td></tr>
+{% else %}
+        <td class="num" data-label="{{ t.models.column_input }}">{{ m.price.input_idr_per_mtok|rate }}</td><td class="num" data-label="{{ t.models.column_output }}"><b>{{ m.price.output_idr_per_mtok|rate if m.price.output_idr_per_mtok else "–" }}</b></td><td class="num" data-label="{{ t.models.column_cached }}">{{ m.price.cache_read_idr_per_mtok|rate if m.price.cache_read_idr_per_mtok else "–" }}</td></tr>
+{% endif %}
+{% endfor %}
+    </tbody>
+  </table></div>
+  <p class="price-none" id="price-rows-none"{% if models %} hidden{% endif %} role="status">{{ t.models.search_none }}</p>
+  <p class="price-note"><span class="quiet small">{{ t.models.date_note }} {{ t.models.cache_note }}</span> <a href="{{ t.models.link_to }}">{% if models_all > models|rejectattr("waits")|list|length %}See all {{ models_all }} models{% else %}{{ t.models.link }}{% endif %}</a></p>
+{% endif %}
+</section>

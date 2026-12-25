@@ -1,0 +1,55 @@
+[package]
+name = "blance-client"
+description = "What the command line, the desktop app and the bot share."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+blance-common.workspace = true
+blance-money.workspace = true
+blance-shapes.workspace = true
+blance-wire.workspace = true
+blance-tiles.workspace = true
+blance-markdown.workspace = true
+bytes.workspace = true
+data-encoding.workspace = true
+flate2.workspace = true
+futures-util.workspace = true
+keyring.workspace = true
+minisign-verify.workspace = true
+percent-encoding.workspace = true
+regex.workspace = true
+# The settings of the system decide about a proxy: many company networks have one.
+reqwest = { workspace = true, features = ["system-proxy"] }
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+tar.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+toml.workspace = true
+toml_edit.workspace = true
+url.workspace = true
+webbrowser.workspace = true
+zip.workspace = true
+
+# The name of this computer.
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
+# A running program cannot be written over there.
+[target.'cfg(windows)'.dependencies]
+self-replace.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+minisign.workspace = true
+proptest.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

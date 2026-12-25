@@ -1,0 +1,9 @@
+{
+  "$from": "usual.json",
+  "has_telegram": false,
+  "has_email": false,
+  "level": {
+    "value": "many",
+    "error": "Write an amount from Rp 0 to Rp 1.000.000.000."
+  }
+}

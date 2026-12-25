@@ -1,0 +1,11 @@
+{# The same mail as text. The first line is its subject. #}
+Subject: {{ subject }}
+
+{{ head }}
+
+{% block body %}
+{% endblock %}
+
+{{ why }}
+
+{{ site.name }}, {{ site.url }}

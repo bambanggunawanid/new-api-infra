@@ -1,0 +1,38 @@
+{
+ "$from": "waiting.json",
+ "waiting": [
+  {
+   "id": "TU-20261223-8QK4MZ",
+   "state": "pending",
+   "partly": false,
+   "amount_idr": 50000,
+   "method": "BNI virtual account",
+   "short_method": "BNI virtual account",
+   "started_at": "2026-12-23T16:35:00+07:00",
+   "expires_at": "2026-12-23T17:35:30+07:00",
+   "credited_at": null,
+   "qr_text": null,
+   "pay_code": null,
+   "checkout_url": null,
+   "is_over": false,
+   "credited_idr": 0
+  },
+  {
+   "id": "TU-20261223-B2CD3F",
+   "state": "pending",
+   "partly": false,
+   "amount_idr": 50000,
+   "method": "BCA virtual account",
+   "short_method": "BCA",
+   "started_at": "2026-12-23T16:35:00+07:00",
+   "expires_at": "2026-12-23T17:35:30+07:00",
+   "credited_at": null,
+   "qr_text": null,
+   "pay_code": null,
+   "checkout_url": null,
+   "is_over": false,
+   "credited_idr": 0
+  }
+ ],
+ "waiting_idr": 100000
+}

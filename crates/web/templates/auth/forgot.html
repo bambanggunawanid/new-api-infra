@@ -1,0 +1,18 @@
+{% extends "web/auth/frame.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "web/auth/says.html" as say %}
+{% import "web/auth/check.html" as check %}
+{% block scripts %}{{ check.script(bot_check) }}{% endblock %}
+{% block form %}
+<h1>Forgot password</h1>
+{{ say.line(says) }}
+{{ check.warn(bot_check) }}
+<p class="lead quiet">Enter the e-mail address of your account. We send you a link to choose a new password.</p>
+<form class="form" method="post" action="/forgot">
+  {{ form.hidden() }}
+  {{ form.field("email", "E-mail", email, type="email", inputmode="email", autocomplete="email", placeholder="name@example.com", maxlength=254, focus=true) }}
+  {{ check.box(bot_check, "forgot") }}
+  <p><button class="button is-wide">Send a link</button></p>
+</form>
+<p class="actions"><a href="/login">Back to sign in</a></p>
+{% endblock %}

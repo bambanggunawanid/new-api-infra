@@ -1,0 +1,94 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("build.css") }}">
+{% endblock %}
+{% block main %}
+<div class="page prices-page">
+  {% include "web/build/tabs.html" %}
+{% if not all %}
+  {{ part.title("No prices yet.", "No models are enabled for your account yet.") }}
+  <p class="lead"><a href="mailto:{{ site.support_email }}">Contact support</a></p>
+{% else %}
+{% if groups %}
+  <div class="title"><h1><span>{{ 100000|idr }} buys</span> {{ finding }}</h1></div>
+{% else %}
+  {{ part.title("No model matches", "“" ~ q ~ "”.") }}
+{% endif %}
+  <div class="filters prices-filter">
+    {{ form.segments(sizes, "Size of one answer") }}
+    <p class="quiet small">{{ size_words }}</p>
+    <form class="input-group" method="get" action="/app/build/prices" role="search">{% if size %}<input type="hidden" name="size" value="{{ size }}">{% endif %}<input class="input" type="search" name="q" value="{{ q }}" placeholder="Model or maker" aria-label="Model or maker"></form>
+  </div>
+{% for g in groups %}
+{% if g.name %}
+  <h2 class="prices-other">{{ g.name }}</h2>
+{% endif %}
+  <div class="slabs-table"><table class="data-table is-list prices">
+    <thead><tr><th scope="col">Model</th><th scope="col">{{ 100000|idr }} buys</th><th scope="col" class="num">1M tokens in</th>{% if has_cache_writes %}<th scope="col" class="num is-cache">1M written to cache</th>{% endif %}<th scope="col" class="num is-cache">1M read from cache</th><th scope="col" class="num">1M tokens out</th><th scope="col"><span class="for-readers">Use it</span></th></tr></thead>
+    <tbody>
+{% for m in g.models %}
+{% set p = m.price %}
+{% set by_request = p.per_request_idr_micro is defined %}
+      <tr id="{{ m.id }}"><th scope="row"><code>{{ m.id }}</code><span>{{ m.maker }}{% if m.retires_at %}, until {{ m.retires_at|date }}{% endif %} {{ part.copy(text=m.id, words="Copy the ID") }}</span></th>
+        <td class="prices-buys"><b>about {{ m.answers|count }}</b> {{ m.word }}{{ gold_bar(m.answers, g.unit, g.most) }}</td>
+{% if by_request %}
+        <td class="num is-left" data-label="Each request">{{ p.per_request_idr_micro|price }} <small class="wide-only">a request</small></td>{% if has_cache_writes %}<td class="num is-cache"></td>{% endif %}<td class="num is-cache"></td><td class="num"></td>
+{% else %}
+        <td class="num is-left" data-label="1M tokens in">{{ p.input_idr_per_mtok|rate }}{% if p.long_over_tokens is defined %}<small>{{ p.long_input_idr_per_mtok|rate }} above {{ p.long_over_tokens|count }}</small>{% endif %}</td>
+{% if has_cache_writes %}
+        <td class="num is-cache">{% if p.cache_write_5m_idr_per_mtok %}{{ p.cache_write_5m_idr_per_mtok|rate }}{% if p.cache_write_1h_idr_per_mtok and p.cache_write_1h_idr_per_mtok != p.cache_write_5m_idr_per_mtok %}<small>{{ p.cache_write_1h_idr_per_mtok|rate }} for 1 hour</small>{% endif %}{% else %}<span class="quiet">as tokens in</span>{% endif %}</td>
+{% endif %}
+        <td class="num is-cache">{{ p.cache_read_idr_per_mtok|rate if p.cache_read_idr_per_mtok else "no cache" }}</td>
+        <td class="num" data-label="1M tokens out">{% if m.can_talk %}{{ p.output_idr_per_mtok|rate }}{% if p.long_over_tokens is defined %}<small>{{ p.long_output_idr_per_mtok|rate }} above</small>{% endif %}{% else %}<span class="quiet">none</span>{% endif %}</td>
+{% endif %}
+        <td class="num prices-acts">{% if m.available %}{% if m.can_talk %}<a href="{{ with_query("/app/build/try", model=m.id) }}">Try</a> {% endif %}<a href="{{ with_query("/app/build", model=m.id) }}">Connect</a>{% else %}<span class="quiet">paused</span>{% endif %}</td>
+{% if not by_request and p.cache_read_idr_per_mtok %}
+        <td class="prices-cache">{% if p.cache_write_5m_idr_per_mtok %}Written to cache {{ p.cache_write_5m_idr_per_mtok|rate }}, read {{ p.cache_read_idr_per_mtok|rate }}{% else %}Read from cache {{ p.cache_read_idr_per_mtok|rate }}{% endif %}</td>
+{% endif %}
+      </tr>
+{% endfor %}
+    </tbody>
+  </table></div>
+  <p class="unit prices-unit">{% if q and loop.first %}{{ found|count }} of {{ all|plural("model", "models") }}. <a href="/app/build/prices">Show all</a>. {% endif %}One tile is {{ g.unit_words }}.{% if loop.last %} Prices of {{ page.now|date }}.{% endif %}</p>
+{% else %}
+  <p class="lead"><a href="/app/build/prices">Show all {{ all|plural("model", "models") }}</a></p>
+{% endfor %}
+{% endif %}
+</div>
+{% if estimate %}
+<section class="estimate">
+  <div class="page split is-even">
+    <form class="form" method="get" action="/app/build/prices#estimate" id="estimate">
+      <h2>What would it cost a month?</h2>
+{% if size %}
+      <input type="hidden" name="size" value="{{ size }}">
+{% endif %}
+      {{ form.select("model", "Model", model_options, estimate.model) }}
+      <div class="estimate-row">
+        {{ form.field("requests", "Requests a day", estimate.requests, inputmode="numeric", maxlength=40) }}
+        {{ form.field("tokens_in", "Tokens in", estimate.tokens_in, inputmode="numeric", maxlength=40) }}
+        {{ form.field("tokens_out", "Tokens out", estimate.tokens_out, inputmode="numeric", maxlength=40) }}
+      </div>
+      <p><button class="button is-line">Work it out</button></p>
+    </form>
+    <div class="estimate-sum" role="status">
+{% if estimate.is_beyond %}
+      <p class="estimate-big"><b>Too much</b> for one key</p>
+      <p class="lead">It would cost more than {{ 1000000000|idr }} in 30 days, {{ estimate.is.each_idr_micro|rupiah_exact }} for one request. A cap can be no larger.</p>
+{% elif estimate.is %}
+      <p class="{{ classes("estimate-big", estimate.is.month_idr_micro|size_class) }}"><b>{{ estimate.is.month_idr_micro|rupiah }}</b> in 30 days</p>
+      <p class="lead">{{ estimate.is.day_idr_micro|rupiah }} a day, {{ estimate.is.each_idr_micro|rupiah_exact }} for one request.</p>
+{% if estimate.is.cap_idr %}
+      <p><a class="button" href="{{ with_query("/app/keys/new", cap=estimate.is.cap_idr, period="month") }}">Create a key with a cap of {{ estimate.is.cap_idr|idr }} a month</a></p>
+{% endif %}
+{% else %}
+      <p class="lead">Fill in all three numbers.</p>
+{% endif %}
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

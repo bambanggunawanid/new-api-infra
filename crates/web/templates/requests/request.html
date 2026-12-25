@@ -1,0 +1,14 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/page.html" as part %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("requests.css") }}">
+{% endblock %}
+{% block main %}
+<div class="page request-page">
+  <h1 class="for-readers">Request {{ detail.refusal.id if detail.refusal else detail.request.id }}</h1>
+  <a class="back" href="{{ back }}">Requests</a>
+{% set close = none %}
+{% include "web/requests/detail.html" %}
+</div>
+{% endblock %}

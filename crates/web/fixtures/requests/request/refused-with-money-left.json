@@ -1,0 +1,84 @@
+{
+ "page": {
+  "title": "Request",
+  "section": "requests",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1
+ },
+ "back": "/app/requests?state=failed",
+ "detail": {
+  "refusal": {
+   "id": "req_jowlmbRp30K76hni",
+   "at": "2026-12-23T14:18:44+07:00",
+   "first_at": "2026-12-23T14:18:44+07:00",
+   "key_id": "key_OvV5KPIkpsd2su4N",
+   "key_name": "staging",
+   "tile": 2,
+   "model": "claude-sonnet-5-6",
+   "code": "api_key_spend_limit_exceeded",
+   "times": 1,
+   "http_status": 402,
+   "left_idr_micro": "Rp 3.749",
+   "needed_idr_micro": "Rp 3.940",
+   "tokens": 60100,
+   "limit": 64000
+  },
+  "key": {
+   "id": "key_OvV5KPIkpsd2su4N",
+   "name": "staging",
+   "kind": "normal",
+   "tile": 2,
+   "prefix": "sk-blc-R2Od",
+   "last4": "R5Cw",
+   "state": "near_cap",
+   "cap_idr_micro": "Rp 32.600",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 28.451",
+   "held_idr_micro": "Rp 400",
+   "left_idr_micro": "Rp 3.749",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": "2026-12-23T16:54:29+07:00",
+   "created_at": "2026-11-02T09:41:00+07:00",
+   "version": 3,
+   "waits": false,
+   "ends_first": false
+  },
+  "says": "Even a short answer to this request could cost Rp 3.940, and the key had Rp 3.749 left.",
+  "advice": "Raise the cap of the key, or send less input or a smaller thinking budget.",
+  "story": null,
+  "raise": null,
+  "assist": "A request failed."
+ }
+}

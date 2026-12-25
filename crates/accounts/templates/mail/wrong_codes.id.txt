@@ -1,0 +1,10 @@
+Subject: Mungkin ada orang yang tahu kata sandimu
+
+Seseorang memasukkan kata sandi akun {{ brand }} milikmu dengan benar, lalu {{ tries }} kode yang salah, dari browser yang belum pernah dipakai untuk masuk ke akun ini. Verifikasi dua langkah menahannya di luar.
+
+Jika itu kamu sendiri, tidak ada yang perlu dilakukan.
+
+Jika bukan kamu, buat kata sandi baru sekarang: {{ site }}/forgot
+
+{{ brand }}
+{{ site }}

@@ -1,0 +1,8 @@
+{
+  "$from": "one.json",
+  "made": {
+    "name": "monthly report",
+    "secret": "blc_pt_7Kq2M9VT4BRNW8A3CDE227Kq2M9VT4BRNW8A3C",
+    "expires_at": "2026-12-31T10:12:00+07:00"
+  }
+}

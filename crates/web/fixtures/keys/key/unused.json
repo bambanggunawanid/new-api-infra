@@ -1,0 +1,75 @@
+{
+ "key": {
+  "id": "key_pGKcu3TIzIjwOyqn",
+  "name": "analytics-worker",
+  "kind": "normal",
+  "tile": 5,
+  "prefix": "sk-blc-YgBT",
+  "last4": "s9oM",
+  "state": "unused",
+  "cap_idr_micro": "Rp 163.000",
+  "cap_period": "total",
+  "spent_idr_micro": "Rp 0",
+  "held_idr_micro": "Rp 0",
+  "left_idr_micro": "Rp 163.000",
+  "period_started_at": "2026-12-04T10:12:00+07:00",
+  "period_ends_at": null,
+  "models": null,
+  "addresses": null,
+  "expires_at": null,
+  "last_used_at": null,
+  "created_at": "2026-12-23T09:05:00+07:00",
+  "version": 3,
+  "stopped_at": null,
+  "refused": 0,
+  "running": 0,
+  "pace_idr_micro": 0,
+  "reaches_on": null,
+  "made_by": null,
+  "waits": false,
+  "ends_first": false
+ },
+ "raise": null,
+ "secret": null,
+ "created": false,
+ "days": [],
+ "spent_idr_micro": 0,
+ "latest": [],
+ "models": [],
+ "failures": [],
+ "page": {
+  "title": "analytics-worker",
+  "section": "keys",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1
+ },
+ "refused": 0
+}

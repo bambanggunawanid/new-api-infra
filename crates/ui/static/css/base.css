@@ -1,0 +1,68 @@
+/* Plain elements. */
+*, ::before, ::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: var(--s5); }
+/* The bar at the foot of a phone never lies over what has the focus. */
+@media (width < 900px) { html { scroll-padding-bottom: 80px; } }
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  margin: 0;
+  background: var(--wall);
+  color: var(--ink);
+  font: 400 var(--text-3)/1.45 var(--sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4, p, ul, ol, dl, dd, pre, figure, fieldset, legend { margin: 0; padding: 0; border: 0; }
+ul, ol { list-style: none; }
+/* A name of 50 letters without a hyphen breaks rather than widening the page. */
+h1, h2, h3, h4 { overflow-wrap: anywhere; }
+main { overflow-wrap: break-word; }
+h1, h2, h3, h4 { font-weight: 700; text-wrap: balance; }
+h1 { font-size: var(--text-7); line-height: .98; letter-spacing: -.045em; }
+h2 { font-size: var(--text-5); line-height: 1.15; letter-spacing: -.025em; }
+h3, h4 { font-size: var(--text-4); line-height: 1.25; letter-spacing: -.015em; }
+b, strong { font-weight: 700; }
+small { font-size: var(--text-2); }
+code, pre, kbd, .mono { font-family: var(--mono); font-size: .92em; letter-spacing: -.02em; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+a:hover { text-decoration-thickness: 2px; }
+svg { display: block; flex: none; }
+button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+button { cursor: pointer; }
+table { border-collapse: collapse; width: 100%; }
+summary { cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+::selection { background: var(--ink); color: var(--wall); }
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+
+main { flex: 1; outline: 0; }
+/* Words that every page may use on any element. */
+.quiet { color: var(--ink-2); }
+.small { font-size: var(--text-2); }
+.strong { font-weight: 700; }
+.lead { font-size: var(--text-4); line-height: 1.35; letter-spacing: -.01em; }
+.one-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.no-wrap { white-space: nowrap; }
+.for-readers, .skip:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip:focus { position: absolute; z-index: 9; top: var(--s2); left: var(--s2); padding: var(--s3) var(--s4); background: var(--fill); color: var(--on-fill); }
+@media (width < 900px) {
+  .wide-only { display: none !important; }
+  /* A link in a sentence is easy to hit without moving the lines apart. */
+  main a:not([class]) { padding-block: 13px; }
+}
+@media (width >= 900px) { .phone-only { display: none !important; } }
+/* Large amounts take their size from their length: the width of `Rp 999.999.999` is known before it is drawn. */
+.len-4 { --em: 1.8; } .len-5 { --em: 2.35; } .len-6 { --em: 2.85; } .len-7 { --em: 3.3; } .len-8 { --em: 3.65; }
+.len-9 { --em: 4.15; } .len-10 { --em: 4.65; } .len-11 { --em: 5.1; } .len-12 { --em: 5.4; } .len-13 { --em: 5.9; } .len-14 { --em: 6.4; }

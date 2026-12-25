@@ -1,0 +1,11 @@
+Subject: Two-factor sign-in is on
+
+Two-factor sign-in was turned on for your {{ brand }} account on {{ at | date }} at {{ at | time }}. From now on you need your password and a code from your authenticator app.
+
+Keep your recovery codes in a safe place. You need one of them if you lose your phone.
+
+If this was not you, choose a new password now: {{ site }}/forgot
+Then look at your keys and pause the ones you do not trust: {{ site }}/app/keys
+
+{{ brand }}
+{{ site }}

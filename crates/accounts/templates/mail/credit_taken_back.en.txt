@@ -1,0 +1,14 @@
+Subject: {{ amount_idr_micro | rupiah }} of credit was taken back
+
+We took back {{ amount_idr_micro | rupiah }} of credit from your {{ brand }} account.
+
+Reason: {{ reason }}
+
+Your balance is now {{ balance_idr_micro | rupiah }}.
+
+See your statement: {{ site }}/app/money
+
+If you think this is a mistake, write to {{ support }}.
+
+{{ brand }}
+{{ site }}

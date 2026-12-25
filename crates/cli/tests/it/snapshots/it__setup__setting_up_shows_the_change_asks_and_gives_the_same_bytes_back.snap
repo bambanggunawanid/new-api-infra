@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/it/setup.rs
+expression: "print.out.replace(&port, \"PORT\").replace(&program, \"/bin/blance\")"
+---
+Claude Code: changes in ~/.claude/settings.json
+      // mine
+      "theme": "dark",
+  -   "env": { "A": "1" }
+  +   "env": { "A": "1", "ANTHROPIC_BASE_URL": "http://127.0.0.1:PORT", "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY": "1", "ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-opus-5-6", "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5-6", "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-haiku-5-5" },
+  +   "apiKeyHelper": "/bin/blance token claude-code"
+    }

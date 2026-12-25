@@ -1,0 +1,15 @@
+Subject: Changes to your keys
+
+These changes were made to the keys of your {{ brand }} account:
+
+{% for event in events -%}
+- {{ event.at | date }}, {{ event.at | time }}. {{ event.key_name }}: {% if event.what == "made" %}created{% elif event.what == "running again" %}resumed{% else %}{{ event.what }}{% endif %}{% if event.by %} (by {{ event.by }}){% endif %}
+{% endfor %}
+If all of this was you, you do not have to do anything.
+
+If not, pause these keys now: {{ site }}/app/keys
+Then choose a new password: {{ site }}/forgot
+A program or a token that you do not know can be removed on the page Account: {{ site }}/app/account
+
+{{ brand }}
+{{ site }}

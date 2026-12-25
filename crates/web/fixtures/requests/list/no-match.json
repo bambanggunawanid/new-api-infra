@@ -1,0 +1,1072 @@
+{
+ "totals": {
+  "requests": 0,
+  "failed": 0,
+  "words": "No request matches.",
+  "sums": "",
+  "more": ""
+ },
+ "hours": [
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  },
+  {
+   "requests": 0,
+   "failed": 0,
+   "by": []
+  }
+ ],
+ "sky_keys": [],
+ "models": [],
+ "days": [
+  {
+   "at": "2026-12-17T00:00:00+07:00",
+   "requests": 0,
+   "href": "/app/requests?day=2026-12-17",
+   "on": false,
+   "failed": 0
+  },
+  {
+   "at": "2026-12-18T00:00:00+07:00",
+   "requests": 0,
+   "href": "/app/requests?day=2026-12-18",
+   "on": false,
+   "failed": 0
+  },
+  {
+   "at": "2026-12-19T00:00:00+07:00",
+   "requests": 0,
+   "href": "/app/requests?day=2026-12-19",
+   "on": false,
+   "failed": 0
+  },
+  {
+   "at": "2026-12-20T00:00:00+07:00",
+   "requests": 0,
+   "href": "/app/requests?day=2026-12-20",
+   "on": false,
+   "failed": 0
+  },
+  {
+   "at": "2026-12-21T00:00:00+07:00",
+   "requests": 0,
+   "href": "/app/requests?day=2026-12-21",
+   "on": false,
+   "failed": 0
+  },
+  {
+   "at": "2026-12-22T00:00:00+07:00",
+   "requests": 0,
+   "href": "/app/requests?day=2026-12-22",
+   "on": false,
+   "failed": 0
+  },
+  {
+   "at": "2026-12-23T00:00:00+07:00",
+   "requests": 0,
+   "href": "/app/requests?day=2026-12-23",
+   "on": false,
+   "failed": 0
+  }
+ ],
+ "only_failed": false,
+ "q": "",
+ "key_options": [
+  {
+   "value": "",
+   "name": "All keys"
+  },
+  {
+   "value": "key_auFbMojDSB93mdbr",
+   "name": "batch-import"
+  },
+  {
+   "value": "key_OvV5KPIkpsd2su4N",
+   "name": "staging"
+  },
+  {
+   "value": "key_AQe1j5hefCAaEsYJ",
+   "name": "production-backend"
+  },
+  {
+   "value": "key_pGKcu3TIzIjwOyqn",
+   "name": "analytics-worker"
+  },
+  {
+   "value": "key_OWTCYys9F6vBqK3q",
+   "name": "my-app"
+  },
+  {
+   "value": "key_K0GlJiLxQarbwYSQ",
+   "name": "mobile-app-test"
+  }
+ ],
+ "key_value": "key_OWTCYys9F6vBqK3q",
+ "day_options": [
+  {
+   "value": "1",
+   "name": "Today"
+  },
+  {
+   "value": "7",
+   "name": "7 days"
+  },
+  {
+   "value": "30",
+   "name": "30 days"
+  },
+  {
+   "value": "all",
+   "name": "All time"
+  }
+ ],
+ "day_value": "7",
+ "running": [],
+ "held_idr_micro": "Rp 2.880",
+ "groups": [],
+ "longest_ms": 60000,
+ "empty": {
+  "words": "This key had no request in the last 7 days.",
+  "href": "/app/requests?days=all&key=key_OWTCYys9F6vBqK3q",
+  "link": "Show all time"
+ },
+ "paging": null,
+ "detail": null,
+ "close": null,
+ "chips": [],
+ "page": {
+  "title": "Requests",
+  "section": "requests",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1
+ },
+ "cause": null,
+ "by_day": false,
+ "months": [],
+ "hidden": [],
+ "broken": {},
+ "state_options": [
+  {
+   "value": "",
+   "name": "Any state"
+  },
+  {
+   "value": "failed",
+   "name": "Failed"
+  },
+  {
+   "value": "ok",
+   "name": "Finished"
+  },
+  {
+   "value": "running",
+   "name": "Running"
+  },
+  {
+   "value": "cut",
+   "name": "Cut off"
+  },
+  {
+   "value": "left",
+   "name": "You disconnected"
+  },
+  {
+   "value": "stopped",
+   "name": "Stopped"
+  },
+  {
+   "value": "refused",
+   "name": "Refused"
+  },
+  {
+   "value": "lost",
+   "name": "Lost by us"
+  }
+ ],
+ "state_value": "",
+ "follows": false,
+ "is_used": true,
+ "has_chart": true,
+ "segments": [
+  {
+   "href": "/app/requests",
+   "name": "All",
+   "note": "4.405",
+   "on": true
+  },
+  {
+   "href": "/app/requests?state=failed",
+   "name": "Failed",
+   "note": "31",
+   "on": false
+  }
+ ],
+ "running_more": null,
+ "refused": 22,
+ "causes": {
+  "times": 0,
+  "first": [],
+  "more": [],
+  "more_times": 0
+ }
+}

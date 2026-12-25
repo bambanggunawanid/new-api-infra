@@ -1,0 +1,292 @@
+{
+ "tab": "connect",
+ "usable": [
+  {
+   "id": "key_pGKcu3TIzIjwOyqn",
+   "name": "analytics-worker",
+   "kind": "normal",
+   "tile": 5,
+   "prefix": "sk-blc-YgBT",
+   "last4": "s9oM",
+   "state": "unused",
+   "cap_idr_micro": "Rp 163.000",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 0",
+   "held_idr_micro": "Rp 0",
+   "left_idr_micro": "Rp 163.000",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": null,
+   "created_at": "2026-12-23T09:05:00+07:00",
+   "version": 3,
+   "waits": false,
+   "ends_first": false
+  },
+  {
+   "id": "key_AQe1j5hefCAaEsYJ",
+   "name": "production-backend",
+   "kind": "normal",
+   "tile": 0,
+   "prefix": "sk-blc-8EZV",
+   "last4": "u91P",
+   "state": "working",
+   "cap_idr_micro": "Rp 407.500",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 295.484",
+   "held_idr_micro": "Rp 2.480",
+   "left_idr_micro": "Rp 109.536",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": "2026-12-23T16:54:26+07:00",
+   "created_at": "2026-11-02T09:30:00+07:00",
+   "version": 3,
+   "waits": false,
+   "ends_first": false
+  },
+  {
+   "id": "key_OvV5KPIkpsd2su4N",
+   "name": "staging",
+   "kind": "normal",
+   "tile": 2,
+   "prefix": "sk-blc-R2Od",
+   "last4": "R5Cw",
+   "state": "near_cap",
+   "cap_idr_micro": "Rp 32.600",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 28.451",
+   "held_idr_micro": "Rp 400",
+   "left_idr_micro": "Rp 3.749",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": "2026-12-23T16:54:29+07:00",
+   "created_at": "2026-11-02T09:41:00+07:00",
+   "version": 3,
+   "waits": false,
+   "ends_first": false
+  },
+  {
+   "id": "key_OWTCYys9F6vBqK3q",
+   "name": "my-app",
+   "kind": "normal",
+   "tile": 4,
+   "prefix": "sk-blc-8IxI",
+   "last4": "Uupi",
+   "state": "working",
+   "cap_idr_micro": "Rp 16.300",
+   "cap_period": "total",
+   "spent_idr_micro": "Rp 130",
+   "held_idr_micro": "Rp 0",
+   "left_idr_micro": "Rp 16.170",
+   "period_started_at": "2026-12-04T10:12:00+07:00",
+   "period_ends_at": null,
+   "models": null,
+   "addresses": null,
+   "expires_at": null,
+   "last_used_at": "2026-12-12T20:14:00+07:00",
+   "created_at": "2026-12-12T19:58:00+07:00",
+   "version": 3,
+   "waits": false,
+   "ends_first": false
+  }
+ ],
+ "key": {
+  "id": "key_pGKcu3TIzIjwOyqn",
+  "name": "analytics-worker",
+  "kind": "normal",
+  "tile": 5,
+  "prefix": "sk-blc-YgBT",
+  "last4": "s9oM",
+  "state": "unused",
+  "cap_idr_micro": "Rp 163.000",
+  "cap_period": "total",
+  "spent_idr_micro": "Rp 0",
+  "held_idr_micro": "Rp 0",
+  "left_idr_micro": "Rp 163.000",
+  "period_started_at": "2026-12-04T10:12:00+07:00",
+  "period_ends_at": null,
+  "models": null,
+  "addresses": null,
+  "expires_at": null,
+  "last_used_at": null,
+  "created_at": "2026-12-23T09:05:00+07:00",
+  "version": 3,
+  "waits": false,
+  "ends_first": false
+ },
+ "hidden_words": "batch-import is at its cap and mobile-app-test is paused, so they are not listed.",
+ "model": "claude-sonnet-5-6",
+ "model_options": [
+  {
+   "value": "claude-sonnet-5-6",
+   "name": "claude-sonnet-5-6"
+  },
+  {
+   "value": "claude-haiku-5-5",
+   "name": "claude-haiku-5-5"
+  },
+  {
+   "value": "claude-opus-5-6",
+   "name": "claude-opus-5-6"
+  },
+  {
+   "value": "deepseek-chat",
+   "name": "deepseek-chat"
+  },
+  {
+   "value": "gemini-2.5-flash",
+   "name": "gemini-2.5-flash"
+  },
+  {
+   "value": "gpt-5-mini",
+   "name": "gpt-5-mini"
+  }
+ ],
+ "price": {
+  "input_idr_per_mtok": 48900,
+  "output_idr_per_mtok": 244500
+ },
+ "hold_idr_micro": "Rp 50",
+ "lang": "python",
+ "langs": [
+  {
+   "id": "python",
+   "name": "Python"
+  },
+  {
+   "id": "node",
+   "name": "Node.js"
+  },
+  {
+   "id": "curl",
+   "name": "curl"
+  },
+  {
+   "id": "anthropic",
+   "name": "Anthropic SDK"
+  }
+ ],
+ "sample": [
+  {
+   "text": "from openai import OpenAI",
+   "new": false
+  },
+  {
+   "text": "",
+   "new": false
+  },
+  {
+   "text": "client = OpenAI(",
+   "new": false
+  },
+  {
+   "text": "    base_url=\"https://api.blance.example/v1\",",
+   "new": true
+  },
+  {
+   "text": "    api_key=\"YOUR_KEY\",",
+   "new": true
+  },
+  {
+   "text": ")",
+   "new": false
+  },
+  {
+   "text": "",
+   "new": false
+  },
+  {
+   "text": "answer = client.chat.completions.create(",
+   "new": false
+  },
+  {
+   "text": "    model=\"claude-sonnet-5-6\",",
+   "new": false
+  },
+  {
+   "text": "    max_tokens=200,",
+   "new": false
+  },
+  {
+   "text": "    messages=[{\"role\": \"user\", \"content\": \"Say hello\"}],",
+   "new": false
+  },
+  {
+   "text": ")",
+   "new": false
+  },
+  {
+   "text": "print(answer.choices[0].message.content)",
+   "new": false
+  }
+ ],
+ "key_shown": false,
+ "env": [
+  {
+   "text": "OPENAI_BASE_URL=https://api.blance.example/v1",
+   "new": false
+  },
+  {
+   "text": "OPENAI_API_KEY=YOUR_KEY",
+   "new": false
+  },
+  {
+   "text": "ANTHROPIC_BASE_URL=https://api.blance.example",
+   "new": false
+  },
+  {
+   "text": "ANTHROPIC_API_KEY=YOUR_KEY",
+   "new": false
+  }
+ ],
+ "page": {
+  "title": "Connect",
+  "section": "build",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1,
+  "live": "/app/live"
+ },
+ "all_keys": [],
+ "broken": {},
+ "here": "/app/build?key=key_pGKcu3TIzIjwOyqn",
+ "call": {
+  "is": "waiting"
+ },
+ "proof": null
+}

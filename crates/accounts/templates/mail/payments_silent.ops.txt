@@ -1,0 +1,4 @@
+Subject: Payment check silent for {{ minutes }} minutes
+
+The job that checks open payments has not finished a run for {{ minutes }} minutes. Payments whose confirmation got lost are not credited until it runs again.
+Open: {{ ops }}/service/health

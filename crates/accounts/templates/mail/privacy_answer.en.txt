@@ -1,0 +1,11 @@
+Subject: Our answer to your request about your data
+
+You asked us about your personal data at {{ brand }}. This is our answer:
+
+{{ answer }}
+
+If this does not answer your question, write to {{ support }}.
+Your rights are explained here: {{ site }}/privacy
+
+{{ brand }}
+{{ site }}

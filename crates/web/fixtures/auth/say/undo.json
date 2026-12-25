@@ -1,0 +1,37 @@
+{
+ "door": "login",
+ "head": "Bring back your address",
+ "says": [
+  "r…@example.com becomes the address of your account again.",
+  "Everybody is signed out, also in the command line and the desktop app, and you choose a new password. Your own API keys keep working: look at them afterwards and pause the ones you do not trust."
+ ],
+ "post": {
+  "action": "/email/undo",
+  "words": "Bring it back",
+  "link": "mark"
+ },
+ "act": null,
+ "other": null,
+ "page": {
+  "title": "Bring back your address",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ },
+ "side": {
+  "is": "steps",
+  "tile": 1,
+  "steps": [
+   {
+    "words": "Your old address",
+    "how": "now"
+   },
+   {
+    "words": "A new password",
+    "how": "bare"
+   }
+  ]
+ }
+}

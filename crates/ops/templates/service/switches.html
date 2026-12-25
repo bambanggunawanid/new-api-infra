@@ -1,0 +1,32 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ops/service/tabs.html" as service %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block main %}
+<div class="page">
+  {{ service.line(tabs, "switches") }}
+  {{ part.title(in_force|plural("stop is set.", "stops are set.") if in_force else "Nothing is stopped.", "A stop holds from the next request on.") }}
+{% if rows %}
+  <ul class="slabs lines">
+{% for s in rows %}
+    <li{% if not s.in_force %} class="is-off"{% endif %}><div><h2 class="lines-name is-state"><span class="{{ "state is-stop" if s.in_force else "state" }}">{{ show.shape("stopped" if s.in_force else "expired") }}{{ s.what }}{% if s.has_name %}: {{ s.name }}{% endif %}</span></h2>
+      <p>“{{ s.reason }}”, by {{ s.by }}, {{ s.at|at }}. {% if not s.in_force %}Its time is over.{% elif s.until %}It ends {{ s.until|at }}.{% else %}Until somebody lifts it.{% endif %}{% if s.stop_running %} Running requests were ended too.{% endif %}{% if s.public %} Customers read: “{{ s.public }}”{% endif %}</p></div>
+{% if s.lift %}
+      <p class="lines-ways"><a class="button is-line" href="{{ s.lift }}">{{ "Lift the stop" if s.in_force else "Take it off the list" }}</a></p>
+{% endif %}</li>
+{% endfor %}
+  </ul>
+{% if owners %}
+  <p class="unit only-owners">You can lift the stops that you have set. For the others ask {{ owners }}.</p>
+{% endif %}
+{% endif %}
+  <section class="numbers" aria-labelledby="set">
+    {{ part.head("Stop something", id="set", note="No code is asked. Lifting a stop needs one") }}
+    <ul class="slabs presets">
+{% for k in kinds %}
+      <li><a href="{{ k.href }}"><b>{{ k.name }}</b><span>{{ k.note }}</span></a></li>
+{% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,11 @@
+Subject: We signed you out in one browser
+
+A sign-in to your {{ brand }} account was used twice on {{ at | date }} at {{ at | time }}, the second time from: {{ place }}. This can mean that somebody copied it. We ended this sign-in. Your other sign-ins and your keys were not changed.
+
+Sign in again: {{ site }}/login
+
+If you do not know this place, choose a new password: {{ site }}/forgot
+Then look at your keys and pause the ones you do not trust: {{ site }}/app/keys
+
+{{ brand }}
+{{ site }}

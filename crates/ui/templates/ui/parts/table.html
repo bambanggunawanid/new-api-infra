@@ -1,0 +1,11 @@
+{# Tables for long lists: sorted by links, with a head that stays and pages of 50 or 200. #}
+
+{# columns: [{id, name, num, extra, sort, unseen}]; an extra column goes away in a narrow place, and the name of an unseen one
+   is only read aloud. `sort` is the address that sorts by this column, `by` the present one, `down` its direction. #}
+{% macro head(columns, by="", down=true) %}
+<thead><tr>
+{% for c in columns %}
+  <th scope="col"{% if c.num or c.extra %} class="{{ classes("num" if c.num else "", "is-extra" if c.extra else "") }}"{% endif %}{% if c.id == by %} aria-sort="{{ "descending" if down else "ascending" }}"{% endif %}>{% if c.sort %}<a href="{{ c.sort }}">{{ c.name }}{% if c.id == by %} {{ "↓" if down else "↑" }}{% endif %}</a>{% elif c.unseen is defined and c.unseen %}<span class="for-readers">{{ c.name }}</span>{% else %}{{ c.name }}{% endif %}</th>
+{% endfor %}
+</tr></thead>
+{% endmacro %}

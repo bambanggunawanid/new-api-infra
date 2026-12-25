@@ -1,0 +1,11 @@
+# My Codex settings
+model = "gpt-old"   # was good
+approval_policy = "on-request"
+
+[projects."/home/budi/app"]
+trust_level = "trusted"
+
+# another provider
+[model_providers.local]
+name = "Local"
+base_url = "http://localhost:11434/v1"

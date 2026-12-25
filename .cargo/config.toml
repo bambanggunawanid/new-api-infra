@@ -1,0 +1,6 @@
+[alias]
+xtask = "run --quiet --package xtask --"
+
+[env]
+# How SQLite is compiled: cheaper flushes where the system has them, no double-quoted strings, no loadable extensions.
+LIBSQLITE3_FLAGS = "-DHAVE_FDATASYNC=1 -DSQLITE_DQS=0 -DSQLITE_OMIT_LOAD_EXTENSION"

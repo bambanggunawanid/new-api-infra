@@ -1,0 +1,34 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% block main %}
+<div class="page">
+  {{ part.title(name ~ ", " ~ role ~ ".", sessions|length|plural("open session.", "open sessions.")) }}
+  <div class="split is-list-first">
+    <section aria-labelledby="sessions">
+      {{ part.head("Where you are signed in", id="sessions", href="/me/sign-out-others" if sessions|length > 1 else "", link="Sign out the others") }}
+      <ul class="slabs lines">
+{% for s in sessions %}
+        <li><div><b>{{ s.ip }}</b>{% if s.is_this %} <span class="quiet">this one</span>{% endif %}<p>{{ s.login or "a device with a tag" }}, {{ s.program or "unknown program" }}</p></div><p class="lines-end">since {{ s.created_at|when }}<br>seen {{ s.last_seen_at|ago }}</p></li>
+{% endfor %}
+      </ul>
+      <p class="unit">A session ends after 30 minutes without use, and after 12 hours in any case.</p>
+    </section>
+    <div class="stack">
+      <section aria-labelledby="ways">
+        {{ part.head("Your sign-in", id="ways") }}
+        <ul class="slabs lines">
+          <li><div><b>Password</b></div><a href="/me/password">Change the password</a></li>
+          <li><div><b>Second factor</b><p>{{ codes_left|plural("recovery code left", "recovery codes left") }}</p></div><a href="/me/codes">Make new codes</a></li>
+          <li><div><b>Private network</b><p>{% if login %}You come as {{ login }}, from {{ ip }}.{% else %}Your device has a tag instead of a login. You come from {{ ip }}.{% endif %}</p></div></li>
+        </ul>
+        <p class="unit">Lost the app? Another owner removes your second factor on the page <a href="/operators">Operators</a>.</p>
+      </section>
+      <section aria-labelledby="look">
+        {{ part.head("How it looks", id="look") }}
+        {{ form.theme_choice("/me/theme", page.theme) }}
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

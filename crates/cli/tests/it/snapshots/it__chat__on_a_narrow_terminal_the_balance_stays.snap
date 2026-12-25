@@ -1,0 +1,28 @@
+---
+source: crates/cli/tests/it/chat.rs
+expression: still(&chat.text())
+---
+ claude-haiku-5-5                Rp 202.268
+▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+
+
+ 1. Pakai prompt caching
+ 2. Pendekkan jawaban
+ 3. Pilih claude-haiku-5-5
+
+ Model       Masuk
+ ──────  ─────────
+ Haiku   Rp 16.300
+ Sonnet  Rp 48.900
+
+   fn main() {
+       println!("halo"); // hemat
+   }
+
+ Selesai.
+
+ Rp 6,00  1.204 in, 312 out  < 1 s
+
+────────────────────────────────────────────
+  Write a question
+ Enter send   F1 help   Ctrl+C quit

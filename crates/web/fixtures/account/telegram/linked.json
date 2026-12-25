@@ -1,0 +1,30 @@
+{
+ "$from": "none.json",
+ "linked": [
+  {
+   "id": "tgl_1",
+   "name": "",
+   "cap_idr_micro": "Rp 25.000",
+   "cap_period": "month",
+   "key": "key_t",
+   "linked_at": "2026-12-03T10:12:00+07:00",
+   "is_blocked": false,
+   "username": "",
+   "key_name": "Telegram",
+   "tile": 6
+  },
+  {
+   "id": "tgl_2",
+   "name": "",
+   "cap_idr_micro": "Rp 25.000",
+   "cap_period": "month",
+   "key": null,
+   "linked_at": "2026-12-04T10:12:00+07:00",
+   "is_blocked": true,
+   "username": "",
+   "key_name": "Telegram 2",
+   "tile": 7
+  }
+ ],
+ "problem": "Telegram is not switched on here."
+}

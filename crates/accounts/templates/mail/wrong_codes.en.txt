@@ -1,0 +1,10 @@
+Subject: Somebody may know your password
+
+Somebody entered the right password of your {{ brand }} account and then {{ tries }} wrong codes, from a browser that has not signed in to it before. Two-factor sign-in kept them out.
+
+If this was you, there is nothing to do.
+
+If it was not you, choose a new password now: {{ site }}/forgot
+
+{{ brand }}
+{{ site }}

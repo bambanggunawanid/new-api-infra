@@ -1,0 +1,11 @@
+Subject: Near its cap: {{ key_name }}
+
+The key "{{ key_name }}" has spent {{ spent_idr_micro | rupiah }} of its cap of {{ cap_idr_micro | rupiah }}{% if cap_period == "day" %} a day{% elif cap_period == "week" %} a week{% elif cap_period == "month" %} a month{% endif %}.
+
+It keeps working until the rest cannot cover a request. Then requests with this key are refused and cost nothing. {% if cap_period == "day" %}The cap starts again at the next 00:00 WIB.{% elif cap_period == "week" %}The cap starts again on Monday at 00:00 WIB.{% elif cap_period == "month" %}The cap starts again on the 1st of next month at 00:00 WIB.{% else %}The cap counts everything the key ever spends, so it does not start again by itself.{% endif %}
+
+Raise the cap: {{ site }}/app/keys/{{ key_id }}
+You can change or turn off this notice: {{ site }}/app/account/notices
+
+{{ brand }}
+{{ site }}

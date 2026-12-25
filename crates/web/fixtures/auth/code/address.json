@@ -1,0 +1,87 @@
+{
+ "door": "out",
+ "head": "Enter the code",
+ "says": {
+  "words": "We sent a 6-digit code. It works until 17:09 WIB.",
+  "to": [
+   "alamat.",
+   "surat.",
+   "pelanggan.",
+   "yang.",
+   "panjang.",
+   "sekali",
+   "@nusantara-contoh.",
+   "example.",
+   "com"
+  ]
+ },
+ "action": "/app/email/code",
+ "hidden": [
+  [
+   "email",
+   "rina@example.com"
+  ],
+  [
+   "return_to",
+   "/app/keys"
+  ]
+ ],
+ "label": "Code",
+ "kind": "digits",
+ "code": {
+  "value": "",
+  "error": null
+ },
+ "username": null,
+ "proof": {
+  "with": "password",
+  "error": null
+ },
+ "button": "Confirm address",
+ "resend": {
+  "action": "/app/email",
+  "from": null,
+  "after": 1000,
+  "hint": "Nothing there? Look into your spam folder. The newest code counts."
+ },
+ "other": {
+  "href": "/app/email?another",
+  "words": "Use another address"
+ },
+ "refresh": null,
+ "page": {
+  "title": "Enter the code",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 78.120"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 41.300"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 12.400"
+    },
+    {
+     "tile": 5,
+     "amount_idr_micro": "Rp 3.900"
+    }
+   ]
+  }
+ },
+ "repair": null,
+ "note": null,
+ "side": {
+  "is": "own"
+ }
+}

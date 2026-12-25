@@ -1,0 +1,62 @@
+{
+ "door": "login",
+ "head": "Enter the code",
+ "says": {
+  "words": "We sent a 6-digit code. It works until 17:09 WIB.",
+  "to": [
+   "budi",
+   "@example.",
+   "com"
+  ]
+ },
+ "action": "/signup/verify",
+ "hidden": [],
+ "label": "Code",
+ "kind": "digits",
+ "code": {
+  "value": "123456",
+  "error": "That code is wrong. 4 tries left."
+ },
+ "username": null,
+ "proof": null,
+ "button": "Create account",
+ "resend": {
+  "action": "/signup/resend",
+  "from": null,
+  "after": 1000,
+  "hint": "Nothing there? Look into your spam folder. The newest code counts."
+ },
+ "other": {
+  "href": "/signup",
+  "words": "Use another address"
+ },
+ "refresh": null,
+ "page": {
+  "title": "Enter the code",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ },
+ "repair": null,
+ "note": null,
+ "side": {
+  "is": "steps",
+  "tile": 0,
+  "steps": [
+   {
+    "words": "Your details",
+    "how": "laid"
+   },
+   {
+    "words": "The code",
+    "how": "now"
+   },
+   {
+    "words": "Your first key",
+    "how": "bare"
+   }
+  ]
+ }
+}

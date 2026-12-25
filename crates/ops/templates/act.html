@@ -1,0 +1,57 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ui/parts/act.html" as act %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block main %}
+<div class="page act">
+  <a class="back" href="{{ back[0] }}">{{ back[1] }}</a>
+  {{ part.title(head, rest) }}
+{% if tabs %}
+  <nav class="tabs act-tabs" aria-label="How">{% for t in tabs %}<a href="{{ t[0] }}"{% if t[2] %} aria-current="page"{% endif %}>{{ t[1] }}</a>{% endfor %}</nav>
+{% endif %}
+  <div class="act-in{% if says %} has-says{% endif %}">
+    <section class="slab act-sheet" aria-label="{{ "What will happen" if has_form else "What to do" }}">
+{% if error %}
+      <p class="notice state is-stop" role="alert">{{ show.shape("stopped") }}<span>{{ error }}</span></p>
+{% endif %}
+{% if sum %}
+      <p class="act-sum"><span>{{ sum.name }}</span><b>{{ act.value(sum.value) }}</b></p>
+{% endif %}
+{% if facts %}
+      <dl class="facts act-facts">
+{{ act.facts(facts) }}
+      </dl>
+{% endif %}
+{% for w in warn %}
+      <p class="notice state is-near">{{ show.shape("near") }}<span>{{ w }}</span></p>
+{% endfor %}
+      <form class="form{% if is_wide and not has_form %} is-wide{% endif %}" method="post" action="{{ action }}">
+        {{ form.hidden(once=step == "do" and not once) }}{% if once %}<input type="hidden" name="_once" value="{{ once }}">{% endif %}{% for k in kept %}<input type="hidden" name="{{ k[0] }}" value="{{ k[1] }}">{% endfor %}
+
+{% for g in inputs %}
+{% set is_first = loop.first %}
+{% if g.fold %}<details class="fold"{% if g.is_open %} open{% endif %}><summary>{{ g.fold }}</summary><div class="fold-in">{% endif %}
+
+{% for i in g.list %}
+{{ act.input(i, first=is_first and loop.first and not i.value) }}
+{% endfor %}
+{% if g.fold %}</div></details>{% endif %}
+
+{% endfor %}
+{% if code %}
+{{ act.code(code) }}
+{% endif %}
+        <p class="actions"><button class="{{ classes("button", "is-danger" if is_danger else "") }}" name="go" value="{{ step }}">{{ button }}</button>{% if has_form %}<button class="link" name="go" value="back" formnovalidate>Back</button>{% else %}<a href="{{ back[0] }}">Cancel</a>{% endif %}</p>
+      </form>
+    </section>
+{% if says %}
+    <div class="act-says">
+{% for s in says %}
+      <p>{{ s }}</p>
+{% endfor %}
+    </div>
+{% endif %}
+  </div>
+</div>
+{% endblock %}

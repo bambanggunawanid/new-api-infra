@@ -1,0 +1,27 @@
+{
+ "door": "",
+ "head": "Your account is on hold",
+ "says": [
+  "Requests with your keys are refused and cost nothing. Your balance stays as it is."
+ ],
+ "post": null,
+ "act": {
+  "href": "mailto:help@example.com",
+  "words": "Write to support"
+ },
+ "other": {
+  "href": "/login",
+  "words": "Sign in with another account"
+ },
+ "page": {
+  "title": "Your account is on hold",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ },
+ "side": {
+  "is": "stopped"
+ }
+}

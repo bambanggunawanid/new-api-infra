@@ -1,0 +1,15 @@
+Subject: Perubahan pada kunci-kuncimu
+
+Ada perubahan pada kunci-kunci akun {{ brand }} milikmu:
+
+{% for event in events -%}
+- {{ event.at | date }}, {{ event.at | time }}. {{ event.key_name }}: {% if event.what == "made" %}dibuat{% elif event.what == "cap raised" %}batas dinaikkan{% elif event.what == "running again" %}diaktifkan lagi{% elif event.what == "limit removed" %}pembatasan dihapus{% else %}{{ event.what }}{% endif %}{% if event.by %} (oleh {{ event.by }}){% endif %}
+{% endfor %}
+Jika semua ini kamu yang melakukannya, kamu tidak perlu melakukan apa-apa.
+
+Jika bukan, jeda kunci-kunci ini sekarang: {{ site }}/app/keys
+Lalu buat kata sandi baru: {{ site }}/forgot
+Program atau token yang tidak kamu kenal bisa dihapus di halaman Account: {{ site }}/app/account
+
+{{ brand }}
+{{ site }}

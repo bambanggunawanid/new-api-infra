@@ -1,0 +1,19 @@
+Subject: Unusual use of your key {{ key_name }}
+
+The key "{{ key_name }}" of your {{ brand }} account is used differently than before:
+
+{% if new_countries %}- from a country it was never used from: {{ new_countries | join(", ") }}
+{% endif %}{% if new_networks %}- within one hour from {{ new_networks }} networks it was never used from
+{% endif %}{% if countries %}- from {{ countries }} countries within one hour
+{% endif %}{% if spent_idr_micro %}- it spent {{ spent_idr_micro | rupiah }} within 10 minutes. In a usual hour it spends about {{ usual_idr_micro | rupiah }}
+{% endif %}
+If this is your own program, or you are travelling, you do not have to do anything. We did not stop the key.
+
+If you do not know why, somebody else may have the key.
+Pause it now: {{ site }}/app/keys/{{ key_id }}
+Look at its requests: {{ site }}/app/requests?key={{ key_id }}
+
+What is spent with a key is charged to your credit until you pause it, up to its cap.
+
+{{ brand }}
+{{ site }}

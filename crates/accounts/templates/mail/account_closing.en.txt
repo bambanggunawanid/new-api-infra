@@ -1,0 +1,12 @@
+Subject: Your account will be erased on {{ on | date }}
+
+You closed your {{ brand }} account. Your keys and all sign-ins have stopped. On {{ on | date }} at {{ on | time }} your personal data is erased. After that we cannot bring the account back.
+{% if balance_idr_micro > 0 %}
+There is still {{ balance_idr_micro | rupiah }} of credit on it. If you agreed to give it up, it goes with the account. If you did not agree, our team looks at it before anything is erased.
+{% endif %}
+If you change your mind, sign in before that time: {{ site }}/login
+
+If you did not close the account, sign in now and choose a new password.
+
+{{ brand }}
+{{ site }}

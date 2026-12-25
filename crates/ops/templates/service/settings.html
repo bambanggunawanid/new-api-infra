@@ -1,0 +1,56 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ops/service/tabs.html" as service %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block main %}
+<div class="page">
+  {{ service.line(tabs, "settings") }}
+  {{ part.title("Settings.", sign_up) }}
+  {{ service.owners(owners) }}
+  <div class="split is-list-first">
+    <div class="stack">
+{% for g in groups %}
+      <section aria-labelledby="{{ g.id }}">
+        {{ part.head(g.name, id=g.id) }}
+        <dl class="slabs facts settings">
+{% for r in g.rows %}
+          <div><dt>{{ r.label }}<small>{{ r.hint }}</small></dt><dd{% if r.is_empty %} class="quiet"{% endif %}>{{ r.value }}</dd><dd>{% if may %}<a href="{{ r.href }}" aria-label="Change {{ r.label }}">Change</a>{% endif %}</dd></div>
+{% endfor %}
+        </dl>
+      </section>
+{% endfor %}
+    </div>
+    <div class="stack">
+      <section aria-labelledby="mail">
+        {{ part.head("Mail", id="mail") }}
+        <div class="slab ask"><p>{{ show.word(mail.word) }}{% if mail.is_failing and mail.since %} since {{ mail.since|when }}{% endif %}. {% if not mail.is_on %}Nobody can sign up or reset a password.{% elif mail.is_failing %}{% if mail.error %}The mail server said: {{ mail.error }} {% endif %}{{ mail.waiting|count }} waiting, {{ mail.failed|count }} given up in the last day.{% else %}The last mails went out.{% endif %}</p>
+{% if not mail.is_on %}
+          <p>To switch it on, write <code>MAIL_MODE=smtp</code>, <code>MAIL_FROM</code>, <code>SMTP_HOST</code>, <code>SMTP_USER</code> and <code>SMTP_PASSWORD</code> into the settings file on the machine, then run:</p>
+          <p><code id="mail-command">blancectl deploy --same</code> {{ part.copy(from="mail-command") }}</p>
+{% endif %}
+{% if mail.is_on %}
+          <form method="post" action="/service/settings/test-mail">{{ form.hidden(once=false) }}<button class="button is-line">Send a test mail</button></form>
+{% endif %}
+        </div>
+      </section>
+      <section aria-labelledby="checks">
+        {{ part.head("In the settings file", id="checks", note="Changed on the machine") }}
+        <dl class="slabs facts who-facts">
+{% for p in providers %}
+          <div><dt>{{ p.name }}</dt><dd>{{ p.mode }}{% if p.takes %}, takes new payments{% elif p.is_there %}, finishes old payments only{% endif %}</dd></div>
+{% endfor %}
+          <div><dt>Bot check</dt><dd>{{ "on" if bot_check else "off, so sign-up has no check against programs" }}</dd></div>
+        </dl>
+{% if warnings %}
+        <ul class="slabs warnings">
+{% for w in warnings %}
+          <li><span class="state is-near">{{ show.shape("near") }}</span>{{ w }}.</li>
+{% endfor %}
+        </ul>
+{% endif %}
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

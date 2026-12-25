@@ -1,0 +1,276 @@
+# Models with their limits, features and list prices in US dollars for 1 000 000 tokens, from the makers' pages. Read on
+# 23 December 2026. A preset fills in the operator's form: the rupiah price is made there, once, with a rate and a markup.
+#
+# context_tokens   the longest input
+# tool_overhead    tokens the maker adds as soon as tools are sent
+# image_tokens     the most one picture can cost
+# default_output   the limit for a request that names none
+# write_1h         for OpenAI the price of the cache that lives twelve hours
+
+[[model]]
+slug = "claude-fable-5-2"
+name = "Claude Fable 5.2"
+maker = "Anthropic"
+provider = "anthropic"
+description = "For demanding reasoning and long tasks that agents work on by themselves."
+context_tokens = 1_000_000
+max_output = 128_000
+default_output = 32_000
+tool_overhead = 285
+image_tokens = 4_784
+features = ["tools", "vision", "pdf", "json", "thinking", "mid_system", "chat_cache"]
+retires_not_before = "2027-11-09"
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+read_on = "2026-12-23"
+remark = "The maker keeps inputs and outputs for 30 days. The number of tokens for tools is not on the page; it is that of its sister models."
+usd = { input = "8", write_5m = "10", write_1h = "16", read = "0.20", output = "40" }
+
+[[model]]
+slug = "claude-opus-5-6"
+name = "Claude Opus 5.6"
+maker = "Anthropic"
+provider = "anthropic"
+description = "For agentic coding and knowledge work."
+context_tokens = 1_000_000
+max_output = 128_000
+default_output = 32_000
+tool_overhead = 285
+image_tokens = 4_784
+features = ["tools", "vision", "pdf", "json", "thinking", "mid_system", "chat_cache"]
+retires_not_before = "2027-12-21"
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+read_on = "2026-12-23"
+remark = "The maker keeps inputs and outputs for 30 days."
+usd = { input = "4", write_5m = "5", write_1h = "8", read = "0.20", output = "20" }
+
+[[model]]
+slug = "claude-opus-5-5"
+name = "Claude Opus 5.5"
+maker = "Anthropic"
+provider = "anthropic"
+description = "The previous Opus."
+context_tokens = 1_000_000
+max_output = 128_000
+default_output = 32_000
+tool_overhead = 286
+image_tokens = 4_784
+features = ["tools", "vision", "pdf", "json", "thinking", "mid_system", "chat_cache"]
+retires_not_before = "2027-11-01"
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+read_on = "2026-12-23"
+remark = "The day before which it does not retire was not on a page that was read; ask the maker's list."
+usd = { input = "4", write_5m = "5", write_1h = "8", read = "0.20", output = "20" }
+
+[[model]]
+slug = "claude-sonnet-5-6"
+name = "Claude Sonnet 5.6"
+maker = "Anthropic"
+provider = "anthropic"
+description = "A good balance of speed and intelligence."
+context_tokens = 1_000_000
+max_output = 128_000
+default_output = 32_000
+tool_overhead = 285
+image_tokens = 4_784
+features = ["tools", "vision", "pdf", "json", "thinking", "mid_system", "chat_cache"]
+retires_not_before = "2027-12-21"
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+read_on = "2026-12-23"
+usd = { input = "2", write_5m = "2.50", write_1h = "4", read = "0.10", output = "10" }
+
+[[model]]
+slug = "claude-sonnet-5-5"
+name = "Claude Sonnet 5.5"
+maker = "Anthropic"
+provider = "anthropic"
+description = "The previous Sonnet."
+context_tokens = 1_000_000
+max_output = 128_000
+default_output = 32_000
+tool_overhead = 286
+image_tokens = 4_784
+features = ["tools", "vision", "pdf", "json", "thinking", "mid_system", "chat_cache"]
+retires_not_before = "2027-11-01"
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+read_on = "2026-12-23"
+remark = "The day before which it does not retire was not on a page that was read; ask the maker's list."
+usd = { input = "2", write_5m = "2.50", write_1h = "4", read = "0.10", output = "10" }
+
+[[model]]
+slug = "claude-haiku-5-5"
+name = "Claude Haiku 5.5"
+maker = "Anthropic"
+provider = "anthropic"
+description = "For many quick tasks, such as sorting and extracting."
+context_tokens = 1_000_000
+max_output = 128_000
+default_output = 32_000
+tool_overhead = 406
+image_tokens = 4_784
+features = ["tools", "vision", "pdf", "json", "thinking", "mid_system", "chat_cache", "forced_tools", "thinking_off"]
+retires_not_before = "2027-10-07"
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+read_on = "2026-12-23"
+remark = "Above 100 000 tokens of input the higher prices count for the whole request."
+usd = { input = "0.10", write_5m = "0.125", write_1h = "0.20", read = "0.01", output = "0.50" }
+usd_long = { over = 100_000, input = "0.50", write_5m = "0.625", write_1h = "1", read = "0.05", output = "2.50" }
+
+[[model]]
+slug = "claude-haiku-4-5"
+name = "Claude Haiku 4.5"
+maker = "Anthropic"
+provider = "anthropic"
+description = "An older small model with a shorter context."
+context_tokens = 200_000
+max_output = 64_000
+default_output = 32_000
+tool_overhead = 588
+image_tokens = 1_568
+features = ["tools", "vision", "pdf", "json", "thinking", "forced_tools", "thinking_off", "sampling", "chat_cache"]
+retires_not_before = "2026-12-23"
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+read_on = "2026-12-23"
+remark = "The day before which it does not retire was not on a page that was read; ask the maker's list."
+usd = { input = "1", write_5m = "1.25", write_1h = "2", read = "0.10", output = "5" }
+
+[[model]]
+slug = "gpt-6.3-astra"
+name = "GPT-6.3 Astra"
+maker = "OpenAI"
+provider = "openai"
+description = "For complex coding, visual design and research."
+context_tokens = 922_000
+max_output = 128_000
+default_output = 32_000
+tool_overhead = 1_000
+image_tokens = 45_000
+features = ["tools", "vision", "pdf", "json", "thinking", "auto_cache"]
+source = "https://developers.openai.com/api/docs/models/gpt-6.3-astra"
+read_on = "2026-12-23"
+remark = "How much a picture costs is not in the maker's table for this model; the number is that of its worst relative."
+usd = { input = "8", write_5m = "10", write_1h = "20", read = "0.40", output = "40" }
+usd_long = { over = 272_000, input = "16", write_5m = "20", write_1h = "40", read = "0.80", output = "60" }
+
+[[model]]
+slug = "gpt-6.2-sol"
+name = "GPT-6.2 Sol"
+maker = "OpenAI"
+provider = "openai"
+description = "For everyday work, from coding to agents."
+context_tokens = 922_000
+max_output = 128_000
+default_output = 32_000
+tool_overhead = 1_000
+image_tokens = 45_000
+features = ["tools", "vision", "pdf", "json", "thinking", "auto_cache"]
+source = "https://developers.openai.com/api/docs/models/gpt-6.2-sol"
+read_on = "2026-12-23"
+remark = "How much a picture costs is not in the maker's table for this model; the number is that of its worst relative."
+usd = { input = "2", write_5m = "2.50", write_1h = "5", read = "0.10", output = "10" }
+usd_long = { over = 272_000, input = "4", write_5m = "5", write_1h = "10", read = "0.20", output = "15" }
+
+[[model]]
+slug = "gpt-6.1-terra"
+name = "GPT-6.1 Terra"
+maker = "OpenAI"
+provider = "openai"
+description = "Fast, for pictures, computer use and clear writing."
+context_tokens = 922_000
+max_output = 128_000
+default_output = 32_000
+tool_overhead = 1_000
+image_tokens = 45_000
+features = ["tools", "vision", "pdf", "json", "thinking", "auto_cache", "effort_none"]
+source = "https://developers.openai.com/api/docs/models/gpt-6.1-terra"
+read_on = "2026-12-23"
+remark = "How much a picture costs is not in the maker's table for this model; the number is that of its worst relative."
+usd = { input = "1", write_5m = "1.25", write_1h = "2.50", read = "0.05", output = "5" }
+usd_long = { over = 272_000, input = "2", write_5m = "2.50", write_1h = "5", read = "0.10", output = "7.50" }
+
+[[model]]
+slug = "gpt-6-luna"
+name = "GPT-6 Luna"
+maker = "OpenAI"
+provider = "openai"
+description = "For many small, focused tasks."
+context_tokens = 922_000
+max_output = 128_000
+default_output = 32_000
+tool_overhead = 1_000
+image_tokens = 45_000
+features = ["tools", "vision", "pdf", "json", "thinking", "auto_cache", "effort_none"]
+source = "https://developers.openai.com/api/docs/models/gpt-6-luna"
+read_on = "2026-12-23"
+remark = "How much a picture costs is not in the maker's table for this model; the number is that of its worst relative."
+usd = { input = "0.10", write_5m = "0.125", write_1h = "0.25", read = "0.01", output = "0.50" }
+usd_long = { over = 272_000, input = "0.20", write_5m = "0.25", write_1h = "0.50", read = "0.02", output = "0.75" }
+
+[[model]]
+slug = "gpt-5.6-sol"
+name = "GPT-5.6 Sol"
+maker = "OpenAI"
+provider = "openai"
+description = "An earlier model for professional work."
+context_tokens = 922_000
+max_output = 128_000
+default_output = 32_000
+tool_overhead = 1_000
+image_tokens = 36_000
+features = ["tools", "vision", "pdf", "json", "thinking", "auto_cache", "effort_none"]
+source = "https://developers.openai.com/api/docs/models/gpt-5.6-sol"
+read_on = "2026-12-23"
+usd = { input = "5", write_5m = "6.25", write_1h = "12.50", read = "0.50", output = "30" }
+usd_long = { over = 272_000, input = "10", write_5m = "12.50", write_1h = "25", read = "1", output = "45" }
+
+[[model]]
+slug = "gpt-5.4-mini"
+name = "GPT-5.4 mini"
+maker = "OpenAI"
+provider = "openai"
+description = "An earlier small model for coding and helpers."
+context_tokens = 272_000
+max_output = 128_000
+default_output = 32_000
+tool_overhead = 1_000
+image_tokens = 12_000
+features = ["tools", "vision", "pdf", "json", "thinking", "effort_none"]
+source = "https://developers.openai.com/api/docs/models/gpt-5.4-mini"
+read_on = "2026-12-23"
+remark = "It has no price for writing to the cache, so writing costs what input costs."
+usd = { input = "0.75", write_5m = "0.75", write_1h = "0.75", read = "0.075", output = "4.50" }
+
+[[model]]
+slug = "text-embedding-3-small"
+name = "Text Embedding 3 small"
+maker = "OpenAI"
+provider = "openai"
+kind = "embedding"
+description = "Turns text into numbers, for search and grouping."
+context_tokens = 300_000
+max_output = 0
+default_output = 0
+tool_overhead = 0
+image_tokens = 0
+features = []
+source = "https://developers.openai.com/api/docs/pricing"
+read_on = "2026-12-23"
+remark = "One text may have 8 192 tokens, all texts of a request together 300 000. The reservation is made for the whole request."
+usd = { input = "0.02", write_5m = "0.02", write_1h = "0.02", read = "0.02", output = "0" }
+
+[[model]]
+slug = "text-embedding-3-large"
+name = "Text Embedding 3 large"
+maker = "OpenAI"
+provider = "openai"
+kind = "embedding"
+description = "Turns text into numbers, with more detail."
+context_tokens = 300_000
+max_output = 0
+default_output = 0
+tool_overhead = 0
+image_tokens = 0
+features = []
+source = "https://developers.openai.com/api/docs/pricing"
+read_on = "2026-12-23"
+remark = "One text may have 8 192 tokens, all texts of a request together 300 000. The reservation is made for the whole request."
+usd = { input = "0.13", write_5m = "0.13", write_1h = "0.13", read = "0.13", output = "0" }

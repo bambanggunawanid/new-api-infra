@@ -1,0 +1,10 @@
+Subject: Akunmu sudah dihapus
+
+Akun {{ brand }} milikmu sudah dihapus. Nama, kata sandi, kunci, dan kontakmu sudah dihapus, begitu juga alamat e-mail ini. Ini e-mail terakhir kami untukmu.
+
+Yang tetap disimpan, tanpa namamu: pembayaran, riwayat kreditmu, dan jumlah pemakaianmu, selama 10 tahun, karena aturan pembukuan. Daftar permintaanmu tetap disimpan tanpa nama dan alamatmu sampai berumur 13 bulan. Cadangan yang masih memuat datamu dihapus dalam 30 hari.
+
+Kebijakan privasi memuat semua yang tetap disimpan: {{ site }}/privacy
+
+{{ brand }}
+{{ site }}

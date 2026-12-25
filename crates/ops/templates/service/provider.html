@@ -1,0 +1,117 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ops/service/tabs.html" as service %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block main %}
+<div class="page">
+  <a class="back" href="/service/providers">Providers</a>
+  {{ part.title(title, rest) }}
+{% if stop %}
+  {{ service.stopped(stop) }}
+{% endif %}
+{% if failing %}
+  <div class="slab notice state is-stop order-alert">{{ show.shape("stopped") }}<p>{% if failing.code %}Most of them: {{ show.cause(failing.code)|lower_first }}. {% endif %}<a href="{{ failing.requests }}">See the failed requests</a>{% if not stop %} <a href="/service/switches/new?scope=provider&amp;target={{ id }}">Stop {{ name }}</a>{% endif %}</p></div>
+{% endif %}
+{% if closed %}
+  <div class="slab notice state is-stop order-alert">{{ show.shape("stopped") }}<p>{{ closed }}{% if live and live.last_error %} Last problem {{ live.last_error.at|at }}: {{ live.last_error.says }}{% endif %}</p></div>
+{% elif is_tripped or (reason and not is_on) %}
+  <div class="slab notice state {{ "is-stop" if is_tripped else "" }} order-alert">{{ show.shape("stopped" if is_tripped else "paused") }}<p>{{ reason }}{% if is_tripped %} {{ "Repair the account there, then switch it on again." if has_key else "None of its keys works any more." }}{% endif %}</p></div>
+{% endif %}
+  <p class="actions act-main">
+{% if main %}<a class="button" href="{{ href }}/{{ main[0] }}">{{ main[1] }}</a>{% endif %}
+{% if is_on %}<a class="button is-line" href="{{ href }}/off">Switch {{ name }} off</a>{% endif %}
+{% if may %}<a class="button is-line" href="{{ href }}/edit">Change {{ name }}</a>{% endif %}
+  </p>
+  {{ service.owners(owners) }}
+{% if may %}
+  {{ service.to_do(to_do) }}
+{% endif %}
+  <div class="split is-list-first">
+    <div class="stack">
+      <section aria-labelledby="models">
+        {{ part.head(routes|length|plural("model", "models"), id="models", href=href ~ "/offers" if may else "", link="See what they offer") }}
+{% if routes %}
+        <ul class="slabs lines">
+{% for r in routes %}
+          <li{% if not r.is_on %} class="is-off"{% endif %}><div><a href="{{ r.href }}"><b>{{ r.slug }}</b></a> {{ show.word(r.state) }}<p>{% if r.there != r.slug %}as <code>{{ r.there }}</code>, {% endif %}priority {{ r.priority|count }}, weight {{ r.weight|count }}{% if not r.is_on %}, not from here now{% endif %}</p></div>
+{% if may %}
+            <p class="lines-ways"><a href="{{ r.edit }}">Change</a></p>
+{% endif %}</li>
+{% endfor %}
+        </ul>
+{% else %}
+        <p class="quiet">It serves no model yet.</p>
+{% endif %}
+      </section>
+      <section aria-labelledby="keys">
+        {{ part.head(keys|length|plural("key", "keys"), id="keys", note="Nobody can read them again", href=href ~ "/keys/new" if may else "", link="Add a key") }}
+{% if keys %}
+        <ul class="slabs lines">
+{% for k in keys %}
+          <li><div><b>{{ k.label or "no name" }}</b> <code>…{{ k.last4 }}</code> {{ show.word(k.state) }}<p>{% if not k.is_readable %}It was typed for another address and must be typed again. {% endif %}{% if k.last_ok_at %}Accepted {{ k.last_ok_at|at }}.{% else %}Not accepted yet.{% endif %}{% if k.last_error %} The provider said: {{ k.last_error }}{% endif %}</p></div>
+{% if may %}
+            <p class="lines-ways"><a href="{{ href }}/keys/{{ k.id }}/{{ "off" if k.is_on else "on" }}">{{ "Leave out" if k.is_on else "Use" }}</a><a href="{{ href }}/keys/{{ k.id }}/remove">Remove</a></p>
+{% endif %}</li>
+{% endfor %}
+        </ul>
+{% else %}
+        <p class="quiet">Without a key it cannot be asked.</p>
+{% endif %}
+      </section>
+    </div>
+    <div class="stack">
+{% if keys and (has_balance or (routes and may)) %}
+      <section aria-labelledby="ask">
+        {{ part.head("Ask it now", id="ask") }}
+        <div class="slab ask">
+{% if routes and may %}
+          <form class="ask-test" method="post" action="{{ href }}/test">{{ form.hidden(once=false) }}<div class="field"><label for="model">Send one small request for</label><select class="select" id="model" name="model">{% for r in routes %}<option value="{{ r.there }}">{{ r.there }}</option>{% endfor %}</select></div><button class="button is-line">Send the test</button></form>
+{% endif %}
+{% if has_balance %}
+          <form method="post" action="{{ href }}/balance">{{ form.hidden(once=false) }}<button class="button is-line">Ask what is left of our balance</button></form>
+{% endif %}
+{% if may and routes %}
+          <p class="quiet small">A test costs a few tokens. The answer stands above this page.</p>
+{% endif %}
+        </div>
+      </section>
+{% endif %}
+      <section aria-labelledby="facts">
+        {{ part.head("How it is set up", id="facts") }}
+        <dl class="slabs facts who-facts">
+          <div><dt>State</dt><dd>{{ show.word(state) }}</dd></div>
+          <div><dt>Resale</dt><dd>{% if approval %}{{ approval }}<br><span class="quiet">recorded {{ approval_at|at }} by {{ approval_by }}</span>{% else %}<span class="state is-near">{{ show.shape("near") }}not recorded</span>{% endif %}</dd>{% if may %}<dd><a href="{{ href }}/approval">{{ "Change" if approval else "Record" }}</a></dd>{% endif %}</div>
+          <div><dt>Countries</dt><dd>{{ countries }}{% if policy_date %}, policy of {{ policy_date|short_date }}{% endif %}{% if country_list %}<details class="more"><summary>Which</summary>{{ country_list }}</details>{% endif %}</dd></div>
+          <div><dt>Address</dt><dd><code>{{ base_url }}</code></dd>{% if may %}<dd><a href="{{ href }}/move">Move</a></dd>{% endif %}</div>
+          <div><dt>Format</dt><dd>{{ wire }}{% if preset %}, made from the preset {{ preset }}{% endif %}</dd></div>
+{% for o in options %}
+          <div><dt>{{ o[0] }}</dt><dd>{{ o[1] }}</dd></div>
+{% endfor %}
+{% if live %}
+          <div><dt>Connections</dt><dd>{{ live.connections|count }} kept warm{% if live.is_http1 %}, HTTP/1.1{% endif %}{% if live.last_ok %}, last answer {{ live.last_ok|at }}{% endif %}</dd></div>
+{% if live.profiles != "not set up" %}
+          <div><dt>Profiles</dt><dd>{{ live.profiles }}</dd></div>
+{% endif %}
+{% endif %}
+          <div><dt>Added</dt><dd>{{ added_at|date }}</dd></div>
+        </dl>
+{% if remark %}
+        <p class="slab remark">{{ remark }}</p>
+{% endif %}
+      </section>
+      <section aria-labelledby="more">
+        {{ part.head("What you can do", id="more") }}
+        <ul class="slabs ways">
+          <li><a href="/service/switches/new?scope=provider&amp;target={{ id }}">Stop {{ name }} at once, running requests too</a></li>
+          <li><a href="/log?days=1&amp;provider={{ id }}">Requests that {{ name }} answered</a></li>
+          <li><a href="/log/audit?target=provider:{{ id }}">What operators changed</a></li>
+{% if may %}
+          <li class="is-end"><a href="{{ href }}/delete">Delete {{ name }}</a></li>
+{% endif %}
+        </ul>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "ui/layouts/message.html" %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("message.css") }}">
+{% endblock %}
+{% block beside %}
+{% if is_missing %}
+  <nav class="places is-site" aria-label="Main"><a href="/docs/">Docs</a><a href="/docs/models"><span class="wide-only">Models and pricing</span><span class="phone-only">Prices</span></a></nav>
+  <a class="button is-line" href="{{ "/app" if signed_in else "/login" }}">{{ "Your account" if signed_in else "Sign in" }}</a>
+{% endif %}
+{% endblock %}
+{% block head %}{{ page.title }}{% endblock %}
+{% block says %}{{ html|safe }}{% endblock %}
+{% block more %}
+{% if q is not none %}
+<form class="input-group message-search" method="get" action="/docs/search" role="search"><input class="input" type="search" name="q" value="{{ q }}" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" maxlength="100"><button class="link">Search</button></form>
+{% endif %}
+{% endblock %}
+{% block acts %}
+{% if again %}
+<a class="button" href="{{ again }}">Try again</a>
+{% elif q is not none %}
+<a class="button" href="/docs/">All pages of the docs</a>
+{% else %}
+<a class="button" href="{{ "/app" if signed_in else "/" }}">{{ "Home" if signed_in else "Go to the home page" }}</a>
+{% endif %}
+{% if signed_in %}
+<a href="/app/find">Find a key, a request or a page</a>
+{% elif is_missing %}
+<a href="/docs/models">See models and prices</a>
+{% else %}
+<a href="/docs/">Read the docs</a>
+{% endif %}
+{% endblock %}

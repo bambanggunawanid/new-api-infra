@@ -1,0 +1,117 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% macro needs() %}
+  <section class="needs" id="needs" aria-labelledby="needs-head">
+{% if tasks %}
+    {{ part.head(tasks|length|plural("thing needs you", "things need you"), id="needs-head", note=(urgent|count ~ (" is urgent" if urgent == 1 else " are urgent")) if urgent else "") }}
+    <ul class="slabs tasks">
+{% for t in tasks %}
+      <li><span class="{{ "state is-stop" if t.level == "stopped" else "state is-near" }}">{{ show.shape(t.level) }}</span>
+        <div><h3>{{ t.head }}</h3><p>{{ t.detail }}{% if t.code %} Most of them: {{ show.cause(t.code)|lower_first }}.{% endif %}</p></div>
+        <p class="task-sum">{% if t.amount_idr_micro is not none %}<b>{{ t.amount_idr_micro|rupiah }}</b>{% endif %}{% if t.at %}<span>{{ t.before }} {{ t.at|when }}</span>{% endif %}</p>
+{% if t.href is none %}
+        <p class="task-ask">{{ t.action }}</p></li>
+{% elif t.is_post %}
+        <form method="post" action="{{ t.href }}">{{ form.hidden(once=false) }}<button class="{{ classes("button", "" if loop.first else "is-line") }}">{{ t.action }}</button></form></li>
+{% else %}
+        <a class="{{ classes("button", "" if loop.first else "is-line") }}" href="{{ t.href }}">{{ t.action }}</a></li>
+{% endif %}
+{% endfor %}
+    </ul>
+{% else %}
+    <h2 id="needs-head">Nothing needs you.</h2>
+    <p class="quiet">Payments, providers, models, mail, backups and the ledger were checked {{ checked_at|at }}.</p>
+{% endif %}
+  </section>
+{% endmacro %}
+{% block main %}
+<div class="page">
+  <h1 class="for-readers">Today</h1>
+  <p class="service-line" id="service" role="status"><span class="{{ classes("state", {"near": "is-near", "stopped": "is-stop"}[service.level] if service.level != "working" else "") }}">{{ show.shape(service.level) }}{{ service.words }}</span>{% if tasks %} <a class="service-needs" href="#needs">{{ tasks|length|plural("thing needs you", "things need you") }}{% if urgent %}, {{ urgent|count }} {{ "is" if urgent == 1 else "are" }} urgent{% endif %}</a>{% endif %} <span><b>{{ service.per_minute|count }}</b> {{ "request" if service.per_minute == 1 else "requests" }} a minute</span> <span><b>{{ service.running|count }}</b> running</span> <span><b>{{ service.held_idr_micro|rupiah }}</b> held</span></p>
+{# On phones the repair comes before the picture; on wide screens both are seen at once, and the money leads. #}
+  <div class="{{ classes("today-top", "has-needs" if tasks else "") }}">
+{% if tasks %}
+{{ needs() }}
+{% endif %}
+  <section class="{{ classes("came-in", "" if came_in.payments else "is-none") }}" aria-label="Money of today">
+{% if came_in.payments %}
+{% set day = takings(came_in.hours) %}
+    <h2><span class="{{ classes("came-number", came_in.sum_idr_micro|size_class) }}">{{ came_in.sum_idr_micro|rupiah }}</span> <span class="came-words">came in today from {{ came_in.payments|plural("payment", "payments") }}. {{ came_in.new_customers|plural("new customer", "new customers") if came_in.new_customers else "No new customers" }}.</span></h2>
+{% for size in ["wide", "tall"] %}
+{% set d = day[size] %}
+    <div class="{{ "wide-only" if size == "wide" else "phone-only" }}">
+      <div class="takings">{{ d.svg }}<svg class="takings-names" width="100%" height="100%" aria-hidden="true">{% for s in d.names %}<text x="{{ s.x }}" y="{{ s.y }}" dy="-6">{{ s.name }}</text>{% endfor %}{% if size == "wide" %}<line x1="{{ d.now }}" x2="{{ d.now }}" y2="100%"/><text class="is-now" x="{{ d.now }}" dx="8" y="13">Now {{ day.time }}</text>{% endif %}</svg></div>
+      <svg class="axis takings-hours" width="100%" height="24" aria-hidden="true">{% for t in d.marks %}<line x1="{{ t.x }}" x2="{{ t.x }}" y2="24"/><text x="{{ t.x }}" dx="6" y="17">{{ t.name }}</text>{% endfor %}</svg>
+      <p class="unit">In thousands of rupiah, by hour. One tile is {{ d.unit|idr }}. <a href="/money">All payments</a></p>
+    </div>
+{% endfor %}
+{% else %}
+    <h2>Nothing came in today.</h2>
+    <p class="came-last">{% if came_in.last %}Last payment: {{ came_in.last.sum_idr_micro|rupiah }}, {{ came_in.last.at|when }}. {% else %}Nobody has paid yet. {% endif %}{{ came_in.new_customers|plural("new customer", "new customers") if came_in.new_customers else "No new customers" }} today. <a href="/money">All payments</a></p>
+{% endif %}
+  </section>
+{% if not tasks %}
+{{ needs() }}
+{% endif %}
+  </div>
+
+  <section class="numbers" aria-labelledby="numbers">
+    {{ part.head("In numbers", id="numbers", note=customers|plural("customer in all", "customers in all") ~ (", " ~ internal|length|plural("internal account", "internal accounts") if internal else "")) }}
+    <div class="slabs-table"><table class="data-table numbers-table">
+      <thead><tr><th scope="col"><span class="for-readers">What</span></th><th scope="col" class="num">Today</th><th scope="col" class="num">7 days</th><th scope="col" class="num">{{ month.name }}</th></tr></thead>
+      <tbody>
+{% for n in numbers %}
+        <tr><th scope="row">{{ n.name }}</th>{% for v in n["values"] %}<td class="num">{% if v is none %}<span class="quiet">–</span>{% elif n.is == "rupiah" %}{{ v|rupiah }}{% else %}{{ v|count }}{% endif %}</td>{% endfor %}</tr>
+{% endfor %}
+      </tbody>
+    </table></div>
+{% if internal %}
+    <p class="unit">Internal accounts use providers before their approval: {% for name in internal %}<a href="{{ with_query("/customers", q=name) }}">{{ name }}</a>{{ ", " if not loop.last }}{% endfor %}.</p>
+{% endif %}
+  </section>
+
+{% if month.spent_idr_micro %}
+{% set m = month_floor(month.spent_idr_micro, month.cost_idr_micro, month.fees_idr_micro, month.refunds_idr_micro) %}
+  <section class="month" aria-labelledby="month">
+    {{ part.head(month.name ~ ": " ~ month.spent_idr_micro|rupiah ~ " spent by customers", id="month", href="/money/margin", link="By model") }}
+    <div class="month-floor month-tall">{{ m.tall }}</div>
+    <div class="month-floor month-wide">{{ m.wide }}
+{% if m.on_gold %}
+      <div class="month-over"><svg width="{{ m.gold_from }}" height="1" aria-hidden="true"></svg><p class="month-kept"><b>{{ m.kept|rupiah }}</b> kept, {{ m.kept|percent(month.spent_idr_micro) }}</p></div>
+{% endif %}
+    </div>
+    <dl class="month-parts">
+{% for p in [["cost", "Provider cost", month.cost_idr_micro], ["fee", "Payment fees", month.fees_idr_micro], ["refund", "Taken back", month.refunds_idr_micro], ["gold", "Kept", m.kept] if m.kept >= 0 else ["empty", "Lost", 0 - m.kept]] %}
+      <div>{{ tile(p[0], 48) }}<dt>{{ p[1] }}</dt><dd>{{ p[2]|rupiah }}</dd><dd>{{ p[2]|percent(month.spent_idr_micro) }}</dd></div>
+{% endfor %}
+    </dl>
+    <p class="unit month-unit">One tile is <span class="month-wide">{{ m.unit|rupiah }}</span><span class="month-tall">{{ m.tall_unit|rupiah }}</span>.{% if month.cost_guessed %} Provider cost is counted from our own price table.{% endif %}{% if month.cost_is_missing %} For some models no cost is known, so less is kept than it says. <a href="/money/margin">See which</a>{% endif %}</p>
+  </section>
+{% endif %}
+{% if providers %}
+
+  <section class="providers" aria-labelledby="providers">
+    {{ part.head("Providers", id="providers", note="Money in " ~ month.name ~ ", answers of today", href="/service/providers", link="Service") }}
+{% set most = providers|map(attribute="paid_idr_micro")|max if providers else 1 %}
+{% set times = namespace(slowest=1) %}
+{% for p in providers %}{% for v in p.first_token_hours %}{% if v > times.slowest %}{% set times.slowest = v %}{% endif %}{% endfor %}{% endfor %}
+    <div class="slabs-table"><table class="data-table is-list">
+      <thead><tr><th scope="col">Provider</th><th scope="col" class="num">Answered</th><th scope="col" class="num">First token</th><th class="is-extra" scope="col">Cost, then what is kept</th><th scope="col" class="num">Costs you</th><th scope="col" class="num">Customers paid</th><th scope="col" class="num">Kept</th></tr></thead>
+      <tbody>
+{% for p in providers %}
+        <tr><th scope="row"><a href="/service/providers/{{ p.id }}">{{ p.name }}</a> {% if p.level != "working" %}<small class="{{ "state is-stop" if p.level == "stopped" else "state is-near" }}">{{ show.shape(p.level) }}{{ p.words }}</small>{% endif %}</th>
+          <td class="num" data-label="Answered">{{ p.answered or "nothing asked" }}</td>
+          <td class="num is-left" data-label="First token"><span class="{{ classes("first-token", "is-late" if p.level != "working" else "") }}">{% if p.first_token_hours %}{{ spark(p.first_token_hours, times.slowest, p.level != "working") }}{% endif %}<b>{{ p.first_token_ms|seconds if p.first_token_ms is not none else "–" }}</b></span></td>
+          <td class="is-extra">{{ share_strip([["cost", p.cost_idr_micro], ["gold", p.paid_idr_micro - p.cost_idr_micro]], most, 44) }}</td>
+          <td class="num" data-label="Costs you">{{ p.cost_idr_micro|rupiah }}</td>
+          <td class="num is-left" data-label="Paid">{{ p.paid_idr_micro|rupiah }}</td>
+          <td class="num" data-label="Kept"><b>{{ (p.paid_idr_micro - p.cost_idr_micro)|percent(p.paid_idr_micro) if p.paid_idr_micro else "–" }}</b></td></tr>
+{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+{% endif %}
+</div>
+{% endblock %}

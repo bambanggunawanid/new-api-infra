@@ -1,0 +1,84 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/key.html" as keys %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("keys.css") }}">
+{% endblock %}
+
+{# What the key is doing with its cap, in one line. #}
+{% macro note(k) %}
+{% if k.state == "at_cap" and not k.stopped_at %}Its cap is below what it has spent. Requests are refused.
+{%- elif k.state == "at_cap" %}Stopped {{ k.stopped_at|at }}.{% if k.refused %} {{ k.refused|plural("request", "requests") }} refused since then.{% endif %} {{ keys.starts_again(k) }}
+{%- elif k.state == "blocked" %}Our team stopped it{% if k.stopped_at %} {{ k.stopped_at|on }}{% endif %}. Write to us and we will tell you why.
+{%- elif k.state == "expired" %}It worked until {{ k.expires_at|last_day }}. Requests are refused.
+{%- elif k.state == "paused" %}You paused it{% if k.stopped_at %} {{ k.stopped_at|on }}{% endif %}. Requests are refused.
+{%- elif k.waits %}There is too little credit, so its requests are refused.
+{%- elif k.state == "unused" %}No request yet. <a href="{{ with_query("/app/build", key=k.id) }}">Connect it</a>
+{%- elif k.state == "near_cap" and k.cap_period != "total" %}{{ keys.left_now(k) }} {{ keys.starts_again(k) }}
+{%- elif k.pace_idr_micro and k.reaches_on %}{{ k.pace_idr_micro|rupiah }} a day, reaches its cap {{ k.reaches_on|on_date }}.
+{%- elif k.pace_idr_micro and k.ends_first %}{{ k.pace_idr_micro|rupiah }} a day. It ends on {{ k.expires_at|last_day }}, before it reaches its cap.
+{%- elif k.pace_idr_micro %}{{ k.pace_idr_micro|rupiah }} a day.
+{%- elif k.last_used_at %}Last used {{ k.last_used_at|on }}.
+{%- endif %}
+{%- if not k.open %} {{ keys.limits(k, end=not k.ends_first) }}{% endif %}
+{%- endmacro %}
+
+{% block main %}
+{% if not summary.keys %}
+<div class="page first-words">
+  <h1>No keys yet.</h1>
+  <p class="lead">A key is what your program signs in with. It has a cap, the most it may spend, and a tile of its own. This one will be the first.</p>
+  <p class="actions"><a class="button" href="/app/keys/new">New key</a></p>
+</div>
+{{ part.bed(days|map("weekday")|list, slot=0) }}
+<p class="page unit">What a key uses is laid with its tile, here and on Home, so you see at once which program spends what.</p>
+{% else %}
+<div class="page">
+  {% call part.title(summary.keys|plural("key.", "keys."), summary.words) %}
+    <a class="button is-line" href="/app/keys/new">New key</a>
+  {% endcall %}
+{% if filters %}
+  <div class="filters keys-filter">
+    {{ form.segments(filters, "State") }}
+    <form class="input-group" method="get" action="/app/keys" role="search"><input class="input" type="search" name="q" value="{{ q }}" placeholder="Name or start of a key" aria-label="Name or start of a key"><button class="link">Find</button></form>
+  </div>
+{% endif %}
+{% set scale = cap_scale(caps, 2 if compact else 4) %}
+  {{ keys.axis(scale, compact) }}
+  <ul class="slabs keys {{ "is-compact" if compact }}">
+    <li class="key-row is-credit">
+      <span class="key-name">{{ tile("gold", 28 if compact else 56) }}<span><b>Your credit</b><span>shared by all keys</span></span></span>
+      <div class="key-cap">{{ scale.credit(balance, held).svg }}</div>
+      <p class="key-left"><b>{{ balance|rupiah }}</b> <span>left in the account</span></p>
+    </li>
+{% for k in rows %}
+    {% call keys.row(k, scale, note(k), compact, close=close, marked=(k.id == marked)) %}
+      <section class="key-story" aria-label="What stopped {{ k.name }}">
+        <h3>What stopped it</h3>
+        {{ keys.story(k.tile, k.open) }}
+        <p class="quiet small">{{ k.open.words }}</p>
+      </section>
+      <section class="key-raise" aria-label="Raise the cap of {{ k.name }}">
+        <h3>Raise its cap by</h3>
+        {{ keys.raise(k, k.open.raise, own=true) }}
+        <p class="quiet small">It answers again at once.</p>
+      </section>
+    {% endcall %}
+{% endfor %}
+  </ul>
+{% if not rows %}
+  <p class="lead keys-none">{% if q %}No key matches “{{ q }}”.{% else %}No key is in this state now.{% endif %} <a href="/app/keys">Show all keys</a></p>
+{% endif %}
+{# PAR-050: only where the credit ends before the caps do. #}
+{% if may_spend > balance %}
+  <p class="keys-sum">{{ "This key" if summary.keys == 1 else "Together the keys" }} may still spend {{ may_spend|rupiah }} and you have {{ balance|rupiah }}. Requests stop at whichever runs out first.</p>
+{% endif %}
+{% if paging %}
+  {{ part.pages(paging.from, paging.to, paging.total, paging.newer, paging.older) }}
+{% endif %}
+</div>
+{% endif %}
+{% endblock %}

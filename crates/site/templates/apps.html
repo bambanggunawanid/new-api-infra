@@ -1,0 +1,100 @@
+{% extends "site/layout.html" %}
+{% import "ui/parts/page.html" as part %}
+{% block robots %}{% endblock %}
+{% block about %}
+<meta name="description" content="The command line, the desktop app and the Telegram bot: download lines, files and checksums.">
+<link rel="canonical" href="{{ canonical }}">
+{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("docs.css") }}">
+{% endblock %}
+{% macro files(systems) %}
+{% for s in systems %}
+  <h3 class="files-system">{{ s.name }}</h3>
+  <ul class="slabs file-list">
+{% for f in s.files %}
+    <li><a href="{{ f.href }}">{{ f.name }}</a><span>{{ f.what }}, {{ f.fits }}{% if not f.signed and s.name != "Linux" %}, not signed{% endif %}</span><span class="file-size">{{ f.size_words|nobreak }}</span><code class="file-sum" title="SHA-256">{{ f.sha256 }}</code></li>
+{% endfor %}
+  </ul>
+{% endfor %}
+{% endmacro %}
+{% block main %}
+{% if not places %}
+<div class="page apps">
+  <div class="title"><h1>The apps are not released yet.</h1></div>
+  <p class="lead apps-lead">Your key already works in Claude Code, Codex, VS Code, Zed and other coding tools, and in your own code. You set the address and the key by hand.</p>
+  <p class="actions"><a class="button" href="/docs/coding-tools">Set up a coding tool</a> <a href="/docs/quickstart">Read the quickstart</a></p>
+  <section class="app">
+    <div class="app-words"><h2>What is coming</h2></div>
+    <dl class="slabs app-coming">
+      <div><dt>Command line</dt><dd>Ask a question, chat, see your balance and create keys in the terminal.</dd></div>
+      <div><dt>Desktop app</dt><dd>Chat with the models and see the cost of every answer. Your conversations stay on your computer.</dd></div>
+      <div><dt>Telegram bot</dt><dd>See your balance and your keys, pause a key, and get a notice when a key is near its cap.</dd></div>
+    </dl>
+  </section>
+</div>
+{% else %}
+<div class="page apps">
+  <div class="title"><h1>Your account <span>{{ places }}.</span></h1></div>
+  <p class="lead apps-lead">{% if cli or desktop %}The command line and the desktop app sign in through your browser. Each one gets its own key with its own cap, and you can end its access at any time under Devices.{% endif %}{% if telegram %} The Telegram bot is connected with a code from your account.{% endif %}</p>
+
+  <section id="cli" class="app">
+    <div class="app-words"><h2>Command line</h2>
+      <p>Ask a question, chat, see your balance and create keys. <code>blance setup</code> connects coding tools such as Claude Code and Codex.</p>
+      <p><a href="/docs/command-line">Read about the command line</a></p></div>
+    <div class="app-get">
+{% if cli %}
+      <div class="code sample"><div class="code-bar"><p>macOS and Linux</p></div><div class="sample-text"><pre id="get-sh" tabindex="0">curl --proto '=https' --tlsv1.2 -fsSL {{ site_url }}/install.sh | sh</pre>{{ part.copy(from="get-sh", class="button") }}</div></div>
+      <div class="code sample"><div class="code-bar"><p>Windows PowerShell</p></div><div class="sample-text"><pre id="get-ps" tabindex="0">irm {{ site_url }}/install.ps1 | iex</pre>{{ part.copy(from="get-ps", class="button") }}</div></div>
+      <p class="quiet small">The script holds the checksum of every file and installs nothing that does not fit. It writes into your own folder and needs no administrator. You can read it first: <a href="/install.sh">install.sh</a>, <a href="/install.ps1">install.ps1</a>.</p>
+{% else %}
+      <p class="slab">There is no download yet. This page shows the install line as soon as there is one.</p>
+{% endif %}
+    </div>
+  </section>
+
+  <section id="desktop" class="app">
+    <div class="app-words"><h2>Desktop app</h2>
+      <p>Chat with the models and see the cost of every answer. Your conversations stay on your computer.</p>
+      {% if "/docs/desktop" not in frame.withheld %}<p><a href="/docs/desktop">Read about the desktop app</a></p>{% endif %}</div>
+    <div class="app-get">
+{% if desktop %}
+      {{ files(desktop) }}
+{% else %}
+      <p class="slab">There is no download yet.</p>
+{% endif %}
+    </div>
+  </section>
+
+  <section id="telegram" class="app">
+    <div class="app-words"><h2>Telegram bot</h2>
+      <p>See your balance and your keys, pause a key, and get a notice when a key is near its cap.</p>
+      {% if "/docs/telegram" not in frame.withheld %}<p><a href="/docs/telegram">How to connect Telegram</a></p>{% endif %}</div>
+    <div class="app-get">
+{% if telegram %}
+      <p class="slab">Our bot is <b>@{{ telegram }}</b>. Connect it from <a href="/app/account/telegram">your account</a>, so that you know it is ours.</p>
+{% else %}
+      <p class="slab">The bot is not switched on yet.</p>
+{% endif %}
+    </div>
+  </section>
+
+{% if cli %}
+  <section id="files" class="app">
+    <div class="app-words"><h2>All files of the command line</h2><p class="quiet">Version {{ version }}{% if made %}, {{ made }}{% endif %}. The long number under a file is its SHA-256 checksum.</p></div>
+    <div class="app-get">{{ files(cli) }}</div>
+  </section>
+{% endif %}
+{% if has_unsigned %}
+  <section id="unsigned" class="app">
+    <div class="app-words"><h2>What “not signed” means</h2></div>
+    <div class="app-get"><p>macOS and Windows know the makers of many programs by a certificate. A file without one is the same program, but your system does not know who made it, so it asks before it opens it.</p>
+      <p><b>Windows</b> shows “Windows protected your PC”. Select More info, then Run anyway.</p>
+      <p><b>macOS</b> refuses to open it. Open System Settings, then Privacy &amp; Security, and select Open Anyway.</p>
+      <p>Do this only for a file from this page whose checksum is the one shown here. Our list of files and checksums is signed with our own key.</p></div>
+  </section>
+{% endif %}
+</div>
+{% endif %}
+{% endblock %}

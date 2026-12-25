@@ -1,0 +1,6 @@
+{"t":"head","v":1,"id":"20260101-000000-abcdef","at":"2026-12-23T07:00:00Z"}
+{"t":"meta","title":"A","model":"m","pinned":false,"archived":false}
+{"t":"user","id":"u1","at":"2026-12-23T07:00:01Z","text":"x"}
+{"t":"started","id":"a1","parent":"u1","model":"m","at":"2026-12-23T07:00:02Z"}
+{"t":"part","id":"a1","text":"hello"}
+{"t":"done","id":"a1","stop":"end_turn","input":1,"output":2,"cost_idr_micro":5,"request":"req_1"}

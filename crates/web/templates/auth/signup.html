@@ -1,0 +1,28 @@
+{% extends "web/auth/frame.html" %}
+{# again: back from the page for the code, to correct something. #}
+{% import "ui/parts/form.html" as form %}
+{% import "web/auth/says.html" as say %}
+{% import "web/auth/about.html" as about %}
+{% import "web/auth/check.html" as check %}
+{% block scripts %}{{ check.script(bot_check) }}{% endblock %}
+{% block form %}
+<h1>Create an account</h1>
+{{ say.line(says) }}
+{{ check.warn(bot_check) }}
+{% if again %}
+<p class="lead quiet">Correct your address and enter the password again. We kept the rest.</p>
+{% else %}
+<p class="lead quiet">You pay first, so there is never a bill later. Every key has a cap it cannot pass.</p>
+{% endif %}
+<form class="form" method="post" action="/signup">
+  {{ form.hidden() }}
+  {{ form.field("username", "Username", fields.username, autocomplete="username", maxlength=20, hint="3 to 20 letters, digits, - or _. You can sign in with it.", focus=not fields.username.value) }}
+  {{ form.field("email", "E-mail", fields.email, type="email", inputmode="email", autocomplete="email", placeholder="name@example.com", maxlength=254, focus=again) }}
+  {{ form.password("password", "Password", fields.password, autocomplete="new-password", hint="At least 12 characters. A sentence is easy to remember.") }}
+  {{ about.questions(fields, countries) }}
+  {{ check.box(bot_check, "signup") }}
+  {{ form.error_line("check", fields.check.error) }}
+  <p><button class="button is-wide">Create account</button></p>
+</form>
+<p class="actions"><a href="/login">I have an account</a></p>
+{% endblock %}

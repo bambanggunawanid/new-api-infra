@@ -1,0 +1,3 @@
+# Installed as /etc/sudoers.d/blance-runner, together with the GitHub runner.
+# One command, one argument of a fixed form. The runner is in no group and may do nothing else as root.
+ghrunner ALL=(root) NOPASSWD: /usr/local/sbin/blance-deploy ^sha256\:[0-9a-f]{64}$

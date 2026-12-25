@@ -1,0 +1,91 @@
+---
+source: crates/web/tests/pages.rs
+expression: "check::reading(&check::html(&TEMPLATES, slug).unwrap())"
+---
+[Skip to content](#main)
+[BlanceAI, home](/app)
+[Home](/app) [Keys 1 stopped](/app/keys) [Requests](/app/requests) [Money](/app/money) [Build](/app/build)
+[Find or do](/app/find) [Balance Rp 202.268](/app/money) [Account of Rina](/app/account)
+# Rp 50.000 more lasts to Friday 1 January. Rp 100.000 more lasts to Sunday 3 January. Rp 250.000 more lasts to Friday 8 January. Rp 500.000 more lasts to Monday 18 January. Any amount from Rp 20.000 to Rp 5.000.000.
+Rp 50.000 () to Fri 1 Jan
+Rp 100.000 (x) to Sun 3 Jan
+Rp 250.000 () to Fri 8 Jan
+Rp 500.000 () to Mon 18 Jan
+Other ()
+Another amount in rupiah [text:]
+From Rp 20.000 to Rp 5.000.000.
+[picture: Rp 202.268 left now and Rp 50.000 more]
+Rp 202.268 there now, to Wednesday 30 December
+[picture: Rp 202.268 left now and Rp 50.000 more]
+there now Rp 202.268 lasts to Wed 30 Dec
+added when it is paid + Rp 50.000 lasts to Fri 1 Jan
+One tile is Rp 1.000. One tile is Rp 2.000. The date uses this week’s pace, Rp 26.886 a day.
+[picture: Rp 202.268 left now and Rp 100.000 more]
+Rp 202.268 there now, to Wednesday 30 December
+[picture: Rp 202.268 left now and Rp 100.000 more]
+there now Rp 202.268 lasts to Wed 30 Dec
+added when it is paid + Rp 100.000 lasts to Sun 3 Jan
+One tile is Rp 1.000. One tile is Rp 2.000. The date uses this week’s pace, Rp 26.886 a day.
+[picture: Rp 202.268 left now and Rp 250.000 more]
+Rp 202.268 there now, to Wednesday 30 December
+[picture: Rp 202.268 left now and Rp 250.000 more]
+there now Rp 202.268 lasts to Wed 30 Dec
+added when it is paid + Rp 250.000 lasts to Fri 8 Jan
+One tile is Rp 2.000. One tile is Rp 2.500. The date uses this week’s pace, Rp 26.886 a day.
+[picture: Rp 202.268 left now and Rp 500.000 more]
+[picture: Rp 202.268 left now and Rp 500.000 more]
+there now Rp 202.268 lasts to Wed 30 Dec
+added when it is paid + Rp 500.000 lasts to Mon 18 Jan
+One tile is Rp 2.000. One tile is Rp 5.000. The date uses this week’s pace, Rp 26.886 a day.
+## Pay with
+Scan a code
+QRIS (x) any bank or wallet app
+Bank transfer
+BCA ()
+Mandiri ()
+BNI ()
+BRI ()
+Permata ()
+E-wallet
+OVO ()
+DANA ()
+ShopeePay ()
+In a shop
+Alfamart ()
+Indomaret ()
+Phone number of that wallet
+[tel:]
+Only this payment method needs it. We pass it to the payment company and do not keep it.
+You pay
+Rp 50.000 Rp 100.000 Rp 250.000 Rp 500.000
+Credit added
+Rp 50.000 Rp 100.000 Rp 250.000 Rp 500.000
+Balance after
+Rp 252.268 Rp 302.268 Rp 452.268 Rp 702.268
+<Pay Rp 50.000 Rp 100.000 Rp 250.000 Rp 500.000 with QRIS with BCA with Mandiri with BNI with BRI with Permata with OVO with DANA with ShopeePay with Alfamart with Indomaret>
+You pay exactly this amount; the fees are ours.
+## Payments
+[Older](/app/money?cursor=2)
+[Rp 250.000 QRIS, 17 Dec 07:58 Credit added](/app/money/TU-20261217-R7XW2C)
+[Rp 100.000 BCA virtual account, 12 Dec 19:40 Credit added](/app/money/TU-20261212-JM93PA)
+[Rp 100.000 QRIS, 2 Dec 21:15 Expired](/app/money/TU-20261202-V5TN8E)
+Top-up code
+[text:] <Redeem>
+## Statement
+17 to 23 Dec
+[30 days](/app/money?days=30)
+Day What Amount Balance after
+Balance at the start Rp 140.472
+Thu 17 Dec [QRIS payment](/app/money/TU-20261217-R7XW2C) + Rp 250.000 Rp 390.472
+Thu 17 Dec [372 requests](/app/requests?day=2026-12-17) − Rp 19.241 Rp 371.231
+Fri 18 Dec [641 requests](/app/requests?day=2026-12-18) − Rp 31.103 Rp 340.128
+Sat 19 Dec [118 requests](/app/requests?day=2026-12-19) − Rp 6.900 Rp 333.228
+Sun 20 Dec [96 requests](/app/requests?day=2026-12-20) − Rp 4.120 Rp 329.108
+Mon 21 Dec [1.322 requests](/app/requests?day=2026-12-21) − Rp 56.549 Rp 272.559
+Tue 22 Dec [1.207 requests](/app/requests?day=2026-12-22) − Rp 49.600 Rp 222.959
+Today [646 requests](/app/requests?day=2026-12-23) − Rp 20.691 Rp 202.268
+Balance now, Rp 2.880 of it held Rp 202.268
+[Home](/app)
+[Docs](/docs/) [Support](mailto:support@blance.example) [Account](/app/account)
+<Sign out>
+Times are WIB.

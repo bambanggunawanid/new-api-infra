@@ -1,0 +1,9 @@
+{
+  "$from": "off.json",
+  "is": "setup",
+  "proof": null,
+  "setup": {
+    "address": "otpauth://totp/BlanceAI:rina?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=BlanceAI",
+    "secret": "JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP"
+  }
+}

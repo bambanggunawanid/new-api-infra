@@ -1,0 +1,8 @@
+Subject: {% if is_device %}The sign-in of {{ name }} ends on {{ on | date }}{% else %}The token {{ name }} ends on {{ on | date }}{% endif %}
+
+{% if is_device %}The program "{{ name }}" is signed in to your {{ brand }} account. That sign-in ends on {{ on | date }} at {{ on | time }}. After that, sign in again on that device to go on using it.{% else %}The token "{{ name }}" of your {{ brand }} account ends on {{ on | date }} at {{ on | time }}. A script that uses this token stops working then. Create a new token before that and put it into the script: {{ site }}/app/account/tokens{% endif %}
+
+{% if keys == 1 %}The other API key that it made keeps working. {% elif keys > 1 %}The {{ keys }} other API keys that it made keep working. {% endif %}{% if keys %}If you do not need them any more, you can stop them on this page: {{ site }}/app/account/{% if is_device %}devices{% else %}tokens{% endif %}{% endif %}
+
+{{ brand }}
+{{ site }}

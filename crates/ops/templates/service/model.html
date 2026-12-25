@@ -1,0 +1,111 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ops/service/tabs.html" as service %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block main %}
+<div class="page">
+  <a class="back" href="/service/models">Models and prices</a>
+  {{ part.title(title, (name ~ " by " if name != slug else "By ") ~ maker ~ ".") }}
+{% if stop %}
+  {{ service.stopped(stop) }}
+{% endif %}
+{% if silence %}
+  <div class="slab notice state is-stop order-alert">{{ show.shape("stopped") }}<p>{{ silence.says }} Customers get “model unavailable”.{% if silence.href %} <a class="button is-line" href="{{ silence.href }}">{{ silence.action }}</a>{% endif %}</p></div>
+{% endif %}
+{% if is_below %}
+  <div class="slab notice state is-near order-alert">{{ show.shape("near") }}<p>A part of its price is below what the provider charges you.</p></div>
+{% endif %}
+{% if may %}
+  {% if not to_do %}<p class="actions act-main"><a class="button" href="{{ href }}/price">Set a new price</a><a class="button is-line" href="{{ href }}/edit">Change the model</a><a class="button is-line" href="{{ href }}/state">Change who can use it</a></p>{% endif %}
+
+  {{ service.to_do(to_do) }}
+{% endif %}
+  {{ service.owners(owners) }}
+  <div class="split is-list-first">
+    <div class="stack">
+      <section aria-labelledby="price">
+        {{ part.head("What it costs", id="price", note="Rupiah for 1M tokens", href=href ~ "/price" if may else "", link="Set a new price") }}
+{% if price is none %}
+        <p class="quiet">It has no price yet, so it cannot be served.</p>
+{% elif price.is == "request" %}
+        <p class="slab price-one"><b>{{ price.each_idr_micro|rupiah }}</b> for each request</p>
+{% else %}
+        <div class="slabs-table"><table class="data-table price-table">
+          <thead><tr><th scope="col">Part</th><th scope="col" class="num">Customers pay</th><th scope="col" class="num">Costs you</th><th scope="col" class="num">Kept</th></tr></thead>
+          <tbody>
+{% for p in parts %}
+{% if p.long and not loop.previtem.long %}
+            <tr class="table-word"><th scope="rowgroup" colspan="4">Above {{ long_over|count }} tokens in</th></tr>
+{% endif %}
+            <tr><th scope="row">{{ p.name }}</th><td class="num"><b>{{ p.price|rate }}</b></td><td class="num">{{ p.cost|rate if p.cost is not none else "–" }}</td><td class="num">{% if p.cost is not none and p.price > 0 and p.price >= p.cost %}{{ (p.price - p.cost)|percent(p.price) }}{% elif p.cost is not none and p.price < p.cost %}<span class="state is-near">{{ show.shape("near") }}loss</span>{% else %}–{% endif %}</td></tr>
+{% endfor %}
+          </tbody>
+        </table></div>
+        <p class="unit">1.000 tokens in and 500 out cost {{ example.price_idr_micro|rupiah }}{% if example.cost_idr_micro is not none %}, and cost you {{ example.cost_idr_micro|rupiah }}{% endif %}.</p>
+{% endif %}
+      </section>
+      <section aria-labelledby="routes">
+        {{ part.head("Who answers", id="routes", note="The lowest priority is asked first", href=href ~ "/routes/new" if may else "", link="Add a provider") }}
+{% if routes %}
+        <ul class="slabs lines">
+{% for r in routes %}
+          <li{% if not r.is_on %} class="is-off"{% endif %}><div>{% if r.provider %}<a href="{{ r.provider.href }}"><b>{{ r.provider.name }}</b></a> {{ show.word(r.provider.state) }}{% endif %}<p>as <code>{{ r.there }}</code>, priority {{ r.priority|count }}, weight {{ r.weight|count }}{% if not r.is_on %}, not used now{% endif %}{% if r.has_cost %}, with a cost of its own{% endif %}</p></div>
+{% if may %}
+            <p class="lines-ways"><a href="{{ r.href }}">Change</a><a href="{{ r.href }}/remove">Remove</a></p>
+{% endif %}</li>
+{% endfor %}
+        </ul>
+{% else %}
+        <p class="quiet">Nobody answers for it yet.</p>
+{% endif %}
+      </section>
+{% if prices|length > 1 %}
+      <section aria-labelledby="history">
+        {{ part.head("Its prices", id="history", note="Newest first. An old price is never changed") }}
+        <ol class="slabs lines is-tight">
+{% for p in prices %}
+          <li><div><b>{{ service.price(p.price) }}</b><p>Costs you {{ service.price(p.cost) }}</p></div><p class="lines-end">{{ "in force since" if p.is == "now" else "begins" if p.is == "next" else "since" }}<br>{{ p.starts_at|when }}</p>{% if p.is == "next" and may %}<p class="lines-ways"><a href="{{ href }}/prices/{{ p.id }}/withdraw">Take the planned price back</a></p>{% endif %}</li>
+{% endfor %}
+        </ol>
+      </section>
+{% endif %}
+    </div>
+    <div class="stack">
+      <section aria-labelledby="facts">
+        {{ part.head("What it is", id="facts", href=href ~ "/edit" if may else "", link="Change") }}
+        <dl class="slabs facts who-facts">
+          <div><dt>Model ID</dt><dd><code>{{ slug }}</code></dd><dd>{{ part.copy(text=slug) }}</dd></div>
+          <div><dt>State</dt><dd>{{ show.word(state) }}</dd>{% if may or is_served or may_start %}<dd><a href="{{ href }}/state">Change</a></dd>{% endif %}</div>
+          <div><dt>Most tokens in</dt><dd>{{ context_tokens|count }}</dd></div>
+          <div><dt>Longest answer</dt><dd>{{ max_output|count }}, usually {{ default_output|count }}</dd></div>
+          <div><dt>Extra tokens</dt><dd>{{ tool_overhead|count }} for tools, up to {{ image_tokens|count }} for an image</dd></div>
+{% if retires_at %}
+          <div><dt>Ends</dt><dd><span class="state is-near">{{ show.shape("near") }}{{ retires_at|at }}</span></dd></div>
+{% endif %}
+        </dl>
+{% if description %}
+        <p class="slab remark">{{ description }}</p>
+{% endif %}
+      </section>
+{% if features %}
+      <section aria-labelledby="can">
+        {{ part.head("What it can do", id="can") }}
+        <ul class="slabs is-words">
+{% for f in features %}
+          <li>{{ f }}</li>
+{% endfor %}
+        </ul>
+      </section>
+{% endif %}
+      <section aria-labelledby="more">
+        {{ part.head("What you can do", id="more") }}
+        <ul class="slabs ways">
+          <li><a href="{{ with_query("/log", days="7", model=slug) }}">Requests for {{ slug }}</a></li>
+          <li><a href="/log/audit?target=model:{{ slug }}">What operators changed</a></li>
+          <li><a href="/service/switches/new?scope=model&amp;target={{ id }}">Stop {{ slug }} at once, running requests too</a></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

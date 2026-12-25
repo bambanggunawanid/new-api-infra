@@ -1,0 +1,14 @@
+Subject: Kredit {{ amount_idr_micro | rupiah }} ditarik kembali
+
+Kami menarik kembali kredit sebesar {{ amount_idr_micro | rupiah }} dari akun {{ brand }} milikmu.
+
+Alasan: {{ reason }}
+
+Saldomu sekarang {{ balance_idr_micro | rupiah }}.
+
+Lihat riwayat kredit: {{ site }}/app/money
+
+Jika menurutmu ini keliru, kirim e-mail ke {{ support }}.
+
+{{ brand }}
+{{ site }}

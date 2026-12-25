@@ -1,0 +1,54 @@
+{
+ "door": "",
+ "head": "One more step",
+ "says": {
+  "words": "Enter one of the recovery codes you saved. Each works once.",
+  "to": []
+ },
+ "action": "/login/code",
+ "hidden": [
+  [
+   "with",
+   "recovery"
+  ]
+ ],
+ "label": "Recovery code",
+ "kind": "recovery",
+ "code": {
+  "value": "",
+  "error": null
+ },
+ "username": null,
+ "proof": null,
+ "button": "Sign in",
+ "resend": null,
+ "other": {
+  "href": "/login/code",
+  "words": "Use the authenticator app"
+ },
+ "refresh": null,
+ "page": {
+  "title": "Enter your code",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ },
+ "repair": null,
+ "note": null,
+ "side": {
+  "is": "steps",
+  "tile": 1,
+  "steps": [
+   {
+    "words": "Your password",
+    "how": "laid"
+   },
+   {
+    "words": "Your code",
+    "how": "now"
+   }
+  ]
+ }
+}

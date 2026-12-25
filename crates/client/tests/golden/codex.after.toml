@@ -1,0 +1,23 @@
+# My Codex settings
+model = "gpt-6"   # was good
+approval_policy = "on-request"
+model_provider = "blance"
+web_search = "disabled"
+
+[projects."/home/budi/app"]
+trust_level = "trusted"
+
+# another provider
+[model_providers.local]
+name = "Local"
+base_url = "http://localhost:11434/v1"
+
+[model_providers.blance]
+name = "BlanceAI"
+base_url = "https://api.example.com/v1"
+wire_api = "responses"
+requires_openai_auth = false
+
+[model_providers.blance.auth]
+command = "/opt/blance/blance"
+args = ["token", "codex"]

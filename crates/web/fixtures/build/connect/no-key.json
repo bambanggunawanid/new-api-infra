@@ -1,0 +1,18 @@
+{
+ "$from": "waiting.json",
+ "usable": [],
+ "key": null,
+ "hidden_words": "",
+ "page": {
+  "money": {
+   "balance_idr_micro": "Rp 100.000",
+   "held_idr_micro": 0,
+   "spent": []
+  },
+  "keys_stopped": 0
+ },
+ "call": {
+  "is": "no_key"
+ },
+ "here": "/app/build"
+}

@@ -1,0 +1,12 @@
+Subject: Kredit {{ (amount_idr * 1000000) | rupiah }} sudah masuk
+
+Pembayaranmu sudah kami terima. Kredit {{ (amount_idr * 1000000) | rupiah }} sudah masuk ke akun {{ brand }} milikmu. Saldomu sekarang {{ balance_idr_micro | rupiah }}.
+
+Nomor pesanan: {{ order_id }}
+
+Lihat bukti pembayaran: {{ site }}/app/money/{{ order_id }}
+
+Pemberitahuan ini bisa diubah atau dimatikan: {{ site }}/app/account/notices
+
+{{ brand }}
+{{ site }}

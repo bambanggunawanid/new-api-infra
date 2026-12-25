@@ -1,0 +1,22 @@
+[Unit]
+Description=BlanceAI check: is the service well, are disk and backups in order
+Documentation=file:///opt/blance/docs/RUNBOOK.md
+After=network-online.target docker.service
+ConditionPathExists=/opt/blance/state.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/blancectl watch
+UMask=0077
+# Some questions wait for an answer from outside, and a message about a fault comes last.
+TimeoutStartSec=3min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/blance
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectControlGroups=true
+# 1.440 starts a day would fill the journal with "Starting" and "Finished". Messages of the program stay.
+LogLevelMax=notice
+SyslogLevel=notice

@@ -1,0 +1,174 @@
+{
+ "status": {
+  "is": "working",
+  "running": 0,
+  "last_answer_at": "2026-12-23T16:41:02+07:00",
+  "since": null,
+  "says": null,
+  "needed_idr_micro": null,
+  "free_idr_micro": "Rp 199.388"
+ },
+ "keys_by_id": {
+  "key_AQe1j5hefCAaEsYJ": {
+   "state": "working",
+   "left_idr_micro": "Rp 96.588",
+   "waits": false
+  }
+ },
+ "alert": null,
+ "problems": [],
+ "running": [],
+ "running_more": null,
+ "finished": [
+  {
+   "id": "req_cayXwqMyvMSIqhYE",
+   "at": "2026-12-23T16:41:02+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "claude-sonnet-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 1802,
+   "cached_tokens": 0,
+   "output_tokens": 611,
+   "cost_idr_micro": "Rp 237,51",
+   "held_idr_micro": 0,
+   "first_token_ms": 400,
+   "total_ms": 7000,
+   "estimated": false
+  },
+  {
+   "id": "req_YQe4fgFtHHIMFCSu",
+   "at": "2026-12-23T16:40:37+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "claude-sonnet-5-6",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 1644,
+   "cached_tokens": 0,
+   "output_tokens": 402,
+   "cost_idr_micro": "Rp 178,68",
+   "held_idr_micro": 0,
+   "first_token_ms": 400,
+   "total_ms": 5000,
+   "estimated": false
+  },
+  {
+   "id": "req_JDgeRFhEOyucI5Wf",
+   "at": "2026-12-23T16:12:09+07:00",
+   "key_id": "key_AQe1j5hefCAaEsYJ",
+   "key_name": "production-backend",
+   "tile": 0,
+   "model": "claude-haiku-5-5",
+   "endpoint": "chat",
+   "streamed": true,
+   "state": "ok",
+   "http_status": 200,
+   "error_code": null,
+   "input_tokens": 903,
+   "cached_tokens": 0,
+   "output_tokens": 220,
+   "cost_idr_micro": "Rp 32,65",
+   "held_idr_micro": 0,
+   "first_token_ms": 400,
+   "total_ms": 2000,
+   "estimated": false
+  }
+ ],
+ "models": [
+  {
+   "name": "claude-sonnet-5-6",
+   "amount_idr_micro": "Rp 3.180",
+   "by": [
+    [
+     0,
+     "Rp 3.180"
+    ]
+   ]
+  },
+  {
+   "name": "claude-haiku-5-5",
+   "amount_idr_micro": "Rp 232",
+   "by": [
+    [
+     0,
+     "Rp 232"
+    ]
+   ]
+  }
+ ],
+ "offers": [],
+ "broken": {},
+ "table": false,
+ "page": {
+  "title": "Home",
+  "section": "home",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 96.588",
+   "held_idr_micro": 0,
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 3.412"
+    }
+   ]
+  },
+  "keys_stopped": 0,
+  "live": "/app/live?view=home"
+ },
+ "floor": {
+  "start": "2026-12-23T00:00:00+07:00",
+  "now": "2026-12-23T16:54:30+07:00",
+  "time_zone": "Asia/Jakarta",
+  "opening_idr_micro": "Rp 0",
+  "credits": [
+   {
+    "at": "2026-12-23T13:55:00+07:00",
+    "amount_idr_micro": "Rp 100.000"
+   }
+  ],
+  "before_idr_micro": 0,
+  "days": [
+   {
+    "date": "2026-12-23",
+    "starts_at": "2026-12-23T00:00:00+07:00",
+    "spent": [
+     {
+      "key_id": "key_AQe1j5hefCAaEsYJ",
+      "amount_idr_micro": "Rp 3.412"
+     }
+    ]
+   }
+  ],
+  "held_idr_micro": 0,
+  "running_requests": 0,
+  "free_idr_micro": "Rp 96.588",
+  "pace_idr_micro": "Rp 487",
+  "lasts_until": null,
+  "too_early": true,
+  "keys": [
+   {
+    "id": "key_AQe1j5hefCAaEsYJ",
+    "name": "production-backend",
+    "tile": 0
+   }
+  ]
+ },
+ "more_keys": null
+}

@@ -1,0 +1,44 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ops/log/tabs.html" as lists %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block main %}
+<div class="page">
+  {{ lists.line(tabs, "requests") }}
+  {{ part.title(finding, rest) }}
+  <div class="filters">
+    {{ form.segments(periods, "Period") }}
+    <form class="filter-form" method="get" action="/log" role="search">
+      <input type="hidden" name="days" value="{{ days }}">{% if day %}<input type="hidden" name="day" value="{{ day }}">{% endif %}{% if key %}<input type="hidden" name="key" value="{{ key }}">{% endif %}{% if cause %}<input type="hidden" name="cause" value="{{ cause }}">{% endif %}
+
+      {{ form.select("state", "End", states, state, hide_label=true) }}
+      {{ form.select("model", "Model", models, model, hide_label=true) }}
+      {{ form.select("provider", "Provider", providers, provider, hide_label=true) }}
+      <div class="input-group"><input class="input" type="search" name="q" value="{{ q }}" placeholder="Customer" aria-label="User name, ID or complete e-mail address of a customer"><button class="link">Show</button></div>
+    </form>
+    {{ form.chips(chips) }}
+  </div>
+{% if causes %}
+  <section class="log-causes" aria-labelledby="causes">
+    {{ part.head(why, id="causes", note="They cost nothing") }}
+    <ul class="slabs causes">
+{% for c in causes %}
+      <li><b class="cause-count">{{ c.times|count }}</b><div><b>{{ show.cause(c.code) }}</b><p><code>{{ c.code }}</code> <span class="quiet">last {{ c.at|at }}</span> <a href="{{ c.href }}">Show only these</a></p></div></li>
+{% endfor %}
+    </ul>
+  </section>
+{% endif %}
+{% if rows %}
+  {{ lists.requests(rows) }}
+  {{ lists.pages(newer, older) }}
+  <p class="unit">{{ totals.input_tokens|count }} tokens in, {{ totals.output_tokens|count }} out.{% if totals.refused %} Refused requests are counted, not listed.{% endif %}</p>
+{% else %}
+{% if is_filtered %}
+  {{ part.empty("No request fits this filter.", "/log", "Show today’s requests") }}
+{% else %}
+  {{ part.empty("No requests today.", "/log?days=30", "Show 30 days") }}
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

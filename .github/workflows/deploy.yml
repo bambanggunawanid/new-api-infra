@@ -1,108 +1,46 @@
 ---
-# Production deploy. Runs ON the Oracle VM through the self-hosted runner, so there is
-# no SSH step and no secret in GitHub: everything sensitive lives in /opt/newapi/.env
-# on the server.
+# Deploys one signed release on the server, through the runner there. image.yml calls it after a push to main.
+# By hand, for example to repeat a deploy: Actions, deploy, Run workflow, with the digest from the image workflow.
 #
-# EDIT ME: the label "oracle-a1" below must match a label of your self-hosted runner
-# (Settings > Actions > Runners).
+# This is the only workflow that runs on the server, and it does one thing there: one command, allowed by
+# /etc/sudoers.d/blance-runner, with one digest. blancectl checks the signature, switches without a failed request and
+# goes back by itself when the new version misbehaves. Nothing is checked out and no secret of the server is here.
 #
-# Security note: this workflow only runs for pushes to main and manual dispatches.
-# Never add a pull_request trigger to a workflow that uses the self-hosted runner:
-# it would execute unreviewed code on the production VM.
+# NEVER add pull_request here, and never use the label oracle-a1 in another workflow.
 
 name: deploy
 
 on:
-  push:
-    branches: [main]
+  workflow_call:
+    inputs:
+      digest:
+        required: true
+        type: string
   workflow_dispatch:
+    inputs:
+      digest:
+        description: "sha256:... of a signed release"
+        required: true
+        type: string
 
+# One after the other. A deploy that has started is never cut off.
 concurrency:
   group: production
   cancel-in-progress: false
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   deploy:
-    name: Deploy to the Oracle VM
+    name: Deploy on the server
+    if: vars.DEPLOY_ON_VM == 'true' && github.event.repository.private && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, oracle-a1]
-    timeout-minutes: 30
-    env:
-      DEPLOY_DIR: /opt/newapi
+    # At most 16 minutes until an earlier version has finished its answers, then start, test and 5 minutes of watching.
+    timeout-minutes: 65
     steps:
-      - name: Checkout
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-
-      - name: Preflight (is this VM bootstrapped?)
-        run: |
-          set -euo pipefail
-          if [ ! -f "${DEPLOY_DIR}/.newapi-deploy-root" ] || [ ! -r "${DEPLOY_DIR}/.env" ]; then
-            {
-              echo "::error::${DEPLOY_DIR} is not bootstrapped, or its .env is not readable by $(id -un)."
-              echo "Run this once on the VM, then re-run this workflow:"
-              echo "  sudo bash ${GITHUB_WORKSPACE}/scripts/bootstrap.sh"
-            } >&2
-            exit 1
-          fi
-          if ! id -nG | tr ' ' '\n' | grep -qx docker; then
-            echo "::error::runner user $(id -un) is not in the docker group." >&2
-            echo "Re-run bootstrap on the VM: it adds the user and restarts the runner." >&2
-            exit 1
-          fi
-
-      # The runner workspace is NOT the deploy directory. The kit is copied into
-      # DEPLOY_DIR and every later step runs the copy that lives there.
-      #
-      # rsync --delete danger, and why it is safe here (see scripts/deploy-sync.sh):
-      #   * the destination must carry the .newapi-deploy-root sentinel
-      #   * .git, .env, data/, backup/, logs/, rclone/, .rollback/, LAST_GOOD_TAG and
-      #     PIN_HISTORY are excluded, and rsync never deletes excluded paths
-      #   * the previous kit is snapshotted to DEPLOY_DIR/.rollback first
-      - name: Sync kit into the deploy directory
-        id: sync
-        run: bash "${GITHUB_WORKSPACE}/scripts/deploy-sync.sh" "${GITHUB_WORKSPACE}" "${DEPLOY_DIR}"
-
-      - name: Load pinned .env (names and image pins only, never secrets)
-        run: |
-          set -euo pipefail
-          cd "${DEPLOY_DIR}"
-          ./scripts/preflight.sh
-          {
-            echo "### Image pins in ${DEPLOY_DIR}/.env"
-            echo '```'
-            grep -E '^(NEW_API_TAG|EDGE_PROXY_TAG|CLOUDFLARED_TAG)=' .env
-            echo '```'
-          } >> "${GITHUB_STEP_SUMMARY}"
-
-      - name: Backup before deploy
-        run: make -C "${DEPLOY_DIR}" --no-print-directory backup-before-deploy
-
       - name: Deploy
-        run: make -C "${DEPLOY_DIR}" --no-print-directory deploy
-
-      - name: Verify
-        run: make -C "${DEPLOY_DIR}" --no-print-directory verify
-
-      # A failed deploy or verify puts the previous kit files (compose file, nginx
-      # config, scripts) back. Image pins are not touched: CI never changes them. The
-      # job still ends red: main now differs from what runs on the server, so revert
-      # or fix the commit.
-      # Only when this run got as far as replacing the kit; an earlier failure changed
-      # nothing, and .rollback would then hold an older kit than the one in service.
-      - name: Roll back on failure
-        if: failure() && steps.sync.outcome == 'success'
+        env:
+          DIGEST: ${{ inputs.digest }}
         run: |
-          set -uo pipefail
-          echo "::warning::Deploy failed; restoring the previous kit files."
-          docker ps -a --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}' || true
-          if [ -x "${DEPLOY_DIR}/scripts/rollback.sh" ] && [ -d "${DEPLOY_DIR}/.rollback" ]; then
-            make -C "${DEPLOY_DIR}" --no-print-directory rollback-config \
-              && make -C "${DEPLOY_DIR}" --no-print-directory verify \
-              || echo "::error::Automatic rollback did not verify cleanly. Follow docs/RUNBOOK.md section 3.4 on the VM."
-          else
-            echo "::error::Nothing to roll back to (first deploy?). Follow docs/RUNBOOK.md section 5 on the VM."
-          fi
+          [[ "${DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::a digest is sha256: and 64 characters 0-9 a-f"; exit 1; }
+          sudo -n /usr/local/sbin/blance-deploy "${DIGEST}"

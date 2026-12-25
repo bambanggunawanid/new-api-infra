@@ -1,0 +1,12 @@
+Subject: The e-mail address of your account was changed
+
+The e-mail address of your {{ brand }} account is now {{ new_masked }}. Our e-mails go there from now on.
+
+If you changed it, you do not have to do anything.
+
+If you did not change it, bring back this address: {{ undo_link }}
+
+The link works for 7 days. The page asks you to confirm. It ends every sign-in and asks you for a new password. Your keys keep working. Look at them afterwards and pause the ones you do not trust.
+
+{{ brand }}
+{{ site }}

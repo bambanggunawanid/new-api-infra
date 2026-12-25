@@ -1,0 +1,68 @@
+{
+ "order": {
+  "id": "TU-20261223-8QK4MZ",
+  "state": "pending",
+  "partly": false,
+  "amount_idr": 50000,
+  "method": "BNI virtual account",
+  "short_method": "BNI",
+  "started_at": "2026-12-23T16:35:00+07:00",
+  "expires_at": "2026-12-23T17:35:30+07:00",
+  "credited_at": null,
+  "qr_text": null,
+  "pay_code": "8808 1234 5678 9012",
+  "checkout_url": "https://pay.example/TU-20261223-8QK4MZ",
+  "is_over": false,
+  "credited_idr": 0
+ },
+ "steps": [
+  "Open your bank app, or go to an ATM, and choose virtual account.",
+  "Enter the number and check that the name is BlanceAI.",
+  "Pay exactly Rp 50.000."
+ ],
+ "unit": "Rp 1.000",
+ "words": {
+  "head": "",
+  "says": ""
+ },
+ "paid_idr": 0,
+ "credited_idr": 0,
+ "taken_idr": 0,
+ "kept_idr": 0,
+ "page": {
+  "title": "Payment",
+  "section": "money",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1,
+  "live": "/app/live?view=payment"
+ },
+ "receipt": null
+}

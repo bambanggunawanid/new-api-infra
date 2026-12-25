@@ -1,0 +1,16 @@
+Subject: A program was connected to your account
+
+A program was connected to your {{ brand }} account.
+
+Name: {{ name }}
+When: {{ at | date }}, {{ at | time }}
+Where: {{ place }}
+Its cap: {{ allowance_idr_micro | rupiah }}{% if allowance_period == 'day' %} a day{% elif allowance_period == 'week' %} a week{% elif allowance_period == 'month' %} a month{% else %} in total{% endif %}
+
+If this was you, you do not have to do anything.
+
+If this was not you, remove it now: {{ site }}/app/account/devices
+This also stops the keys it made. Then choose a new password: {{ site }}/forgot
+
+{{ brand }}
+{{ site }}

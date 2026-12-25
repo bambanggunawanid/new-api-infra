@@ -1,0 +1,91 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% import "web/account/parts.html" as account %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("account.css") }}">
+{% endblock %}
+{% import "ui/parts/key.html" as keys %}
+{% block main %}
+{% set steps = not offer and not linked and has_room %}
+{% if steps %}
+<div class="halves">
+<div class="halves-form account">
+{% else %}
+<div class="page account">
+{% endif %}
+  {{ account.back() }}
+{% if offer %}
+  <div class="account-pair" data-holds="#telegram-offered">
+    <div class="account-qr">{{ qr(offer.address) }}</div>
+    <div class="account-steps">
+      <h1>Open this in Telegram.</h1>
+      <p class="pay-time"><b data-until="{{ offer.expires_at|iso }}">{{ offer.expires_at|left_until }}</b> left</p>
+      <ol class="slabs steps">
+        <li><b>1</b><p>Scan the code with your phone, or <a href="{{ offer.address }}" rel="noreferrer">open Telegram on this device</a>.</p></li>
+        <li><b>2</b><p>The bot shows the masked address of this account. Press Connect there.</p></li>
+        <li><b>3</b><p>Come back to this page and press Allow.</p></li>
+      </ol>
+      <div class="actions"><a class="button" href="/app/account/telegram">I pressed Connect</a><form method="post" action="/app/account/telegram/{{ offer.id }}/refuse">{{ form.hidden() }}<button class="link">Stop</button></form></div>
+      <p class="hint">Do not send this link to anybody. It works once.</p>
+    </div>
+  </div>
+{% elif claimed %}
+  {{ part.title("“" ~ claimed.name ~ "” wants to connect.", "Is that you?") }}
+  <div class="account-task">
+    <dl class="slabs facts"><div><dt>Name in Telegram</dt><dd>{{ claimed.name or "none" }}</dd></div><div><dt>User name</dt><dd>{% if claimed.username %}<b>@{{ claimed.username }}</b>{% else %}none{% endif %}</dd></div></dl>
+    <p class="hint">Anybody can choose any name. The user name belongs to one person only: compare it with yours in the settings of Telegram.</p>
+    <p class="lead">This Telegram account will see your balance, your usage and the names of your keys, can pause a key, and may spend up to {{ claimed.cap_idr_micro|rupiah }}{{ keys.period(claimed.cap_period) }} in chats. It never sees a key and cannot pay.</p>
+    <form class="form" method="post" action="/app/account/telegram/{{ claimed.id }}/allow">
+      {{ form.hidden() }}
+      {{ form.proof(proof) }}
+      <p class="actions"><button class="button">Allow</button></p>
+    </form>
+    <form method="post" action="/app/account/telegram/{{ claimed.id }}/refuse">{{ form.hidden() }}<button class="button is-line">Refuse, this is not me</button></form>
+  </div>
+{% else %}
+{% if is_off and not linked %}
+  {{ part.title("Telegram is not switched on.", "There is no bot to connect at the moment. Your notices come by mail.") }}
+{% else %}
+  {{ part.title(linked|length|plural("Telegram account is", "Telegram accounts are") ~ " connected." if linked else "Telegram is not connected.", "Ask for your balance and get notices there.") }}
+{% endif %}
+  {{ account.problem(problem) }}
+{% if linked %}
+  <ul class="slabs programs">
+{% for l in linked %}
+    <li class="program"><div class="program-name">{% if l.tile is not none %}{{ tile(l.tile, 40) }}{% endif %}<b>{{ l.key_name }}</b><p>connected {{ l.linked_at|at }}</p>{% if l.is_blocked %}<p><span class="state is-near">{{ show.shape("near") }}The bot is blocked there, so nothing is sent</span></p>{% endif %}</div>
+      <dl class="program-facts"><div><dt>May spend</dt><dd>{{ l.cap_idr_micro|rupiah }}{{ keys.period(l.cap_period) }}</dd></div>{% if l.key %}<div><dt>Its key</dt><dd><a href="/app/keys/{{ l.key }}">{{ l.key_name }}</a></dd></div>{% endif %}</dl>
+      <div class="program-acts"><a class="button is-line" href="/app/account/telegram/{{ l.id }}/remove" data-dialog aria-label="Disconnect {{ l.key_name }}">Disconnect</a></div></li>
+{% endfor %}
+  </ul>
+  <p class="actions small"><a href="/app/account/notices">Choose what it tells you</a></p>
+{% endif %}
+{% if offered %}
+  <div class="slab account-offered" id="telegram-offered"><p>A link is waiting in Telegram. Press Connect there, then load this page again.</p><div class="actions"><a class="button is-line" href="/app/account/telegram">Look again</a><form method="post" action="/app/account/telegram/{{ offered.id }}/refuse">{{ form.hidden() }}<button class="link">Take the link back</button></form></div></div>
+{% endif %}
+{% if linked and has_room %}
+</div>
+<div class="halves is-below">
+<div class="halves-form account">
+{% endif %}
+{% if has_room %}
+  <section class="account-task" aria-labelledby="link-head">
+    {{ part.head("Connect another one" if linked else "Connect it", id="link-head") }}
+    <form class="form" method="post" action="/app/account/telegram">
+      {{ form.hidden() }}
+      {{ account.spend("Chats there may spend at most", "The bot answers questions with a key of its own that has this cap.", {"presets": presets, "own": own, "period": period}) }}
+      {{ form.proof(proof) }}
+      <p class="actions"><button class="button">Make a link for Telegram</button></p>
+    </form>
+    <p class="hint">Chats with bots are not end-to-end encrypted: Telegram can read them. Do not write secrets there.</p>
+  </section>
+{% endif %}
+{% endif %}
+</div>
+{% if steps or (linked and has_room and not offer and not claimed) %}
+{{ account.half([{"tile": 3, "how": "laid" if claimed or offered else "now", "words": "Make a link here", "note": ""}, {"tile": 3, "how": "laid" if claimed else ("now" if offered else "bare"), "words": "Press Connect in Telegram", "note": ""}, {"tile": 3, "how": "now" if claimed else "bare", "words": "Press Allow here", "note": ""}], "The steps") }}
+</div>
+{% endif %}
+{% endblock %}

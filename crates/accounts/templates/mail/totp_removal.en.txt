@@ -1,0 +1,11 @@
+Subject: Somebody asked us to remove two-factor sign-in
+
+Our support team was asked to remove two-factor sign-in from your {{ brand }} account. It is removed on {{ on | date }} at {{ on | time }}. After that the password alone is enough to sign in.
+
+If you asked for this, wait until then.
+
+If you did not ask for this, stop the removal: {{ stop_link }}
+Then choose a new password: {{ site }}/forgot
+
+{{ brand }}
+{{ site }}

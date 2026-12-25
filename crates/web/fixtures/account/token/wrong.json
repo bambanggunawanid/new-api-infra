@@ -1,0 +1,48 @@
+{
+  "$from": "one.json",
+  "live": [],
+  "ended": [
+    {
+      "id": "dev_old",
+      "name": "old",
+      "what": "blc_pt_…aaaa",
+      "since": "2026-12-01T10:12:00+07:00",
+      "used_at": "2026-12-23T12:30:00+07:00",
+      "ends_at": "2026-12-31T10:12:00+07:00",
+      "ended_at": "2026-12-10T10:12:00+07:00",
+      "by_time": false,
+      "may": [
+        "See your balance, your usage and your requests",
+        "See the list of your keys, but never a key itself"
+      ],
+      "allowance_idr_micro": "Rp 50.000",
+      "allowance_period": "month",
+      "keys": [
+        {
+          "id": "key_a",
+          "name": "old",
+          "word": ""
+        }
+      ],
+      "working": 1
+    }
+  ],
+  "name": {
+    "value": "",
+    "error": "Give the token a name of up to 50 characters."
+  },
+  "scopes_error": "Choose at least one thing the token may do.",
+  "problem": "This account has 20 tokens. Delete one.",
+  "scopes": [
+    {
+      "value": "keys:write",
+      "words": "Make keys within the amount below, and pause or delete any of your keys",
+      "chosen": true
+    }
+  ],
+  "own_amount": {
+    "value": "x",
+    "error": "this is not an amount in rupiah",
+    "chosen": true
+  }
+}

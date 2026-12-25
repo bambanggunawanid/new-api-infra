@@ -1,0 +1,163 @@
+{# Forms. Every form that changes something is a POST with form.hidden(). #}
+{% import "ui/parts/state.html" as show %}
+
+{# The token of the session, and a token that lets this form count once. #}
+{% macro hidden(once=true) %}
+<input type="hidden" name="_csrf" value="{{ page.csrf }}">{% if once %}<input type="hidden" name="_once" value="{{ form_token() }}">{% endif %}
+{%- endmacro %}
+
+{% macro error_line(name, error) %}
+{% if error %}<p class="error" id="{{ name }}-error">{{ show.shape("stopped") }}<span>{{ error }}</span></p>{% endif %}
+{%- endmacro %}
+
+{# f is {value, error}: what was typed and what is wrong with it. The first wrong field takes the focus. The hint is the rule;
+   while the field is wrong the error says the same with more words, so only one of them is there. #}
+{% macro field(name, label, f, type="text", hint="", autocomplete="off", inputmode="", placeholder="", maxlength="", required=true, focus=false, spellcheck=false) %}
+<div class="field">
+  <label for="{{ name }}">{{ label }}</label>
+  <input class="input" id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ f.value }}" autocomplete="{{ autocomplete }}"
+    {%- if inputmode %} inputmode="{{ inputmode }}"{% endif %}{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}{% if maxlength %} maxlength="{{ maxlength }}"{% endif %}{% if required %} required{% endif %}{% if not spellcheck %} spellcheck="false" autocapitalize="none"{% endif %}{% if focus or f.error %} autofocus{% endif %}
+    {%- if f.error %} aria-invalid="true"{% endif %}{% if hint or f.error %} aria-describedby="{{ name }}-{{ "error" if f.error else "hint" }}"{% endif %}>
+  {{ error_line(name, f.error) }}
+{% if hint and not f.error %}
+  <p class="hint" id="{{ name }}-hint">{{ hint }}</p>
+{% endif %}
+</div>
+{% endmacro %}
+
+{# A password with "Show". Without script the button is not there. #}
+{% macro password(name, label, f, autocomplete="current-password", hint="", focus=false) %}
+<div class="field">
+  <label for="{{ name }}">{{ label }}</label>
+  <div class="input-group"><input class="input" id="{{ name }}" name="{{ name }}" type="password" autocomplete="{{ autocomplete }}" required{% if focus or f.error %} autofocus{% endif %}{% if f.error %} aria-invalid="true"{% endif %}{% if hint or f.error %} aria-describedby="{{ name }}-{{ "error" if f.error else "hint" }}"{% endif %}><button class="link" type="button" data-show="{{ name }}" hidden>Show</button></div>
+  {{ error_line(name, f.error) }}
+{% if hint and not f.error %}
+  <p class="hint" id="{{ name }}-hint">{{ hint }}</p>
+{% endif %}
+</div>
+{% endmacro %}
+
+{# "Confirm that it is you", inside the form that needs it. p: none, or {with: "password" or "code", error}. It takes the
+   focus only when it was wrong: a browser scrolls to the focus, and what somebody confirms has to be read first. #}
+{% macro proof(p) %}
+{% if p %}
+<fieldset class="proof"><legend>Confirm that it is you</legend>
+{% if p.with == "code" %}
+  {{ field("_proof", "Code from your authenticator app", {"value": "", "error": p.error}, inputmode="numeric", autocomplete="one-time-code", maxlength=24, hint="Or one of your recovery codes.") }}
+{% else %}
+  {{ password("_proof", "Your password", {"value": "", "error": p.error}) }}
+{% endif %}
+</fieldset>
+{% endif %}
+{% endmacro %}
+
+{# An amount in whole rupiah. f.value is what was typed, or a number that is written with its dots. #}
+{% macro amount(name, label, f, hint="", focus=false, own=false, preview="") %}
+<div class="field">
+  <label for="{{ name }}">{{ label }}</label>
+  <div class="input-group"><span aria-hidden="true">Rp</span><input class="input" id="{{ name }}" name="{{ name }}" inputmode="numeric" autocomplete="off" value="{{ f.value|idr_digits if f.value is number else f.value }}" data-amount{% if own %} data-own{% endif %}{% if preview %} data-preview="{{ preview }}"{% endif %}{% if focus or f.error %} autofocus{% endif %}{% if f.error %} aria-invalid="true"{% endif %}{% if hint or f.error %} aria-describedby="{% if f.error %}{{ name }}-error{% endif %}{% if hint %} {{ name }}-hint{% endif %}"{% endif %}></div>
+  {{ error_line(name, f.error) }}
+{% if hint %}
+  <p class="hint" id="{{ name }}-hint">{{ hint }}</p>
+{% endif %}
+</div>
+{% endmacro %}
+
+{# options: [{value, name, note, chosen}]. The number of an option is its place, for the words .for-1 … on a button. #}
+{% macro choices(name, options, label="") %}
+<fieldset class="choices"{% if label %} aria-label="{{ label }}"{% endif %}>
+{% for o in options %}
+  <label class="choice"><b>{{ o.name }}</b><input class="pick-{{ loop.index }}" type="radio" name="{{ name }}" value="{{ o.value }}"{% if o.chosen %} checked{% endif %}>{% if o.note %}<small>{{ o.note }}</small>{% endif %}</label>
+{% endfor %}
+</fieldset>
+{% endmacro %}
+
+{# `own`: writing into it chooses it among the amounts beside it, and the words with data-own-words follow. `preview`: the address
+   whose parts #own-picture and #own-promise show what the amount means; the amount is put behind it. #}
+{# Amounts to choose from, and a field for another one that shows when "own" is chosen. options: [{value, name, note, chosen}];
+   own: {value, error, chosen}. Words that belong to a choice stand in .for-1 … .for-4, those of the own amount in .for-5. #}
+{% macro amounts(name, options, own, own_name="Another cap", own_note="", own_label="How much?", own_hint="", label="", preview="") %}
+<fieldset class="choices"{% if label %} aria-label="{{ label }}"{% endif %}>
+{% for o in options %}
+  <label class="choice"><b>{{ o.name }}</b><input class="pick-{{ loop.index }}" type="radio" name="{{ name }}" value="{{ o.value }}"{% if o.chosen and not own.chosen %} checked{% endif %}>{% if o.note %}<small>{{ o.note }}</small>{% endif %}</label>
+{% endfor %}
+  <label class="choice"><b>{{ own_name }}</b><input class="pick-5" type="radio" name="{{ name }}" value="own"{% if own.chosen %} checked{% endif %}>{% if own_note %}<small>{{ own_note }}</small>{% endif %}</label>
+</fieldset>
+<div class="for-5">{{ amount("own", own_label, own, hint=own_hint, own=true, preview=preview) }}</div>
+{% endmacro %}
+
+{# How often an amount starts again. value: total, day, week or month. Words that belong to one of them stand in .every-total,
+   .every-day, .every-week or .every-month. #}
+{% macro periods(name, value, label="The amount counts") %}
+<fieldset class="choices is-periods" aria-label="{{ label }}">
+{% for own, words in [["day", "A day"], ["week", "A week"], ["month", "A month"], ["total", "In total"]] %}
+  <label class="choice"><b>{{ words }}</b><input type="radio" name="{{ name }}" value="{{ own }}"{% if own == value %} checked{% endif %}></label>
+{% endfor %}
+</fieldset>
+{% endmacro %}
+
+{# As the system, light or dark. The script changes the page at once and tells the server; without it the button does. #}
+{% macro theme_choice(action, theme) %}
+<form class="theme-choice" method="post" action="{{ action }}">
+  {{ hidden(once=false) }}
+  {{ choices("theme", [{"value": "system", "name": "As the system", "note": "", "chosen": not theme}, {"value": "light", "name": "Light", "note": "", "chosen": theme == "light"}, {"value": "dark", "name": "Dark", "note": "", "chosen": theme == "dark"}], label="Theme") }}
+  <p class="actions"><button class="button is-line" data-hide>Save</button></p>
+</form>
+{% endmacro %}
+
+{# options: [{value, name}] #}
+{% macro select(name, label, options, value, hide_label=false, submit=false, error=none, hint="") %}
+<div class="field">
+  <label for="{{ name }}"{% if hide_label %} class="for-readers"{% endif %}>{{ label }}</label>
+  <select class="select" id="{{ name }}" name="{{ name }}"{% if submit %} data-submit{% endif %}{% if error %} autofocus aria-invalid="true"{% endif %}{% if hint or error %} aria-describedby="{% if error %}{{ name }}-error{% endif %}{% if hint %} {{ name }}-hint{% endif %}"{% endif %}>
+{% for o in options %}
+    <option value="{{ o.value }}"{% if o.value == value %} selected{% endif %}>{{ o.name }}</option>
+{% endfor %}
+  </select>
+  {{ error_line(name, error) }}
+{% if hint %}
+  <p class="hint" id="{{ name }}-hint">{{ hint }}</p>
+{% endif %}
+</div>
+{% endmacro %}
+
+{% macro check(name, words, f, value="yes") %}
+<div class="field">
+  <label class="check"><input type="checkbox" name="{{ name }}" value="{{ value }}"{% if f.value %} checked{% endif %}{% if f.error %} autofocus aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}><span>{{ words }}</span></label>
+  {{ error_line(name, f.error) }}
+</div>
+{% endmacro %}
+
+{# Allowed or paused. A form of its own, so it works without script. #}
+{% macro switch(action, on, name) %}
+<form method="post" action="{{ action }}/{{ "pause" if on else "resume" }}">{{ hidden() }}<button class="switch" role="switch" aria-checked="{{ "true" if on else "false" }}" aria-label="{{ name }} may send requests"><span>{{ "Allowed" if on else "Paused" }}</span></button></form>
+{%- endmacro %}
+
+{# Filters that are on. Each one is a link that takes it off again: [{words, href}] #}
+{% macro chips(items) %}
+{% if items %}
+<ul class="chips" aria-label="Only these">
+{% for i in items %}
+  <li><a class="chip" href="{{ i.href }}"><span>{{ i.words }}</span><span aria-hidden="true">×</span><span class="for-readers">, remove</span></a></li>
+{% endfor %}
+</ul>
+{% endif %}
+{% endmacro %}
+
+{# Pages side by side, as links. items: [{id, href, name}]; `on` is the id of this page. #}
+{% macro tabs(items, on, label) %}
+<nav class="tabs" aria-label="{{ label }}">
+{% for i in items %}
+  <a href="{{ i.href }}"{% if i.id == on %} aria-current="page"{% endif %}>{{ i.name }}</a>
+{% endfor %}
+</nav>
+{% endmacro %}
+
+{# Links that narrow a list. items: [{href, name, note, on}] #}
+{% macro segments(items, label) %}
+<nav class="segments" aria-label="{{ label }}">
+{% for i in items %}
+  <a href="{{ i.href }}"{% if i.on %} aria-current="true"{% endif %}>{{ i.name }}{% if i.note %} <small>{{ i.note }}</small>{% endif %}</a>
+{% endfor %}
+</nav>
+{% endmacro %}

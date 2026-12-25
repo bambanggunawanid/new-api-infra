@@ -1,0 +1,27 @@
+{# A question before something happens to a key: pausing asks when it is opened as a page, resuming and revealing ask for the
+   password or a code when the sign-in is older. ask: {head, says, action, button, danger, tick, keep}. #}
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/key.html" as keys %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("key.css") }}">
+{% endblock %}
+{% block main %}
+<div class="page">
+<section class="question" aria-labelledby="question">
+  {{ tile(k.tile, 80) }}
+  <div>
+    <h1 id="question">{{ ask.head }}</h1>
+    <p class="lead">{{ ask.says }}</p>
+    <form class="form" method="post" action="{{ ask.action }}">{{ form.hidden() }}
+{% if ask.tick %}
+      <label class="check"><input type="checkbox" name="stop" value="yes"><span>{{ ask.tick }}</span></label>
+{% endif %}
+      {{ form.proof(proof) }}
+      <p class="actions"><button class="{{ classes("button", "is-danger" if ask.danger else "") }}">{{ ask.button }}</button><a href="{{ ask.keep }}" data-close>{{ "Keep it as it is" if ask.danger or ask.tick else "Cancel" }}</a></p>
+    </form>
+  </div>
+</section>
+</div>
+{% endblock %}

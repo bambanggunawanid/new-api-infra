@@ -1,0 +1,67 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% import "web/account/parts.html" as account %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("account.css") }}">
+{% endblock %}
+{% block main %}
+<div class="page account">
+  {{ account.back() }}
+{% if made %}
+  {{ part.title("Copy the token now.", "It is not shown again.") }}
+  <div class="account-task">
+    <div class="slab token-made"><h2>{{ made.name }}</h2><p><code id="token">{{ made.secret }}</code></p><p class="actions">{{ part.copy(from="token", words="Copy the token", class="button") }}<span class="quiet small">Good until {{ made.expires_at|date }}</span></p></div>
+    <p class="hint">Send it as <code>Authorization: Bearer</code> to <code>{{ site.url }}/api/v1</code>. We keep only a fingerprint of it. <a href="/docs/account-api">The account API</a></p>
+    <p class="actions"><a class="button is-line" href="/app/account/tokens">I have saved it</a></p>
+  </div>
+{% else %}
+  {{ part.title(live|length|plural("personal token.", "personal tokens.") if live else "No personal tokens.", "For scripts that read your account.") }}
+  <div class="split is-list-first">
+    <div class="account-lists">
+{% if live %}
+      <section aria-label="Tokens"><ul class="slabs programs">
+{% for p in live %}
+        {{ account.program(p, "/app/account/tokens", "Delete") }}
+{% endfor %}
+      </ul></section>
+{% else %}
+      <p class="lead">A token reads your balance, usage and requests from the account API. It never sends requests to a model and never shows a key. For your programs you want <a href="/app/keys">a key</a>.</p>
+{% endif %}
+{% if ended %}
+      <section aria-labelledby="ended-head">
+        {{ part.head("Ended", id="ended-head", note="In the last 90 days") }}
+        <ul class="slabs programs">
+{% for p in ended %}
+          {{ account.program(p, "/app/account/tokens", "") }}
+{% endfor %}
+        </ul>
+      </section>
+{% endif %}
+    </div>
+    <section aria-labelledby="new-head">
+      {{ part.head("New token", id="new-head") }}
+      {{ account.problem(problem) }}
+      <form class="form" method="post" action="/app/account/tokens">
+        {{ form.hidden() }}
+        {{ form.field("name", "Name", name, maxlength=50, placeholder="monthly report") }}
+        <fieldset class="field"><legend>It may</legend>
+{% for s in scopes %}
+          <label class="check"><input type="checkbox"{% if s.value == "keys:write" %} class="wants-write"{% endif %} name="scopes" value="{{ s.value }}"{% if s.chosen %} checked{% endif %}{% if scopes_error %} aria-invalid="true" aria-describedby="scopes-error"{% endif %}><span>{{ s.words }}</span></label>
+{% endfor %}
+          {{ form.error_line("scopes", scopes_error) }}
+        </fieldset>
+        <div class="form for-write">
+          {{ account.spend("Its keys may spend at most", "All keys made with this token together.", {"presets": presets, "own": own, "period": period}) }}
+        </div>
+        {{ form.select("days", "Good for", all_days, days) }}
+        {{ form.proof(proof) }}
+        <p class="actions"><button class="button">Make the token</button></p>
+      </form>
+    </section>
+  </div>
+{% endif %}
+</div>
+{% endblock %}

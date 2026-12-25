@@ -1,0 +1,129 @@
+{
+ "days": [],
+ "q": "checkuot",
+ "filters": [
+  {
+   "href": "/app/keys",
+   "name": "All",
+   "note": "50",
+   "on": true
+  },
+  {
+   "href": "/app/keys?state=at_cap",
+   "name": "Stopped",
+   "note": "3",
+   "on": false
+  },
+  {
+   "href": "/app/keys?state=near_cap",
+   "name": "Near their cap",
+   "note": "4",
+   "on": false
+  },
+  {
+   "href": "/app/keys?state=paused",
+   "name": "Paused",
+   "note": "6",
+   "on": false
+  }
+ ],
+ "compact": true,
+ "balance": "Rp 4.202.268",
+ "held": 0,
+ "paging": null,
+ "page": {
+  "title": "Keys",
+  "section": "keys",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 4.202.268",
+   "held_idr_micro": 0,
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 3
+ },
+ "summary": {
+  "keys": 50,
+  "words": "3 stopped, 4 near their cap."
+ },
+ "caps": [
+  "Rp 100.000",
+  "Rp 25.000",
+  "Rp 150.000",
+  "Rp 25.000",
+  "Rp 150.000",
+  "Rp 150.000",
+  "Rp 50.000",
+  "Rp 25.000",
+  "Rp 100.000",
+  "Rp 50.000",
+  "Rp 100.000",
+  "Rp 150.000",
+  "Rp 25.000",
+  "Rp 100.000",
+  "Rp 100.000",
+  "Rp 250.000",
+  "Rp 250.000",
+  "Rp 100.000",
+  "Rp 25.000",
+  "Rp 150.000",
+  "Rp 150.000",
+  "Rp 50.000",
+  "Rp 50.000",
+  "Rp 400.000",
+  "Rp 400.000",
+  "Rp 20.000",
+  "Rp 20.000",
+  "Rp 20.000",
+  "Rp 100.000",
+  "Rp 250.000",
+  "Rp 100.000",
+  "Rp 400.000",
+  "Rp 100.000",
+  "Rp 100.000",
+  "Rp 400.000",
+  "Rp 50.000",
+  "Rp 400.000",
+  "Rp 12.000.000",
+  "Rp 100.000",
+  "Rp 50.000",
+  "Rp 20.000",
+  "Rp 25.000",
+  "Rp 50.000",
+  "Rp 150.000",
+  "Rp 50.000",
+  "Rp 250.000",
+  "Rp 20.000",
+  "Rp 50.000",
+  "Rp 100.000",
+  "Rp 400.000",
+  "Rp 4.202.268"
+ ],
+ "rows": [],
+ "may_spend": "Rp 9.000.000",
+ "close": "/app/keys?key=",
+ "marked": null
+}

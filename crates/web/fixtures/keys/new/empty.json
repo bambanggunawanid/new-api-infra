@@ -1,0 +1,124 @@
+{
+ "fields": {
+  "name": {
+   "value": "",
+   "error": null
+  },
+  "cap": {
+   "value": "",
+   "error": null
+  },
+  "own": {
+   "value": "",
+   "error": null,
+   "chosen": false
+  },
+  "models": {
+   "value": [],
+   "error": null
+  },
+  "addresses": {
+   "value": "",
+   "error": null
+  },
+  "expires": {
+   "value": "",
+   "error": null
+  },
+  "models_are": "all"
+ },
+ "presets": [
+  {
+   "value": 25000,
+   "name": "Rp 25.000",
+   "note": "",
+   "chosen": false
+  },
+  {
+   "value": 50000,
+   "name": "Rp 50.000",
+   "note": "",
+   "chosen": false
+  },
+  {
+   "value": 100000,
+   "name": "Rp 100.000",
+   "note": "",
+   "chosen": true
+  },
+  {
+   "value": 250000,
+   "name": "Rp 250.000",
+   "note": "",
+   "chosen": false
+  }
+ ],
+ "period": "total",
+ "periods": [
+  {
+   "value": "total",
+   "name": "everything it ever spends"
+  },
+  {
+   "value": "month",
+   "name": "each month, from the 1st"
+  },
+  {
+   "value": "week",
+   "name": "each week, from Monday"
+  },
+  {
+   "value": "day",
+   "name": "each day"
+  }
+ ],
+ "more_open": false,
+ "models": [
+  "claude-haiku-5-5",
+  "claude-opus-5-6",
+  "claude-sonnet-5-6",
+  "deepseek-chat",
+  "gemini-2.5-flash",
+  "gpt-5-mini"
+ ],
+ "next_tile": 6,
+ "page": {
+  "title": "New key",
+  "section": "keys",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 119.920"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 15.243"
+    },
+    {
+     "tile": 3,
+     "amount_idr_micro": "Rp 4.141"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 48.900"
+    }
+   ]
+  },
+  "keys_stopped": 1
+ },
+ "problem": null,
+ "proof": null,
+ "picture_unit": 2500,
+ "own_idr": null,
+ "own_unit": 1000
+}

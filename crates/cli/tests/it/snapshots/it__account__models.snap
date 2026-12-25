@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/it/account.rs
+expression: "person.run(\"models\").await.good()"
+---
+MODEL                  INPUT      OUTPUT  CACHE READ  CONTEXT
+claude-haiku-5-5   Rp 16.300   Rp 81.500    Rp 1.630  200.000
+claude-opus-5-6    Rp 81.500  Rp 407.500    Rp 8.150  200.000
+claude-sonnet-5-6  Rp 48.900  Rp 244.500    Rp 4.890  200.000
+deepseek-chat       Rp 4.401   Rp 17.930      Rp 440  200.000
+gemini-2.5-flash    Rp 4.890   Rp 40.750      Rp 489  200.000
+gpt-5-mini          Rp 2.445    Rp 9.780      Rp 245  200.000

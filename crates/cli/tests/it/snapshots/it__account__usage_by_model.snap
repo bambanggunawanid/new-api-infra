@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/it/account.rs
+expression: "person.run(\"usage --by model\").await.good()"
+---
+The last 7 days: Rp 188.204 for 4.380 requests, and 9 failed
+
+MODEL                   COST                            REQUESTS      INPUT     OUTPUT
+claude-sonnet-5-6  Rp 79.878  ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄       437    549.263    217.191
+gpt-5-mini         Rp 57.402  ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄            2.687  7.749.639  3.934.567
+claude-opus-5-6    Rp 21.300  ▄▄▄▄▄▄                          56     88.156     34.675
+claude-haiku-5-5   Rp 15.243  ▄▄▄▄                           618    319.479    123.646
+gemini-2.5-flash   Rp 10.381  ▄▄▄                            413    717.860    168.800
+deepseek-chat       Rp 4.000  ▄                              169    306.649    147.987

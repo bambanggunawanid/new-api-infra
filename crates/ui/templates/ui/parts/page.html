@@ -1,0 +1,67 @@
+{# The frame of a page and the small answers in it. #}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/state.html" as show %}
+
+{# The finding first, the rest quieter: title("6 keys.", "1 stopped, 1 near its cap."). Buttons come from the caller. #}
+{% macro title(finding, rest="") %}
+<div class="title">
+  <h1>{{ finding|tie }}{% if rest %} <span>{{ rest|tie }}</span>{% endif %}</h1>
+{% if caller is defined %}
+  <div class="actions">{{ caller() }}</div>
+{% endif %}
+</div>
+{% endmacro %}
+
+{% macro head(words, note="", href="", link="", id="", number=0) %}
+<div class="head"><h2{% if id %} id="{{ id }}"{% endif %}>{{ words }}{% if number %} <span class="number">{{ number }}</span>{% endif %}</h2>{% if note %}<p>{{ note }}</p>{% endif %}{% if href %}<a href="{{ href }}">{{ link }}</a>{% endif %}</div>
+{% endmacro %}
+
+{# kind: stopped, near, done, unused #}
+{% macro notice(words, kind="near") %}
+<div class="slab notice {{ {"stopped": "state is-stop", "near": "state is-near"}[kind] if kind in ["stopped", "near"] else "" }}">{{ show.shape(kind) }}<p>{{ words }}</p></div>
+{% endmacro %}
+
+{# Nothing has happened yet: the week as bare floor, from edge to edge. Stands outside <div class="page">. slot: the tile
+   that will be laid first. days: the seven names. #}
+{% macro bed(days, slot=none) %}
+<div class="bed" aria-hidden="true"><ol class="bed-days">{% for d in days %}<li{% if loop.last %} class="is-today"{% endif %}>{{ "Today" if loop.last else d }}</li>{% endfor %}</ol>
+<div class="bed-floor"><span class="wide-only">{{ bare_floor(42, 5) }}</span><span class="phone-only">{{ bare_floor(14, 5) }}</span>{% if slot is not none %}{{ tile(slot, 160) }}{% endif %}</div></div>
+{% endmacro %}
+
+{# A list with nothing in it: bare floor, one sentence, one thing to do. #}
+{% macro empty(words, href="", link="") %}
+<div class="slab empty">{{ bare_floor(32, 2) }}<p class="lead">{{ words }}</p>{% if href %}<p><a class="button is-line" href="{{ href }}">{{ link }}</a></p>{% endif %}</div>
+{% endmacro %}
+
+{# from, to, total and the addresses of the neighbours; an address that is none has no button. In a list that goes on from
+   its last row nobody knows the numbers: then `from` is none. #}
+{% macro pages(from, to, total, newer=none, older=none, words="of", back="Newer", on="Older") %}
+<nav class="pages" aria-label="Pages">{% if from is not none %}<p>{{ from|count }} to {{ to|count }}{% if total is not none %} {{ words }} {{ total|count }}{% endif %}</p>{% endif %}
+{% if newer or older %}
+<div class="actions">{% if newer %}<a class="button is-line" href="{{ newer }}" rel="prev">{{ back }}</a>{% endif %}{% if older %}<a class="button is-line" href="{{ older }}" rel="next">{{ on }}</a>{% endif %}</div>
+{% endif %}
+</nav>
+{% endmacro %}
+
+{# A question before something that cannot be undone. The script shows it in a window; as a page it is the same. The way
+   back comes first and has the focus, so a second Enter destroys nothing. The caller gives the sentences. slot: the tile of the key it is about, or none. #}
+{% macro question(head, action, button, keep, slot=none, version=none) %}
+<section class="question" aria-labelledby="question">
+  {% if slot is not none %}{{ tile(slot, 80) }}{% endif %}
+  <div>
+    <h1 id="question">{{ head }}</h1>
+    {{ caller() }}
+    <form class="actions" method="post" action="{{ action }}">{{ form.hidden() }}{% if version is not none %}<input type="hidden" name="version" value="{{ version }}">{% endif %}<a href="{{ keep }}" data-close autofocus>Keep it</a><button class="button is-danger">{{ button }}</button></form>
+  </div>
+</section>
+{% endmacro %}
+
+{# A region that could not be read. The rest of the page stays. #}
+{% macro broken(what, request_id, again) %}
+<div class="slab notice" role="status">{{ show.shape("stopped") }}<p>{{ what }} cannot be shown right now. <span class="quiet">Request ID <code>{{ request_id }}</code>.</span> <a href="{{ again }}">Try again</a></p></div>
+{% endmacro %}
+
+{# A button that copies. Without script it is not there; the text beside it can be marked by hand. #}
+{% macro copy(text="", from="", words="Copy", class="link") %}
+<button class="{{ class }}" type="button" data-copy="{{ "#" ~ from if from else text }}" hidden>{{ words }}</button>
+{%- endmacro %}

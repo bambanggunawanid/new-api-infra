@@ -1,0 +1,57 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ops/service/tabs.html" as service %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% block main %}
+<div class="page">
+  {{ service.line(tabs, "health") }}
+  {{ part.title(bad|plural("job needs a look.", "jobs need a look.") if bad else "Every job went well.", "Version " ~ version ~ ".") }}
+  <div class="split is-list-first">
+    <div class="stack">
+      <section aria-labelledby="jobs">
+        {{ part.head("What runs by itself", id="jobs") }}
+        <ul class="slabs lines is-tight">
+{% for j in jobs %}
+          <li><div><b>{{ j.name }}</b> {{ show.word(j.state) }}<p>{% if j.error %}{{ j.error }}{% else %}{{ j.facts }}{% endif %}</p>{% if j.advice %}<p>{{ j.advice.says }} <code>{{ j.advice.command }}</code> {{ part.copy(text=j.advice.command) }}</p>{% endif %}</div><p class="lines-end">{% if j.ok_at %}{{ j.ok_at|when }}{% else %}–{% endif %}</p></li>
+{% endfor %}
+        </ul>
+        <p class="unit">The time is the last one that went well.</p>
+      </section>
+    </div>
+    <div class="stack">
+      <section aria-labelledby="servers">
+        {{ part.head("Servers", id="servers") }}
+        <ul class="slabs lines is-tight">
+{% for s in servers %}
+          <li{% if s.state[1] == "Stopped" %} class="is-off"{% endif %}><div><b>{{ s.slot }}</b> {{ show.word(s.state) }}<p>{{ s.version }}{% if s.active %}, runs the jobs{% endif %}{% if s.is_this %}, answers this page{% endif %}</p></div><p class="lines-end">{% if s.started_at %}since {{ s.started_at|when }}{% endif %}</p></li>
+{% else %}
+          <li><p>No server has announced itself.</p></li>
+{% endfor %}
+        </ul>
+      </section>
+      <section aria-labelledby="now">
+        {{ part.head("Now", id="now") }}
+        <dl class="slabs facts who-facts">
+          <div><dt>Running</dt><dd>{{ in_flight|plural("request", "requests") }} here, {{ holds|plural("hold", "holds") }}{% if oldest_hold_at %}, the oldest {{ oldest_hold_at|ago }}{% endif %}</dd></div>
+          <div><dt>Our own part</dt><dd>{% if own_ms is not none %}{{ own_ms }} for 95 of 100 requests{% else %}not measured yet{% endif %}{% if own_day|length > 1 %}<br>{{ spark(own_day, own_day|max) }}<span class="quiet">the last day</span>{% endif %}</dd></div>
+{% for s in speeds %}
+          <div><dt>{{ s.name }}</dt><dd>first token after {{ s.ms|seconds }}</dd></div>
+{% endfor %}
+          <div><dt>Messages</dt><dd>{{ outbox.waiting|count }} waiting{% if outbox.oldest_due %}, the oldest {{ outbox.oldest_due|ago }}{% endif %}, {{ outbox.failed|count }} given up in a day</dd></div>
+          <div><dt>Memory</dt><dd>{{ body }} for bodies of requests</dd></div>
+        </dl>
+      </section>
+      <section aria-labelledby="data">
+        {{ part.head("Database and keys", id="data") }}
+        <dl class="slabs facts who-facts">
+          <div><dt>Size</dt><dd>{{ database }}</dd></div>
+          <div><dt>Schema</dt><dd>{{ schema|count }}, since {{ schema_at|date }}</dd></div>
+          <div><dt>Requests kept</dt><dd>{% if requests_from[:4] != "1970" %}one by one since {{ requests_from|date }}{% else %}all of them, one by one{% endif %}</dd></div>
+          <div><dt>Master key</dt><dd>version {{ vault.version }}, {% if vault.copy_confirmed_at %}paper copy compared {{ vault.copy_confirmed_at|at }}{% else %}<span class="state is-near">{{ show.shape("near") }}paper copy never compared</span>{% endif %}</dd>{% if may %}<dd><a href="/service/health/confirm-copy">Compare</a></dd>{% endif %}</div>
+          <div><dt>Data keys</dt><dd>{{ vault["keys"] }} in use{% if vault.waiting %}, {{ vault.waiting|count }} values wait for a new one{% endif %}{% if vault.closed %}, <span class="state is-stop">{{ show.shape("stopped") }}{{ vault.closed|plural("value does", "values do") }} not open</span>{% endif %}</dd></div>
+        </dl>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

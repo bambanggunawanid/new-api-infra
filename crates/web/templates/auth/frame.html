@@ -1,0 +1,18 @@
+{% extends "ui/layouts/site.html" %}
+{# The form at the left, what it is about at the right (side.html). Blocks: form. door: which way out stands in the header:
+   signup, login, out (signed in: sign out), or empty. #}
+{% import "ui/parts/form.html" as forms %}
+{% import "web/auth/side.html" as sides %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("auth.css") }}">
+{% endblock %}
+{% block doors %}{% if door == "signup" %}<a class="button is-line" href="/signup">Create an account</a>{% elif door == "login" %}<a class="button is-line" href="/login">Sign in</a>{% elif door == "out" %}<form method="post" action="/logout">{{ forms.hidden() }}<button class="button is-line">Sign out</button></form>{% endif %}{% endblock %}
+{% block main %}
+<div class="auth">
+  <div class="auth-form">
+{% block form %}{% endblock %}
+  </div>
+{{ sides.draw(side) }}
+</div>
+{% endblock %}

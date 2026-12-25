@@ -1,0 +1,17 @@
+{% extends "web/auth/frame.html" %}
+{# One thing to know or to confirm. says: sentences; act: {href, words}, or post: {action, words, link}; other: {href, words}. #}
+{% import "ui/parts/form.html" as form %}
+{% import "web/auth/says.html" as say %}
+{% block form %}
+<h1>{{ head }}</h1>
+{{ say.line() }}
+{% for s in says %}
+<p class="lead{% if not loop.first %} quiet{% endif %}">{{ s }}</p>
+{% endfor %}
+{% if post %}
+<form class="form" method="post" action="{{ post.action }}">{{ form.hidden() }}<input type="hidden" name="link" value="{{ post.link }}"><p><button class="button is-wide">{{ post.words }}</button></p></form>
+{% endif %}
+{% if act or other %}
+<p class="actions">{% if act %}<a class="button" href="{{ act.href }}">{{ act.words }}</a>{% endif %}{% if other %}<a href="{{ other.href }}">{{ other.words }}</a>{% endif %}</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,83 @@
+{
+  "page": {
+    "title": "Programs",
+    "section": "account",
+    "csrf": "c5rfT0kenOfThisSession",
+    "once": "7KQ2MX9VT4BRNW8A3CDE22",
+    "now": "2026-12-23T16:54:30+07:00",
+    "zone": "Asia/Jakarta",
+    "person": {
+      "name": "Rina"
+    },
+    "money": {
+      "balance_idr_micro": "Rp 202.268",
+      "held_idr_micro": "Rp 2.880",
+      "spent": [
+        {
+          "tile": 0,
+          "amount_idr_micro": "Rp 119.920"
+        },
+        {
+          "tile": 2,
+          "amount_idr_micro": "Rp 15.243"
+        },
+        {
+          "tile": 3,
+          "amount_idr_micro": "Rp 4.141"
+        },
+        {
+          "tile": 1,
+          "amount_idr_micro": "Rp 48.900"
+        }
+      ]
+    },
+    "keys_stopped": 1,
+    "live": null
+  },
+  "live": [
+    {
+      "id": "dev_rina",
+      "name": "rina-laptop",
+      "what": "The command line, signed in with the browser",
+      "since": "2026-12-01T10:12:00+07:00",
+      "used_at": "2026-12-23T12:30:00+07:00",
+      "ends_at": "2026-12-31T10:12:00+07:00",
+      "ended_at": null,
+      "by_time": false,
+      "may": [
+        "See your balance, your usage and your requests",
+        "See the list of your keys, but never a key itself"
+      ],
+      "allowance_idr_micro": "Rp 50.000",
+      "allowance_period": "month",
+      "keys": [
+        {
+          "id": "key_a",
+          "name": "rina-laptop",
+          "word": ""
+        }
+      ],
+      "working": 1
+    },
+    {
+      "id": "dev_cust",
+      "name": "customer-support-assistant-production-jakarta-west",
+      "what": "The desktop app, signed in with a code",
+      "since": "2026-12-01T10:12:00+07:00",
+      "used_at": "2026-12-23T12:30:00+07:00",
+      "ends_at": "2026-12-31T10:12:00+07:00",
+      "ended_at": null,
+      "by_time": false,
+      "may": [
+        "See your balance, your usage and your requests",
+        "See the list of your keys, but never a key itself"
+      ],
+      "allowance_idr_micro": "Rp 50.000",
+      "allowance_period": "month",
+      "keys": [],
+      "working": 0
+    }
+  ],
+  "ended": [],
+  "waiting": []
+}

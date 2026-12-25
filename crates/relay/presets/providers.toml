@@ -1,0 +1,142 @@
+# Makers of models, as their own pages describe them. Read on 23 December 2026.
+#
+# A preset fills in the operator's form and is not switched on by itself: a provider also needs a key, and the maker's written
+# word that its models may be resold. Countries are two-letter codes; where a list stands, whoever is not in it is not served.
+# Ukraine is left out of both lists, because the makers exclude some of its regions and the edge only reports the country.
+
+[[provider]]
+key = "anthropic"
+name = "Anthropic"
+wire = "anthropic"
+base_url = "https://api.anthropic.com"
+endpoints = ["messages"]
+counter = true
+hello = "/api/hello"
+policy_date = "2026-11-12"
+sources = [
+    "https://platform.claude.com/docs/en/api/overview",
+    "https://platform.claude.com/docs/en/api/supported-regions",
+    "https://www.anthropic.com/legal/supported-regions",
+]
+remark = "The commercial terms forbid reselling without written approval. Entities that are majority-owned from an unsupported region are not served either."
+countries = [
+    "AD", "AE", "AG", "AL", "AM", "AO", "AR", "AT", "AU", "AZ", "BA", "BB", "BD", "BE", "BF", "BG", "BH", "BI", "BJ", "BN",
+    "BO", "BR", "BS", "BT", "BW", "BZ", "CA", "CD", "CF", "CG", "CH", "CI", "CL", "CM", "CO", "CR", "CV", "CY", "CZ", "DE",
+    "DJ", "DK", "DM", "DO", "DZ", "EC", "EE", "EG", "ER", "ES", "ET", "FI", "FJ", "FM", "FR", "GA", "GB", "GD", "GE", "GH",
+    "GM", "GN", "GQ", "GR", "GT", "GW", "GY", "HN", "HR", "HT", "HU", "ID", "IE", "IL", "IN", "IQ", "IS", "IT", "JM", "JO",
+    "JP", "KE", "KG", "KH", "KI", "KM", "KN", "KR", "KW", "KZ", "LA", "LB", "LC", "LI", "LK", "LR", "LS", "LT", "LU", "LV",
+    "LY", "MA", "MC", "MD", "ME", "MG", "MH", "MK", "ML", "MN", "MR", "MT", "MU", "MV", "MW", "MX", "MY", "MZ", "NA", "NE",
+    "NG", "NI", "NL", "NO", "NP", "NR", "NZ", "OM", "PA", "PE", "PG", "PH", "PK", "PL", "PS", "PT", "PW", "PY", "QA", "RO",
+    "RS", "RW", "SA", "SB", "SC", "SD", "SE", "SG", "SI", "SK", "SL", "SM", "SN", "SO", "SR", "SS", "ST", "SV", "SZ", "TD",
+    "TG", "TH", "TJ", "TL", "TM", "TN", "TO", "TR", "TT", "TV", "TW", "TZ", "UG", "US", "UY", "UZ", "VA", "VC", "VN", "VU",
+    "WS", "ZA", "ZM", "ZW",
+]
+
+[[provider]]
+key = "openai"
+name = "OpenAI"
+wire = "openai"
+base_url = "https://api.openai.com"
+endpoints = ["chat", "responses", "embeddings"]
+counter = true
+policy_date = "2026-12-23"
+sources = [
+    "https://developers.openai.com/api/docs/supported-countries",
+    "https://developers.openai.com/api/docs/guides/token-counting",
+    "https://openai.com/policies/services-agreement",
+]
+remark = "The services agreement forbids reselling access to the account. The policy date is the day on which the list was read."
+countries = [
+    "AD", "AE", "AG", "AL", "AM", "AO", "AR", "AT", "AU", "AZ", "BA", "BB", "BD", "BE", "BF", "BG", "BH", "BI", "BJ", "BN",
+    "BO", "BR", "BS", "BT", "BW", "BZ", "CA", "CD", "CF", "CG", "CH", "CI", "CL", "CM", "CO", "CR", "CV", "CY", "CZ", "DE",
+    "DJ", "DK", "DM", "DO", "DZ", "EC", "EE", "EG", "ER", "ES", "ET", "FI", "FJ", "FM", "FR", "GA", "GB", "GD", "GE", "GH",
+    "GM", "GN", "GQ", "GR", "GT", "GW", "GY", "HN", "HR", "HT", "HU", "ID", "IE", "IL", "IN", "IQ", "IS", "IT", "JM", "JO",
+    "JP", "KE", "KG", "KH", "KI", "KM", "KN", "KR", "KW", "KZ", "LA", "LB", "LC", "LI", "LK", "LR", "LS", "LT", "LU", "LV",
+    "LY", "MA", "MC", "MD", "ME", "MG", "MH", "MK", "ML", "MN", "MR", "MT", "MU", "MV", "MW", "MX", "MY", "MZ", "NA", "NE",
+    "NG", "NI", "NL", "NO", "NP", "NR", "NZ", "OM", "PA", "PE", "PG", "PH", "PK", "PL", "PS", "PT", "PW", "PY", "QA", "RO",
+    "RS", "RW", "SA", "SB", "SC", "SD", "SE", "SG", "SI", "SK", "SL", "SM", "SN", "SO", "SR", "SS", "ST", "SV", "SZ", "TD",
+    "TG", "TH", "TJ", "TL", "TM", "TN", "TO", "TR", "TT", "TV", "TW", "TZ", "UG", "US", "UY", "UZ", "VA", "VC", "VN", "VU",
+    "WS", "ZA", "ZM", "ZW",
+]
+
+# The makers below speak OpenAI's Chat format. Their lists of countries were not read: the operator has to fill them in, or
+# write "*" when the maker has no rule.
+
+[[provider]]
+key = "openrouter"
+name = "OpenRouter"
+wire = "openai"
+base_url = "https://openrouter.ai/api/v1"
+endpoints = ["chat"]
+sources = ["https://openrouter.ai/docs/use-cases/usage-accounting"]
+remark = "The balance needs a management key. The form of its answer was not tried."
+balance = { path = "/api/v1/credits", amount = "/data/total_credits", less = "/data/total_usage", currency = "USD" }
+
+[[provider]]
+key = "deepseek"
+name = "DeepSeek"
+wire = "openai"
+base_url = "https://api.deepseek.com"
+endpoints = ["chat"]
+sources = ["https://api-docs.deepseek.com/api/create-chat-completion"]
+remark = "The form of the balance was not tried."
+balance = { path = "/user/balance", amount = "/balance_infos/0/total_balance", currency = "/balance_infos/0/currency" }
+
+[[provider]]
+key = "moonshot"
+name = "Moonshot AI"
+wire = "openai"
+base_url = "https://api.moonshot.ai/v1"
+endpoints = ["chat"]
+sources = ["https://platform.moonshot.ai/docs/api/chat"]
+
+[[provider]]
+key = "groq"
+name = "Groq"
+wire = "openai"
+base_url = "https://api.groq.com/openai/v1"
+endpoints = ["chat"]
+sources = ["https://console.groq.com/docs/openai"]
+
+[[provider]]
+key = "mistral"
+name = "Mistral AI"
+wire = "openai"
+base_url = "https://api.mistral.ai/v1"
+endpoints = ["chat", "embeddings"]
+sources = ["https://docs.mistral.ai/api/endpoint/chat"]
+
+[[provider]]
+key = "fireworks"
+name = "Fireworks AI"
+wire = "openai"
+base_url = "https://api.fireworks.ai/inference/v1"
+endpoints = ["chat"]
+sources = ["https://docs.fireworks.ai/tools-sdks/openai-compatibility"]
+remark = "It lowers an output limit that does not fit by itself."
+
+[[provider]]
+key = "together"
+name = "Together AI"
+wire = "openai"
+base_url = "https://api.together.ai/v1"
+endpoints = ["chat"]
+sources = ["https://docs.together.ai/docs/openai-api-compatibility"]
+
+[[provider]]
+key = "gemini"
+name = "Google Gemini"
+wire = "openai"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+endpoints = ["chat"]
+sources = ["https://ai.google.dev/gemini-api/docs/openai"]
+remark = "Thinking stands only in the total number of tokens. It is counted as output."
+
+[[provider]]
+key = "xai"
+name = "xAI"
+wire = "openai"
+base_url = "https://api.x.ai/v1"
+endpoints = ["chat"]
+sources = ["https://docs.x.ai/docs/api-reference"]
+remark = "Thinking is reported next to the output: give its models the feature thinking_apart. The address was not on a page that was read."

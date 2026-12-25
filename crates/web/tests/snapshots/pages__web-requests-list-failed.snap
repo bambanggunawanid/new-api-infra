@@ -1,0 +1,110 @@
+---
+source: crates/web/tests/pages.rs
+expression: "check::reading(&check::html(&TEMPLATES, slug).unwrap())"
+---
+[Skip to content](#main)
+[BlanceAI, home](/app)
+[Home](/app) [Keys 1 stopped](/app/keys) [Requests](/app/requests) [Money](/app/money) [Build](/app/build)
+[Find or do](/app/find) [Balance Rp 202.268 Add credit](/app/money) [Account of Rina](/app/account)
+# 31 requests failed this week.
+batch-import 14
+production-backend 9
+staging 8
+One square is 1 request, a column 1 hour. One square is 1 request, a column 3 hours.
+[Thu 17 0](/app/requests?day=2026-12-17)
+[Fri 18 1](/app/requests?day=2026-12-18)
+[Sat 19 0](/app/requests?day=2026-12-19)
+[Sun 20 0](/app/requests?day=2026-12-20)
+[Mon 21 4](/app/requests?day=2026-12-21)
+[Tue 22 9](/app/requests?day=2026-12-22)
+[Today 17](/app/requests?day=2026-12-23)
+Show as table
+Hour Thu 17 Fri 18 Sat 19 Sun 20 Mon 21 Tue 22 Wed 23
+00:00 1
+01:00
+02:00
+03:00 1
+04:00
+05:00
+06:00
+07:00 1
+08:00
+09:00 1 3
+10:00 2
+11:00 4
+12:00
+13:00 3
+14:00 2 2 1
+15:00
+16:00 4
+17:00
+18:00
+19:00
+20:00
+21:00 4
+22:00 1
+23:00 1
+[All 4.405](/app/requests) [Failed 31](/app/requests?state=failed)
+Model or request ID [search:]
+Key
+[choice of 7: All keys]
+How it ended
+[choice of 9: Failed]
+Period
+[choice of 4: 7 days]
+<Show>
+## Today, Wed 23 Dec
+17 failed
+[16:51:12 to 16:53:20 batch-import gpt-5-mini Refused 2 times: cap reached Rp 0](/app/requests?open=req_qJqmY6bBk7tHn5M3)
+[16:48:02 production-backend gemini-2.5-flash The model did not answer in time Rp 0](/app/requests?open=req_aVSf3KolR7UBYG7M)
+[16:12:33 production-backend gemini-2.5-flash The model did not answer in time Rp 0](/app/requests?open=req_v9KNUMMOH4SEhLHY)
+[14:18:44 staging claude-sonnet-5-6 Refused: too little left for this request Rp 0](/app/requests?open=req_jowlmbRp30K76hni)
+[13:47:02 staging claude-opus-5-6 Refused 2 times: this key may not use that model Rp 0](/app/requests?open=req_OBwRE5FIyeEWbVnr)
+[13:11:29 batch-import gpt-5-mini Refused: cap reached Rp 0](/app/requests?open=req_Wn6LYUGIuzwt3VaX)
+[11:05:51 to 11:42:10 batch-import gpt-5-mini Refused 2 times: cap reached Rp 0](/app/requests?open=req_gFxcDfZYqgaNCJZh)
+[11:20:45 staging claude-opus-5-6 Refused 2 times: this key may not use that model Rp 0](/app/requests?open=req_5JC1tsvPQjlnBQeV)
+[09:51:07 production-backend gemini-2.5-flash The model did not answer in time Rp 0](/app/requests?open=req_dDz1k8ZHm718VnMx)
+[09:12:25 to 09:48:33 batch-import gpt-5-mini Refused 2 times: cap reached Rp 0](/app/requests?open=req_ysA0XEGm9eSxxg9v)
+[07:14:09 batch-import gpt-5-mini Refused: cap reached Rp 0](/app/requests?open=req_OtuMMZfRXtMknoJ2)
+[00:12:44 batch-import gpt-5-mini Refused: cap reached Rp 0](/app/requests?open=req_2EAZoQ1fz2OZGmQP)
+## Yesterday, Tue 22 Dec
+9 failed
+[23:30:18 batch-import gpt-5-mini Refused: cap reached Rp 0](/app/requests?open=req_bj5iSPl5eWAwBHry)
+[22:10:54 batch-import gpt-5-mini Refused: cap reached Rp 0](/app/requests?open=req_ndaWvcW8y9Hm4NbH)
+[21:41:02 to 21:52:40 batch-import gpt-5-mini Refused 3 times: cap reached Rp 0](/app/requests?open=req_zErcdHrXUhOknM12)
+[21:38:10 production-backend claude-opus-5-6 The model did not answer in time Rp 0](/app/requests?open=req_hIo7S5E7ADfuwaR7)
+[14:40:26 production-backend gemini-2.5-flash The model did not answer in time Rp 0](/app/requests?open=req_XdMH1E1omF9HjEBL)
+[14:06:11 staging claude-sonnet-5-6 Refused: too little left for this request Rp 0](/app/requests?open=req_cWnemU72GdTSmfzD)
+[09:27:50 production-backend gemini-2.5-flash The model did not answer in time Rp 0](/app/requests?open=req_rvWILpgG7JCK3bZZ)
+## Mon 21 Dec
+4 failed
+[14:31:09 staging claude-sonnet-5-6 Refused: too little left for this request Rp 0](/app/requests?open=req_5Ms8bkNTouvjjFtC)
+[14:02:55 production-backend gemini-2.5-flash The model did not answer in time Rp 0](/app/requests?open=req_E8pBssZ5PKkhX5F0)
+[10:44:12 production-backend gemini-2.5-flash The model did not answer in time Rp 0](/app/requests?open=req_PAdOWcfh0N8Inc6n)
+[10:12:30 staging claude-opus-5-6 Refused: this key may not use that model Rp 0](/app/requests?open=req_qJ8W4vGba0O8Nzgn)
+## Fri 18 Dec
+1 failed
+[03:19:41 production-backend gemini-2.5-flash The model did not answer in time Rp 0](/app/requests?open=req_zwKoulDE5aiwdHea)
+## Why 31 failed
+They cost nothing.
+14
+Cap reached
+batch-import last today at 16:53
+[Raise the cap](/app/keys/key_auFbMojDSB93mdbr/raise) [See them](/app/requests?state=failed&cause=api_key_spend_limit_exceeded)
+9
+The model did not answer in time
+production-backend last today at 16:48
+Sending it again is safe. [See them](/app/requests?state=failed&cause=provider_timeout)
+5
+This key may not use that model
+staging last today at 13:47
+[Change its models](/app/keys/key_OvV5KPIkpsd2su4N/edit#models) [See them](/app/requests?state=failed&cause=model_not_allowed)
+3
+Too little left for this request
+staging last today at 14:18
+[Raise the cap](/app/keys/key_OvV5KPIkpsd2su4N/raise) [See them](/app/requests?state=failed&cause=api_key_spend_limit_exceeded)
+We hold the most a request could cost before it starts, so a key can never pass its cap. That is why a request can be refused while a little money is left.
+[Home](/app)
+[Docs](/docs/) [Support](mailto:support@blance.example) [Account](/app/account)
+<Sign out>
+Times are WIB.

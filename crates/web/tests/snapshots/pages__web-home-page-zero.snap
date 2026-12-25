@@ -1,0 +1,45 @@
+---
+source: crates/web/tests/pages.rs
+expression: "check::reading(&check::html(&TEMPLATES, slug).unwrap())"
+---
+[Skip to content](#main)
+[BlanceAI, home](/app)
+[Home](/app) [Keys 1 stopped](/app/keys) [Requests](/app/requests) [Money](/app/money) [Build](/app/build)
+[Find or do](/app/find) [Balance Rp 0 Add credit](/app/money) [Account of Rina](/app/account)
+Requests are refused. There is no credit left.
+# Rp 0 left. Requests are refused until you add credit.
+[Add Rp 100.000](/app/money?amount=100000) [Another amount](/app/money) [I have a top-up code](/app/money#code)
+## Or choose
+[Rp 50.000 to Thu 24 Dec](/app/money?amount=50000)
+[Rp 100.000 to Sat 26 Dec](/app/money?amount=100000)
+[Rp 250.000 to Fri 1 Jan](/app/money?amount=250000)
+[picture: Rp 188.204 of credit since Thu 17: Rp 188.204 spent, Rp 0 left. One tile is Rp 500.]
+[picture: Rp 188.204 of credit since Thu 17: Rp 188.204 spent, Rp 0 left. One tile is Rp 1.000.]
+Rp 188.204 of credit since Thu 17 Dec, Rp 188.204 spent. One tile is Rp 500. One tile is Rp 1.000.
+[Show as table](/app?table=1#table)
+[production-backend Rp 119.920 waits for credit](/app/keys/key_AQe1j5hefCAaEsYJ)
+[batch-import Rp 48.900 stopped at its cap](/app/keys/key_auFbMojDSB93mdbr)
+[staging Rp 15.243 waits for credit](/app/keys/key_OvV5KPIkpsd2su4N)
+[mobile-app-test Rp 4.141 paused by you](/app/keys/key_K0GlJiLxQarbwYSQ)
+## Running now
+A request holds the most it can cost. What it does not use comes back.
+## Just finished
+[All requests](/app/requests)
+[16:31:04 to 16:54:12 production-backend claude-sonnet-5-6 Refused 9 times: not enough credit Rp 0](/app/requests/req_xvLzgR6IMODmNjtS)
+[16:52:58 production-backend gemini-2.5-flash 4.216 in, 453 out 6 s Rp 39](/app/requests/req_kX2RmEsG7Locaava)
+[16:52:31 production-backend claude-opus-5-6 1.823 in, 212 out 3 s Rp 235](/app/requests/req_8EClmbRL4JNjTEuq)
+[16:52:07 staging claude-haiku-5-5 2.044 in, 512 out 4 s Rp 75](/app/requests/req_AbEZgN2mzFi0N7t9)
+[16:51:40 production-backend claude-sonnet-5-6 3.310 in, 842 out 9 s Rp 368](/app/requests/req_qw37aXvAt1NVLr7H)
+## By model
+since Thu 17 Dec
+claude-sonnet-5-6 Rp 79.878
+gpt-5-mini Rp 57.402
+claude-opus-5-6 Rp 21.300
+claude-haiku-5-5 Rp 15.243
+gemini-2.5-flash Rp 10.381
+deepseek-chat Rp 4.000
+The colours are those of the keys that asked.
+[Home](/app)
+[Docs](/docs/) [Support](mailto:support@blance.example) [Account](/app/account)
+<Sign out>
+Times are WIB.

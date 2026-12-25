@@ -1,0 +1,46 @@
+{% extends "ui/layouts/console.html" %}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+{% import "web/account/parts.html" as account %}
+{% block styles %}
+<link rel="stylesheet" href="{{ asset("work.css") }}">
+<link rel="stylesheet" href="{{ asset("account.css") }}">
+{% endblock %}
+{% block main %}
+<div class="page account">
+  {{ account.back() }}
+  {{ part.title("Everything we store about you.", "One file, whenever you want it.") }}
+  <div class="split is-even">
+    <section class="account-task" aria-labelledby="file-head">
+      {{ part.head("The file", id="file-head") }}
+      <p>A ZIP with your account, keys, requests, usage, payments, credit, sign-ins and programs as tables and JSON. No key and no password is in it. The text of your prompts and answers is not in it either, because it is never stored.</p>
+{% if is_confirmed %}
+      <p class="actions"><a class="button" href="/app/account/export.zip" download>Download the file</a></p>
+{% else %}
+      <p class="actions"><a class="button" href="/confirm?next=/app/account/export">Confirm it is you, then download</a></p>
+{% endif %}
+      <p class="hint">It is made while you download it and kept nowhere.</p>
+    </section>
+    <section class="account-task" aria-labelledby="ask-head">
+      {{ part.head("Ask us something else", id="ask-head") }}
+      <form class="form" method="post" action="/app/account/export">
+        {{ form.hidden() }}
+        {{ form.select("kind", "About your data", kinds, "", hint="We answer by mail within three days.") }}
+        <p class="actions"><button class="button is-line">Send the request</button></p>
+      </form>
+      <p class="hint">To have everything erased, <a href="/app/account/close">close the account</a>. What we keep and for how long stands in the <a href="/privacy">privacy policy</a>.</p>
+    </section>
+  </div>
+{% if requests %}
+  <section class="account-events" aria-labelledby="asked-head">
+    {{ part.head("Your requests", id="asked-head") }}
+    <ul class="slabs">
+{% for r in requests %}
+      <li class="asked"><h3>{{ r.what }}</h3><p>{% if r.is_open %}<span class="state">{{ show.shape("unused") }}Open, answer by {{ r.due_at|date }}</span>{% elif r.is_refused %}<span class="state">{{ show.shape("ended") }}Refused {{ r.closed_at|on }}</span>{% else %}<span class="state">{{ show.shape("done") }}Done {{ r.closed_at|on }}</span>{% endif %} <span class="quiet">asked {{ r.received_at|on }}</span></p>{% if r.answer %}<p>{{ r.answer }}</p>{% endif %}</li>
+{% endfor %}
+    </ul>
+  </section>
+{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,45 @@
+{
+ "days": [
+  "2026-12-17T00:00:00+07:00",
+  "2026-12-18T00:00:00+07:00",
+  "2026-12-19T00:00:00+07:00",
+  "2026-12-20T00:00:00+07:00",
+  "2026-12-21T00:00:00+07:00",
+  "2026-12-22T00:00:00+07:00",
+  "2026-12-23T00:00:00+07:00"
+ ],
+ "q": "",
+ "filters": [],
+ "compact": false,
+ "balance": "Rp 100.000",
+ "held": 0,
+ "paging": null,
+ "page": {
+  "title": "Keys",
+  "section": "keys",
+  "csrf": "c5rfT0kenOfThisSession",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "person": {
+   "name": "Rina"
+  },
+  "money": {
+   "balance_idr_micro": "Rp 100.000",
+   "held_idr_micro": 0,
+   "spent": []
+  },
+  "keys_stopped": 0
+ },
+ "summary": {
+  "keys": 0,
+  "words": ""
+ },
+ "caps": [
+  "Rp 100.000"
+ ],
+ "rows": [],
+ "may_spend": 0,
+ "close": "/app/keys?key=",
+ "marked": null
+}

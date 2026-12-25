@@ -1,0 +1,12 @@
+Subject: Your code to confirm this e-mail address
+
+Enter this code on the page where you typed this address:
+
+{{ code }}
+
+It works once, for {{ minutes }} minutes. After that, the e-mails of your {{ brand }} account go to this address.
+
+We never ask for this code by e-mail, chat or phone. If you do not know why you got it, you can ignore this e-mail. Without the code nothing changes.
+
+{{ brand }}
+{{ site }}

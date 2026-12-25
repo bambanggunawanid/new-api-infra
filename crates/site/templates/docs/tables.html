@@ -1,0 +1,59 @@
+{# What this server fills into the documentation. #}
+
+{% macro nothing() %}<p class="slab">No models are listed yet.</p>{% endmacro %}
+
+{% macro models(listed) %}
+{% if listed %}
+<div class="slabs-table"><table class="data-table is-list docs-models">
+  <thead><tr><th scope="col">Model ID</th><th scope="col" class="num">Context</th><th scope="col" class="num">Longest answer</th><th scope="col">Endpoints</th></tr></thead>
+  <tbody>
+{% for m in listed %}
+    <tr><th scope="row"><code>{{ m.id }}</code><span>{{ m.maker }}{% if not m.available %}, paused{% endif %}{% if m.retires_at %}, until {{ m.retires_at|date }}{% endif %}</span></th><td class="num" data-label="Context">{{ m.context_tokens|count }}</td><td class="num" data-label="Longest answer">{{ m.max_output_tokens|count if m.max_output_tokens else "–" }}</td><td class="is-wide">{% for p in m.paths %}<code>{{ p }}</code>{{ " " if not loop.last }}{% endfor %}</td></tr>
+{% endfor %}
+  </tbody>
+</table></div>
+{% else %}{{ nothing() }}{% endif %}
+{% endmacro %}
+
+{% macro prices(listed, date) %}
+{% if listed %}
+<div class="slabs-table"><table class="data-table is-prices">
+  <thead><tr><th scope="col">Model ID</th><th scope="col" class="num">Input</th><th scope="col" class="num">Output</th><th scope="col" class="num">Cached input</th><th scope="col" class="num">Cache write</th></tr></thead>
+  <tbody>
+{% for m in listed %}
+{% set p = m.price %}
+    <tr id="price-{{ m.id|lower }}"><th scope="row"><code>{{ m.id }}</code><span>{{ m.maker }}</span></th>
+{% if p.per_request_idr_micro is defined and p.per_request_idr_micro %}
+      <td class="num" colspan="4">{{ p.per_request_idr_micro|price }} per request</td></tr>
+{% else %}
+      <td class="num" data-label="Input">{{ p.input_idr_per_mtok|rate }}</td><td class="num" data-label="Output">{{ p.output_idr_per_mtok|rate if p.output_idr_per_mtok else "–" }}</td><td class="num" data-label="Cached input">{{ p.cache_read_idr_per_mtok|rate if p.cache_read_idr_per_mtok else "–" }}</td><td class="num" data-label="Cache write">{{ p.cache_write_5m_idr_per_mtok|rate if p.cache_write_5m_idr_per_mtok else "–" }}{% if p.cache_write_1h_idr_per_mtok and p.cache_write_1h_idr_per_mtok != p.cache_write_5m_idr_per_mtok %}<small>{{ p.cache_write_1h_idr_per_mtok|rate }} for one hour</small>{% endif %}</td></tr>
+{% if p.long_over_tokens is defined and p.long_over_tokens %}
+    <tr class="is-long"><th scope="row"><span>above {{ p.long_over_tokens|count }} tokens</span></th><td class="num" data-label="Input">{{ p.long_input_idr_per_mtok|rate }}</td><td class="num" data-label="Output">{{ p.long_output_idr_per_mtok|rate if p.long_output_idr_per_mtok else "–" }}</td><td class="num" data-label="Cached input">{{ p.long_cache_read_idr_per_mtok|rate if p.long_cache_read_idr_per_mtok else "–" }}</td><td class="num" data-label="Cache write">{{ p.long_cache_write_5m_idr_per_mtok|rate if p.long_cache_write_5m_idr_per_mtok else "–" }}{% if p.long_cache_write_1h_idr_per_mtok and p.long_cache_write_1h_idr_per_mtok != p.long_cache_write_5m_idr_per_mtok %}<small>{{ p.long_cache_write_1h_idr_per_mtok|rate }} for one hour</small>{% endif %}</td></tr>
+{% endif %}
+{% endif %}
+{% endfor %}
+  </tbody>
+</table></div>
+<p class="quiet small">Prices of {{ date }}.</p>
+{% else %}{{ nothing() }}{% endif %}
+{% endmacro %}
+
+{% macro errors(rows, in_stream) %}
+<dl class="slabs error-list">
+{% for e in rows %}
+  <div id="{{ e.code }}"><dt><a href="#{{ e.code }}"><code>{{ e.code }}</code></a></dt><dd><span class="error-status">{{ e.http }}{% if e.only %} <small>{{ e.only }}</small>{% endif %}</span></dd><dd class="error-says"><b>{{ e.says }}</b>{% if e.in_stream %} {{ in_stream }} <a href="/docs/streaming#when-a-stream-breaks">When a stream breaks</a>.{% endif %} {{ e.fix|replace("`", "") }}{% if e.later %} <span class="quiet">Trying again later can work.</span>{% endif %}</dd></div>
+{% endfor %}
+</dl>
+{% endmacro %}
+
+{% macro changes(list) %}
+{% if list %}
+<ul class="slabs change-list">
+{% for c in list %}
+  <li><time datetime="{{ c.at|iso }}">{{ c.day }}</time><p><code>{{ c.model }}</code> {{ c.words }}</p></li>
+{% endfor %}
+</ul>
+{% else %}
+<p class="slab">There are no changes yet.</p>
+{% endif %}
+{% endmacro %}

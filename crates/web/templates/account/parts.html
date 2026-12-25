@@ -1,0 +1,64 @@
+{# What the pages of the account share. #}
+{% import "ui/parts/form.html" as form %}
+{% import "ui/parts/key.html" as keys %}
+{% import "ui/parts/page.html" as part %}
+{% import "ui/parts/state.html" as show %}
+
+{% macro back(href="/app/account", words="Account") %}<a class="back" href="{{ href }}">{{ words }}</a>{% endmacro %}
+
+{# The half beside a form: what the form changes, as courses of large tiles. items: [{tile, how, words, note}], how: laid,
+   now or bare. #}
+{% macro half(items, label) %}
+<ol class="half" aria-label="{{ label }}">
+{% for i in items %}
+  <li class="is-{{ i.how }}">{{ course(i.tile, i.how) }}<p><b>{{ i.words }}</b>{% if i.note %} <span>{{ i.note }}</span>{% endif %}</p></li>
+{% endfor %}
+</ol>
+{% endmacro %}
+
+{# A problem that belongs to no field. #}
+{% macro problem(says) %}
+{% if says %}<p class="notice account-problem state is-stop" role="alert">{{ show.shape("stopped") }}<span>{{ says }}</span></p>{% endif %}
+{% endmacro %}
+
+{# An amount and its period, for whatever gets a key of its own. #}
+{% macro spend(legend, hint, s) %}
+<fieldset class="field">
+  <legend>{{ legend }}</legend>
+  <p class="hint">{{ hint }}</p>
+  {{ form.amounts("cap", s.presets, s.own, own_name="Another amount", own_label="The most it may spend") }}
+  {{ form.periods("period", s.period) }}
+  <p class="hint">A day, a week and a month start again at 00:00 WIB.</p>
+</fieldset>
+{% endmacro %}
+
+{# A program or a token: what it is, what it may do, its keys. base: the address of its actions. #}
+{% macro program(p, base, remove) %}
+<li class="{{ classes("program", "is-over" if p.ended_at else "") }}" id="{{ p.id }}">
+  <div class="program-name"><b>{{ p.name }}</b><p>{{ p.what }}</p></div>
+  <dl class="program-facts">
+{% if p.ended_at %}
+    <div><dt>Ended</dt><dd>{{ p.ended_at|when }}, {{ "its time was over" if p.by_time else "removed" }}</dd></div>
+{% else %}
+    <div><dt>Last used</dt><dd>{{ p.used_at|when if p.used_at else "never" }}</dd></div>
+    <div><dt>Ends</dt><dd>{{ p.ends_at|date }}</dd></div>
+{% endif %}
+{% if p.allowance_idr_micro %}
+    <div><dt>May spend</dt><dd>{{ p.allowance_idr_micro|rupiah }}{{ keys.period(p.allowance_period) }}</dd></div>
+{% endif %}
+{% if p.keys %}
+    <div><dt>Its keys</dt><dd>{% for k in p.keys %}<a href="/app/keys/{{ k.id }}">{{ k.name }}</a>{% if k.word %} ({{ k.word }}){% endif %}{{ ", " if not loop.last }}{% endfor %}</dd></div>
+{% endif %}
+  </dl>
+{% if not p.ended_at %}
+  <details class="program-may"><summary>What it may do</summary><ul>{% for m in p.may %}<li>{{ show.shape("done") }}<span>{{ m }}</span></li>{% endfor %}</ul></details>
+{% endif %}
+  <div class="program-acts">
+{% if not p.ended_at %}
+    <a class="button is-line" href="{{ base }}/{{ p.id }}/remove" data-dialog aria-label="{{ remove }} {{ p.name }}">{{ remove }}</a>
+{% elif p.working %}
+    <form method="post" action="{{ base }}/{{ p.id }}/stop">{{ form.hidden() }}<button class="button is-line is-repair">Pause {{ p.working|plural("key", "keys") }}</button></form>
+{% endif %}
+  </div>
+</li>
+{% endmacro %}

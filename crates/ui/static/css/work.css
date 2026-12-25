@@ -1,0 +1,250 @@
+/* Parts of the working pages: headlines, facts, causes, fields, switches, filters, code, tables, questions. Home and the
+   pages with one message do without. */
+/* The headline of a page: a sentence with a number, the finding first. */
+.title { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s4) var(--s6); margin-bottom: var(--s6); }
+.title h1 { max-width: 17em; }
+.title h1 span { color: var(--ink-2); }
+.title .actions { gap: var(--s3); }
+/* The button stays beside the headline, which breaks in its own column. */
+@media (width >= 700px) {
+  .title:has(> .actions) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+}
+.back { display: inline-block; max-width: 100%; overflow-wrap: anywhere; margin-bottom: var(--s3); padding-block: var(--s1); font-weight: 600; }
+
+/* Why something failed: how often, why, and one repair. */
+.causes > li { display: grid; grid-template-columns: minmax(44px, auto) minmax(0, 1fr); gap: 0 var(--s4); }
+.cause-count { font-size: var(--money-1); letter-spacing: -.03em; line-height: 1.05; }
+.causes p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s4); font-size: var(--text-2); }
+.causes p a { font-weight: 600; }
+
+/* Facts as pairs. */
+.facts > div { display: grid; grid-template-columns: 9em minmax(0, 1fr) auto; gap: 0 var(--s4); align-items: baseline; }
+.facts dt { color: var(--ink-2); }
+.facts dd { overflow-wrap: anywhere; }
+
+.pages { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding-top: var(--s4); color: var(--ink-2); font-size: var(--text-2); }
+.pages .actions { gap: var(--s2); }
+
+/* How a key ran up to its cap: its own tiles, the line of the cap, the moment it stopped, every refusal after it. */
+.reached { width: 100%; height: auto; }
+.reached path:not(:first-child) { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.reached-edge { stroke: var(--tile-dark); }
+.reached-cap { stroke: var(--ink); }
+.reached .reached-stop, .reached .reached-refused { stroke: var(--stop); stroke-width: 3; }
+.story-cap { font-size: var(--text-2); font-weight: 600; }
+.story-chart { position: relative; padding-bottom: 28px; }
+.story-chart .axis { position: absolute; bottom: 0; }
+
+/* Marks along a drawing, in the type of the page. */
+.axis { overflow: visible; font-size: var(--text-1); font-weight: 600; }
+.axis line { stroke: var(--edge); stroke-width: 2; }
+.axis text { fill: var(--ink-2); }
+.cap-end, .cap-line { fill: none; stroke: var(--stop); stroke-width: 16; }
+.cap-line { stroke: var(--fill); }
+@container rows (width < 440px) {
+  .facts > div { grid-template-columns: minmax(0, 1fr) auto; }
+  .facts dt { grid-column: 1 / -1; font-size: var(--text-2); }
+}
+
+/* Fields */
+.field { display: grid; gap: var(--s2); }
+.field > label, .field > .label, .form legend { font-weight: 700; }
+.field .hint { color: var(--ink-2); font-size: var(--text-2); }
+.field .error { display: flex; align-items: flex-start; gap: var(--s2); color: var(--stop); font-size: var(--text-2); font-weight: 600; }
+.field .error svg { margin-top: 5px; fill: currentColor; }
+.input, .select {
+  width: 100%;
+  min-height: var(--control);
+  padding: var(--s1) var(--s3);
+  border: 2px solid var(--edge);
+  border-radius: 0;
+  background: var(--slab);
+}
+.input::placeholder { color: var(--ink-2); opacity: 1; }
+.input:hover, .select:hover { border-color: var(--ink); }
+.input[aria-invalid="true"], .select[aria-invalid="true"] { border-color: var(--stop); box-shadow: inset 0 0 0 1px var(--stop); }
+textarea.input { min-height: 6.5em; padding-block: var(--s2); line-height: 1.45; resize: vertical; }
+.select {
+  padding-right: var(--s6);
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 18px center, right 12px center;
+  background-repeat: no-repeat;
+  background-size: 6px 6px;
+  font-weight: 600;
+  appearance: none;
+}
+/* A phone enlarges the page when the letters of a field are smaller than 16 px. */
+.input.mono { font-size: 1em; }
+.input-group { display: flex; align-items: center; border: 2px solid var(--edge); background: var(--slab); }
+.input-group:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
+.input-group .input { min-width: 0; min-height: calc(var(--control) - 4px); border: 0; outline: 0; background: none; box-shadow: none; }
+.input-group > span, .input-group > button { flex: none; padding-inline: var(--s3); }
+.input-group > span:first-child { padding-right: 0; color: var(--ink-2); }
+.input-group:has([aria-invalid="true"]) { border-color: var(--stop); box-shadow: inset 0 0 0 1px var(--stop); }
+.field > .check { font-weight: 400; }
+.check { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s3); align-items: start; }
+.check input { margin-top: 5px; }
+.form { display: grid; gap: var(--s5); }
+/* "Confirm that it is you", inside a form that needs it. */
+.proof { display: grid; gap: var(--s3); padding: var(--s4) 0 var(--s4) var(--s4); border-left: 4px solid var(--ink); }
+.proof legend { float: left; font-size: var(--text-3); }
+.proof legend + * { clear: both; }
+
+/* The switch says what is allowed, not what works: a key at its cap is allowed and still refused. */
+.switch { display: inline-flex; width: 108px; min-height: var(--control); padding: 3px; border: 2px solid var(--edge); background: none; font-size: var(--text-2); font-weight: 700; }
+.switch span { display: grid; place-items: center; width: 76px; background: var(--press); }
+.switch:hover { border-color: var(--ink); }
+/* What is usual stays quiet; the exception is the heavy one. */
+.switch[aria-checked="true"] { justify-content: flex-end; }
+.switch[aria-checked="false"] { border-color: var(--ink); }
+.switch[aria-checked="false"] span { background: var(--fill); color: var(--on-fill); }
+
+/* Pages side by side. */
+.squares { fill: var(--ink-2); }
+.tabs { display: flex; gap: var(--s5); }
+.tabs a { padding-block: var(--s2); border-bottom: 4px solid transparent; font-weight: 600; text-decoration: none; }
+.tabs a:hover { border-color: var(--edge); }
+.tabs a[aria-current] { border-color: var(--ink); }
+
+/* Filters are links in the address; tabs are links to pages. The chosen one is filled ink, as in the header. */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.segments { display: inline-grid; grid-auto-flow: column; gap: 2px; padding: 2px; background: var(--ink); }
+.segments a { display: flex; align-items: center; justify-content: center; gap: var(--s2); min-height: calc(var(--control) - 4px); padding-inline: var(--s4); background: var(--wall); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.segments a:hover { background: var(--press); }
+.segments a[aria-current] { background: var(--fill); color: var(--on-fill); }
+.segments small { opacity: .8; font-weight: 400; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.chip { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--control); padding-inline: var(--s3); border: 2px solid var(--edge); background: var(--slab); font-size: var(--text-2); font-weight: 600; text-decoration: none; }
+.chip:hover { border-color: var(--ink); }
+
+/* Code lies on the band, and what lies on the band has its dark colours in both themes. */
+.code { background: var(--band); color: var(--on-band); }
+.code > * { color-scheme: dark; }
+.code pre { overflow-x: auto; padding: var(--s5) var(--out); font-size: var(--text-2); line-height: 1.75; tab-size: 4; }
+.code .code-new { display: inline-block; min-width: calc(100% + 2 * var(--out)); margin-inline: calc(-1 * var(--out)); padding-inline: var(--out); background: var(--band-press); box-shadow: inset 6px 0 0 var(--on-band); }
+.code i { color: var(--on-code); font-style: normal; }
+.code em { color: var(--on-band-2); font-style: normal; }
+.code-bar { display: flex; align-items: stretch; border-bottom: 2px solid var(--band-line); }
+.code-bar a { display: flex; align-items: center; min-height: 52px; padding-inline: var(--s4); color: var(--on-band-2); font-weight: 600; text-decoration: none; }
+.code-bar a:hover { color: var(--on-band); }
+.code-bar a[aria-current] { color: var(--on-band); box-shadow: inset 0 -4px 0 var(--on-band); }
+.code .button { border-color: var(--on-band); background: var(--on-band); color: #111c3d; }
+.code :focus-visible { outline-color: var(--on-band); }
+
+/* Tables for lists that people scan. The frame reaches into the margin of the page like slabs do. */
+.slabs-table { container: table / inline-size; margin-inline: calc(-1 * var(--out)); }
+.data-table { font-size: var(--text-2); }
+.data-table th, .data-table td { padding: var(--s2) var(--s3); text-align: left; vertical-align: middle; }
+.data-table thead th { position: sticky; z-index: 1; top: 0; padding-block: var(--s3); background: var(--wall); color: var(--ink-2); font-size: var(--text-1); font-weight: 600; white-space: nowrap; }
+.data-table thead a { text-decoration: none; }
+.data-table thead a:hover, .data-table thead [aria-sort] a { color: var(--ink); text-decoration: underline; }
+.data-table tbody > tr { border-bottom: 3px solid var(--wall); background: var(--slab); }
+.data-table tbody > tr:hover { background: var(--press); }
+.data-table .num { text-align: right; white-space: nowrap; }
+.data-table tfoot > tr > * { font-weight: 700; }
+.data-table :is(th, td):first-child { padding-left: var(--out); }
+.data-table :is(th, td):last-child { padding-right: var(--out); }
+
+@container table (width < 1040px) { .data-table .is-extra { display: none; } }
+/* In a narrow place a table becomes a list of rows with two lines; every cell says what it is. */
+@container table (width < 780px) {
+  .data-table.is-list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .data-table.is-list tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 var(--s4); padding: var(--s3) var(--out); }
+  .data-table.is-list :is(th, td) { height: auto; padding: 0; }
+  .data-table.is-list td[data-label]::before { content: attr(data-label) " "; color: var(--ink-2); font-weight: 400; }
+  .data-table.is-list .num { white-space: normal; }
+  .data-table.is-list .is-left { text-align: left; }
+}
+
+/* Prices of models. On phones they stand two beside each other, each with its name. */
+.is-prices th code { display: block; font-size: var(--text-3); font-weight: 600; }
+.is-prices th span { color: var(--ink-2); font-weight: 400; }
+.is-prices td small { display: block; color: var(--ink-2); font-size: var(--text-1); }
+.is-prices .is-long th { padding-top: 0; }
+@container table (width < 600px) {
+  .is-prices thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .is-prices tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px var(--s5); padding: var(--s3) var(--out); }
+  .data-table.is-prices tr > :is(th, td) { height: auto; padding: 0; text-align: left; }
+  .is-prices .num { white-space: normal; }
+  .is-prices th { grid-column: 1 / -1; }
+  .is-prices td[data-label]::before { content: attr(data-label) " "; color: var(--ink-2); font-weight: 400; }
+}
+
+/* The books: a day, what it was, the amount, the balance after it. */
+.statement td, .statement th { height: 44px; }
+.statement th { font-weight: 600; }
+.statement tbody th, .statement tfoot th { white-space: nowrap; }
+.statement-strip { display: inline-block; width: 140px; margin-right: var(--s3); vertical-align: middle; }
+.statement-strip .tile-strip { width: 100%; height: auto; }
+.statement tfoot tr { background: none; }
+
+@container table (width < 560px) { .statement-strip { display: none; } }
+/* On phones a day takes two lines: day and amount, what and balance. */
+@container table (width < 440px) {
+  .statement thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .statement tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s4); padding: var(--s2) var(--out); }
+  .statement.data-table :is(th, td) { height: auto; padding: 0; }
+  .statement td:nth-child(2) { order: 1; }
+  .statement td:nth-child(4) { order: 2; color: var(--ink-2); }
+  .statement tbody th { grid-column: auto; }
+  .statement tfoot th { white-space: normal; }
+}
+
+/* A question before something that cannot be undone. It is a page, and the script shows it in the window. */
+/* The tile says which key it is about. Without one the words take the whole width. */
+.question { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4) var(--s5); max-width: 760px; }
+.question:has(> .tile-icon) { grid-template-columns: 80px minmax(0, 1fr); }
+@media (width < 600px) {
+  .question:has(> .tile-icon) { grid-template-columns: minmax(0, 1fr); }
+  .question > .tile-icon { width: 56px; height: 56px; }
+}
+.question h1 { font-size: var(--text-6); line-height: 1.05; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.question p { margin-top: var(--s3); }
+.question .actions { margin-top: var(--s5); }
+.question .form { gap: 0; margin-top: var(--s4); }
+
+@media (width < 900px) {
+  .switch { width: 116px; }
+  .select, .filters > form, .filters .input-group { flex: 1 1 140px; }
+  .segments { flex: 1 1 100%; }
+  .segments:has(:nth-child(4)) { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+  .segments { grid-auto-columns: minmax(0, 1fr); }
+  .segments a { min-height: 44px; padding: var(--s1) var(--s2); line-height: 1.2; text-align: center; white-space: normal; }
+}
+@media (width < 900px) {
+  .pages a, .back { padding-block: 11px; }
+  .data-table a { display: inline-flex; align-items: center; min-height: 44px; }
+  .statement tr { align-items: center; }
+}
+
+/* A page on which nothing has happened yet: its words, then the week as bare floor from edge to edge. */
+.first-words { padding-bottom: var(--s6); }
+.first-words .lead { max-width: 34em; margin-block: var(--s4) var(--s5); }
+.first-words .button { min-height: 48px; padding-inline: var(--s5); }
+.bed { border-block: 3px solid var(--band); }
+.bed-days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--band); color: var(--on-band-2); font-size: var(--text-2); font-weight: 600; }
+.bed-days li { overflow: hidden; padding: var(--s2) var(--s3); border-left: 2px solid var(--band-line); white-space: nowrap; }
+.bed-days li:first-child { border: 0; }
+.bed-days .is-today { background: var(--wall); color: var(--ink); }
+.bed-floor { position: relative; container-type: inline-size; }
+.bed-floor .bare-floor { width: 100%; height: auto; }
+.bed-floor .tile-icon { position: absolute; top: calc(100cqw / 42); left: calc(37 * 100cqw / 42); width: calc(4 * 100cqw / 42); height: auto; }
+.bed + .page { padding-top: var(--s4); }
+@media (width < 900px) {
+  .bed-days { font-size: var(--text-1); }
+  .bed-days li { padding-inline: var(--s1); text-align: center; white-space: normal; line-height: 1.25; }
+  .bed-floor .tile-icon { top: calc(100cqw / 14); left: calc(9 * 100cqw / 14); width: calc(4 * 100cqw / 14); }
+}
+
+/* How often an amount starts again, and the words that belong to each choice. */
+.is-periods .choice { flex: 1 0 calc(25% - var(--s2)); min-width: 88px; }
+@media (width < 900px) { .is-periods .choice { flex-basis: calc(50% - var(--s2)); } }
+.every-total, .every-day, .every-week, .every-month { display: none; }
+form:has(.is-periods [value="total"]:checked) .every-total, form:has(.is-periods [value="day"]:checked) .every-day,
+form:has(.is-periods [value="week"]:checked) .every-week, form:has(.is-periods [value="month"]:checked) .every-month,
+form:has(#period [value="total"]:checked) .every-total, form:has(#period [value="day"]:checked) .every-day,
+form:has(#period [value="week"]:checked) .every-week, form:has(#period [value="month"]:checked) .every-month { display: revert; }
+
+@media (forced-colors: active) {
+  :is(.segments, .tabs, .code-bar, .pick) a[aria-current] { text-decoration: underline; text-decoration-thickness: 3px; }
+}

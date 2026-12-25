@@ -1,0 +1,37 @@
+{
+ "door": "login",
+ "purpose": "reset",
+ "username": "rina",
+ "says": null,
+ "password": {
+  "value": "",
+  "error": null
+ },
+ "page": {
+  "title": "Choose a new password",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ },
+ "side": {
+  "is": "steps",
+  "tile": 1,
+  "steps": [
+   {
+    "words": "Your address",
+    "how": "laid"
+   },
+   {
+    "words": "The link",
+    "how": "laid"
+   },
+   {
+    "words": "A new password",
+    "how": "now"
+   }
+  ]
+ },
+ "link": "mark"
+}

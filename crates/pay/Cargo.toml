@@ -1,0 +1,42 @@
+[package]
+name = "blance-pay"
+description = "Orders, payment providers, top-up codes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum.workspace = true
+bytes.workspace = true
+data-encoding.workspace = true
+futures-util.workspace = true
+hmac.workspace = true
+http.workspace = true
+http-body-util.workspace = true
+reqwest.workspace = true
+rusqlite.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+webpki-roots.workspace = true
+blance-common.workspace = true
+blance-money.workspace = true
+blance-vault.workspace = true
+blance-shapes.workspace = true
+blance-store.workspace = true
+blance-accounts.workspace = true
+
+[dev-dependencies]
+blance-testkit.workspace = true
+proptest.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

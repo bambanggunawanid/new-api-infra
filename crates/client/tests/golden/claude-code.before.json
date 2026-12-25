@@ -1,0 +1,15 @@
+{
+  // How I like it
+  "theme": "dark",
+  "model": "opus", // the big one
+  "permissions": {
+    "allow": ["Bash(npm test)", "Read"],
+    "deny": []
+  },
+  "env": {
+    "EDITOR": "vim", /* always */
+    "ANTHROPIC_BASE_URL": "https://old.example" // from before
+  },
+  "hooks": {}
+  // the end
+}

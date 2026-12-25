@@ -1,0 +1,14 @@
+{% extends "web/auth/frame.html" %}
+{# purpose: reset, or set for the first password of an account that was made by us. link: names the link this form belongs to. #}
+{% import "ui/parts/form.html" as form %}
+{% import "web/auth/says.html" as say %}
+{% block form %}
+<h1>{{ "Choose your password" if purpose == "set" else "Choose a new password" }}</h1>
+{{ say.line(says) }}
+<p class="lead quiet">{% if purpose == "set" %}Your account is ready. You sign in with the username <b>{{ username }}</b> or your e-mail address.{% else %}For the account <b>{{ username }}</b>. Afterwards you are signed out everywhere, also in the command line and the desktop app. Your own API keys keep working.{% endif %}</p>
+<form class="form" method="post" action="/reset">
+  {{ form.hidden() }}<input type="hidden" name="link" value="{{ link }}"><input type="text" name="username" value="{{ username }}" autocomplete="username" aria-label="Username" hidden readonly>
+  {{ form.password("password", "New password", password, autocomplete="new-password", hint="At least 12 characters. A sentence is easy to remember.", focus=true) }}
+  <p><button class="button is-wide">Save password</button></p>
+</form>
+{% endblock %}

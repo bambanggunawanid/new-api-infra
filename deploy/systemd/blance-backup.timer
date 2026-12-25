@@ -1,0 +1,11 @@
+[Unit]
+Description=BlanceAI backup every night at 02:30 in Jakarta
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 Asia/Jakarta
+# Catches up after a start when the machine was off at that time.
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

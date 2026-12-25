@@ -1,0 +1,17 @@
+{
+ "page": {
+  "title": "Mail",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta"
+ },
+ "subject": "418 203 is your code",
+ "before": "It works for 15 minutes.",
+ "head": "Your code",
+ "says": "Enter it on the page where you create your account.",
+ "code": "418203",
+ "valid": "15 minutes",
+ "why": "If you did not ask for a code, ignore this mail. Nothing happens without it."
+}

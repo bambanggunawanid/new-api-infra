@@ -1,0 +1,60 @@
+{
+ "door": "out",
+ "head": "Sign in a program",
+ "says": {
+  "words": "Type the code that your own terminal shows. If somebody sent you a code, do not use it.",
+  "to": []
+ },
+ "action": "/device/check",
+ "hidden": [],
+ "label": "Code",
+ "kind": "letters",
+ "code": {
+  "value": "",
+  "error": null
+ },
+ "username": null,
+ "proof": null,
+ "button": "Check the code",
+ "resend": null,
+ "other": {
+  "href": "/app",
+  "words": "Go to the console"
+ },
+ "refresh": null,
+ "page": {
+  "title": "Sign in a program",
+  "section": "none",
+  "csrf": "preSessionToken",
+  "once": "7KQ2MX9VT4BRNW8A3CDE22",
+  "now": "2026-12-23T16:54:30+07:00",
+  "zone": "Asia/Jakarta",
+  "money": {
+   "balance_idr_micro": "Rp 202.268",
+   "held_idr_micro": "Rp 2.880",
+   "spent": [
+    {
+     "tile": 0,
+     "amount_idr_micro": "Rp 78.120"
+    },
+    {
+     "tile": 1,
+     "amount_idr_micro": "Rp 41.300"
+    },
+    {
+     "tile": 2,
+     "amount_idr_micro": "Rp 12.400"
+    },
+    {
+     "tile": 5,
+     "amount_idr_micro": "Rp 3.900"
+    }
+   ]
+  }
+ },
+ "repair": null,
+ "note": null,
+ "side": {
+  "is": "own"
+ }
+}

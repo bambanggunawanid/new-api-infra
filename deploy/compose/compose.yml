@@ -1,0 +1,224 @@
+---
+# The whole service on one machine.
+#
+#   Internet -> Cloudflare -> cloudflared -> edge-proxy -> core-blue or core-green -> model makers, payment providers
+#   Tailnet  -> tailscale serve :8443 -> 127.0.0.1:8082 -> ops-proxy -> operator listener of the same server
+#
+# Only blancectl calls this file. It chooses the slot, knows the digests and hands over the values, so
+# `docker compose up` by hand stops with a message. Relative paths start at /opt/blance/compose.
+#
+# Rules that must stay true (deploy/check.sh tests them):
+#   * one published port, 127.0.0.1:8082, and it belongs to ops-proxy; edge-proxy publishes nothing
+#   * every image is pinned by digest
+#   * secrets come as files; cloudflared and litestream get only their own as a variable
+
+name: blance
+
+x-hard: &hard
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: local
+    options: {max-size: 20m, max-file: "5"}
+
+x-core: &core
+  <<: *hard
+  user: "10001:10001"
+  command: [serve]
+  # 900 s for running answers, then 30 s to book their cost.
+  stop_grace_period: 930s
+  mem_limit: 3g
+  memswap_limit: 3g
+  pids_limit: 256
+  ulimits: {nofile: 16384}
+  sysctls:
+    # Without this a stream that paused for a moment starts slowly again.
+    net.ipv4.tcp_slow_start_after_idle: "0"
+  tmpfs: ["/tmp:size=64m,mode=1777,noexec,nosuid,nodev"]
+  volumes:
+    - ${BLANCE_DIR:-/opt/blance}/data:/data
+    - ${BLANCE_DIR:-/opt/blance}/journal:/journal
+    - ${BLANCE_DIR:-/opt/blance}/secrets/core.env:/run/secrets/core.env:ro
+  healthcheck:
+    test: ["CMD", "/blance-server", "health"]
+    interval: 5s
+    timeout: 4s
+    retries: 4
+    start_period: 60s
+    start_interval: 250ms
+
+x-core-env: &core-env
+  TZ: ${TZ:-Asia/Jakarta}
+  # The only two addresses that may speak for somebody else: edge-proxy and ops-proxy.
+  BLANCE_TRUSTED_PROXY: 172.30.2.20
+  BLANCE_OPS_PROXY: 172.30.3.60
+
+x-nginx: &nginx
+  <<: *hard
+  image: nginx:${NGINX_PIN:?run this through blancectl}
+  user: "101:101"
+  entrypoint: ["nginx", "-c", "/etc/nginx/blance/nginx.conf", "-g", "daemon off;"]
+  environment: {TZ: "${TZ:-Asia/Jakarta}"}
+  # QUIT lets running answers finish.
+  stop_signal: SIGQUIT
+  stop_grace_period: 930s
+  mem_limit: 512m
+  pids_limit: 64
+  ulimits: {nofile: 16384}
+  tmpfs: ["/tmp:uid=101,gid=101,size=64m,noexec,nosuid,nodev"]
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8090/healthz"]
+    interval: 15s
+    timeout: 5s
+    retries: 4
+    start_period: 10s
+    start_interval: 500ms
+
+services:
+  # Two places for the server. One is live; the other is empty, starting or finishing its last answers.
+  core-blue:
+    <<: *core
+    image: ${CORE_IMAGE:?run this through blancectl}@${CORE_BLUE_DIGEST:?run this through blancectl}
+    environment:
+      <<: *core-env
+      BLANCE_SLOT: blue
+      BLANCE_PUBLIC_BIND: 172.30.2.11:8080
+      BLANCE_OPS_BIND: 172.30.3.11:9090
+      BLANCE_INTERNAL_BIND: 172.30.7.11:9091
+    networks:
+      app: {ipv4_address: 172.30.2.11}
+      opsapp: {ipv4_address: 172.30.3.11}
+      botnet: {ipv4_address: 172.30.7.11}
+      core_egress: {gw_priority: 1}
+
+  core-green:
+    <<: *core
+    image: ${CORE_IMAGE:?run this through blancectl}@${CORE_GREEN_DIGEST:?run this through blancectl}
+    environment:
+      <<: *core-env
+      BLANCE_SLOT: green
+      BLANCE_PUBLIC_BIND: 172.30.2.12:8080
+      BLANCE_OPS_BIND: 172.30.3.12:9090
+      BLANCE_INTERNAL_BIND: 172.30.7.12:9091
+    networks:
+      app: {ipv4_address: 172.30.2.12}
+      opsapp: {ipv4_address: 172.30.3.12}
+      botnet: {ipv4_address: 172.30.7.12}
+      core_egress: {gw_priority: 1}
+
+  # The Telegram bot: the same image, its own settings, no data folder. One instance, or Telegram refuses both.
+  bot:
+    <<: *hard
+    profiles: [telegram]
+    image: ${CORE_IMAGE:?run this through blancectl}@${BOT_DIGEST:-${CORE_BLUE_DIGEST}}
+    user: "10002:10002"
+    entrypoint: ["/blance-bot"]
+    environment:
+      TZ: ${TZ:-Asia/Jakarta}
+      BOT_CORE_URLS: http://172.30.7.11:9091,http://172.30.7.12:9091
+    stop_grace_period: 40s
+    mem_limit: 256m
+    memswap_limit: 256m
+    pids_limit: 64
+    tmpfs: ["/tmp:size=16m,mode=1777,noexec,nosuid,nodev"]
+    volumes:
+      - ${BLANCE_DIR:-/opt/blance}/secrets/bot.env:/run/secrets/bot.env:ro
+    networks:
+      botnet: {ipv4_address: 172.30.7.20}
+
+  # NO ports here, ever. The only way in is cloudflared.
+  edge-proxy:
+    <<: *nginx
+    volumes:
+      # The folder, not the file: a replaced file would stay invisible inside the container.
+      - ./edge:/etc/nginx/blance:ro
+      - ${BLANCE_DIR:-/opt/blance}/logs/edge:/logs
+    networks:
+      tunnel: {ipv4_address: 172.30.1.20}
+      app: {ipv4_address: 172.30.2.20}
+
+  # The operator door. Loopback only; `tailscale serve` on the host brings the tailnet here.
+  ops-proxy:
+    <<: *nginx
+    ports: ["127.0.0.1:8082:8082"]
+    volumes:
+      - ./ops:/etc/nginx/blance:ro
+      - ${BLANCE_DIR:-/opt/blance}/logs/ops:/logs
+    networks:
+      opsdoor: {ipv4_address: 172.30.4.60, gw_priority: 1}
+      opsapp: {ipv4_address: 172.30.3.60}
+
+  cloudflared:
+    <<: *hard
+    image: cloudflare/cloudflared:${CLOUDFLARED_PIN:?run this through blancectl}
+    command: [tunnel, --no-autoupdate, run]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?TUNNEL_TOKEN is empty in /opt/blance/.env}
+      TUNNEL_METRICS: 127.0.0.1:20241
+      TUNNEL_GRACE_PERIOD: 30s
+    stop_grace_period: 45s
+    mem_limit: 512m
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:20241", "ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+    networks:
+      tunnel: {ipv4_address: 172.30.1.10}
+      tunnel_egress: {gw_priority: 1}
+
+  # Continuous copy of the database. Off until a bucket exists.
+  litestream:
+    <<: *hard
+    profiles: [replica]
+    image: litestream/litestream:${LITESTREAM_PIN:?run this through blancectl}
+    user: "10001:10001"
+    command: [replicate, -config, /etc/blance/litestream.yml]
+    environment:
+      LITESTREAM_ACCESS_KEY_ID: ${LITESTREAM_ACCESS_KEY_ID:-}
+      LITESTREAM_SECRET_ACCESS_KEY: ${LITESTREAM_SECRET_ACCESS_KEY:-}
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+    stop_grace_period: 45s
+    mem_limit: 512m
+    pids_limit: 64
+    volumes:
+      - ${BLANCE_DIR:-/opt/blance}/data:/data
+      - ${BLANCE_DIR:-/opt/blance}/litestream:/meta
+      - ./litestream.yml:/etc/blance/litestream.yml:ro
+    networks: [backup_egress]
+
+# Containers on different networks cannot reach each other. Every pair that may talk has its own network.
+networks:
+  # cloudflared to edge-proxy
+  tunnel:
+    internal: true
+    ipam: {config: [{subnet: 172.30.1.0/24}]}
+  # edge-proxy to the public listener
+  app:
+    internal: true
+    ipam: {config: [{subnet: 172.30.2.0/24}]}
+  # ops-proxy to the operator listener
+  opsapp:
+    internal: true
+    ipam: {config: [{subnet: 172.30.3.0/24}]}
+  # 127.0.0.1:8082 of the host to ops-proxy; no way out to the internet
+  opsdoor:
+    driver_opts: {com.docker.network.bridge.enable_ip_masquerade: "false"}
+    ipam: {config: [{subnet: 172.30.4.0/24, gateway: 172.30.4.1}]}
+  # the server to model makers, payment providers, mail
+  core_egress:
+    ipam: {config: [{subnet: 172.30.5.0/24}]}
+  # litestream to the bucket
+  backup_egress:
+    ipam: {config: [{subnet: 172.30.6.0/24}]}
+  # the bot to the internal listener and to Telegram
+  botnet:
+    ipam: {config: [{subnet: 172.30.7.0/24}]}
+  # cloudflared to Cloudflare
+  tunnel_egress:
+    ipam: {config: [{subnet: 172.30.8.0/24}]}

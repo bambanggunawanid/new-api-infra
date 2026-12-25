@@ -1,0 +1,12 @@
+{% extends "ui/layouts/ops.html" %}
+{% import "ui/parts/page.html" as part %}
+{% block main %}
+<div class="page act">
+  {{ part.title(head) }}
+  <p class="lead">{{ says }}</p>
+{% if id %}
+  <p class="quiet small">Request ID <code>{{ id }}</code></p>
+{% endif %}
+  <p class="actions act-ways"><a class="button" href="/">Today</a><a href="/find">Find a customer, a payment or a request</a></p>
+</div>
+{% endblock %}
