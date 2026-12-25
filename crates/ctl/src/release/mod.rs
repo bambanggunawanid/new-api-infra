@@ -82,7 +82,7 @@ pub fn open(file: &[u8], signature: &str, public_key: &str) -> Result<Release> {
 pub fn public_key_from(text: &str) -> Result<PublicKey> {
     let line = text.lines().map(str::trim).rfind(|line| !line.is_empty()).unwrap_or_default();
     PublicKey::from_base64(line).map_err(|_| {
-        Trouble::new("RELEASE_PUBLIC_KEY is not a minisign key.").next("Copy the last line of minisign.pub")
+        Trouble::new("RELEASE_PUBLIC_KEY is not a minisign key.").next("Copy the last line of release.pub")
     })
 }
 

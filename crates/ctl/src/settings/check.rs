@@ -384,9 +384,7 @@ struct ReleaseKey(String);
 
 impl FromEnv for ReleaseKey {
     fn from_env(text: &str) -> Result<Self, String> {
-        public_key_from(text)
-            .map(|_| Self(text.to_owned()))
-            .map_err(|_| "copy the last line of minisign.pub".to_owned())
+        public_key_from(text).map(|_| Self(text.to_owned())).map_err(|_| "copy the last line of release.pub".to_owned())
     }
 }
 

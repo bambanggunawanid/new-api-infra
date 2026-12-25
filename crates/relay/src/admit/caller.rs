@@ -166,6 +166,11 @@ pub(crate) fn find(c: &Conn, by: &Known, network: &Network, is_free: bool) -> Re
     let Some(mut caller) = caller else { return Ok(Found::Unknown) };
     let now = c.now();
     caller.visitor = network.country;
+    // Before a deploy our own program asks from inside the container (`blance-server probe stream`). No edge stands in front of
+    // it that could know a country, so the owner's account is where it says it is. The edge gives this address to nobody.
+    if caller.is_internal && network.country.is_none() && network.ip.to_canonical().is_loopback() {
+        caller.visitor = caller.home;
+    }
     let name = c.vault().mac(Domain::EndUser, caller.user_id.to_string().as_bytes());
     caller.end_user = HEXLOWER.encode(&name[..16]);
     let mut caller = Box::new(caller);

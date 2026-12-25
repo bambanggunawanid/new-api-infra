@@ -18,7 +18,7 @@ bot (blance-bot) ─────────────────────
                                                           core ─► SQLite, one file
 ```
 
-No port of the machine is open to the internet. cloudflared and Tailscale only dial out, and the one published port is
+nginx is the only proxy, never Traefik. No port of the machine is open to the internet. cloudflared and Tailscale only dial out, and the one published port is
 `127.0.0.1:8082`. Every container has a fixed address, and each listener of the server accepts one neighbour only:
 
 | Listener | Accepts | Everybody else |
@@ -60,6 +60,9 @@ Packages are called `blance-<name>` and lie in `crates/<name>`. Dependencies poi
 - `testkit` never uses `relay`, `pay`, `web`, `ops`, `api` or `server`: a stand-in must not share a mistake with what it checks.
 - `desktop` is a workspace of its own, with its own lock file, because it needs a newer Rust and a graphics library.
 - `ctl` never opens the database. It asks commands of the server, so only one program knows the tables.
+- **The programs are Rust, but not all that is compiled into them.** AWS-LC (TLS, C and assembler) is in every program, SQLite and jemalloc
+  (C) are in the server, zstd (C) is in `blancectl`. The desktop app also uses the graphics and font libraries of the system. nginx,
+  cloudflared and Litestream are programs of others in their own containers.
 
 ## 3. Money
 
@@ -188,7 +191,11 @@ The server checks all settings at start, names every problem at once, and does n
 - One thing has one name. `cargo xtask names` finds the names that lost.
 - A fault gets a test that fails first.
 - A new dependency needs a reason beside it in the root `Cargo.toml`, a licence from `deny.toml`, and an age of 7 days.
-- `// PAR-123` marks a behaviour that the first version of the service had and customers may rely on. `cargo xtask parity` says which have no test.
+- `// PAR-123` marks a behaviour that the first version of the service had and customers may rely on; `xtask/parity.txt` is the list, and
+  `cargo xtask parity` says which have no test. The first version itself (a Go gateway and a Python payment service) is only in the
+  history of git, before the commit "Remove the old gateway, its payment service, consoles, website and scripts".
+- Remarks such as `35-security.md 2` or `E42` name chapters and proofs of the plan that this was built from. The plan is not in the
+  repository. Where a remark is not clear without it, the code and its test count.
 
 **Where to begin**
 

@@ -155,5 +155,8 @@ impl Place {
 }
 
 fn rclone(ctl: &Ctl) -> Call {
-    Call::new("rclone").arg("--config").arg(ctl.layout.path("rclone/rclone.conf").display().to_string())
+    // A good token opens one bucket and makes none. Without the flag rclone first tries to make the bucket that is there, is
+    // refused, and sends nothing. For places that are no bucket it means nothing.
+    let config = ctl.layout.path("rclone/rclone.conf").display().to_string();
+    Call::new("rclone").args(["--config", &config, "--s3-no-check-bucket"])
 }

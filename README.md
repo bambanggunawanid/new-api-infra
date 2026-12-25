@@ -3,8 +3,9 @@
 A prepaid shop for AI models. Customers buy credit in rupiah, make API keys, and use them with the programs they already have, in the
 format of Anthropic or OpenAI. Every key has a cap that it cannot pass, and no balance can go below zero.
 
-Everything is Rust: one server with the website, the customer console, the operators' console and the model API; a command line, a
-desktop app, a Telegram bot, and a tool that runs it all on one small machine.
+All programs are our own and written in Rust: one server with the website, the customer console, the operators' console and the model
+API; a command line, a desktop app, a Telegram bot, and a tool that runs it all on one small machine. Not everything in them is Rust: SQLite,
+jemalloc, AWS-LC and zstd are C libraries, compiled in ([which program has which](docs/ARCHITECTURE.md#2-crates)).
 
 | Read | For |
 |---|---|
@@ -15,7 +16,7 @@ desktop app, a Telegram bot, and a tool that runs it all on one small machine.
 
 ## Try it here
 
-You need Rust (the version in `rust-toolchain.toml` is loaded by itself) and a C compiler for SQLite and the TLS library.
+You need Rust (the version in `rust-toolchain.toml` is loaded by itself) and a C compiler for these libraries.
 
 ```bash
 cargo xtask try
@@ -32,8 +33,8 @@ cargo nextest run --workspace                       # everything but the end-to-
 cargo xtask e2e                                     # the finished programs together
 cargo xtask e2e -E 'test(/^e29/)'                   # some of them
 cargo xtask live -E 'test(e40)'                     # deploys on a whole machine with Docker of its own
-crates/bench/compare.sh                             # speed against the old gateway; docs/MEASUREMENTS.md
-make check                                          # what a pull request is checked for
+BENCH_DOORS=direct,new crates/bench/compare.sh      # speed; docs/MEASUREMENTS.md says how to compare it with the old gateway
+make check                                          # the quick part of what a pull request is checked for
 ```
 
 Tests need no internet and no fixed port. Those with a browser use Chromium if it is installed, or the one that `CHROMIUM` names; without it they are skipped. Those of `deploy/` and `blancectl` need Docker.
@@ -56,12 +57,15 @@ The desktop app is a workspace of its own: `cd crates/desktop && cargo run -- --
 | `crates/relay/presets/` | makers and models that the console knows by name |
 | `deploy/` | containers, nginx, timers, preparation of the machine, installers |
 | `.github/workflows/` | checks, signed image, deploy, programs for customers |
+| `fuzz/` | looks for texts that break a parser: `fuzz/run.sh` |
 | `xtask/` | tools for working on the code |
 
 ## Rules that do not bend
 
-- `.env`, databases and keys are never committed. The real settings are only on the server.
-- No port beyond `127.0.0.1`. No `tailscale funnel`. No image without its digest.
+- `.env`, databases and keys are never committed. The real settings are only on the server, in `/opt/blance/.env`, for root alone (mode 0400).
+- No port beyond `127.0.0.1`. No image without a fixed version and its digest. nginx is the only proxy, never Traefik.
+- The operators' console only over Tailscale, never `tailscale funnel`. No Cloudflare Access in front of `/v1/*`: programs cannot sign in there.
+- Only accounts at model makers that the owner has opened and pays, with their approval for resale. No shared, trial or second-hand accounts.
 - No key without a cap. No credit without a confirmed payment, a code, or an operator with a note.
 - Money is counted in whole numbers.
 - A customer's prompts and answers are neither stored nor logged.

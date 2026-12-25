@@ -15,6 +15,7 @@ How to read this book:
   sites move their menus now and then, so look for the word when the path has changed.
 - Every page of the console has its name in **Find or do**, at the foot of the menu: type it, or a customer, and press Enter.
 - `<this>` is replaced by your own value, without the pointed brackets.
+- `sudoedit` opens a small editor. Change the text, then Ctrl-O and Enter to save, Ctrl-X to leave.
 - When a command fails it says what is wrong and, after "Next:", what to do. Do that first, then look here. When it names a part of this book:
 
   | It says | Look in |
@@ -22,6 +23,7 @@ How to read this book:
   | "runbook, client releases" | [15](#15-programs-for-customers) |
   | "runbook, data got out" | [13.2](#132-data-got-out-72-hours), and [12.5](#125-a-key-was-stolen) for the machine |
   | "runbook, disk full" | [12.1](#121-the-disk-is-full) |
+  | "runbook, old gateway" | [9.4](#94-customers-of-the-old-gateway-once) |
   | "runbook, resale approval" | [3.1](#31-the-approval-comes-first) |
   | "runbook, rotations" | [11](#11-changing-secrets) |
   | "runbook, test key" | [2.10](#210-the-first-model-and-your-own-first-request), step 4 |
@@ -48,7 +50,7 @@ copies of nginx, the tunnel and, if you want, the Telegram bot run in Docker. `b
 
 | Folder on the server | What is in it |
 |---|---|
-| `/opt/blance/.env` | settings and secrets. Only root may read it. It is *not* in the backup: keep a copy in your password manager |
+| `/opt/blance/.env` | settings and secrets, the only place for them. Only root may read it (mode 0400). It is *not* in the backup: keep a copy in your password manager, and a new one after each change |
 | `/opt/blance/data/` | the database: customers, money, keys. Never open or copy it by hand |
 | `/opt/blance/journal/` | what was closed or deleted since the last backups. A restore needs it |
 | `/opt/blance/backup/` | the nightly copies of 14 days, sealed |
@@ -56,6 +58,12 @@ copies of nginx, the tunnel and, if you want, the Telegram bot run in Docker. `b
 
 Changes to money, prices, models, customers and texts are made in the console and hold within a second. Changes in `.env` need
 `sudo blancectl deploy --same` afterwards.
+
+*Never on this machine*, whatever a guide on the internet says:
+
+- A container that opens a port to everybody, such as `docker run -p 80:80 …`: Docker does it past the firewall. If you must, `-p 127.0.0.1:8088:80`.
+- Traefik or another proxy beside nginx. The two copies of nginx are the only ones.
+- A version such as `latest`. Every `*_PIN` line in `.env` keeps its `@sha256:…`.
 
 `make help` in `/opt/blance` lists the same commands in a shorter form: `make status` is `sudo blancectl status`.
 
@@ -97,7 +105,7 @@ Three keys must exist on paper, away from the machine and away from each other's
 1. Upgrade the account: "Billing & Cost Management", "Upgrade and Manage Payment", "Pay As You Go". The free allowance stays free. A
    machine of a free account can be taken back when it has little to do (12.8). Your bank may show a reservation on the card for some days.
 2. "Billing & Cost Management", "Budgets": a budget of USD 1 with an alert. Then you hear of every cost at once.
-3. "Compute", "Instances", "Create instance": image *Ubuntu 24.04*, shape `VM.Standard.A1.Flex` with *2 OCPU and 12 GB*, boot volume
+3. "Compute", "Instances", "Create instance": image *Canonical Ubuntu 24.04*, not one with "Minimal" in its name, shape `VM.Standard.A1.Flex` with *2 OCPU and 12 GB*, boot volume
    100 GB, your public SSH key. If it says "Out of capacity", try again at another hour or in another availability domain.
 4. A fixed address: the instance, "Networking", its VNIC, "IPv4 Addresses", "Edit": first "No public IP", save, then "Reserved public IP", new. Write the
    address down. Tripay will only accept this one.
@@ -119,7 +127,8 @@ You should see: `ssh ubuntu@<address>` gives you a line that ends with `$`.
    | `api` | your domain | empty | `edge-proxy:80` |
    | empty | your domain | empty | `edge-proxy:8080` |
 
-   Mind the two different ports. Never add a third address to anything else of the machine.
+   Mind the two different ports. If Cloudflare says that a record exists already, delete that one under "DNS": it comes from the shop of the domain. Never add a third address to anything else
+   of the machine.
 4. Set these for the domain:
 
    | Where | Set | Why |
@@ -130,6 +139,7 @@ You should see: `ssh ubuntu@<address>` gives you a line that ends with `$`.
    | "Security", "Settings", "Browser Integrity Check" | off | the same |
    | "Security", "Settings", "Security Level" | never "I'm Under Attack" | the same |
    | "Speed", "Rocket Loader"; "Scrape Shield", "Email Address Obfuscation" | off | they change our pages, and our pages forbid that |
+   | "DNS", a record `www`, type AAAA, address `100::`, orange cloud | add | without it the next line does nothing |
    | "Rules", a redirect from `www.<domain>` to `https://<domain>` | on | one address, one sign-in |
 
 5. "Security", "WAF", "Custom rules": when "URI Path" starts with `/api/pay/webhook/` and the method is POST, "Skip" everything. Payment providers call there
@@ -151,7 +161,14 @@ You should see: `ssh ubuntu@<address>` gives you a line that ends with `$`.
    minisign`, or `winget install jedisct1.minisign`.) Print `release.key` and keep the file offline.
 2. Put the code into a *private* repository. "Settings", "Environments", "New environment", name `release`; "Deployment branches": only `main`; add the secret
    `RELEASE_KEY` with the whole content of `release.key`.
-3. Push to `main`. "Actions", workflow `image`: it checks, builds and signs. At the end it prints a line that begins with `sha256:`. Copy it. This is a version.
+3. Push to `main`. "Actions", workflow `image`: it checks, builds and signs. That can take more than an hour; GitHub writes a mail if it fails. Then open the run:
+   under "Release" stands `make deploy DIGEST=sha256:…`. Copy the part from `sha256:` to the end. That is the digest, and it names this version.
+4. Two tokens for the machine, at "Settings" of your own account, "Developer settings", "Personal access tokens". Write into your calendar when they end.
+
+   | Token | May | For |
+   |---|---|---|
+   | "Fine-grained tokens" | only this repository, "Contents": "Read-only" | the copy of the code in 2.7. A week is enough |
+   | "Tokens (classic)" | only `read:packages` | each new version. Without it no deploy works |
 
 You should see: a green tick, and a package `blance` under "Packages".
 
@@ -164,20 +181,21 @@ git clone https://github.com/<owner>/<repository>.git ~/kit
 sudo RELEASE=sha256:<the digest> bash ~/kit/deploy/host/bootstrap.sh
 ```
 
-GitHub asks for your name and a password: the password is a token ("Settings", "Developer settings", "Personal access tokens") that may only read this repository.
+GitHub asks for your name and a password: the password is the first token of 2.6.
 
 The script says what it does, step by step. It can be started again at any time and changes only what is missing. First it shows the master key (below). Then it asks for:
 
 - your domain and the tunnel token (2.4),
-- the address of the image, `ghcr.io/<owner>/blance`, and the release public key: the last line of `release.pub`,
+- the address of the image, `ghcr.io/<owner>/blance`, in small letters, and the release public key: the last line of `release.pub`,
 - the public backup key. Press Enter if you have none; it comes below,
 - whether it may add firewall rules. Read them, then type `yes`.
 
 *It shows the master key until you have typed the fingerprint from the paper, and never again.* Write both down first: the key and its fingerprint.
-At "Tailscale" it shows an address: open it in a browser and let the machine join.
 
-If it says that the image could not be loaded, the package is private: `sudo docker login ghcr.io`, your GitHub name, and a token that may only read packages. Then
-start the script again.
+*It stops once* and says that the image could not be loaded, because your package is private. Type `sudo docker login ghcr.io`, your GitHub name, and as the password the second token of
+2.6. Then type the same line again; the script asks only for what is still missing.
+
+At "Tailscale" it shows an address: open it in a browser and let the machine join. Then finish 2.5, points 3 and 4. The list of what is left at the end of the script is the rest of this section.
 
 Now the backup key, and the rest of the settings:
 
@@ -215,13 +233,13 @@ sudo blancectl env confirm-backup-key
 ### 2.9 Say who you are
 
 **Service**, **Settings**, **Who runs this**: company, address, registration, privacy contact. Below it, **Name and contacts**: the support address. They
-appear in the terms, the privacy policy and in mails. Until all are filled in, nobody can sign up.
+appear in the terms, the privacy policy and in mails. Until all are filled in, nobody can sign up. Under **Price helper** write what a dollar costs you in rupiah today.
 
 Then **Settings**, **Mail**, **Send a test mail** (section 8 if mail is still off).
 
 ### 2.10 The first model and your own first request
 
-1. Add a maker, a model and a price: section 3.
+1. Add a maker, a model and a price: section 3. You need an account there with some credit, and its key.
 2. Make an account for yourself: **Customers**, **New customer**, with a user name and your own mail address. The next page shows a link, once. Open it in a private browser window, choose a password, sign in, type the code that comes by
    mail, and answer the questions. (No code? Mail has to work first: 8.1.)
 3. Back in the console, on the page of the customer, **What you can do**, **Make an internal account**. An internal account may use a maker before its approval is
@@ -238,9 +256,11 @@ You should see on the website, under **Requests**, a line for each question with
 2. Alarms on your phone: section 8.3. Until then nobody tells you that something broke.
 3. The second place for backups: section 10.1.
 4. A monitor from outside: two addresses, `https://<domain>/healthz` must answer 200, and `https://api.<domain>/v1/models` must answer 401 (that is right: no key, no list).
-5. `sudo blancectl verify`
+5. Open the first backup with the paper: `sudo blancectl drill --key-file /dev/stdin` (10.2).
+6. `sudo blancectl verify`
 
-You should see: every line PASS. Lines with FAIL and a number from 30 on are things that only you can do; the line says what.
+You should see: no FAIL below number 30. From 30 on they are things that only you can do, and the approval of the maker may take weeks. WARN is a remark. After "do:" each line says what helps.
+Now copy `/opt/blance/.env` into your password manager again: much has come into it since 2.7.
 
 ### 2.12 Close the last door
 
@@ -256,10 +276,12 @@ When you have reached the server through Tailscale for a day without trouble (`s
 ### 2.13 Before the first customer
 
 - [ ] The maker's written approval is recorded in the console (3.1).
-- [ ] A lawyer has read terms and privacy policy, and the companies that see customers' data (host, mail, backups, makers) are named in the policy.
+- [ ] A lawyer has read terms and privacy policy, and the companies that see customers' data (host, mail, backups, makers) are named in the policy. Changed
+      texts appear with a new version: push, then 9.1.
 - [ ] Payments are in production, and you have paid the smallest amount once yourself with each way to pay (6.3).
 - [ ] No payment provider is in the sandbox any more.
-- [ ] A restore was tried on another machine (10.3).
+- [ ] A restore was tried on another machine (10.3). First type `sudo blancectl down` on this one: *both would answer at your address*. A second machine costs a few cents an hour. Afterwards
+      delete it, give the reserved address back, repeat points 3 and 4 of 2.5, and type `sudo blancectl up` here.
 - [ ] The three papers are in two different places.
 - [ ] `sudo reboot` once at a quiet hour: a few minutes later everything runs by itself, and `sudo blancectl verify` is good.
 
@@ -278,9 +300,10 @@ all your customers at once.
 **Service**, **Providers**, **Add a provider**. Choose the maker from the list, or **Another one** for any service that speaks the format of Anthropic or OpenAI. Then the page of the maker
 leads you through what is missing:
 
-1. *The key.* Make one at the maker, for this server only. Set a monthly limit there too. It is stored sealed, and nobody can read it again.
+1. *The key.* Make one at the maker, for this server only, in an account that you opened and pay there yourself. *Never a shared account, a trial, or one bought from somebody else*: it
+   can be closed any day, with all your customers on it. Set a monthly limit there too. It is stored sealed, and nobody can read it again.
 2. *Countries.* Compare the list with the maker's own page and write the date of that page. A star means that the maker has no rule. Empty means that nobody is served. The same list counts for
-   your internal accounts.
+   your internal accounts, and for the machine itself: without the country of its Oracle region, checks 03 and 04 of `verify` fail.
 3. *The models.* **See what they offer** asks the maker for its list. Tick only what you want to sell. New models are switched off.
 4. *The price*, for each model, and **Change who can use it**: 3.3.
 5. **Switch … on**, then test it: **Send one small request for**. The answer stands above the page.
@@ -485,6 +508,24 @@ It takes about as long as a deploy and keeps all data. In the first quarter of a
 
 `sudo blancectl maintenance on`, later `sudo blancectl maintenance off`. Visitors read "Back in a moment", programs get 503. To stop only the sale of answers and leave the website open: console, **Stops**, **All model requests**.
 
+### 9.4 Customers of the old gateway, once
+
+They keep their user names, passwords, API keys and credit. Providers come too, switched off. Requests and payments of before stay behind.
+
+Stop the old gateway first, or somebody spends credit there that you have already taken over. You need its database, the file `one-api.db` in its data folder, and the rupiah for one dollar
+that it counted with. If you had its payment service, bring `billing.db` too: then you hear of payments that still wait.
+
+```bash
+sudo install -m 0600 -o blance -g blance <the file one-api.db> /opt/blance/data/old.db
+sudo blancectl server import --from /data/old.db --rate 16300             # only shows the sums. 16300: your rupiah for one dollar
+sudo blancectl server import --from /data/old.db --rate 16300 --commit    # takes everything over
+sudo rm /opt/blance/data/old.db
+```
+
+You should see "same" behind customers, keys and credit, and a remark for everything that was not simply copied. For the payments: install `billing.db` in the same way as `/opt/blance/data/old-pay.db`,
+and add `--billing /data/old-pay.db`. It works once; a second time is refused. Then tell the customers: at the next sign-in they confirm their address and answer some questions, and before
+that a maker with a list of countries does not serve them.
+
 ## 10. Backup and restore
 
 ### 10.1 What is saved, and where
@@ -499,6 +540,8 @@ sudoedit /opt/blance/.env                                     # BACKUP_RCLONE_RE
 sudo blancectl env check
 sudo blancectl backup
 ```
+
+The first command asks for the two keys of the token and the "endpoint"; Cloudflare shows all three when it has made the token. Press Enter at every other question, and `q` at the end.
 
 You should see: "Done:" and the name of the copy. If the second place did not take it, that stands there in its place. `sudo blancectl restore` lists what lies in both places and changes nothing. Put a copy of `rclone.conf` into your password manager.
 
@@ -517,21 +560,23 @@ You should see that a copy was opened and that its sums agree. Nothing of the li
 
 ### 10.3 A new machine
 
-The aim is under 30 minutes. In a rehearsal with a small database the commands from the fourth line on took about 2 minutes together. The rest is waiting for Oracle and for
-Ubuntu's packages, and nobody has measured that on a real machine yet: do it once before you have customers (2.13), and write your own times here.
+The aim is half an hour. In a rehearsal with a small database the commands from the fourth line on took about 2 minutes together, without the five minutes for which a deploy watches. The rest is
+waiting for Oracle and for Ubuntu's packages, and nobody has measured that on a real machine yet: do it once before you have customers (2.13), and write your own times here.
 
-You need: the reserved address, `.env` and `rclone.conf` from the password manager, the paper with the backup key, access to Oracle, Tailscale and GitHub.
+You need: the reserved address, `.env` and `rclone.conf` from the password manager, the paper with the backup key, access to Oracle, Tailscale and GitHub, and the digest: the last run of the
+workflow `image` shows it.
 
 | Minutes | Step |
 |---|---|
-| 6 | Oracle: a new machine as in 2.3, and give it *the same reserved address* |
+| 6 | Oracle: a new machine as in 2.3, and give it *the same reserved address*. If you have done 2.12: the rule for port 22 has to come back into the "Security Lists" first |
 | 2 | Tailscale, "Machines": remove the dead server, or the new one gets another name |
-| 1 | `git clone …` as in 2.7. Then `sudo install -d /opt/blance && sudo install -m 0400 <your copy of .env> /opt/blance/.env` |
-| 7 | `sudo RELEASE=sha256:<the digest> bash ~/kit/deploy/host/bootstrap.sh`. It finds your settings and asks for no keys, only whether it may add the firewall rules |
+| 1 | `git clone …` as in 2.7, with a new token. Then `sudo install -d /opt/blance && sudo install -m 0400 <your copy of .env> /opt/blance/.env` |
+| 7 | `sudo RELEASE=sha256:<the digest> bash ~/kit/deploy/host/bootstrap.sh`. It finds your settings and asks for no keys, only whether it may add the firewall rules. It stops once for `sudo docker login ghcr.io`, as in 2.7 |
+| 1 | Tailscale: points 3 and 4 of 2.5 again. The new machine has a new address there, and *with the old one in the rules you do not reach the console* |
 | 1 | `sudo install -m 0600 <your copy of rclone.conf> /opt/blance/rclone/rclone.conf` |
-| 2 | `sudo blancectl init`, then `sudo blancectl deploy sha256:<the digest>`. It starts empty. If you see now that a wrong master key was in `.env`: correct that line and go on, the restore brings the right one into force |
+| 7 | `sudo blancectl init`, then `sudo blancectl deploy sha256:<the digest>`. It starts empty. If you see now that a wrong master key was in `.env`: correct that line and go on, the restore brings the right one into force |
 | 2 | `sudo blancectl restore` lists the copies, those of the second place too. `sudo blancectl restore <name> --operator <your name>`, then the key from the paper, and the word `restore` when it asks |
-| 3 | After the restore: the list below |
+| 3 | After the restore: the list below. On another day close port 22 again (2.12) |
 
 The tunnel needs nothing: the same token connects from the new machine.
 
@@ -570,6 +615,7 @@ When: a person who knew it has left, a computer was lost, or somebody might have
 | *Second factor of an operator* | another owner: **Operators**, **Reset second factor**. The only owner: `sudo blancectl server operator reset-2fa <name>` |
 | *Release key* | new pair (2.6); `RELEASE_PUBLIC_KEY` in `.env` first with the last signed version still running; then the secret at GitHub; then build a new version |
 | *Bucket tokens* | new token; `rclone.conf` or `.env`; `sudo blancectl backup`; delete the old one |
+| *Token for the image* (2.6), also when its time is over | new one at GitHub; `sudo docker login ghcr.io`; delete the old one |
 | *Tailscale, a lost device* | "Machines", remove the device, at once |
 
 ### 11.1 The master key

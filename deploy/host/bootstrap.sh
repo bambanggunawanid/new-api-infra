@@ -111,6 +111,7 @@ old_kit_note() {
      6. Take away its address:      sudo tailscale serve --https=443 off
      7. Take the runner out of the docker group, or remove it: sudo gpasswd -d <runner user> docker
    In the tunnel of Cloudflare nothing changes: http://edge-proxy:80 for the API, http://edge-proxy:8080 for the website.
+     8. After the first deploy, bring the customers over: their keys, passwords and credit go on. Runbook, old gateway.
    Keep /opt/newapi until the new service has run for a month.
 TEXT
 }
@@ -440,6 +441,7 @@ next_steps() {
   fi
   todo+=("Check the settings:          cd ${DIR} && make env-check"
     "First deploy:                make init deploy DIGEST=sha256:..."
+    "Your first sign-in:          make server ARGS=\"operator invite <your name>\""
     "Confirm the paper copies:    make confirm-master-key confirm-backup-key"
     "See that everything works:   make verify"
     "At login.tailscale.com, Access controls: the rules of ${DIR}/host/tailscale-acl.hujson, with your own sign-in name."

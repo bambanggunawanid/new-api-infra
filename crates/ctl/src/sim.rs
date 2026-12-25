@@ -65,6 +65,8 @@ pub struct World {
     pub back_at_last: bool,
     /// An operator has stopped all model requests.
     pub stopped: bool,
+    /// Nobody has made the test key in this database.
+    pub no_test_key: bool,
     /// The ends that the audit log has had, the newest one last.
     pub audit: Vec<String>,
     /// What `blance-firewall check` says. Empty: all is in place.
@@ -248,7 +250,11 @@ impl Sim {
                 }
                 let flaky = live && world.flaky > 0;
                 world.flaky -= u32::from(flaky);
-                let status = if flaky || late || world.broken_answers.contains(digest) { 500 } else { 200 };
+                let status = match (world.no_test_key, flaky || late || world.broken_answers.contains(digest)) {
+                    (true, _) => 401,
+                    (_, true) => 500,
+                    _ => 200,
+                };
                 ok(&format!("{{\"status\":{status},\"events\":5,\"ended\":true}}"))
             }
             ["audit", "verify", "--head", head] if world.audit.iter().any(|known| known == head) => ok(""),

@@ -208,6 +208,25 @@ fn a_server_that_breaks_after_the_switch_goes_back_without_a_customer() {
     assert!(sim.say.text().contains("The old server has the same trouble"));
 }
 
+/// A new machine after a loss, as the runbook builds it: the settings come from the password manager with the test key in them, and the database that
+/// knows this key comes only with the restore, which needs a server.
+#[test]
+fn a_new_machine_starts_although_its_empty_database_does_not_know_the_test_key() {
+    let sim = Sim::new();
+    sim.publish(&(1..=9).map(release).collect::<Vec<_>>());
+    sim.settings(&[("VERIFY_API_KEY", "k"), ("VERIFY_MODEL", "m")]);
+    sim.world.borrow_mut().no_test_key = true;
+    deploy(&sim.ctl(), order(1)).unwrap();
+    at_rest(&sim);
+    assert!(sim.say.text().contains("does not know VERIFY_API_KEY"), "{}", sim.say.text());
+    // Any other trouble still stops the first server.
+    let sim = Sim::new();
+    sim.publish(&(1..=9).map(release).collect::<Vec<_>>());
+    sim.settings(&[("VERIFY_API_KEY", "k"), ("VERIFY_MODEL", "m")]);
+    sim.world.borrow_mut().broken_answers.insert(digest(1));
+    deploy(&sim.ctl(), order(1)).unwrap_err();
+}
+
 #[test]
 fn a_release_that_turns_everybody_away_goes_back() {
     let sim = after(&[1]);

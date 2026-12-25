@@ -116,7 +116,7 @@ enum Command {
     },
     /// One look at everything, with a message to the operators when something is wrong (a timer calls it)
     Watch,
-    /// Deploys the newest signed release, if there is one (a timer calls it)
+    /// Deploys the newest signed release, if there is one (blance-agent.service calls it)
     Agent {
         #[arg(long, value_name = "SECONDS", default_value_t = drive::WATCH_SECONDS, hide = true)]
         watch: u64,

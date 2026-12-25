@@ -38,7 +38,7 @@ terminal. Of Continue and Cline the programs for the terminal are tested, not th
 | `tools.rs` | OpenCode, Aider, Continue and Cline with the blocks of the page and with our command | E35, E37 |
 
 `honest.rs` is behind all of them: a tap stands at both doors of the server and writes down every byte. What a program
-sent has to be what the maker got, but for the changes that 20-relay.md allows, and the answer has to come back unchanged.
+sent has to be what the maker got, but for the few changes that `honest.rs` lists, and the answer has to come back unchanged.
 
 Tests that need the programs of others are marked `#[ignore]`, so `cargo xtask e2e` runs the rest without the internet.
 

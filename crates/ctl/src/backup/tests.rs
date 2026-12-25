@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use super::restore::{Wish, restore};
@@ -5,6 +6,7 @@ use super::{drill, here, now};
 use crate::deploy::perform_tests::{after, at_rest};
 use crate::layout::Slot;
 use crate::machine::{confirm_backup_key, up};
+use crate::process::{Call, Output, Runner, System};
 use crate::say::Kept;
 use crate::sim::{Fuse, Sim};
 
@@ -387,4 +389,96 @@ fn copies_go_through_rclone() {
     assert_eq!(sim.read("data/blance.db"), "the database cleaned for budi");
     let place = super::offsite::Place::parse("far:copies");
     assert!(place.list(&ctl(), "2020-01-01").unwrap().is_empty());
+}
+
+/// Names and contents.
+type Files = std::sync::Arc<std::sync::Mutex<BTreeMap<String, Vec<u8>>>>;
+
+/// A bucket whose token may read and write files in it, and nothing else. Gives its address, and the names of the files that came.
+fn bucket() -> (String, Files) {
+    use axum::http::{Method, StatusCode, Uri, header};
+    use axum::response::IntoResponse as _;
+
+    let files = Files::default();
+    let kept = std::sync::Arc::clone(&files);
+    let answer = move |method: Method, uri: Uri, body: axum::body::Bytes| {
+        let mut kept = kept.lock().unwrap();
+        let path = uri.path().trim_matches('/').to_owned();
+        let denied = (StatusCode::FORBIDDEN, "<Error><Code>AccessDenied</Code></Error>").into_response();
+        let answer = match (method, path.split_once('/')) {
+            (Method::PUT, Some(_)) => {
+                kept.insert(path, body.to_vec());
+                StatusCode::OK.into_response()
+            }
+            (Method::HEAD, Some(_)) => match kept.get(&path) {
+                Some(file) => {
+                    ([(header::LAST_MODIFIED, "Thu, 01 Jan 2026 00:00:00 GMT")], file.clone()).into_response()
+                }
+                None => StatusCode::NOT_FOUND.into_response(),
+            },
+            (Method::GET, None) => {
+                let query: BTreeMap<_, _> =
+                    url::form_urlencoded::parse(uri.query().unwrap_or_default().as_bytes()).into_owned().collect();
+                let begin = query.get("prefix").cloned().unwrap_or_default();
+                let names = kept.iter().filter_map(|(path, file)| Some((path.split_once('/')?.1, file.len())));
+                let names = names.filter(|(name, _)| name.starts_with(&begin)).map(|(name, size)| {
+                    format!("<Contents><Key>{name}</Key><LastModified>2026-01-01T00:00:00.000Z</LastModified><Size>{size}</Size></Contents>")
+                });
+                let list = names.collect::<String>();
+                format!("<ListBucketResult><IsTruncated>false</IsTruncated>{list}</ListBucketResult>").into_response()
+            }
+            // Making the bucket, asking whether it is there, and deleting.
+            _ => denied,
+        };
+        std::future::ready(answer)
+    };
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        runtime.block_on(async {
+            let listener = tokio::net::TcpListener::from_std(listener).unwrap();
+            axum::serve(listener, axum::Router::new().fallback(answer)).await.unwrap();
+        });
+    });
+    (address, files)
+}
+
+/// Programs as they are on a server: without the certificates that a developer's machine may name for all of them.
+struct AsOnAServer;
+
+impl Runner for AsOnAServer {
+    fn run(&self, call: &Call) -> crate::trouble::Result<Output> {
+        let mut call = call.clone();
+        call.args.splice(..0, ["-u", "AWS_CA_BUNDLE", &call.program].map(str::to_owned));
+        call.program = "env".to_owned();
+        System.run(&call)
+    }
+
+    fn attach(&self, call: &Call) -> crate::trouble::Result<i32> {
+        System.attach(call)
+    }
+}
+
+/// The runbook asks for a token that opens this one bucket. Such a token may not make a bucket, not even one that is there.
+#[test]
+fn a_token_for_one_bucket_is_enough_for_the_second_place() {
+    if std::process::Command::new("rclone").arg("version").output().is_err() {
+        assert!(std::env::var("CI").is_err(), "this test must run in CI: rclone is missing");
+        eprintln!("SKIPPED: rclone is not installed");
+        return;
+    }
+    let sim = after(&[1]);
+    let (address, files) = bucket();
+    std::fs::create_dir(sim.path("rclone")).unwrap();
+    let config = format!(
+        "[second]\ntype = s3\nprovider = Cloudflare\naccess_key_id = a\nsecret_access_key = b\nregion = auto\nendpoint = {address}\n"
+    );
+    std::fs::write(sim.path("rclone/rclone.conf"), config).unwrap();
+    sim.settings(&[("BACKUP_RCLONE_REMOTE", "second:copies")]);
+    now(&crate::ctl::Ctl { run: Box::new(AsOnAServer), ..sim.ctl() }).unwrap();
+    let files = files.lock().unwrap();
+    assert!(files.keys().all(|name| name.starts_with("copies/2")), "{:?}", files.keys());
+    assert!(files.keys().any(|name| name.ends_with(".age")), "{:?}", files.keys());
 }
