@@ -218,7 +218,7 @@ fn go(mut state: State, mut run: Run, step: Step, now: Ms) -> Next {
         Step::Backup => Action::Backup,
         Step::Free => Action::Free(run.to),
         Step::Start => {
-            state.set_slot(run.to, Some(run.release.clone()));
+            state.set_slot(run.to, Some(run.release.clone()), now);
             state.draining = None;
             Action::Start(run.to)
         }
@@ -268,7 +268,7 @@ fn did(mut state: State, run: Run, now: Ms) -> Next {
         Step::Jobs => Step::Watch,
         Step::Watch => return done(state, run, now),
         Step::Clear => {
-            state.set_slot(run.to, None);
+            state.set_slot(run.to, None, now);
             return over(state, run, now);
         }
         Step::Back => {

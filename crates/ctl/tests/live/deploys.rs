@@ -209,7 +209,7 @@ fn a_deploy_killed_in_any_step_ends_whole() {
                 said.took.as_secs_f32(),
                 said.text.replace('\n', "\n     ")
             );
-            assert!(caught, "the step was over too fast");
+            assert!(caught, "it never came to this step:\n{}", machine.run("cat /tmp/killed.log").text);
             assert!(step == "verify" || status.contains("interrupted"), "{status}");
             let count = customers.stop();
             machine.whole();

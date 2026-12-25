@@ -62,10 +62,11 @@ pub fn watch(ctl: &Ctl, state: &State, slot: Slot, until: Ms) -> Result<()> {
     }
 }
 
-/// How the old server did in the ten minutes before the switch.
+/// How the old server did in the ten minutes before the switch. The slot may have had another release in that time, perhaps
+/// one that was sent back because it failed everybody: its errors would excuse those of the new server.
 fn before(ctl: &Ctl, state: &State, from: Ms) -> Rate {
     let Some(old) = state.run.as_ref().and_then(|run| run.from) else { return Rate::default() };
-    let start = from.minus(Duration::from_mins(10));
+    let start = from.minus(Duration::from_mins(10)).max(state.since.slot(old).unwrap_or_default());
     count(&*ctl.files, &ctl.layout, start, from, Some(&ctl.layout.app_address(old))).unwrap_or_default()
 }
 

@@ -20,6 +20,9 @@ pub struct State {
     /// What each slot was made from.
     pub blue: Option<Release>,
     pub green: Option<Release>,
+    /// Since when each slot has its release.
+    #[serde(default)]
+    pub since: Since,
     /// A deploy that has not ended.
     pub run: Option<Run>,
     /// A slot that has lost its customers and stops when its last requests are done.
@@ -37,6 +40,22 @@ pub struct State {
     /// The public backup key whose paper copy the owner has typed in once.
     #[serde(default)]
     pub paper_backup_key: Option<String>,
+}
+
+/// What a slot did before this moment was another release.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Since {
+    pub blue: Option<Ms>,
+    pub green: Option<Ms>,
+}
+
+impl Since {
+    pub const fn slot(self, slot: Slot) -> Option<Ms> {
+        match slot {
+            Slot::Blue => self.blue,
+            Slot::Green => self.green,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -74,10 +93,12 @@ impl State {
         }
     }
 
-    pub fn set_slot(&mut self, slot: Slot, release: Option<Release>) {
+    /// The slot gets this release now, or is empty from now on.
+    pub fn set_slot(&mut self, slot: Slot, release: Option<Release>, now: Ms) {
+        let since = release.is_some().then_some(now);
         match slot {
-            Slot::Blue => self.blue = release,
-            Slot::Green => self.green = release,
+            Slot::Blue => (self.blue, self.since.blue) = (release, since),
+            Slot::Green => (self.green, self.since.green) = (release, since),
         }
     }
 
@@ -136,7 +157,7 @@ mod tests {
         let files = Disk { owners: false };
         assert_eq!(State::load(&files, &layout).unwrap(), State::default());
         let mut state = State { live: Some(Slot::Green), ..State::default() };
-        state.set_slot(Slot::Green, Some(release(4)));
+        state.set_slot(Slot::Green, Some(release(4)), Ms::new(5));
         state.remember(release(4));
         state.save(&files, &layout).unwrap();
         assert_eq!(State::load(&files, &layout).unwrap(), state);

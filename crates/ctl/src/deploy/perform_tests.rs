@@ -141,8 +141,12 @@ fn a_server_with_a_broken_page_never_gets_a_customer() {
 fn log(sim: &Sim, status: impl Fn(u64) -> u16) {
     let line =
         |n| crate::accesslog::tests::line(sim.clock.now().plus(Duration::from_secs(n)), status(n), "172.30.2.12");
+    write_log(sim, &(0..60).map(line).collect::<String>());
+}
+
+fn write_log(sim: &Sim, lines: &str) {
     let log = sim.path("logs/edge/access-2026-12-23.log");
-    std::fs::write(&log, (0..60).map(line).collect::<String>()).unwrap();
+    std::fs::write(&log, lines).unwrap();
     // The simulated clock runs ahead of the disk.
     let at = std::time::UNIX_EPOCH + Duration::from_millis(u64::try_from(sim.clock.now().get()).unwrap() + 60_000);
     std::fs::File::options().write(true).open(&log).unwrap().set_modified(at).unwrap();
@@ -164,6 +168,26 @@ fn errors_after_the_switch_bring_the_old_server_back() {
     }
     assert!(told());
     assert_eq!(sim.read("compose/edge/nginx.conf"), "kit/compose/edge/nginx.conf of 0001");
+}
+
+/// A slot is used by every second release. What a bad one did in it says nothing about the good one that came after.
+#[test]
+fn errors_of_an_earlier_release_in_the_same_slot_excuse_nobody() {
+    let line = crate::accesslog::tests::line;
+    // The server before is release 3, in the slot blue. Its place failed everybody eight minutes ago, or half a minute ago.
+    for (ago, stays) in [(8 * 60, false), (30, true)] {
+        let sim = after(&[1, 2, 3]);
+        let now = sim.clock.now();
+        let begun = sim.ctl().state().unwrap().since.blue.unwrap();
+        assert_eq!(now.minus(Duration::from_secs(ago)) > begun, stays, "the times of this test are wrong");
+        let earlier = (0..25).map(|n| line(now.minus(Duration::from_secs(ago - n)), 500, "172.30.2.11"));
+        let good = (0..4).map(|n| line(now.minus(Duration::from_secs(4 - n)), 200, "172.30.2.11"));
+        let new = (0..60).map(|n| line(now.plus(Duration::from_secs(n)), 500, "172.30.2.12"));
+        write_log(&sim, &earlier.chain(good).chain(new).collect::<String>());
+        let done = deploy(&sim.ctl(), order(4));
+        assert_eq!(done.is_ok(), stays, "{ago} s ago: {}", sim.say.text());
+        assert_eq!(at_rest(&sim), if stays { Slot::Green } else { Slot::Blue });
+    }
 }
 
 /// At night nobody comes whose errors could be counted, so the server is asked again.

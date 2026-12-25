@@ -479,18 +479,19 @@ impl Crowd {
         }
     }
 
-    /// A stream of about ten seconds, after another, until the round is over. Then the customer leaves.
-    async fn long(self: Arc<Self>, number: usize, is_over: Arc<AtomicBool>) -> usize {
+    /// One stream of about ten seconds after another until the round is over, then the customer leaves. Says how many ended.
+    /// With `to_the_end` one is read whole in any case: a round of a quick machine is shorter than a stream.
+    async fn long(self: Arc<Self>, number: usize, is_over: Arc<AtomicBool>, to_the_end: bool) -> usize {
         let mut ended = 0;
-        while !is_over.load(Ordering::Relaxed) {
+        while !is_over.load(Ordering::Relaxed) || (to_the_end && ended == 0) {
             let key = self.keys[number % self.keys.len()].bearer();
             let model = if number % 4 < 2 { "long-1".to_owned() } else { format!("{SECURE}long-1") };
             let body = streamed(with(messages("Tell a long story."), "model", model)).to_string();
             let request = self.http.post(format!("{}{MESSAGES}", self.doors[number % 2])).header("authorization", key);
             let mut answer = request.header("content-type", "application/json").body(body).send().await.unwrap();
             assert_eq!(answer.status(), 200);
-            while let Ok(Some(_)) = answer.chunk().await {
-                if is_over.load(Ordering::Relaxed) {
+            while answer.chunk().await.expect("a long stream is not cut").is_some() {
+                if is_over.load(Ordering::Relaxed) && (ended > 0 || !to_the_end) {
                     return ended;
                 }
             }
@@ -614,7 +615,7 @@ pub async fn run(size: Size) -> Curve {
     let warm = (size.requests / 20).max(size.at_once * 4);
     let round = size.requests / size.rounds;
     let pace = size.lasts.div_f64(size.requests.max(1) as f64);
-    for part in std::iter::once(warm).chain(std::iter::repeat_n(round, size.rounds)) {
+    for (index, part) in std::iter::once(warm).chain(std::iter::repeat_n(round, size.rounds)).enumerate() {
         let crowd = Arc::new(Crowd {
             http: reqwest::Client::builder().tls_certs_only([]).no_proxy().tcp_nodelay(true).build().unwrap(),
             library: connections(size.at_once),
@@ -623,8 +624,11 @@ pub async fn run(size: Size) -> Curve {
             poor: poor.clone(),
         });
         let is_over = Arc::new(AtomicBool::new(false));
-        let long: Vec<_> =
-            (0..size.long_streams).map(|number| tokio::spawn(crowd.clone().long(number, is_over.clone()))).collect();
+        // In the last round one customer of each server stays to the end.
+        let stays = |number| index == size.rounds && number < SLOTS.len();
+        let long: Vec<_> = (0..size.long_streams)
+            .map(|number| tokio::spawn(crowd.clone().long(number, is_over.clone(), stays(number))))
+            .collect();
         let watch = {
             let (looker, points) = (looker.clone(), points.clone());
             tokio::spawn(async move {
