@@ -71,7 +71,9 @@ async fn rule_2_a_closure_that_fails_or_panics_leaves_its_neighbours_committed()
         let mut half = tx.prepare_cached("SELECT n FROM t")?;
         let _still_open = half.query(())?;
         if tx.now().get() > 0 {
-            panic!("a mistake in a feature");
+            // A panic without its message: with RUST_BACKTRACE=1, as at GitHub, writing the stack takes longer than a
+            // batch may last, and the next closure would get a transaction of its own.
+            std::panic::resume_unwind(Box::new("a mistake in a feature"));
         }
         Ok::<_, StoreError>(())
     }));
