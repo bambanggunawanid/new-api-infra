@@ -151,6 +151,19 @@ impl Ctl {
         self.docker.exec(&container.name, &all, env, limit)
     }
 
+    /// Runs a command of the live release that needs only the database: in its server, or beside it when that one is not
+    /// well. The release that repairs it needs its backup too.
+    pub fn live(&self, state: &State, args: &[&str], limit: Duration) -> Result<Output> {
+        let (Some(slot), Some(release)) = (state.live, state.live_release()) else {
+            return Err(Trouble::new("Nothing runs here yet."));
+        };
+        if self.docker.container(slot.service())?.is_some_and(|container| container.healthy()) {
+            return self.server(slot, args, limit);
+        }
+        let image = self.image(&self.settings_or_good()?, release);
+        self.aside(&image, &self.layout.data(), &self.layout.core_env(), args)
+    }
+
     /// Runs a command of the server in a container of its own, without a network. `data` becomes its `/data`.
     pub fn aside(&self, image: &str, data: &Path, core_env: &Path, args: &[&str]) -> Result<Output> {
         self.aside_with(image, data, &self.layout.journal(), core_env, args)

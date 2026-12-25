@@ -59,6 +59,12 @@ pub struct World {
     pub broken_later: BTreeSet<String>,
     /// Digests that give no streamed answer.
     pub broken_answers: BTreeSet<String>,
+    /// So many of the next streamed answers of a server with customers fail.
+    pub flaky: u32,
+    /// An operator types `blancectl rollback` while the server with the customers gives its streamed answer.
+    pub back_at_last: bool,
+    /// An operator has stopped all model requests.
+    pub stopped: bool,
     /// The ends that the audit log has had, the newest one last.
     pub audit: Vec<String>,
     /// What `blance-firewall check` says. Empty: all is in place.
@@ -236,7 +242,13 @@ impl Sim {
             }
             ["probe", "get", "web", "/login"] if late || world.broken_pages.contains(digest) => ok(r#"{"status":500}"#),
             ["probe", "stream"] => {
-                let status = if late || world.broken_answers.contains(digest) { 500 } else { 200 };
+                let live = world.nginx == Some(slot);
+                if live && world.back_at_last {
+                    std::fs::write(self.path("go-back"), "").unwrap();
+                }
+                let flaky = live && world.flaky > 0;
+                world.flaky -= u32::from(flaky);
+                let status = if flaky || late || world.broken_answers.contains(digest) { 500 } else { 200 };
                 ok(&format!("{{\"status\":{status},\"events\":5,\"ended\":true}}"))
             }
             ["audit", "verify", "--head", head] if world.audit.iter().any(|known| known == head) => ok(""),
@@ -252,6 +264,8 @@ impl Sim {
                 ok("")
             }
             ["record", ..] => ok(""),
+            ["switch", "list"] if world.stopped => ok("SCOPE  WHAT  REASON\nall          repairs"),
+            ["switch", "list"] => ok("SCOPE  WHAT  REASON\nmodel  m     too dear"),
             ["backup-into", target] => {
                 let from = self.path("data/blance.db");
                 std::fs::copy(from, self.path(target.trim_start_matches('/'))).unwrap();
@@ -365,7 +379,9 @@ impl Docker for Sim {
                 if container.contains("edge") {
                     let mut world = self.world.borrow_mut();
                     let new = self.upstream();
-                    if let Some(old) = world.nginx.filter(|old| Some(*old) != new) {
+                    // Whoever was with a dead server got no answer before either.
+                    let up = |slot: &Slot| world.containers.get(slot.service()).is_some_and(Container::healthy);
+                    if let Some(old) = world.nginx.filter(|old| Some(*old) != new && up(old)) {
                         world.old_worker = Some((old, world.worker_life));
                     }
                     world.nginx = new;
@@ -423,6 +439,14 @@ impl Docker for Sim {
                 String::new()
             }
             ["--silent", ..] => "403".to_owned(),
+            ["audit", "verify", "--head", head] => {
+                assert!(self.world.borrow().audit.iter().any(|known| known == head), "lines are missing");
+                String::new()
+            }
+            ["backup-into", target] => {
+                std::fs::copy(data(), data().with_file_name(target.trim_start_matches("/data/"))).unwrap();
+                String::new()
+            }
             other => panic!("run {other:?}"),
         };
         Ok(Output { out: text.into_bytes(), ..Output::default() })

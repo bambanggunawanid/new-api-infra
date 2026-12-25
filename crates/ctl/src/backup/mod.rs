@@ -130,7 +130,9 @@ pub fn before_deploy(ctl: &Ctl, state: &State, accept_faults: bool) -> Result<()
 /// Snapshot, check, compress, encrypt, second place, old ones away.
 fn make(ctl: &Ctl, state: &State, settings: &Settings, away: bool) -> Result<Made> {
     let _lock = Lock::backup(ctl, "backup")?;
-    let live = state.live.ok_or_else(|| Trouble::new("Nothing runs here yet.").next("blancectl deploy <digest>"))?;
+    if state.live.is_none() {
+        return Err(Trouble::new("Nothing runs here yet.").next("blancectl deploy <digest>"));
+    }
     let release = state.live_release().ok_or_else(|| Trouble::new("It is not known which release is live."))?;
     let database = ctl.files.meta(&ctl.layout.database())?.map_or(0, |m| m.size);
     let free = ctl.files.space(&ctl.layout.root)?.free;
@@ -150,7 +152,7 @@ fn make(ctl: &Ctl, state: &State, settings: &Settings, away: bool) -> Result<Mad
     ctl.files.folder(&folder, SERVER_FOLDER)?;
     let result = (|| {
         let target = format!("/data/snapshot/{name}/blance.db");
-        let output = ctl.server(live, &["backup-into", &target], Duration::from_mins(15))?;
+        let output = ctl.live(state, &["backup-into", &target], Duration::from_mins(15))?;
         if !output.ok() {
             return Err(Trouble::new(format!("The server could not write a copy: {}", output.tail())));
         }

@@ -81,8 +81,7 @@ pub fn compare_far(ctl: &Ctl, state: &State, place: &Place, scratch: &Path) -> R
 }
 
 fn holds(ctl: &Ctl, state: &State, head: &str, noted: &str) -> Result<()> {
-    let live = state.live.ok_or_else(|| Trouble::new("Nothing runs here yet."))?;
-    let output = ctl.server(live, &["audit", "verify", "--head", head], Duration::from_mins(2))?;
+    let output = ctl.live(state, &["audit", "verify", "--head", head], Duration::from_mins(2))?;
     if output.ok() {
         return Ok(());
     }
