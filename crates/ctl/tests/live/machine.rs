@@ -242,10 +242,11 @@ impl Machine {
             "/etc/ssl/certs/ca-certificates.crt",
             &std::fs::read(self.images.certificates.join("ca.pem")).unwrap(),
         );
-        // As bootstrap.sh writes it.
+        // As bootstrap.sh writes it. The image store is the usual one of the Docker that it installs; an older one, as on GitHub's
+        // machines, forgets the digest of an image that was loaded, and would fetch it from the internet.
         self.write(
             "/etc/docker/daemon.json",
-            br#"{"live-restore": true, "userland-proxy": true, "log-driver": "local", "log-opts": {"max-size": "20m", "max-file": "5"}}"#,
+            br#"{"features": {"containerd-snapshotter": true}, "live-restore": true, "userland-proxy": true, "log-driver": "local", "log-opts": {"max-size": "20m", "max-file": "5"}}"#,
         );
         self.write("/usr/local/sbin/tailscale", include_bytes!("tailscale.sh"));
         self.run("chmod 755 /usr/local/sbin/tailscale; groupadd docker; systemctl enable --now docker").good();
