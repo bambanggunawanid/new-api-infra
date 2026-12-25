@@ -1,10 +1,12 @@
 # How fast it is, how much memory it takes, and how that was measured
 
-Measured on 24 December 2026. Repeat it with two commands; each writes its result into `target/bench`:
+Measured on 24 December 2026. Repeat it with these commands; each writes its result into `target/bench`:
 
 ```bash
-BENCH_TLS=1 crates/bench/compare.sh   # old gateway and new server under the same load, 10 minutes: compare.md
-crates/bench/soak.sh 1000000 60       # a million requests in an hour, looks for leaks: soak.md
+# old gateway and new server under the same load, 10 minutes: compare.md. The old program comes out of its image, which needs Docker.
+OLD_IMAGE=calciumion/new-api:v1.0.0-rc.52 BENCH_TLS=1 crates/bench/compare.sh
+BENCH_DOORS=direct,new BENCH_TLS=1 crates/bench/compare.sh     # the new server alone
+crates/bench/soak.sh 1000000 60                                # a million requests in an hour, looks for leaks: soak.md
 ```
 
 A small leak test with 4.000 requests runs with every `cargo xtask e2e`.
@@ -24,15 +26,20 @@ Both gateways reach the model over TLS and HTTP/2, as they reach the real ones.
 | From start to the first good answer | 174 ms | 37 ms |
 
 **The goal is reached.** It says: at most twice what the first prototype added (first word 1.6 / 5.8 / 8.8 ms, later pieces 0.22 / 0.88 /
-3.2 ms for half / 95 / 99 of 100), at least half of its requests a second, and nowhere more than 10 % worse than the old
+3.2 ms for half / 95 / 99 of 100), at least half of its requests a second, and in none of these more than 10 % worse than the old
 gateway. `compare.sh` checks this and fails when it is missed.
+
+**In two places it is slower**, both only when 64 customers ask again without a pause; the goal does not look at that. Half of the first words then
+come after 8 ms instead of the 5 ms of the old gateway, while ten times as many are answered. And on a disk that needs
+4 ms more for a commit the server answers about a seventh less than before its last repair (the last table of "What was found and
+repaired").
 
 A customer who talks to one model does not feel any of this: a model needs 300 ms and more for its first word, and both add
 one to three. The differences count when many come at once, and in how small the machine can be.
 
 ## What was compared
 
-- **Machine:** a virtual machine with 4 cores (Intel Xeon, 2.1 GHz) and 15 GB. Not the ARM machine that customers will use.
+- **Machine:** a virtual machine with 4 cores (Intel Xeon, 2.1 GHz) and 15 GB. Not the ARM machine that will serve customers.
 - **Cores:** the gateway had two for itself (2 and 3); customers and the stand-in for the model had the other two.
 - **Others on the machine:** other programs used it all the time (load average 16 to 35). Therefore gateways, customers and
   stand-in all ran with real-time priority: nothing else could take a processor from them. Without it the slowest one in a hundred
@@ -176,7 +183,8 @@ without a pause on such a slow disk; real answers take seconds, and there the fi
 
 ## What these numbers do not say
 
-- The ARM machine that customers will use has other processors and a network disk. Run `compare.sh` there once.
+- The ARM machine that will serve customers has other processors and a network disk. Run `compare.sh` there once, with
+  `BENCH_DOORS=direct,new`.
 - Real model makers are reached through the internet; here the model was on the same machine. Lost packets and long ways are not in
   these numbers.
 - nginx, the tunnel and Cloudflare add their own time, the same for both.

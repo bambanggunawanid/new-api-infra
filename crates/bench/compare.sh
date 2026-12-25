@@ -8,13 +8,16 @@
 # BENCH_TLS=1 lets both reach the model over TLS and HTTP/2, as they reach the real ones; usually it is plain HTTP.
 # BENCH_AWAKE=0 lets the processors sleep between requests, as they do on a quiet server; the goal is meant for processors that
 # are awake.
-# BENCH_DOORS=new measures only one side (direct,old,new), BENCH_SECONDS=2 makes the runs shorter (usually 5), and
-# BENCH_PATIENCE=60 waits longer for other programs on this machine to be quiet (usually 15).
+# BENCH_DOORS=direct,new leaves the old gateway out and needs neither its image nor its container (usually direct,old,new).
+# BENCH_SECONDS=2 makes the runs shorter (usually 5), and BENCH_PATIENCE=60 waits longer for other programs on this machine to
+# be quiet (usually 15).
 BENCH_PRIORITY=${BENCH_PRIORITY:-real-time}
 source "$(dirname "${BASH_SOURCE[0]}")/programs.sh"
 
 old=$out/old-gateway
-if [ ! -x "$old" ]; then
+if [[ ",${BENCH_DOORS:-old}," != *,old,* ]]; then
+  old=/bin/false # nobody starts it
+elif [ ! -x "$old" ]; then
   if [ -n "${OLD_IMAGE:-}" ]; then
     box=$(docker create "$OLD_IMAGE")
     docker cp -q "$box:/new-api" "$old"
