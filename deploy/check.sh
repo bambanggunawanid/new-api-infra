@@ -166,18 +166,20 @@ check_workflows() {
   done
   if (( ${#missing[@]} == 0 )); then ok "every crate has a job that tests it"; else bad "ci.yml tests nowhere: ${missing[*]}"; fi
   # A change in a crate that the desktop app is built from must start the app's tests, also when only another crate needs it.
-  # Of the two that only its tests use, what they need themselves has tests of its own.
-  local -a parts=()
-  mapfile -t parts < <(sed -n 's#.*path = "\.\./\([a-z0-9-]*\)".*#\1#p' crates/desktop/Cargo.toml)
-  missing=()
+  # The lock file names what is built. Of the two that only its tests use, what they need themselves has tests of its own.
+  local -A seen=()
+  local -a parts=(desktop)
   local n=0 next
+  missing=()
   while (( n < ${#parts[@]} )); do
     crate="${parts[n++]}"
-    grep -qF -- "- crates/${crate}/" .github/workflows/desktop.yml || missing+=("${crate}")
+    [[ -n "${seen[${crate}]:-}" ]] && continue
+    seen[${crate}]=1
+    grep -qE "^ *- crates/${crate}/(src/)?\*\*" .github/workflows/desktop.yml || missing+=("${crate}")
     [[ "${crate}" == e2e || "${crate}" == testkit ]] && continue
-    while read -r next; do
-      [[ " ${parts[*]} " == *" ${next} "* ]] || parts+=("${next}")
-    done < <(sed -n '/^\[dependencies/,/^\[[^d]/s/^blance-\([a-z0-9-]*\).*/\1/p' "crates/${crate}/Cargo.toml")
+    while read -r next; do parts+=("${next}"); done < <(
+      awk -v name="name = \"blance-${crate}\"" '$0 == "[[package]]" {on = 0} $0 == name {on = 1} on' crates/desktop/Cargo.lock |
+        sed -n 's/^ "blance-\([a-z0-9-]*\).*/\1/p')
   done
   if (( ${#missing[@]} == 0 )); then ok "every crate of the desktop app starts its tests"; else bad "desktop.yml does not look at: ${missing[*]}"; fi
   # What a workflow calls must be there and may be started.

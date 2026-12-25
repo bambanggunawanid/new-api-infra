@@ -121,9 +121,11 @@ fn a_release_that_shows_its_fault_late() {
     for mood in ["errors", "busy"] {
         machine.round(&format!("{mood}, and one customer every three seconds"), || {
             let release = machine.release(&bad(mood));
+            let ask = "docker exec blance-edge-proxy-1 curl -s -o /dev/null -w '%{http_code} ' -X POST -H 'Host: api.shop.test' -d \"n-$RANDOM$RANDOM\" http://127.0.0.1/v1/do";
+            // The same customer was served before.
+            assert!(machine.run(&format!("{ask}; {ask}")).text.contains("200 200"));
             let deploy = machine.begin(&format!("blancectl deploy {release} --watch 45"));
             machine.until("the watch", 300, || machine.state()["run"]["step"] == "watch");
-            let ask = "docker exec blance-edge-proxy-1 curl -s -o /dev/null -w '%{http_code} ' -X POST -H 'Host: api.shop.test' -d \"n-$RANDOM$RANDOM\" http://127.0.0.1/v1/do";
             let codes = machine.run(&format!("for n in $(seq 13); do {ask}; sleep 3; done")).text;
             let said = deploy.end();
             eprintln!("   the customers got: {codes}\n   deploy {}: {}", said.code, said.text);

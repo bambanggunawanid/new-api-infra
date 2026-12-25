@@ -2,6 +2,8 @@
 
 use std::time::Duration;
 
+use blance_common::Ms;
+
 use super::drive::{deploy, rollback};
 use super::machine::{Kind, Order, Step};
 use crate::ctl::Ctl;
@@ -230,10 +232,18 @@ fn a_new_machine_starts_although_its_empty_database_does_not_know_the_test_key()
 #[test]
 fn a_release_that_turns_everybody_away_goes_back() {
     let sim = after(&[1]);
-    log(&sim, |n| if n % 2 == 0 { 503 } else { 200 });
+    sim.clock.advance(Duration::from_hours(1));
+    // Everybody comes once a minute, before and after the switch.
+    let line = |n: i64| {
+        let at = Ms::new(sim.clock.now().get() + n * 1000);
+        let (status, address) = if n < 0 { (200, "172.30.2.11") } else { (503, "172.30.2.12") };
+        crate::accesslog::tests::asked(at, "/v1/messages", status, 1, address)
+            .replace("203.0.113.9", &format!("203.0.113.{}", n.rem_euclid(60)))
+    };
+    write_log(&sim, &(-120..120).map(line).collect::<String>());
     deploy(&sim.ctl(), order(2)).unwrap_err();
     assert_eq!(at_rest(&sim), Slot::Blue);
-    assert!(sim.say.text().contains("turned 3 of 6 requests away") || sim.say.text().contains("requests away"));
+    assert!(sim.say.text().contains("customers of /v1/messages are turned away"), "{}", sim.say.text());
 }
 
 /// The way back must not need the setting that is wrong.

@@ -232,3 +232,24 @@ fn the_agent_takes_only_newer_releases_and_a_bad_one_only_once() {
     agent(&sim.ctl(), 5).unwrap();
     assert_eq!(sim.ctl().state().unwrap().live_release().unwrap().sequence, 9);
 }
+
+/// Three of forty customers got an error, and a scanner asked a thousand times for what is not there.
+#[test]
+fn an_alarm_names_the_numbers_that_it_judges_by() {
+    use crate::accesslog::tests::{asked, line};
+    use crate::deploy::perform_tests::write_log;
+    for (status, wanted) in [(500, "3 of 40 requests"), (503, "3 of 4 requests")] {
+        let sim = after(&[1]);
+        sim.clock.advance(Duration::from_hours(1));
+        messages(&sim);
+        let at = |n: u64| sim.clock.now().minus(Duration::from_secs(n));
+        let all = if status == 500 { 40 } else { 4 };
+        let people = (0..all).map(|n| line(at(200 - n), if n < 3 { status } else { 200 }, "172.30.2.11"));
+        let scan = (0..1000).map(|n| asked(at(150 - n / 10), "/old", 404, 0, "172.30.2.11"));
+        write_log(&sim, &people.chain(scan).collect::<String>());
+        minute(&sim);
+        minute(&sim);
+        let told = messages(&sim).concat();
+        assert!(told.contains(wanted), "{told}");
+    }
+}

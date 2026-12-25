@@ -34,6 +34,9 @@ fn with_log(log: impl Fn(&Sim) -> String) -> (Slot, String) {
     // Release 1 has had its customers for a while.
     sim.clock.advance(Duration::from_hours(1));
     write_log(&sim, &log(&sim));
+    // nginx writes to the end of the watch.
+    let file = std::fs::File::options().write(true).open(sim.path("logs/edge/access-2026-12-23.log")).unwrap();
+    file.set_modified(std::time::SystemTime::now() + Duration::from_hours(12)).unwrap();
     let _ = deploy(&sim.ctl(), order(2));
     (at_rest(&sim), sim.say.text())
 }
@@ -57,17 +60,19 @@ fn killed_at(step: Step, prepare: impl Fn(&Sim), order: &Order) -> Sim {
 fn a_single_error_of_the_old_server_excuses_nobody() {
     let (live, said) = with_log(|sim| lines(sim, -60, 1, BLUE, |_| 500) + &lines(sim, 0, 60, GREEN, |_| 500));
     assert_eq!(live, Slot::Blue, "{said}");
-    let (live, said) = with_log(|sim| lines(sim, -60, 1, BLUE, |_| 503) + &lines(sim, 0, 60, GREEN, |_| 503));
-    assert_eq!(live, Slot::Blue, "{said}");
 }
 
-/// One call of one program, which tries three times by itself, was all that failed on the old server at night.
+/// One call of one program, which tries three times by itself, was all that failed on the old server at night. The same
+/// customer comes back.
 #[test]
 fn one_call_with_its_repeats_excuses_nobody() {
     for bad in [500, 503] {
         let (live, said) = with_log(|sim| {
-            let one = |n: i64| asked(at(sim, n - 60), "/v1/messages", if n < 3 { bad } else { 200 }, 1, BLUE);
-            (0..4).map(one).collect::<String>() + &lines(sim, 0, 60, GREEN, |_| bad)
+            let ask = |from: i64, count: i64, address: &str, status: fn(i64) -> bool| -> String {
+                let status = |n: i64| if status(n) { bad } else { 200 };
+                (0..count).map(|n| asked(at(sim, from + n), "/v1/messages", status(n), 1, address)).collect()
+            };
+            ask(-60, 4, BLUE, |n| n < 3) + &ask(0, 60, GREEN, |_| true)
         });
         assert_eq!(live, Slot::Blue, "{bad}: {said}");
     }
@@ -204,7 +209,10 @@ fn a_release_that_refuses_everybody_goes_back() {
     assert_eq!(live, Slot::Blue, "{said}");
     // One program with a wrong key among others is not the fault of a release.
     let (live, said) = with_log(|sim| {
-        lines(sim, -300, 100, BLUE, |_| 200) + &lines(sim, 0, 100, GREEN, |n| if n % 5 == 0 { 200 } else { 401 })
+        let wrong = |n: i64| asked(at(sim, n), "/v1/messages", 401, 0, GREEN);
+        lines(sim, -300, 100, BLUE, |_| 200)
+            + &lines(sim, 0, 20, GREEN, |_| 200)
+            + &(0..80).map(wrong).collect::<String>()
     });
     assert_eq!(live, Slot::Green, "{said}");
     // Thieves who try keys come from many places, at an hour when nobody else is there.
@@ -546,4 +554,98 @@ fn a_clock_that_is_set_does_not_end_the_watch_or_hide_errors() {
         assert_eq!(at_rest(&sim), Slot::Blue, "{hours} hours: {}", sim.say.text());
         assert!(sim.clock.now().since(begin) < Duration::from_mins(6), "{hours} hours");
     }
+}
+
+/// 200 before the switch and `status` after it: `customers` ask every 20 seconds for `path`, until second `good` with success.
+fn turns(sim: &Sim, customers: i64, path: &str, good: i64, status: u16) -> String {
+    let ask = |second: i64, who: i64, status: u16, address: &str| {
+        let seconds = if status == 499 { 35 } else { 1 };
+        asked(at(sim, second), path, status, seconds, address).replace("203.0.113.9", &format!("198.51.100.{who}"))
+    };
+    let all =
+        |from: i64| (0..14).flat_map(move |round| (0..customers).map(move |who| (from + round * 20 + who % 20, who)));
+    all(-300).map(|(second, who)| ask(second, who, 200, BLUE)).collect::<String>()
+        + &all(1)
+            .map(|(second, who)| ask(second, who, if second < good { 200 } else { status }, GREEN))
+            .collect::<String>()
+}
+
+/// A mistake in reading requests, in credit or in limits looks like a mistake of the customer: 400, 402, 429.
+#[test]
+fn a_release_that_calls_every_customer_wrong_goes_back() {
+    for status in [400, 401, 402, 403, 404, 413, 422, 429] {
+        let (live, said) = with_log(|sim| turns(sim, 5, "/v1/messages", 0, status));
+        assert_eq!(live, Slot::Blue, "{status}: {said}");
+    }
+    // Only one of two formats, and the other one is used more.
+    let (live, said) =
+        with_log(|sim| turns(sim, 20, "/v1/messages", 300, 200) + &turns(sim, 5, "/v1/chat/completions", 0, 400));
+    assert_eq!(live, Slot::Blue, "{said}");
+}
+
+/// Coding tools ask for `/api/hello` first and browsers with OPTIONS. Both get their answer without a key.
+#[test]
+fn answers_without_a_key_do_not_hide_that_all_keys_are_refused() {
+    for (method, path, status) in [("GET", "/api/hello", 200), ("OPTIONS", "/v1/messages", 204)] {
+        let (live, said) = with_log(|sim| {
+            let first: String = (0..20)
+                .map(|who| {
+                    asked(at(sim, who), path, status, 0, GREEN)
+                        .replace("203.0.113.9", &format!("198.51.100.{who}"))
+                        .replace("POST", method)
+                })
+                .collect();
+            turns(sim, 20, "/v1/messages", 0, 401) + &first
+        });
+        assert_eq!(live, Slot::Blue, "{path}: {said}");
+    }
+}
+
+/// What happens every day: some reach their cap, and strangers try keys.
+#[test]
+fn a_few_refused_customers_do_not_send_a_good_release_back() {
+    let (live, said) = with_log(|sim| {
+        let others = turns(sim, 5, "/v1/messages", 300, 200);
+        let two = (0..40).map(|n| asked(at(sim, n * 7), "/v1/messages", 402, 0, GREEN)).enumerate();
+        let two: String = two.map(|(n, l)| l.replace("203.0.113.9", &format!("198.51.100.{}", 50 + n % 2))).collect();
+        let before = lines(sim, -400, 100, BLUE, |_| 200);
+        before + &others + &two + &lines(sim, 0, 30, GREEN, |_| 401)
+    });
+    assert_eq!(live, Slot::Green, "{said}");
+}
+
+/// Everybody opens the page of the sign-in and nobody gets through it. A few hundred others are served.
+#[test]
+fn a_sign_in_that_fails_for_everybody_goes_back() {
+    let (live, said) = with_log(|sim| {
+        let page = |n: i64| asked(at(sim, n * 10), "/login", 200, 0, GREEN);
+        let send = |n: i64| asked(at(sim, 70 + n * 60), "/login", 500, 0, GREEN);
+        turns(sim, 20, "/v1/messages", 300, 200)
+            + &(0..6).map(page).collect::<String>()
+            + &(0..4).map(send).collect::<String>()
+    });
+    assert_eq!(live, Slot::Blue, "{said}");
+}
+
+/// At night: ten are served, and from then on nobody. One call with its repeats had failed before.
+#[test]
+fn nine_failures_of_nineteen_at_night_are_enough() {
+    let (live, said) = with_log(|sim| {
+        let before: String =
+            (0..4).map(|n| asked(at(sim, n - 60), "/v1/messages", if n < 3 { 500 } else { 200 }, 1, BLUE)).collect();
+        let now = |n: i64| line(at(sim, n * 14), if n < 10 { 200 } else { 500 }, GREEN);
+        before + &(0..19).map(now).collect::<String>()
+    });
+    assert_eq!(live, Slot::Blue, "{said}");
+}
+
+/// Places for requests are not given back, or connections run out: it begins well and is full after three minutes.
+#[test]
+fn a_server_that_is_full_at_the_end_goes_back() {
+    for status in [503, 499, 400] {
+        let (live, said) = with_log(|sim| turns(sim, 20, "/v1/messages", 170, status));
+        assert_eq!(live, Slot::Blue, "{status}: {said}");
+    }
+    let (live, said) = with_log(|sim| turns(sim, 20, "/v1/messages", 300, 200));
+    assert_eq!(live, Slot::Green, "{said}");
 }

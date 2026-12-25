@@ -134,18 +134,25 @@ fn memory_use(ctl: &Ctl, state: &State, containers: &[Container]) -> Option<Alar
 
 fn errors(ctl: &Ctl, now: Ms) -> Option<Alarm> {
     let rate = count(&*ctl.files, &ctl.layout, now.minus(Duration::from_mins(5)), now, None).ok()?;
-    let requests = rate.requests;
+    let requests = rate.asked();
     if rate.is_bad() {
         let text = format!("{} of {requests} requests of the last 5 minutes ended in an error of ours.", rate.errors);
         return Some(Alarm::new("errors", text));
     }
-    rate.is_closed().then(|| {
+    if rate.is_closed() {
         let text = format!(
             "{} of {requests} requests of the last 5 minutes were turned away with 503. Is everything stopped on purpose? \
              blancectl server switch list",
             rate.busy
         );
-        Alarm::new("closed", text).after(2)
+        return Some(Alarm::new("closed", text).after(2));
+    }
+    rate.is_silent().then(|| {
+        let text = format!(
+            "{} of {requests} requests of the last 5 minutes got no answer, and the customers gave up. blancectl logs core",
+            rate.left
+        );
+        Alarm::new("silent", text).after(2)
     })
 }
 

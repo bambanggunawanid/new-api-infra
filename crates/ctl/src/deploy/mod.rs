@@ -6,6 +6,8 @@ pub mod kit;
 pub mod machine;
 #[cfg(test)]
 mod machine_tests;
+#[cfg(test)]
+mod noise_tests;
 pub mod observe;
 mod perform;
 #[cfg(test)]

@@ -67,6 +67,12 @@ pub struct World {
     pub stopped: bool,
     /// The makers of the models do not answer, whichever server asks.
     pub makers_down: bool,
+    /// They do not send a first byte within a minute.
+    pub makers_slow: bool,
+    /// What the server without customers answers to the next test questions.
+    pub old_answers: Vec<u16>,
+    /// So many test questions were asked. Each costs money.
+    pub asked: u32,
     /// Nobody has made the test key in this database.
     pub no_test_key: bool,
     /// The ends that the audit log has had, the newest one last.
@@ -252,6 +258,16 @@ impl Sim {
             ["probe", "get", "web", "/login"] if late || world.broken_pages.contains(digest) => ok(r#"{"status":500}"#),
             ["probe", "stream"] => {
                 let live = world.nginx == Some(slot);
+                world.asked += 1;
+                if world.makers_slow {
+                    self.clock.advance(Duration::from_mins(1));
+                    let err = "The first byte of the answer did not come within a minute".to_owned();
+                    return Output { code: 1, err, ..ok("") };
+                }
+                if world.nginx.is_some() && !live && !world.old_answers.is_empty() {
+                    let status = world.old_answers.remove(0);
+                    return ok(&format!("{{\"status\":{status},\"events\":5,\"ended\":true}}"));
+                }
                 if live && world.back_at_last {
                     std::fs::write(self.path("go-back"), "").unwrap();
                 }

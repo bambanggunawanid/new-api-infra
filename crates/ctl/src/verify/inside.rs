@@ -162,10 +162,12 @@ pub fn answers(look: &Look<'_>) -> Verdict {
     // Not longer than the server runs: what went wrong before a repair is over.
     let begun = look.state.live.and_then(|slot| look.container(slot.service())?.started);
     let from = begun.unwrap_or(now).max(now.minus(Duration::from_mins(5)));
-    let Ok(rate) = count(&*look.ctl.files, &look.ctl.layout, from, now, None) else {
+    // Only the live server: the errors of a release that has just gone back are over, and going back again helps nobody.
+    let live = look.state.live.map(|slot| look.ctl.layout.app_address(slot));
+    let Ok(rate) = count(&*look.ctl.files, &look.ctl.layout, from, now, live.as_deref()) else {
         return Verdict::warn("the access log cannot be read", "ls -l /opt/blance/logs/edge");
     };
-    let Rate { requests, errors, busy, .. } = rate;
+    let (Rate { errors, busy, left, .. }, requests) = (rate, rate.asked());
     if rate.is_bad() {
         let what = format!("{errors} of {requests} requests of the last 5 minutes ended in an error of ours");
         return Verdict::fail(what, "blancectl logs core; blancectl rollback when it began with the last deploy");
@@ -174,6 +176,12 @@ pub fn answers(look: &Look<'_>) -> Verdict {
         return Verdict::warn(
             format!("{busy} of {requests} requests of the last 5 minutes were turned away with 503"),
             "blancectl server switch list; the operator console, Service, Health",
+        );
+    }
+    if rate.is_silent() {
+        return Verdict::warn(
+            format!("{left} of {requests} requests of the last 5 minutes got no answer, and the customers gave up"),
+            "blancectl logs core; perhaps a model maker is slow",
         );
     }
     Verdict::pass(format!("{requests} requests in 5 minutes, {errors} errors, {busy} turned away"))

@@ -143,11 +143,21 @@ pub fn real_answer(ctl: &Ctl, slot: Slot, other: Option<Slot>) -> Result<()> {
     Err(Trouble::new(format!("With the new server {}.", problem.trim_end_matches('.'))))
 }
 
-/// Whether this server turns the test question away because the maker of the model does not answer, or somebody paused it.
+/// So often the test question is asked: a maker that has too much to do refuses only some, and one may have luck.
+const ASKS: u32 = 3;
+/// As long as customers wait before they give up.
+const SLOW: Duration = Duration::from_secs(30);
+
+/// Whether this server cannot answer the test question either, because the maker of the model does not answer, or because
+/// somebody paused it.
 pub fn is_turned_away(ctl: &Ctl, slot: Slot) -> bool {
     let Ok(settings) = ctl.settings_or_good() else { return false };
     let (Some(key), Some(model)) = (&settings.host.verify_key, &settings.host.verify_model) else { return false };
-    stream(ctl, slot, key.expose(), model).is_ok_and(|stream| matches!(stream.status, 503 | 529))
+    (0..ASKS).any(|_| {
+        let begin = ctl.time.steady();
+        let answer = stream(ctl, slot, key.expose(), model);
+        ctl.time.steady().saturating_sub(begin) >= SLOW || answer.is_ok_and(|stream| matches!(stream.status, 503 | 529))
+    })
 }
 
 pub fn first_line(text: &str) -> String {

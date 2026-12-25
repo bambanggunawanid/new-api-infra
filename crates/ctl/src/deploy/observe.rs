@@ -4,7 +4,7 @@ use blance_common::Ms;
 use serde::{Deserialize, Serialize};
 
 use super::smoke;
-use crate::accesslog::{Rates, Why, counts};
+use crate::accesslog::{Bad, Rates, Why, counts};
 use crate::ctl::Ctl;
 use crate::layout::Slot;
 use crate::state::State;
@@ -15,6 +15,11 @@ const EVERY: Duration = Duration::from_secs(5);
 const PATIENCE: u32 = 3;
 /// The pages are asked for at every so many looks: each question starts a program in the container.
 const PAGES: u32 = 4;
+/// Whoever is turned away has the answer at once, and a good one takes its time. So in the first moments only the bad ones
+/// stand in the log, also those that were always bad. Customers are judged when at least so much time has passed.
+const FIRST: Duration = Duration::from_mins(1);
+/// At the end the newest requests are judged alone too: a server that begins well and is full after some minutes stays full.
+const LAST: Duration = Duration::from_secs(100);
 
 /// The old server, just before customers were sent to the new one.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,25 +76,37 @@ pub fn watch(ctl: &Ctl, state: &State, slot: Slot, until: Ms) -> Result<()> {
             stop = Some(if stopped { passed } else { passed + EVERY });
         }
         let now = ctl.time.now();
+        let whole = customers_for + passed;
         let count = |time: Duration| {
             counts(&*ctl.files, &ctl.layout, now.minus(time), now, Some(&ctl.layout.app_address(slot)))
         };
+        let judge = |stop: Option<Duration>, outside: bool| -> Result<Option<Bad>> {
+            let (all, not_its_own) = (count(whole)?, outside || stop.is_some());
+            let mut bad = all.errors(&before.rates, not_its_own);
+            if over || whole >= FIRST {
+                bad = bad.or_else(|| all.losses(&before.rates, not_its_own));
+            }
+            let since = match stop {
+                Some(until) => passed.saturating_sub(until),
+                None if over => LAST.min(whole),
+                None => Duration::ZERO,
+            };
+            if bad.is_none() && !outside && since >= FIRST {
+                bad = count(since)?.losses(&before.rates, false);
+            }
+            Ok(bad)
+        };
         let bad = loop {
-            let judged = count(customers_for + passed).and_then(|all| match stop {
-                _ if outside => Ok(all.only_errors().trouble(&before.rates)),
-                None => Ok(all.trouble(&before.rates)),
-                Some(until) => match all.without_busy().trouble(&before.rates) {
-                    None => Ok(count(passed.saturating_sub(until))?.trouble(&before.rates)),
-                    bad => Ok(bad),
-                },
-            });
-            match judged {
-                Ok(Some(bad)) if bad.why == Why::Busy => {
-                    if !stopped && is_stopped(ctl, slot) {
+            match judge(stop, outside) {
+                Ok(Some(bad)) if matches!(bad.why, Why::Busy | Why::Silent) && !outside => {
+                    if bad.why == Why::Busy && !stopped && is_stopped(ctl, slot) {
                         // Whoever stops everything, perhaps for this repair, must not lose the repair by it.
                         (stopped, stop) = (true, Some(passed));
                     } else if old.is_some_and(|old| smoke::is_turned_away(ctl, old)) {
-                        ctl.line(format!("  Warning: {} The old server does the same, so this goes on.", bad.text));
+                        ctl.line(format!(
+                            "  Warning: {} The old one cannot help them either, so this goes on.",
+                            bad.text
+                        ));
                         outside = true;
                     } else {
                         break Some(bad);

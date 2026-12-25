@@ -489,9 +489,17 @@ sudo blancectl deploy sha256:<digest>         # the line that the workflow "imag
 
 What happens: signature, backup, start beside the old one, test questions, switch, five minutes of watching, old one off. Customers notice nothing; answers that run are finished. If the new version is bad it goes back by itself.
 
-*When it goes back:* its errors, the customers it turns away (503) or those who wait in vain are clearly more than with the version before, for all requests together or for one part of the service such as `/v1/chat`; or nine of ten customers, at least ten, are told that their key is wrong. It takes at least three failed calls: up to three tries of one customer within a minute count as one. What a customer or a scanner does wrong (404, 402, 429) counts neither way. When customers are turned away, the old version gets the test question too: if it also answers 503, the maker of the model is down, and the new one stays. While you have stopped **All model requests**, nobody who is turned away counts; a stop of one model or one provider is not known here.
+*When it goes back:*
 
-*What it cannot see:* an answer that breaks off in the middle. nginx logs it like a whole one, and only the test question with `VERIFY_API_KEY` shows it. So fill in that line and `VERIFY_MODEL`.
+- at least three calls ended in an error of ours, and clearly more often than with the version before;
+- customers whom the version before still served are lost: turned away (503), left without an answer, or refused. It takes three of them and half of all who come back, or whoever made most of the requests and is turned away again and again;
+- it crashes, or the sign-in page or the test question at the end fails.
+
+Tries of one customer within a minute count as one call. Strangers count for nothing: scanners, wrong keys, somebody who has asked for a paused model all day.
+
+*When a 503 does not count:* while you have stopped **All model requests**, or when the version before cannot answer the test question either, because the maker is down. For that, `VERIFY_API_KEY` and `VERIFY_MODEL` must be filled in (2.10). The test question knows only the maker of that one model.
+
+*What it cannot see:* an answer that breaks off in the middle, because nginx logs it like a whole one, a server that lets every request hang, and one single customer who is refused, because an empty balance looks the same. The first two show in the test question.
 
 *It went back, but the version is good,* because a maker went down in these minutes for example: nothing is lost. `sudo blancectl deploy sha256:<digest>` tries it again. `blancectl agent` does not do that by itself.
 
@@ -832,7 +840,7 @@ Until the first release the page for downloads says that there is none yet.
 | 22 | disk, updates, timers |
 | 23 | no runner, or the repository is private |
 | 24 | nobody has cut or changed the log of what operators did |
-| 25 | requests of the last 5 minutes ended without errors of ours, and few were turned away |
+| 25 | of the requests of the last 5 minutes hardly any ended in an error of ours, and few were turned away or left without an answer |
 | 26 | our firewall rules and those of Docker are in place |
 | 27 | only root can read the files with secrets |
 | 30, 31 | you have proved both papers |

@@ -100,3 +100,49 @@ fn a_server_without_facts_is_a_warning_and_not_a_guess() {
     assert!(line(&all, "16").starts_with("WARN"), "{}", line(&all, "16"));
     assert!(line(&all, "20").starts_with("WARN"));
 }
+
+/// The new release failed everybody and went back by itself a minute ago. The one before is live and good, and whoever
+/// follows an advice to go back goes one release too far.
+#[test]
+fn errors_of_a_release_that_went_back_are_over() {
+    use crate::accesslog::tests::line;
+    use crate::deploy::perform_tests::{order, write_log};
+    use crate::time::Time as _;
+    use std::time::Duration;
+    let sim = after(&[1]);
+    sim.clock.advance(Duration::from_hours(1));
+    let now = sim.clock.now();
+    let at = |n: u64, status, address| line(now.plus(Duration::from_secs(n)), status, address);
+    write_log(
+        &sim,
+        &(0..100)
+            .map(|n| at(n, if n < 10 { 500 } else { 200 }, if n < 10 { "172.30.2.12" } else { "172.30.2.11" }))
+            .collect::<String>(),
+    );
+    crate::deploy::drive::deploy(&sim.ctl(), order(2)).unwrap_err();
+    assert_eq!(sim.ctl().state().unwrap().live, Some(crate::layout::Slot::Blue));
+    sim.clock.advance(Duration::from_secs(90));
+    let (_, all) = lines(&sim, Scope::Local);
+    let found = all.iter().position(|l| l.contains("requests")).unwrap();
+    assert!(all[found].starts_with("PASS"), "{:?}", &all[found..=found + 1]);
+}
+
+/// Nobody gets a word. There is no status that says so.
+#[test]
+fn a_server_that_lets_everybody_wait_is_not_good() {
+    use crate::accesslog::tests::asked;
+    use crate::deploy::perform_tests::write_log;
+    use crate::time::Time as _;
+    use std::time::Duration;
+    let sim = after(&[1]);
+    sim.clock.advance(Duration::from_hours(1));
+    let now = sim.clock.now();
+    let log = (0..60).map(|n| {
+        asked(now.minus(Duration::from_secs(200 - n)), "/v1/messages", 499, 60, "172.30.2.11")
+            .replace("203.0.113.9", &format!("203.0.113.{}", n % 7))
+    });
+    write_log(&sim, &log.collect::<String>());
+    let (_, all) = lines(&sim, Scope::Local);
+    let found = all.iter().find(|l| l.contains("requests")).unwrap();
+    assert!(!found.starts_with("PASS"), "{found}");
+}
