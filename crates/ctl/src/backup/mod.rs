@@ -145,6 +145,11 @@ fn make(ctl: &Ctl, state: &State, settings: &Settings, away: bool) -> Result<Mad
     }
     let now = ctl.time.now();
     let stamp = stamp(now);
+    for day in ctl.files.list(&ctl.layout.backups()).unwrap_or_default().iter().filter(|day| day.meta.folder) {
+        for half in ctl.files.list(&day.path)?.iter().filter(|file| file.name.ends_with(".part")) {
+            ctl.files.remove(&half.path)?;
+        }
+    }
     // Whatever an interrupted run left there is a readable copy of the database: it goes first.
     let snapshots = ctl.layout.path("data/snapshot");
     ctl.files.remove(&snapshots)?;

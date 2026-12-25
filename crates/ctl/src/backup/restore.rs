@@ -430,15 +430,16 @@ fn undo(ctl: &Ctl, mut state: State, slot: Slot, swap: &Swap) -> Result<()> {
     // An interruption from here on ends in this function again, also when the server had been started with the new one.
     state.restore = Some(Swap { phase: Phase::Swapping, ..swap.clone() });
     ctl.save(&state)?;
-    if files.exists(&swap.aside.join("blance.db")) {
-        // Litestream may have begun with the new file already.
-        for service in ["litestream", slot.service()] {
-            if let Some(container) = ctl.docker.container(service)?.filter(crate::docker::Container::running) {
-                // It may have been switched off already, when only the last step failed.
-                maintenance(ctl, true)?;
-                ctl.docker.stop(&container.name, Duration::from_secs(30))?;
-            }
+    // Litestream may have begun with the new file already. And when nothing has moved yet: whoever was killed may have told
+    // them to stop, and Docker does that a moment later, when they seem to run again.
+    for service in ["litestream", slot.service()] {
+        if let Some(container) = ctl.docker.container(service)?.filter(crate::docker::Container::running) {
+            // It may have been switched off already, when only the last step failed.
+            maintenance(ctl, true)?;
+            ctl.docker.stop(&container.name, Duration::from_secs(30))?;
         }
+    }
+    if files.exists(&swap.aside.join("blance.db")) {
         continuous::forget(ctl)?;
     }
     match &swap.buckets {

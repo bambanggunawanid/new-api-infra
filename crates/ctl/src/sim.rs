@@ -441,6 +441,10 @@ impl Docker for Sim {
             };
             let stays = keep && world.containers.contains_key(*service);
             match world.containers.get_mut(*service) {
+                Some(old) if keep && old.running() && old.health == "stopping" => {
+                    (old.status, old.health) = ("exited".to_owned(), String::new());
+                    return Err(Trouble::new(format!("container blance-{service}-1 exited (0)")));
+                }
                 Some(old) if keep && old.running() => continue,
                 Some(old) if keep => {
                     old.status = "running".to_owned();
@@ -623,6 +627,12 @@ impl Docker for Sim {
     }
 
     fn stop(&self, container: &str, _: Duration) -> Result<()> {
+        if matches!(self.fuse.get(), Fuse::KillAt(n) if n == self.count.get() + 1) {
+            // Docker has the order and carries it out, whatever becomes of the program that gave it.
+            let mut world = self.world.borrow_mut();
+            world.slow_stop = u32::MAX;
+            world.containers.values_mut().find(|c| c.name == container).unwrap().health = "stopping".to_owned();
+        }
         self.operation("docker stop")?;
         let mut world = self.world.borrow_mut();
         world.log.push(format!("stop {container}"));
