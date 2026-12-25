@@ -5,6 +5,7 @@ use serde_json::json;
 
 use super::{Alarm, Memory};
 use crate::accesslog::count;
+use crate::backup::continuous;
 use crate::ctl::{Ctl, Settings};
 use crate::deploy::smoke;
 use crate::docker::Container;
@@ -242,6 +243,12 @@ fn certificates(ctl: &Ctl, settings: Option<&Settings>, now: Ms) -> Vec<Alarm> {
 fn replica(ctl: &Ctl, settings: Option<&Settings>, state: &State, containers: &[Container], now: Ms) -> Vec<Alarm> {
     if !settings.is_some_and(|s| s.host.replica) {
         return Vec::new();
+    }
+    if let Some(settings) = settings
+        && let Some(why) = continuous::waits(ctl, settings).unwrap_or_else(Some)
+    {
+        ctl.record(state, "replica", Some(&why.what), &json!({ "at": now }));
+        return vec![Alarm::new("replica", why.to_string().replace("\n ", ""))];
     }
     let alarm = |text: String| vec![Alarm::new("replica", format!("{text} Look: blancectl logs litestream"))];
     let Some(container) = containers.iter().find(|c| c.service == "litestream" && c.running()) else {

@@ -35,7 +35,7 @@ for program in blance-server blance-bot blancectl; do
 done
 
 runbook="${root}/docs/RUNBOOK.md"
-if grep -q newapi "${runbook}"; then die "${runbook} is the one of the old kit. Its commands do not exist any more"; fi
+if ! grep -q "blancectl deploy" "${runbook}"; then die "${runbook} is the one of the old kit. Its commands do not exist any more"; fi
 mkdir -p "${work}/kit/docs"
 cp -R "${root}"/deploy/{compose,systemd,host} "${root}/Makefile" "${root}/.env.example" "${work}/kit/"
 cp "${runbook}" "${work}/kit/docs/"

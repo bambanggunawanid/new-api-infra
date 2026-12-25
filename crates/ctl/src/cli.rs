@@ -37,7 +37,12 @@ enum Command {
     /// Stops everything; data, copies and logs stay
     Down,
     /// Restarts one of: edge-proxy, ops-proxy, cloudflared, litestream, bot
-    Restart { service: String },
+    Restart {
+        service: String,
+        /// Only for litestream: the continuous copy begins anew with this database, whatever the bucket holds
+        #[arg(long)]
+        new_copy: bool,
+    },
     /// What is live, containers, newest copy, disk
     Status,
     /// The containers
@@ -84,8 +89,11 @@ enum Command {
     Backup,
     /// Puts a copy in the place of the database; without a file it lists the copies
     Restore {
-        /// A path on this machine, or the name of a copy in the second place
+        /// A path on this machine, the name of a copy in the second place, or the word continuous
         file: Option<String>,
+        /// The state of a moment, only from the continuous copy: --at 2026-12-23T14:05
+        #[arg(long, value_name = "TIME", requires = "file")]
+        at: Option<String>,
         /// The only operator who can sign in afterwards; without it you are asked
         #[arg(long)]
         operator: Option<String>,
@@ -176,7 +184,7 @@ impl Command {
             Self::Init => done(machine::init(ctl)),
             Self::Up => done(machine::up(ctl)),
             Self::Down => done(machine::down(ctl)),
-            Self::Restart { service } => done(machine::restart(ctl, &service)),
+            Self::Restart { service, new_copy } => done(machine::restart(ctl, &service, new_copy)),
             Self::Status => done(machine::status(ctl)),
             Self::Ps => done(machine::ps(ctl)),
             Self::Logs { service, no_follow, lines, .. } => machine::logs(ctl, service.as_deref(), !no_follow, lines),
@@ -187,8 +195,8 @@ impl Command {
             Self::Pins => done(machine::pins(ctl)),
             Self::Backup => done(backup::now(ctl)),
             Self::Restore { file: None, .. } => done(backup::list(ctl)),
-            Self::Restore { file: Some(file), operator, key_file, yes, accept_faults } => {
-                let wish = Wish { file, operator: operator.unwrap_or_default(), key_file, yes, accept_faults };
+            Self::Restore { file: Some(file), at, operator, key_file, yes, accept_faults } => {
+                let wish = Wish { file, at, operator: operator.unwrap_or_default(), key_file, yes, accept_faults };
                 done(backup::restore::restore(ctl, &wish))
             }
             Self::Drill { key_file } => done(backup::drill::drill(ctl, key_file.as_deref())),

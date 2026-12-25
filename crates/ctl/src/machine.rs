@@ -5,7 +5,7 @@ use std::time::Duration;
 use blance_common::Secret;
 use serde_json::Value;
 
-use crate::backup;
+use crate::backup::{self, continuous};
 use crate::ctl::{Ctl, Settings};
 use crate::deploy::{check, drive, kit, route};
 use crate::docker::Compose;
@@ -130,6 +130,7 @@ pub fn up(ctl: &Ctl) -> Result<()> {
     if !ctl.files.exists(&ctl.layout.upstream("edge")) {
         return Err(Trouble::new("The files of nginx are missing.").next("blancectl deploy --same --infra"));
     }
+    continuous::before_server(ctl)?;
     let args = [
         "up",
         "--detach",
@@ -151,6 +152,7 @@ pub fn up(ctl: &Ctl) -> Result<()> {
     // Running is not enough: without Docker's firewall rules nginx cannot reach the server.
     doors::reaches_server(ctl, &settings.host)?;
     ctl.line("Everything runs. Next: blancectl verify");
+    continuous::remind(ctl);
     Ok(())
 }
 
@@ -166,8 +168,12 @@ pub fn down(ctl: &Ctl) -> Result<()> {
     Ok(())
 }
 
-/// `blancectl restart <service>`, for everything but the server.
-pub fn restart(ctl: &Ctl, service: &str) -> Result<()> {
+/// `blancectl restart <service>`, for everything but the server. `new_copy`: Litestream may put this database in the place
+/// of the one that is in the bucket.
+pub fn restart(ctl: &Ctl, service: &str, new_copy: bool) -> Result<()> {
+    if new_copy && service != "litestream" {
+        return Err(Trouble::new("--new-copy is only for Litestream.").next("blancectl restart litestream --new-copy"));
+    }
     if matches!(service, "core" | "core-blue" | "core-green" | "server") {
         return Err(Trouble::new("The server is not restarted in place: that would cut running answers.")
             .next("blancectl deploy --same starts it again without a failed request"));
@@ -180,6 +186,12 @@ pub fn restart(ctl: &Ctl, service: &str) -> Result<()> {
     let _lock = Lock::take(ctl, &format!("restart {service}"))?;
     let state = drive::settle(ctl)?;
     let settings = ctl.settings_or_good()?;
+    if service == "litestream" {
+        if let Some(why) = continuous::waits(ctl, &settings)?.filter(|_| !new_copy) {
+            return Err(why);
+        }
+        continuous::claim(ctl, &settings)?;
+    }
     let compose = live_compose(ctl, &state, &settings)?;
     ctl.line(format!("Restarting {service}."));
     if matches!(service, "edge-proxy" | "cloudflared") {

@@ -1,14 +1,12 @@
 //! The proof that a copy can be used: once a week, without touching the live database.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use blance_common::Secret;
 
-use super::{Findings, SERVER_FOLDER, audit, doctor, keep, newest, offsite, seal, slip, whole};
+use super::{Findings, SERVER_FOLDER, audit, continuous, doctor, keep, newest, offsite, seal, slip, whole};
 use crate::ctl::{Ctl, Settings};
-use crate::docker::Once;
 use crate::files::{Entry, Own};
 use crate::layout::CORE_UID;
 use crate::lock::Lock;
@@ -42,7 +40,7 @@ pub fn drill(ctl: &Ctl, key_file: Option<&Path>) -> Result<()> {
             ctl.line(if opened {
                 "The drill passed."
             } else {
-                "The files are whole, but no copy was opened: the private key is not on this machine, and the continuous copy is off.\n  \
+                "The files are whole, but no copy was opened: the private key is not on this machine, and the continuous copy does not run.\n  \
                  Next: once a month sudo blancectl drill --key-file <file with the private key>"
             });
             Ok(())
@@ -59,9 +57,11 @@ fn parts(ctl: &Ctl, state: &State, settings: &Settings, scratch: &Path, key_file
     let release = state.live_release().ok_or_else(|| Trouble::new("Nothing runs here yet."))?;
     let image = ctl.image(settings, release);
     let mut opened = false;
-    if settings.host.replica {
+    if let Some(why) = continuous::waits(ctl, settings)? {
+        ctl.line(format!("  {}", why.what));
+    } else if settings.host.replica {
         let folder = fresh(ctl, scratch, "replica")?;
-        replica(ctl, settings, &folder)?;
+        continuous::fetch(ctl, settings, &folder, None)?;
         let findings = checked(ctl, &image, &folder)?;
         ctl.line(format!("  The continuous copy opens and all sums agree{}.", age(&findings)));
         behind(ctl, state, &findings)?;
@@ -158,36 +158,6 @@ fn fresh(ctl: &Ctl, scratch: &Path, name: &str) -> Result<PathBuf> {
 
 fn age(findings: &Findings) -> String {
     findings.newest_ledger_at.map(|at| format!(", up to {}", shown(at))).unwrap_or_default()
-}
-
-/// Fetches the newest state from the bucket, with the Litestream that also writes it.
-fn replica(ctl: &Ctl, settings: &Settings, folder: &Path) -> Result<()> {
-    let mut read = settings.env.reader();
-    let env: BTreeMap<String, String> =
-        ["LITESTREAM_ACCESS_KEY_ID", "LITESTREAM_SECRET_ACCESS_KEY", "R2_ENDPOINT", "R2_BUCKET"]
-            .into_iter()
-            .filter_map(|name| Some((name.to_owned(), read.maybe::<Secret<String>>(name)?.expose().clone())))
-            .collect();
-    let config = "/etc/blance/litestream.yml";
-    let output = ctl.docker.once(&Once {
-        image: format!("litestream/litestream:{}", settings.host.pins.litestream),
-        user: format!("{CORE_UID}:{CORE_UID}"),
-        network: Some(ctl.layout.network("backup_egress")),
-        mounts: vec![
-            (folder.to_path_buf(), "/out".to_owned(), false),
-            (ctl.layout.compose().join("litestream.yml"), config.to_owned(), true),
-        ],
-        env,
-        args: ["restore", "-config", config, "-o", "/out/blance.db", "/data/blance.db"].map(str::to_owned).to_vec(),
-        limit: Duration::from_mins(15),
-        ..Once::default()
-    })?;
-    if output.ok() {
-        Ok(())
-    } else {
-        Err(Trouble::new(format!("Litestream could not restore from the bucket: {}", output.tail()))
-            .next("blancectl logs litestream"))
-    }
 }
 
 /// Compares the newest entry of the ledger with the live server.

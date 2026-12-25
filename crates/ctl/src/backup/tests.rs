@@ -10,10 +10,17 @@ use crate::process::{Call, Output, Runner, System};
 use crate::say::Kept;
 use crate::sim::{Fuse, Sim};
 
-fn wish(sim: &Sim, file: &str) -> Wish {
+pub fn wish(sim: &Sim, file: &str) -> Wish {
     let key = sim.path("key-from-paper");
     std::fs::write(&key, sim.backup_key.expose()).unwrap();
-    Wish { file: file.to_owned(), operator: "budi".to_owned(), key_file: Some(key), yes: true, accept_faults: false }
+    Wish {
+        file: file.to_owned(),
+        at: None,
+        operator: "budi".to_owned(),
+        key_file: Some(key),
+        yes: true,
+        accept_faults: false,
+    }
 }
 
 /// A machine with one copy of "monday", whose database now says "tuesday".

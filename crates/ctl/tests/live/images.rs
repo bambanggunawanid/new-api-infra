@@ -14,6 +14,8 @@ pub const NGINX: &str = "nginx:1.30.9-alpine";
 /// Another one, for a deploy that changes it.
 pub const OTHER_NGINX: &str = "nginx:1.31-alpine";
 pub const REGISTRY: &str = "registry:3";
+/// The one of `.env.example`.
+pub const LITESTREAM: &str = "litestream/litestream:0.5.21";
 pub const UBUNTU: &str = "ubuntu:24.04";
 
 /// Who plays the server.
@@ -93,7 +95,7 @@ pub fn missing() -> Option<String> {
     }
 }
 
-fn here(image: &str) -> bool {
+pub fn here(image: &str) -> bool {
     Command::new("docker").args(["image", "inspect", image]).output().unwrap().status.success()
 }
 

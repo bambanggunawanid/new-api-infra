@@ -112,7 +112,8 @@ old_kit_note() {
      7. Take the runner out of the docker group, or remove it: sudo gpasswd -d <runner user> docker
    In the tunnel of Cloudflare nothing changes: http://edge-proxy:80 for the API, http://edge-proxy:8080 for the website.
      8. After the first deploy, bring the customers over: their keys, passwords and credit go on. Runbook, old gateway.
-   Keep /opt/newapi until the new service has run for a month.
+   Keep /opt/newapi until the new service has run for a month, but not its databases and backups: they hold every key of
+   your customers in clear text. The runbook, old gateway, says how to destroy them after step 8.
 TEXT
 }
 

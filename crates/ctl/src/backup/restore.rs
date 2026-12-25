@@ -10,7 +10,7 @@ use std::time::Duration;
 use blance_common::{Ms, Secret};
 use serde::{Deserialize, Serialize};
 
-use super::{SERVER_FOLDER, audit, doctor_with, keep, offsite, seal};
+use super::{SERVER_FOLDER, audit, continuous, doctor_with, keep, offsite, seal};
 use crate::ctl::{Ctl, Settings};
 use crate::deploy::{drive, route};
 use crate::files::{Own, size};
@@ -38,6 +38,9 @@ pub struct Swap {
     pub started: Ms,
     /// Somebody had switched maintenance on: it stays on.
     pub maintenance: bool,
+    /// Which buckets held a copy of the database of before.
+    #[serde(default)]
+    pub buckets: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -51,7 +54,10 @@ pub enum Phase {
 
 /// What a person asked for.
 pub struct Wish {
+    /// A file, a name in the second place, or [`continuous::NAME`].
     pub file: String,
+    /// The state of this moment, as `2026-12-23T14:05`. Only the continuous copy has it.
+    pub at: Option<String>,
     pub operator: String,
     /// A file with the private key, for example on a USB stick. `None`: it is typed in.
     pub key_file: Option<PathBuf>,
@@ -78,6 +84,16 @@ pub fn restore(ctl: &Ctl, wish: &Wish) -> Result<()> {
         return Err(Trouble::new("No operator was named, and all of them would be switched off. Nothing was changed.")
             .next("Add --operator <your operator name>"));
     }
+    let running = wish.file == continuous::NAME;
+    if running && !settings.host.replica {
+        return Err(Trouble::new("There is no continuous copy: its four lines in .env are empty.")
+            .next("blancectl restore shows all copies"));
+    }
+    let at = wish.at.as_deref().map(|text| continuous::moment(ctl, text)).transpose()?;
+    if at.is_some() && !running {
+        return Err(Trouble::new("Only the continuous copy knows every moment.")
+            .next(format!("blancectl restore {} --at 2026-12-23T14:05", continuous::NAME)));
+    }
     let staged = ctl.layout.path("data/restore");
     ctl.files.remove(&staged)?;
     ctl.files.folder(&staged, SERVER_FOLDER)?;
@@ -93,7 +109,12 @@ pub fn restore(ctl: &Ctl, wish: &Wish) -> Result<()> {
     } else {
         ctl.layout.core_env()
     };
-    let checked = prepare(ctl, &settings, wish, &staged).and_then(|()| {
+    let prepared = if running {
+        prepare_running(ctl, &settings, wish, at, &staged)
+    } else {
+        prepare(ctl, &settings, wish, &staged)
+    };
+    let checked = prepared.and_then(|()| {
         let findings = doctor_with(ctl, &image, &staged, &core_env)?;
         if !findings.problems.is_empty() {
             let found = Trouble::new(format!("This copy has a fault:\n    {}", findings.problems.join("\n    ")));
@@ -113,9 +134,9 @@ pub fn restore(ctl: &Ctl, wish: &Wish) -> Result<()> {
         }
     };
     ctl.line(if findings.problems.is_empty() {
-        "The copy opens with your key, it is whole, all sums agree, and the master key fits."
+        "The copy opens, it is whole, all sums agree, and the master key fits."
     } else {
-        "The copy opens with your key, and the master key fits."
+        "The copy opens, and the master key fits."
     });
     if other_keys {
         ctl.line("  .env names another master key than the running server has. It comes into force with the copy.");
@@ -146,6 +167,31 @@ pub fn restore(ctl: &Ctl, wish: &Wish) -> Result<()> {
     Ok(())
 }
 
+/// Brings a state of the continuous copy into `staged/blance.db`. It is not sealed, so no key is needed.
+fn prepare_running(ctl: &Ctl, settings: &Settings, wish: &Wish, at: Option<Ms>, staged: &Path) -> Result<()> {
+    ctl.line(match at {
+        Some(at) => format!("Fetching the state of {} from the continuous copy.", shown(at)),
+        None => "Fetching the newest state of the continuous copy.".to_owned(),
+    });
+    continuous::fetch(ctl, settings, staged, at)?;
+    // The newest state knows itself what was closed. An older one learns it from the journal of this machine, and a new
+    // machine has only the sealed ones.
+    let (Some(at), Some(path)) = (at, &wish.key_file) else {
+        if at.is_some() && !ctl.files.exists(&journal(ctl)) {
+            ctl.line("  There is no journal: a key that was deleted after this moment would work again. With --key-file the nightly journals are used.");
+        }
+        return ctl.files.write(&staged.join("closed.jsonl"), b"", JOURNAL);
+    };
+    let place = settings.host.offsite.as_deref().map(offsite::Place::parse);
+    let key = key_in(ctl, path)?;
+    bring_journals(ctl, place.as_ref(), &ctl.layout.backups(), &stamp(at), &key, staged)
+}
+
+fn key_in(ctl: &Ctl, path: &Path) -> Result<Secret<String>> {
+    let text = ctl.files.text(path)?;
+    text.map(Secret::new).ok_or_else(|| Trouble::new(format!("{} does not exist.", path.display())))
+}
+
 /// Brings the copy into `staged/blance.db`, readable for the server only.
 fn prepare(ctl: &Ctl, settings: &Settings, wish: &Wish, staged: &Path) -> Result<()> {
     let given = PathBuf::from(&wish.file);
@@ -171,15 +217,13 @@ fn prepare(ctl: &Ctl, settings: &Settings, wish: &Wish, staged: &Path) -> Result
             .next("Take another copy; blancectl restore shows them"));
     }
     let key = match &wish.key_file {
-        Some(path) => {
-            ctl.files.text(path)?.ok_or_else(|| Trouble::new(format!("{} does not exist.", path.display())))?
-        }
+        Some(path) => key_in(ctl, path)?,
         None => ctl
             .say
             .ask("Type the private backup key from the paper (AGE-SECRET-KEY-1…). It is not stored:")
+            .map(Secret::new)
             .ok_or_else(|| Trouble::new("No key was given.").next("--key-file <file>, or run this in a terminal"))?,
     };
-    let key = Secret::new(key);
     let database = staged.join("blance.db");
     seal::unseal(&file, &database, &key)?;
     bring_journals(ctl, place.as_ref(), &file, stamp.as_deref().unwrap_or_default(), &key, staged)?;
@@ -290,6 +334,7 @@ fn rehearse(ctl: &Ctl, image: &str, staged: &Path, core_env: &Path, operator: &s
 fn swap(ctl: &Ctl, mut state: State, settings: &Settings, slot: Slot, staged: &Path, operator: &str) -> Result<()> {
     let now = ctl.time.now();
     let data = ctl.layout.data();
+    continuous::adopt(ctl, settings)?;
     let mut swap = Swap {
         phase: Phase::Swapping,
         aside: data.join(format!("before-{}", stamp(now))),
@@ -297,6 +342,7 @@ fn swap(ctl: &Ctl, mut state: State, settings: &Settings, slot: Slot, staged: &P
         operator: operator.to_owned(),
         started: now,
         maintenance: ctl.files.exists(&ctl.layout.maintenance("edge")),
+        buckets: ctl.files.text(&continuous::note(ctl))?,
     };
     state.restore = Some(swap.clone());
     ctl.save(&state)?;
@@ -355,8 +401,8 @@ fn exchange(ctl: &Ctl, state: &mut State, settings: &Settings, swap: &mut Swap, 
     if crate::settings::has_other_master_keys(files, &ctl.layout, &settings.env)? {
         crate::settings::write(files, &ctl.layout, &settings.env)?;
     }
-    // Litestream's notes belong to the old file. Without them it begins a new copy.
-    files.remove(&ctl.layout.path("litestream/blance.db"))?;
+    // Litestream's memory belongs to the old file.
+    continuous::forget(ctl)?;
     files.rename(&staged.join("blance.db"), &data.join("blance.db"))?;
     let release = state.live_release().ok_or_else(|| Trouble::new("It is not known which release is live."))?;
     let image = ctl.image(settings, release);
@@ -377,12 +423,20 @@ fn undo(ctl: &Ctl, mut state: State, slot: Slot, swap: &Swap) -> Result<()> {
     // An interruption from here on ends in this function again, also when the server had been started with the new one.
     state.restore = Some(Swap { phase: Phase::Swapping, ..swap.clone() });
     ctl.save(&state)?;
-    if let Some(container) = ctl.docker.container(slot.service())?.filter(crate::docker::Container::running)
-        && files.exists(&swap.aside.join("blance.db"))
-    {
-        // It may have been switched off already, when only the last step failed.
-        maintenance(ctl, true)?;
-        ctl.docker.stop(&container.name, Duration::from_secs(30))?;
+    if files.exists(&swap.aside.join("blance.db")) {
+        // Litestream may have begun with the new file already.
+        for service in ["litestream", slot.service()] {
+            if let Some(container) = ctl.docker.container(service)?.filter(crate::docker::Container::running) {
+                // It may have been switched off already, when only the last step failed.
+                maintenance(ctl, true)?;
+                ctl.docker.stop(&container.name, Duration::from_secs(30))?;
+            }
+        }
+        continuous::forget(ctl)?;
+    }
+    match &swap.buckets {
+        Some(text) => files.write(&continuous::note(ctl), text.as_bytes(), Own::PLAIN)?,
+        None => files.remove(&continuous::note(ctl))?,
     }
     let data = ctl.layout.data();
     for name in swap.before.iter().flat_map(|_| NAMES) {
@@ -404,6 +458,10 @@ fn undo(ctl: &Ctl, mut state: State, slot: Slot, swap: &Swap) -> Result<()> {
 /// Starts everything again and opens the doors.
 fn begin(ctl: &Ctl, state: &State, slot: Slot, swap: &Swap) -> Result<()> {
     let settings = ctl.settings_or_good()?;
+    if state.restore.as_ref().is_some_and(|swap| swap.phase == Phase::Starting) {
+        // A person chose this database, so its copy may take the place of what a lost machine left in the bucket.
+        continuous::claim(ctl, &settings)?;
+    }
     let release = state.slot(slot).ok_or_else(|| Trouble::new("It is not known which release is live."))?;
     let compose = ctl.compose(&settings, state, release, &settings.host.pins);
     let mut args =

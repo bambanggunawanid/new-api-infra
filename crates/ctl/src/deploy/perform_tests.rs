@@ -257,7 +257,7 @@ fn a_wrong_token_of_the_tunnel_does_not_stay() {
     assert!(error.next.unwrap().contains("blancectl logs cloudflared"));
     assert_eq!(at_rest(&sim), Slot::Blue);
     assert!(sim.world.borrow().containers["cloudflared"].healthy());
-    let error = crate::machine::restart(&sim.ctl(), "cloudflared").unwrap_err();
+    let error = crate::machine::restart(&sim.ctl(), "cloudflared", false).unwrap_err();
     assert!(error.what.contains("It runs with those of before."), "{error}");
     assert!(sim.world.borrow().containers["cloudflared"].healthy());
 }

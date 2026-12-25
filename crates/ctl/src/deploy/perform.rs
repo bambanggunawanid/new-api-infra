@@ -170,6 +170,7 @@ fn free(ctl: &Ctl, state: &mut State, slot: Slot) -> Result<()> {
 fn start(ctl: &Ctl, state: &State, slot: Slot) -> Result<()> {
     let settings = ctl.settings()?;
     let release = state.slot(slot).ok_or_else(|| Trouble::new("It is not known what to start."))?;
+    backup::continuous::before_server(ctl)?;
     crate::settings::write(&*ctl.files, &ctl.layout, &settings.env)?;
     let compose = ctl.compose(&settings, state, release, &settings.host.pins);
     let args = [
