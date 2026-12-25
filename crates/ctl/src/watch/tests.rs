@@ -65,7 +65,7 @@ fn a_mistake_in_the_settings_silences_nothing() {
     let sim = after(&[1]);
     messages(&sim);
     let good = sim.read(".env");
-    std::fs::write(sim.path(".env"), format!("BROKEN LINE\n{good}")).unwrap();
+    sim.write_settings(&format!("BROKEN LINE\n{good}"));
     assert!(once(&sim.ctl()).is_err(), "the unit shows it too");
     let told = messages(&sim);
     assert!(told[0].contains("The settings have a mistake") && told[0].contains("line 1"), "{told:?}");
@@ -74,7 +74,7 @@ fn a_mistake_in_the_settings_silences_nothing() {
     assert!(sim.say.text().contains("the settings of the last good deploy are used"));
     // Also when the token itself is the mistake.
     let broken = good.replace("TG_OPS_BOT_TOKEN='1:", "TG_OPS_BOT_TOKEN='x:");
-    std::fs::write(sim.path(".env"), broken).unwrap();
+    sim.write_settings(&broken);
     sim.clock.advance(Duration::from_hours(25));
     once(&sim.ctl()).unwrap_err();
     assert_eq!(messages(&sim).len(), 1);

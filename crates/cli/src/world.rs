@@ -64,7 +64,7 @@ impl World {
             limits: Limits::default(),
             keychain: Box::new(SystemKeychain),
             opener: Arc::new(SystemBrowser),
-            release_key: blance_client::update::RELEASE_KEY.map(str::to_owned),
+            release_key: blance_client::update::release_key().map(str::to_owned),
             term,
             input: Box::new(Stdin),
             stdout: Box::new(io::stdout()),

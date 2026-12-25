@@ -24,8 +24,9 @@ use crate::places::Places;
 use crate::text::short_line;
 use crate::{Error, Http, Program};
 
-/// The public key of our releases, the last line of `deploy/dist/client.pub`. The release build sets it.
-pub const RELEASE_KEY: Option<&str> = option_env!("BLANCE_RELEASE_KEY");
+/// What `minisign -G` wrote. It is compiled in, so that no build can forget it: a program without this key could never
+/// update itself. The website reads the same file.
+const KEY_FILE: &str = include_str!("../../../deploy/dist/client.pub");
 
 const LARGEST_LIST: usize = 1024 * 1024;
 const LARGEST_SIGNATURE: usize = 4 * 1024;
@@ -76,6 +77,16 @@ pub struct ReleaseFile {
     kind: String,
     sha256: String,
     pub size: u64,
+}
+
+/// The public key of our releases. `None` until somebody has made one: then the file holds only its comment.
+pub fn release_key() -> Option<&'static str> {
+    key_in(KEY_FILE)
+}
+
+fn key_in(file: &str) -> Option<&str> {
+    let line = file.lines().map(str::trim).rfind(|line| !line.is_empty() && !line.starts_with("untrusted comment"))?;
+    PublicKey::from_base64(line).ok().map(|_| line)
 }
 
 impl Release {
@@ -320,6 +331,24 @@ mod tests {
     use blance_common::TestClock;
 
     use super::*;
+
+    #[test]
+    fn the_key_is_the_last_line_of_the_file() {
+        let key = "RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3";
+        // Git writes other line ends on Windows, where the programs for Windows are built.
+        for end in ["\n", "\r\n"] {
+            assert_eq!(key_in(&format!("untrusted comment: minisign public key{end}{key}{end}")), Some(key));
+        }
+        assert_eq!(key_in("untrusted comment: Not made yet.\n"), None);
+        assert_eq!(key_in(""), None);
+    }
+
+    /// The file must not hold something that looks like a key and is none: then every update would end with `NoKey`.
+    #[test]
+    fn a_key_in_our_file_can_be_read() {
+        let lines = KEY_FILE.lines().filter(|line| !line.trim().is_empty()).count();
+        assert_eq!(release_key().is_some(), lines > 1);
+    }
 
     #[test]
     fn a_program_looks_once_a_day() {
